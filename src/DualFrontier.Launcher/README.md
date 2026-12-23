@@ -20,8 +20,8 @@ presentation bridge.
 - Input is drained every frame and thrown away, focus and resize events included.
 - On the normal path the session is disposed before the renderer: simulation and world go first,
   GPU after. An exception out of the loop unwinds the renderer first (F-98).
-- Tick, pawn-state and item commands reach empty handlers; the last two have no producer. A
-  command type without a dispatch arm throws on the render thread.
+- The tick command reaches an empty handler. A command type without a dispatch arm throws on
+  the render thread.
 - The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
   of the entity; the manifest's asset root supplies the compiled shaders.
 

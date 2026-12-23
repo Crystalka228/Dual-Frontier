@@ -8,11 +8,9 @@ namespace DualFrontier.Core.Tests.Bus;
 public sealed record ParityProbeEvent(int Value) : IEvent;
 
 /// <summary>
-/// W2/BD-3 collapse parity. The five <see cref="IGameServices"/> genre getters are cosmetic
-/// bridges over ONE <see cref="DomainEventBus"/>. Delivery is type-keyed, so:
-/// (1) the pre-collapse same-getter path is preserved, and (2) an event subscribed through one
-/// getter is now delivered when published through any getter -- the taxonomy no longer partitions
-/// routing. This is the behavioral evidence for the "one generic router" claim (BD-3b).
+/// The <see cref="IGameServices"/> getters are names over ONE <see cref="DomainEventBus"/>
+/// (EVENT_BUS section 1). Delivery is type-keyed, so an event subscribed through one getter is
+/// delivered when published through the same getter or through the other one.
 /// </summary>
 public sealed class UnifiedBusParityTests
 {
@@ -25,7 +23,7 @@ public sealed class UnifiedBusParityTests
 
         services.Pawns.Publish(new ParityProbeEvent(7));
 
-        received.Should().NotBeNull("the pre-collapse same-genre delivery path is unchanged");
+        received.Should().NotBeNull("a getter delivers what was published through it");
         received!.Value.Should().Be(7);
     }
 
@@ -34,13 +32,12 @@ public sealed class UnifiedBusParityTests
     {
         var services = new GameServices();
         ParityProbeEvent? received = null;
-        services.Combat.Subscribe<ParityProbeEvent>(e => received = e);
+        services.Inventory.Subscribe<ParityProbeEvent>(e => received = e);
 
-        // Published through a DIFFERENT genre getter -- pre-collapse this reached a separate bus
-        // and would NOT deliver; post-collapse every getter is the one unified dispatch.
+        // Published through the OTHER getter: it must reach the same subscriber table.
         services.Pawns.Publish(new ParityProbeEvent(42));
 
-        received.Should().NotBeNull("all getters route to the same unified dispatch post-collapse");
+        received.Should().NotBeNull("both getters route to the same dispatch");
         received!.Value.Should().Be(42);
     }
 }

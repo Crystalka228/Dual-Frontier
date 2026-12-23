@@ -57,7 +57,6 @@ a question to the operator: the brief, re-anchored on the current main.
 - Readable startup failures and a settled order of manifest, window and assets.
 - The Weather mod pair's own deployment targets, brought under that project.
 - Cut the `InternalsVisibleTo` grant from Core to Systems, the last engine-to-game edge.
-- Delete dead code: F-63, F-76 and the same defect in F-22.
 
 ## UI_1
 

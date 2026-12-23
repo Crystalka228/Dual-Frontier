@@ -9,74 +9,54 @@ using DualFrontier.Core.Interop.Marshalling;
 namespace DualFrontier.Core.Interop;
 
 /// <summary>
-/// Managed handle over <c>dualfrontier::World</c>.
+/// Managed owner of one native <c>World</c>: entities, unmanaged components,
+/// fields, interned strings and the component-owned collections. It is the only
+/// production component storage (К-L11); managed class components are kept by
+/// the mod that declares them (К-L3.1).
 ///
-/// Mirrors the subset of <c>DualFrontier.Core.ECS.World</c> exercised by
-/// the proof-of-concept benchmark: entity lifecycle, add/get/has/remove of
-/// blittable components, and the deferred-destroy flush.
-///
-/// Constraints:
-///   * Component type <c>T</c> must be <c>unmanaged</c>. Reference-type
-///     components cannot cross the P/Invoke boundary without GCHandle
-///     pinning, which was deliberately rejected — managed-class components
-///     live mod-side per Path β. See KERNEL_ARCHITECTURE Part 0
-///     (K-L3 / K-L3.1 component storage paths) for the rationale.
-///   * Not thread-safe. The native world matches the managed one's API but
-///     drops the <c>ConcurrentDictionary</c> guard; do not share an instance
-///     between threads for the PoC.
-///   * Disposal is mandatory. Dropping a <see cref="NativeWorld"/> without
-///     calling <see cref="Dispose"/> leaks the underlying C++ world.
+/// The native component stores carry no lock: one writer per component type at a
+/// time, which the <c>[SystemAccess]</c> graph arranges
+/// (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage).
 /// </summary>
 public sealed class NativeWorld : IDisposable
 {
     private IntPtr _handle;
     private readonly ComponentTypeRegistry? _registry;
 
-    // K8.2 v2 — per-instance id counters for component-owned NativeMap/NativeSet/
-    // NativeComposite handles. Monotonic, starts at 0; first AllocateXxxId returns
-    // 1 (id 0 is reserved as the «invalid» sentinel matching wrapper IsValid). Managed-side
-    // allocation is sufficient because each NativeWorld owns its native handle exclusively
-    // and the lazy get_or_create_* native pattern accepts any non-zero uint without
-    // requiring native-side bookkeeping. Interlocked for future thread-safety even though
-    // current K-series is single-threaded (per K-L-7 PoC scope).
+    // Ids of component-owned maps, sets and composites. The native world creates
+    // the object on the first use of a non-zero id, so counting here is enough;
+    // 0 means none.
     private int _nextMapId;
     private int _nextSetId;
     private int _nextCompositeId;
 
     /// <summary>
-    /// Internal handle access for <see cref="SpanLease{T}"/> lifetime
-    /// management. Not for public consumption — use
-    /// <see cref="AcquireSpan{T}"/> instead.
+    /// The native handle, for the leases and bridges of this assembly.
     /// </summary>
     internal IntPtr HandleForInternalUse => _handle;
 
     /// <summary>
-    /// Test-only accessor (visible via InternalsVisibleTo to the test project).
-    /// Same handle as <see cref="HandleForInternalUse"/>; named distinctly so
-    /// the intended consumer (cross-assembly tests) is obvious at the call site.
+    /// The same handle, named for the test assemblies that reach it.
     /// </summary>
     internal IntPtr HandleForInternalUseTest => _handle;
 
     /// <summary>
-    /// The component type registry bound to this world, if any. Null when the
-    /// world was constructed without a registry (legacy FNV-1a path).
+    /// The component type registry of this world, or null when ids are name hashes.
     /// </summary>
     public ComponentTypeRegistry? Registry => _registry;
 
     /// <summary>
-    /// Creates a NativeWorld with FNV-1a fallback type ids (legacy path).
-    /// Equivalent to passing <c>null</c> for the registry. Retained for
-    /// backward compatibility — new code should pass an explicit registry.
+    /// A world without a registry: a component id is the FNV-1a hash of the type's
+    /// assembly-qualified name, and two names may collide. Production passes a
+    /// registry (К-L4).
     /// </summary>
     public NativeWorld() : this(null) { }
 
     /// <summary>
-    /// Creates a NativeWorld with an explicit <see cref="ComponentTypeRegistry"/>
-    /// (K2 recommended path).
+    /// Creates a world.
     /// </summary>
     /// <param name="registry">
-    /// If null, uses FNV-1a hash ids (legacy). If provided, uses deterministic
-    /// sequential ids per K-L4. The registry binds to this world's handle.
+    /// Issues the component ids (К-L4), or null to hash type names instead.
     /// </param>
     public NativeWorld(ComponentTypeRegistry? registry)
     {
@@ -91,8 +71,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Adopts a handle previously obtained from <c>df_engine_bootstrap</c>.
-    /// Used by <see cref="Bootstrap.Run"/> — not for public consumption.
+    /// Wraps a world that <c>df_engine_bootstrap</c> created (К-L5); the instance
+    /// owns it from here.
     /// </summary>
     internal static NativeWorld AdoptBootstrappedHandle(IntPtr handle,
                                                        ComponentTypeRegistry? registry)
@@ -112,10 +92,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K9 field registry. Field storage is orthogonal to entity-component
-    /// storage (see <c>docs/architecture/FIELDS.md</c>): identity is
-    /// <c>(field_id, x, y)</c>, not <see cref="EntityId"/>. The registry is
-    /// per-world and lives until <see cref="Dispose"/>.
+    /// Field storage of this world. A cell is named by field, x and y, not by an
+    /// entity.
     /// </summary>
     public FieldRegistry Fields { get; }
 
@@ -123,21 +101,14 @@ public sealed class NativeWorld : IDisposable
     /// Mints a live entity.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The native side refused the request. Today that means one thing: the
-    /// entity table would have had to GROW while a versions view was held (a
-    /// <see cref="SpanLease{T}"/> holds one for its lifetime), and the resize
-    /// would have invalidated the view's pointer — so the world refused rather
-    /// than corrupt a live reader.
+    /// The native world refused: the entity table had to grow while a versions
+    /// view was held (each <see cref="SpanLease{T}"/> holds one), which would have
+    /// moved the table under the view.
     /// </exception>
     /// <remarks>
-    /// The C ABI reports the refusal as the packed-zero sentinel, which unpacks
-    /// to <see cref="EntityId.Invalid"/>. Returning that silently is the
-    /// fail-open shape this project keeps having to hunt down: a caller would
-    /// attach components to the sentinel, every add would be dropped by the
-    /// liveness check, and the spawn would vanish without a word. The refusal is
-    /// therefore raised here, at the managed boundary — REFUSE-NOT-FORCE below,
-    /// fail-loud above, the same split <c>DisposeChecked</c> uses for
-    /// <c>WORLD_BUSY</c> (EQ_A3).
+    /// The ABI reports the refusal as zero, which unpacks to
+    /// <see cref="EntityId.Invalid"/>. It is thrown here because every component
+    /// added to that id would be dropped without a word.
     /// </remarks>
     public EntityId CreateEntity()
     {
@@ -246,14 +217,12 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Bulk add: transmits an array of entities and components in a single
-    /// P/Invoke crossing, eliminating per-entity overhead for batch
-    /// initialization scenarios.
+    /// Adds one component per entity in one native call.
     /// </summary>
     /// <typeparam name="T">Unmanaged component type.</typeparam>
-    /// <param name="entities">Entities to add components to. Length must match <paramref name="components"/>.</param>
-    /// <param name="components">Component values. Length must match <paramref name="entities"/>.</param>
-    /// <exception cref="ArgumentException">If the spans have different lengths.</exception>
+    /// <param name="entities">The entities. Length must match <paramref name="components"/>.</param>
+    /// <param name="components">The values, in the order of <paramref name="entities"/>.</param>
+    /// <exception cref="ArgumentException">The spans have different lengths.</exception>
     public unsafe void AddComponents<T>(ReadOnlySpan<EntityId> entities,
                                         ReadOnlySpan<T> components) where T : unmanaged
     {
@@ -268,10 +237,8 @@ public sealed class NativeWorld : IDisposable
         uint typeId = ResolveTypeId<T>();
         int size = ResolveTypeSize<T>();
 
-        // Pack EntityId span to ulong span. Stack-allocate for small batches;
-        // for large ones, rent from ArrayPool to avoid GC pressure (the
-        // `new ulong[]` fallback was the source of an 80 KB allocation per
-        // tick observed in K3 PERFORMANCE_REPORT Measurement 2).
+        // The ABI takes packed ids: on the stack for a small batch, pooled above
+        // that, so a per-tick caller allocates nothing.
         ulong[]? rentedBuffer = null;
         try
         {
@@ -307,10 +274,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Bulk get: reads components for an array of entities in a single
-    /// P/Invoke crossing. Returns the count of successfully read components.
-    /// Absent entities/components produce zero-filled output slots, so the
-    /// output buffer is fully written regardless of return value.
+    /// Reads one component per entity in one native call and returns how many were
+    /// found. The slot of an absent entity or component is zeroed.
     /// </summary>
     public unsafe int GetComponents<T>(ReadOnlySpan<EntityId> entities,
                                        Span<T> output) where T : unmanaged
@@ -326,7 +291,7 @@ public sealed class NativeWorld : IDisposable
         uint typeId = ResolveTypeId<T>();
         int size = ResolveTypeSize<T>();
 
-        // Mirrors AddComponents — see that method for the ArrayPool rationale.
+        // Packed as in AddComponents.
         ulong[]? rentedBuffer = null;
         try
         {
@@ -362,22 +327,13 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Acquires a read-only span lease over native dense component storage
-    /// for type <typeparamref name="T"/>.
+    /// A read lease over the dense storage of <typeparamref name="T"/>, with the
+    /// entity indices and the version table (К-L7, К-L22).
     ///
-    /// While ANY active <see cref="SpanLease{T}"/> exists, mutations
-    /// (Add/Remove/Destroy/Flush) are silently rejected by the native side.
-    /// The caller MUST <see cref="SpanLease{T}.Dispose"/> the lease before
-    /// resuming mutations. Multiple concurrent leases are allowed.
-    ///
-    /// Provides <see cref="SpanLease{T}.Span"/>, <see cref="SpanLease{T}.Indices"/>,
-    /// <see cref="SpanLease{T}.Versions"/> (added at ID-B) and
-    /// <see cref="SpanLease{T}.Pairs"/> (added in K5). Lease pooling
-    /// remains deferred — K7 measurements determine if it is needed.
-    ///
-    /// Since ID-B the lease also holds a versions view, so <see cref="CreateEntity"/>
-    /// is rejected for the lease's lifetime as well: the version table can resize.
-    /// Dispose the lease before minting entities.
+    /// While any lease or batch is outstanding the native world refuses to add,
+    /// remove, destroy or flush, and the refusal is silent on this side. A lease
+    /// also holds the entity table in place, so <see cref="CreateEntity"/> may
+    /// throw. Dispose it before mutating.
     /// </summary>
     public unsafe SpanLease<T> AcquireSpan<T>() where T : unmanaged
     {
@@ -397,10 +353,9 @@ public sealed class NativeWorld : IDisposable
                 $"Failed to acquire span for component type {typeof(T).Name}");
         }
 
-        // ID-B (К-L22): the versions view is acquired AFTER the component span,
-        // so the lease can hand out true generations instead of fabricating
-        // them. If it fails the span must not leak — the world would refuse
-        // mutation forever with no lease left to dispose.
+        // The versions view comes after the component span, so that the lease
+        // hands out true generations (К-L22). A failure here must not leak the
+        // span: the world would refuse mutation for good.
         int* versionsPtr;
         int versionsCount;
         int versionsResult = NativeMethods.df_world_acquire_versions(
@@ -418,14 +373,10 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Open a write batch for component type <typeparamref name="T"/>.
-    /// Recorded commands are applied atomically when the batch is
-    /// <see cref="WriteBatch{T}.Flush"/>ed (or auto-flushed on Dispose).
-    ///
-    /// While any batch is active on this world, direct mutations
-    /// (Add/Remove/Destroy/FlushDestroyed/AddComponents) are silently
-    /// rejected by the native side. Multiple concurrent batches are
-    /// allowed (different OR same component type).
+    /// Records add, remove and update commands for <typeparamref name="T"/> and
+    /// applies them at <see cref="WriteBatch{T}.Flush"/>, or at Dispose (К-L7).
+    /// While a batch is open the native world refuses direct mutations, silently
+    /// on this side. Several batches may be open.
     /// </summary>
     public WriteBatch<T> BeginBatch<T>() where T : unmanaged
     {
@@ -445,9 +396,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// V0.B compute pipeline plumbing — attaches Vulkan instance/device handles
-    /// to the native world. After attach, compute pipelines can be registered и
-    /// dispatched via <see cref="RegisterComputePipeline"/> + <see cref="DispatchFieldCompute"/>.
+    /// Hands the native world the Vulkan handles its compute pipelines need.
+    /// Returns false when the native side refuses.
     /// </summary>
     public bool AttachVulkan(
         IntPtr vkInstance,
@@ -466,8 +416,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// V0.B compute pipeline registration. Returns non-zero pipeline_id on success,
-    /// 0 on failure (Vulkan не attached, duplicate name, empty/misaligned SPIR-V).
+    /// Registers a compute pipeline and returns its id; 0 when Vulkan is not
+    /// attached, the name is taken or the SPIR-V is empty or misaligned.
     /// </summary>
     public unsafe uint RegisterComputePipeline(
         string pipelineName,
@@ -495,10 +445,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// V1+ field dispatch — invokes registered compute pipeline against named K9 field
-    /// с push constant payload bound at dispatch time. V1-5c lands the actual
-    /// VkCmdDispatch with descriptor set update + per-field VkBuffer binding; this
-    /// signature is the wire format the managed side commits к.
+    /// Dispatches a registered pipeline over a field, with the push constants.
     /// </summary>
     public unsafe bool DispatchFieldCompute(
         string fieldName,
@@ -537,15 +484,13 @@ public sealed class NativeWorld : IDisposable
         return NativeMethods.df_world_compute_pipeline_count(_handle);
     }
 
-    // EQ_A3 — the materialized subset of the df_status space these two exports
-    // use (mirrors df_capi.h). The full space stays proposed in
-    // IDENTITY_AND_ABI_CONTRACT §4 (F-43).
+    // The df_status values that df_world_active_span_count and
+    // df_world_destroy_checked return (df_capi.h).
     private const int DfStatusOk = 0;
     private const int DfStatusWorldBusy = 6;
 
     /// <summary>
-    /// Read-only probe of the component active-spans counter
-    /// (<c>df_world_active_span_count</c>). Throws once the handle is retired.
+    /// The number of outstanding component spans.
     /// </summary>
     public int ActiveSpanCount()
     {
@@ -560,19 +505,12 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// CHECKED world teardown — the deterministic production path (EQ_A3 /
-    /// RESOURCE_OWNERSHIP_AND_LIFETIME §6.2 wait-for-zero; К-L20). Calls
-    /// <c>df_world_destroy_checked</c>: destroys the world and returns
-    /// <see cref="WorldTeardownResult.Destroyed"/> == true only when no component
-    /// span AND no write batch is outstanding; otherwise the world is LEFT INTACT
-    /// (handle still valid) and Destroyed is false with the live counts.
-    /// Idempotent after a successful destroy.
-    ///
-    /// Asymmetry (deliberate): <see cref="Dispose"/> and the finalizer use the
-    /// UNCHECKED <c>df_world_destroy</c> backstop. A finalizer must never observe
-    /// a refusal or fail-fast the finalizer thread; the refuse-not-force contract
-    /// belongs to the shutdown transaction that calls this method (EngineSession
-    /// S7), which routes a busy refusal to fail-fast (К-L20).
+    /// The checked teardown: destroys the world only when no component span and no
+    /// write batch is outstanding. Otherwise it refuses at once, leaving the world
+    /// intact, and reports the counts; it does not wait. The session shutdown
+    /// calls it after its fence and fails fast on a refusal, with no retry and no
+    /// forced destroy (К-L20; RESOURCE_OWNERSHIP_AND_LIFETIME section 6.2). A call
+    /// on a destroyed world reports it destroyed.
     /// </summary>
     public WorldTeardownResult DisposeChecked()
     {
@@ -585,22 +523,22 @@ public sealed class NativeWorld : IDisposable
             _handle, out int spans, out int batches);
         if (status == DfStatusWorldBusy)
         {
-            // Refused: the world still owns its handle. Do NOT retire it.
+            // Refused: the world keeps its handle.
             return new WorldTeardownResult(Destroyed: false, ActiveSpans: spans, ActiveBatches: batches);
         }
 
-        // DF_OK (destroyed) or an unexpected negative (handle unusable): the world
-        // must not be touched again -- retire the handle and the finalizer.
+        // Destroyed, or a status that says the handle is unusable: retire it
+        // either way.
         _handle = IntPtr.Zero;
         GC.SuppressFinalize(this);
         return new WorldTeardownResult(Destroyed: status == DfStatusOk, ActiveSpans: spans, ActiveBatches: batches);
     }
 
     /// <summary>
-    /// Unchecked teardown backstop (IDisposable) — forces <c>df_world_destroy</c>
-    /// regardless of outstanding borrows. The deterministic production teardown
-    /// uses <see cref="DisposeChecked"/> instead; this remains for direct /
-    /// <c>using</c> callers and mirrors the finalizer.
+    /// The unchecked teardown: destroys the world whatever is still borrowed, and
+    /// a live span or batch then points into freed memory
+    /// (RESOURCE_OWNERSHIP_AND_LIFETIME section 6.1). For callers that own the
+    /// world alone; the session shutdown uses <see cref="DisposeChecked"/>.
     /// </summary>
     public void Dispose()
     {
@@ -612,8 +550,8 @@ public sealed class NativeWorld : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    // Leak-reporter backstop only — unchecked, never refuses, never fails the
-    // finalizer thread (the checked contract lives in DisposeChecked / S7).
+    // A backstop against a leak, not a teardown path: it destroys unchecked,
+    // because a finalizer cannot act on a refusal.
     ~NativeWorld()
     {
         if (_handle != IntPtr.Zero)
@@ -632,38 +570,21 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Resolves the type id for <typeparamref name="T"/> using the registry if
-    /// one is bound, else falling back to FNV-1a. Centralizes the
-    /// registry-vs-fallback decision so component methods stay terse.
-    ///
-    /// <para>
-    /// ID-A / D3 — implicit registration is available to types from the DEFAULT
-    /// load context only. Engine and test types live there, so they resolve under
-    /// the kernel owner on first use and keep the ergonomics they have always had.
-    /// Anything else is a loud failure: this site lives in Core.Interop, which
-    /// knows nothing about mods, so the only identity it could invent is a
-    /// kernel-owned one, and silently filing a mod's component under the kernel
-    /// would merge identities across owners and reopen the isolation hole
-    /// owner-scoping exists to close. The mod pipeline registers a mod's
-    /// components under <c>mod.&lt;modId&gt;</c> at Apply, before any tick, so a
-    /// correctly-loaded mod never reaches this branch.
-    /// </para>
-    ///
-    /// <para>
-    /// The test is DEFAULT-context membership rather than non-collectibility,
-    /// because those are not the same set. The shared-mod context is deliberately
-    /// non-collectible — shared assemblies must never unload mid-session — yet it
-    /// holds MOD-authored types, so a collectibility test would have waved shared
-    /// components through into the kernel namespace, and two shared mods defining
-    /// one FullName would have landed on a single identity and a single store.
-    /// </para>
+    /// The component id of <typeparamref name="T"/>. A world with a registry
+    /// registers an unseen type on first use, under the kernel owner, only when the
+    /// type comes from the default load context (К-L4). Any other type throws: this
+    /// assembly knows no mods, and filing a mod's component under the kernel would
+    /// merge identities across owners; the mod pipeline registers it at load. The
+    /// test is the default context, not collectibility, because the shared-mod
+    /// context is not collectible and holds mod types. Without a registry the id is
+    /// the name hash.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private uint ResolveTypeId<T>() where T : unmanaged
     {
         if (_registry != null)
         {
-            // Owner-agnostic cache probe: whoever owns this type, a bound id answers.
+            // Whoever owns the type, a bound id answers.
             if (_registry.TryGetCachedId(typeof(T), out uint bound))
             {
                 return bound;
@@ -680,13 +601,11 @@ public sealed class NativeWorld : IDisposable
                     "allocates the id under the mod's own owner namespace at load.");
             }
 
-            // Implicit registration for non-collectible surface, under the kernel
-            // owner. Idempotent — a re-call returns the existing id.
+            // Idempotent: a second call returns the same id.
             return _registry.Register<T>();
         }
-#pragma warning disable CS0618 // NativeComponentType<T> is obsolete (legacy fallback path).
+#pragma warning disable CS0618 // NativeComponentType<T> is the path of a world without a registry.
         uint typeId = NativeComponentType<T>.TypeId;
-        NativeComponentTypeRegistry.Register(typeId, typeof(T));
         return typeId;
 #pragma warning restore CS0618
     }
@@ -697,14 +616,11 @@ public sealed class NativeWorld : IDisposable
         return Unsafe.SizeOf<T>();
     }
 
-    // ---- K8.1 reference primitives ----------------------------------------
+    // ---- Reference primitives ----------------------------------------------
 
     /// <summary>
-    /// Interns <paramref name="content"/> in this world's string pool. The
-    /// returned <see cref="InternedString"/> captures the issued id and
-    /// the current generation tag; resolve back to content via
-    /// <see cref="InternedString.Resolve"/> or <see cref="ResolveInternedString"/>.
-    /// Empty input is mapped to the empty sentinel without allocating.
+    /// Interns <paramref name="content"/> in this world's string pool and returns
+    /// its id with the generation. Empty input gives the empty value.
     /// </summary>
     public unsafe InternedString InternString(string content)
     {
@@ -735,18 +651,17 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Resolves an <see cref="InternedString"/> back to its UTF-8 content.
-    /// Returns <c>null</c> if the id is the empty sentinel, the generation
-    /// tag is stale, or the id was issued by a different world.
+    /// The content, or null for the empty value and for an id the pool does not
+    /// hold at that generation. A value means something only in the world that
+    /// issued it.
     /// </summary>
     public unsafe string? ResolveInternedString(InternedString interned)
     {
         ThrowIfDisposed();
         if (interned.IsEmpty) return null;
 
-        // Two-pass: first call sizes the buffer, second copies. Most strings
-        // fit in a 256-byte stack buffer; growth path remains zero-cost on
-        // the common case.
+        // The native side copies at most the buffer's length, so a full buffer may
+        // hold a truncated string: grow and ask again.
         const int InitialCapacity = 256;
         byte[]? rented = null;
         Span<byte> buffer = stackalloc byte[InitialCapacity];
@@ -769,9 +684,6 @@ public sealed class NativeWorld : IDisposable
             {
                 break;
             }
-            // The native side fills exactly buffer.Length bytes when the
-            // string is at least that long; we can't tell whether the
-            // content was truncated. Grow and retry.
             if (rented is not null)
             {
                 System.Buffers.ArrayPool<byte>.Shared.Return(rented);
@@ -786,10 +698,8 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Returns a managed wrapper for the keyed map identified by
-    /// <paramref name="mapId"/>. Allocates the map on first use; subsequent
-    /// calls with the same id return a wrapper over the same backing
-    /// storage.
+    /// A wrapper over the keyed map with this id, which the native world creates on
+    /// first use.
     /// </summary>
     public NativeMap<TKey, TValue> GetKeyedMap<TKey, TValue>(uint mapId)
         where TKey : unmanaged
@@ -842,11 +752,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — allocates a fresh, monotonic map id from this world's counter.
-    /// Returns a uint in <c>[1, uint.MaxValue]</c>; 0 is reserved as the invalid
-    /// sentinel. Use with <see cref="GetKeyedMap{TKey,TValue}(uint)"/> when an
-    /// explicit id is needed; prefer <see cref="CreateMap{TKey,TValue}"/> for
-    /// the common factory case.
+    /// A new map id of this world, counted from 1; 0 means no map.
     /// </summary>
     public uint AllocateMapId()
     {
@@ -855,7 +761,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — allocates a fresh, monotonic set id. See <see cref="AllocateMapId"/>.
+    /// A new set id, counted as <see cref="AllocateMapId"/> counts.
     /// </summary>
     public uint AllocateSetId()
     {
@@ -864,7 +770,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — allocates a fresh, monotonic composite id. See <see cref="AllocateMapId"/>.
+    /// A new composite id, counted as <see cref="AllocateMapId"/> counts.
     /// </summary>
     public uint AllocateCompositeId()
     {
@@ -873,9 +779,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — factory: allocates a fresh map id and returns the wrapper.
-    /// Equivalent to <c>GetKeyedMap&lt;TKey, TValue&gt;(AllocateMapId())</c>.
-    /// Each call returns a wrapper over distinct backing storage.
+    /// A new map with its own storage.
     /// </summary>
     public NativeMap<TKey, TValue> CreateMap<TKey, TValue>()
         where TKey : unmanaged
@@ -885,7 +789,7 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — factory: allocates a fresh set id and returns the wrapper.
+    /// A new set with its own storage.
     /// </summary>
     public NativeSet<T> CreateSet<T>() where T : unmanaged
     {
@@ -893,18 +797,9 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// K8.2 v2 — factory: allocates a fresh composite id and returns the wrapper.
-    /// </summary>
-    /// <summary>
-    /// Interns <paramref name="content"/> and returns the CONTRACTS-side handle, for storing in
-    /// a component field that a mod must also be able to read.
-    ///
-    /// <para>
-    /// W4. <see cref="InternString"/> returns the <c>Core.Interop</c> wrapper, which cannot
-    /// appear in a field a mod reads: no <c>Core.Interop</c> type crosses the SDK surface. The
-    /// two carry an identical <c>(Id, Generation)</c> payload, so this is a re-wrapping, not a
-    /// conversion, and costs nothing beyond the intern itself.
-    /// </para>
+    /// <see cref="InternString"/>, returning the Contracts handle: what a component
+    /// field holds when a mod must read it, since no Core.Interop type crosses the
+    /// SDK surface.
     /// </summary>
     public StringHandle InternHandle(string content)
     {
@@ -913,29 +808,23 @@ public sealed class NativeWorld : IDisposable
     }
 
     /// <summary>
-    /// Resolves a Contracts-side <see cref="StringHandle"/> back to its content, or null for the
-    /// empty sentinel and for a handle whose generation has moved on. Null is deliberate: the
-    /// project forbids a fabricated fallback, so a caller converts to an empty string at the
-    /// display boundary rather than being handed one silently.
+    /// The content of the handle, or null for the empty value and a stale
+    /// generation. The caller decides what an absent string shows.
     /// </summary>
     public string? Resolve(StringHandle handle)
         => ResolveInternedString(new InternedString(handle.Id, handle.Generation));
 
     /// <summary>
-    /// Allocates a composite and returns the CONTRACTS-side handle, for storing in a component
-    /// field a mod must also be able to operate.
-    ///
-    /// <para>
-    /// W4. <see cref="CreateComposite{T}"/> returns the <c>Core.Interop</c> wrapper, which
-    /// additionally carries a raw pointer — a pointer that would then live inside a component in
-    /// the entity store. The handle carries only the id, and <see cref="GetComposite{T}(uint)"/>
-    /// re-binds a working wrapper from it on demand, which is how the SDK's own composite
-    /// members already operate.
-    /// </para>
+    /// A new composite as the Contracts handle that a component stores. The handle
+    /// holds no pointer; <see cref="GetComposite{T}(uint)"/> binds a wrapper from
+    /// its id.
     /// </summary>
     public CompositeHandle<T> CreateCompositeHandle<T>() where T : unmanaged
         => new(AllocateCompositeId());
 
+    /// <summary>
+    /// A new composite, as the wrapper.
+    /// </summary>
     public NativeComposite<T> CreateComposite<T>() where T : unmanaged
     {
         return GetComposite<T>(AllocateCompositeId());

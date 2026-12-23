@@ -107,13 +107,13 @@ public sealed class CensusMetaTests
             text => LiteralCount(text, "[ReservedStub"),
             file => !file.EndsWith("ReservedStubAttribute.cs", StringComparison.Ordinal));
 
-        sites.Should().Be(34, "reserved-surface exact pin (TESTING_STRATEGY §4.1)");
+        sites.Should().Be(32, "reserved-surface exact pin (TESTING_STRATEGY §4.1)");
         files.Should().Be(13, "reserved-surface file pin (TESTING_STRATEGY §4.1)");
     }
 
     [Theory]
-    [InlineData("stub", @"\bstub\b", true, 51, 20)]
-    [InlineData("deferred", @"\bdeferred\b", true, 86, 53)]
+    [InlineData("stub", @"\bstub\b", true, 39, 19)]
+    [InlineData("deferred", @"\bdeferred\b", true, 80, 48)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
     [InlineData("not yet", "not yet", true, 9, 8)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)

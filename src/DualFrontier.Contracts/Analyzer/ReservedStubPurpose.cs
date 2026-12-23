@@ -1,30 +1,20 @@
 namespace DualFrontier.Contracts.Analyzer;
 
 /// <summary>
-/// Architectural purpose justifying a <see cref="ReservedStubAttribute"/>
-/// marker. Two purposes only per Q-L-10 ratification (Brief A'.9.1 batch 2
-/// deliberation 2026-05-24).
+/// Why a surface marked with <see cref="ReservedStubAttribute"/> exists before its
+/// implementation. There are two reasons and no others (CODING_STANDARDS section 5.1).
 /// </summary>
 public enum ReservedStubPurpose
 {
     /// <summary>
-    /// Placeholder structurally required для build composition.
-    ///
-    /// Example use case: dispatch arm reserved для future cascade activation
-    /// (К-extensions cascade #3 deferred dispatch arms HandlePawnState /
-    /// HandleItemSpawned / HandleTickAdvanced). The arm exists structurally
-    /// к satisfy an interface contract OR enable compilation, не to implement
-    /// runtime behavior at the current cascade.
+    /// The surface has to exist for the code around it to compile or to satisfy an
+    /// interface, for example a dispatch arm for a command nothing draws.
     /// </summary>
     BuildComposition,
 
     /// <summary>
-    /// Structural anchor для forward-design (forward-compatibility sketch).
-    ///
-    /// Example use case: interface shape committed before consumer materialization
-    /// (e.g., К-L20 Mod API surface skeleton at A'.9 closure pre-LOCK cascade).
-    /// The structure exists к anchor canonical artifact + freeze architectural
-    /// decisions, не to provide functional implementation.
+    /// The surface fixes a designed shape before its first consumer, for example an
+    /// interface a ratified document describes.
     /// </summary>
     ArchitecturalSketch,
 }

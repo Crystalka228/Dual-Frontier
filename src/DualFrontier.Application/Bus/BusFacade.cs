@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -10,41 +9,21 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Application.Bus;
 
 /// <summary>
-/// К10.2 Item 27 — Managed bus facade routing к native bus (К-L15).
-///
-/// Preserves <c>IModApi.Publish&lt;T&gt;</c> / <c>IModApi.Subscribe&lt;T&gt;</c>
-/// signatures (К-L9 «Vanilla = mods» uniformity) while routing dispatch
-/// through the native three-tier bus.
-///
-/// К10.2 strategy (managed-facade-preserved per К10.1 precedent):
-/// <list type="bullet">
-///   <item>K10.2 default: <see cref="UseNativeBusForDispatch"/> = <see langword="false"/>.
-///   Managed bus continues authoritative dispatch path. Native bus runs as
-///   parallel verification infrastructure (subscribers registered with both;
-///   no dispatch through native unless explicitly enabled).</item>
-///   <item>Sovereign authority switch (set the flag to true, retire managed
-///   dispatch path) deferred к К10.4 closure or К-closure report (А'.8)
-///   when full К10 infrastructure complete + integration tests verified.</item>
-/// </list>
-///
-/// <para>
-/// Event type → numeric type id mapping: K10.2 uses a stable FNV-1a hash of
-/// the type's full name (assembly-independent so the same FQN от kernel
-/// и от mod assemblies map к the same native type id). К-L4 (explicit
-/// type ID registry) was for component types; events use a different id
-/// space.
-/// </para>
+/// Sends unmanaged events to the native three-tier bus (К-L15) when
+/// <see cref="UseNativeBusForDispatch"/> is set. The switch is off and nothing in
+/// production constructs this class: the managed bus carries every event
+/// (EVENT_BUS section 4, native tiers). What it remembers per event type is held
+/// weakly, because a mod's type must not outlive the mod's load context.
 /// </summary>
 public sealed class BusFacade
 {
     private readonly ManagedBusBridge _bridge;
-    private readonly ConcurrentDictionary<Type, uint> _typeIdCache = new();
-    private readonly ConcurrentDictionary<Type, BusTier> _tierCache = new();
+    private readonly ConditionalWeakTable<Type, StrongBox<uint>> _typeIdCache = new();
+    private readonly ConditionalWeakTable<Type, StrongBox<BusTier>> _tierCache = new();
 
     /// <summary>
-    /// К10.2 default: <see langword="false"/>. When <see langword="true"/>,
-    /// publish routes through native bus instead of managed bus (К-L15
-    /// sovereign authority — deferred к К10.4 closure / А'.8 К-closure).
+    /// When <see langword="false"/>, the default, both publish methods do nothing
+    /// and return 0.
     /// </summary>
     public bool UseNativeBusForDispatch { get; set; } = false;
 
@@ -54,26 +33,24 @@ public sealed class BusFacade
     }
 
     /// <summary>
-    /// Stable type id for an event type. Hash of FQN (FNV-1a, 32-bit) —
-    /// assembly-independent so kernel + mod assemblies declaring the same
-    /// event type get the same native type id.
+    /// The FNV-1a 32-bit hash of the type's full name, so one name declared in two
+    /// assemblies gets one id, and two names may collide.
     /// </summary>
     public uint GetOrAssignTypeId<T>() where T : IEvent
-        => _typeIdCache.GetOrAdd(typeof(T), static t => Fnv1a32(t.FullName ?? t.Name));
+        => _typeIdCache.GetValue(typeof(T), static t => new StrongBox<uint>(Fnv1a32(t.FullName ?? t.Name))).Value;
 
     /// <summary>
-    /// Reads the dispatch tier from <see cref="EventTierAttribute"/>;
-    /// defaults к <see cref="BusTier.Normal"/> per S-LOCK-4 backward
-    /// compatibility.
+    /// The tier named by <see cref="EventTierAttribute"/>, or
+    /// <see cref="BusTier.Normal"/> when the type has none.
     /// </summary>
     public BusTier GetTier<T>() where T : IEvent
-        => _tierCache.GetOrAdd(typeof(T), static t =>
-            t.GetCustomAttribute<EventTierAttribute>()?.Tier ?? BusTier.Normal);
+        => _tierCache.GetValue(typeof(T), static t =>
+            new StrongBox<BusTier>(t.GetCustomAttribute<EventTierAttribute>()?.Tier ?? BusTier.Normal)).Value;
 
     /// <summary>
-    /// Registers the event type in the native event type registry (Item 28)
-    /// и records the assignment в <see cref="EventTypeRegistryInterop"/>.
-    /// Idempotent: re-registering с identical metadata is a no-op.
+    /// Registers the id, tier, payload size and name of the event type in the
+    /// native event type registry. Returns <see langword="false"/> when the
+    /// registry refuses.
     /// </summary>
     public bool RegisterEventType<T>(IntPtr coalesceFnPtr = default) where T : IEvent
     {
@@ -86,14 +63,11 @@ public sealed class BusFacade
     }
 
     /// <summary>
-    /// Publishes an event с tier-aware dispatch when
-    /// <see cref="UseNativeBusForDispatch"/> is set. Otherwise no-op (managed
-    /// bus authoritative path stays the caller's responsibility per К10.2
-    /// managed-facade-preserved strategy).
+    /// Publishes the payload on the tier of its type.
     /// </summary>
     /// <returns>
-    /// Count of subscribers invoked (Fast tier); 1 если queued (Normal/
-    /// Background tier); 0 if dispatch disabled or no subscribers.
+    /// The native publish result; 0 when
+    /// <see cref="UseNativeBusForDispatch"/> is off.
     /// </returns>
     public int Publish<T>(T evt) where T : unmanaged, IEvent
     {
@@ -108,27 +82,20 @@ public sealed class BusFacade
     }
 
     /// <summary>
-    /// Publishes a Background tier event with an explicit coalesce key. The
-    /// kernel groups Background events sharing the same <c>(type_id,
-    /// coalesceKey)</c> pair through the registered coalesce function before
-    /// dispatch (К-L15 background tier semantics, Q-N-34).
+    /// Publishes a Background tier event with a coalesce key: events of one type
+    /// that share a key pass through the registered coalesce function and are
+    /// dispatched together (К-L15).
     /// </summary>
-    /// <param name="evt">Event payload (unmanaged struct).</param>
+    /// <param name="evt">The payload.</param>
     /// <param name="coalesceKey">
-    /// Distinct value per logical Background event "slot"; events with the
-    /// same key coalesce into one dispatch via the registered coalesce_fn.
-    /// Use 0 only when collapsing all instances of the type to a single
-    /// dispatch is the intended semantics.
+    /// One value per logical slot; 0 collapses every instance of the type into one.
     /// </param>
     /// <exception cref="InvalidOperationException">
-    /// Thrown if the event's <c>[EventTier]</c> attribute is not
-    /// <see cref="BusTier.Background"/>. Fast/Normal tier publishers do not
-    /// use coalesce_key — calling this overload for them is a programming
-    /// error and is caught at the managed boundary rather than silently
-    /// ignored по native side.
+    /// The type's tier is not <see cref="BusTier.Background"/>. Only that tier
+    /// reads the key, so passing one elsewhere is a programming error.
     /// </exception>
-    /// <returns>1 if the event was queued for dispatch; 0 if
-    /// <see cref="UseNativeBusForDispatch"/> is false.</returns>
+    /// <returns>The native publish result; 0 when
+    /// <see cref="UseNativeBusForDispatch"/> is off.</returns>
     public int Publish<T>(T evt, uint coalesceKey) where T : unmanaged, IEvent
     {
         if (!UseNativeBusForDispatch) return 0;
@@ -148,17 +115,12 @@ public sealed class BusFacade
     }
 
     /// <summary>
-    /// Drains Normal tier batched dispatch (called by scheduler at phase
-    /// boundary). К10.2 default: caller (managed adapter) explicitly invokes
-    /// this if <see cref="UseNativeBusForDispatch"/> = true; otherwise managed
-    /// bus path handles dispatch independently.
+    /// Dispatches the queued Normal tier batch.
     /// </summary>
     public int DrainNormalBatch() => _bridge.DrainNormalBatch();
 
     /// <summary>
-    /// Diagnostic: subscriber count в the native bus for the given event
-    /// type's tier. Always reflects native registry (even when dispatch
-    /// disabled).
+    /// The native subscriber count for this type, whether or not the switch is on.
     /// </summary>
     public int NativeSubscriberCount<T>() where T : IEvent
     {

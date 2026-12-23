@@ -34,8 +34,7 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
   included. A mod fault inside event delivery is only reported. A core fault is rethrown (LEDGER F-97;
   [CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
 - The capability ledger starts empty: the engine owns no component or event type.
-- `IntentBatcher`, `SpatialGrid`, `ComponentRegistry` and `SystemRegistry` have no user in
-  production. Native component ids are issued in Core.Interop, not by `ComponentRegistry`.
+- `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 
 ## Tests
 

@@ -115,7 +115,7 @@ Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-buildin
 | SLOW     | 60 ticks    | `NeedsSystem`, `MoodSystem`, `EtherGrowthSystem` |
 | RARE     | 3600 ticks  | `RaidSystem`, `TradeSystem`, `MapSystem` |
 
-`TickScheduler` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs`) keeps the monotonic tick counter and answers `ShouldRun` by `tick % ticksPerUpdate == 0` (`:54-63`), memoised in a `ConcurrentDictionary`. Native-side, the same period is the TimerWake type. The full К-L13 wake surface is declared by `[WakeOnEvent]`/`[WakeOnState]`/`[WakeOnInit]`/`[WakeOnExplicit]` (`WakeAttributes.cs`); in production no system is subscribed to the native wake registry (§3), and `TickScheduler.ShouldRun` selects the runnable set.
+`TickScheduler` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs`) keeps the monotonic tick counter and answers `ShouldRun` by `tick % ticksPerUpdate == 0` ; it holds nothing else, and the caller passes the cadence it read from the scheduler's metadata table. Native-side, the same period is the TimerWake type. The full К-L13 wake surface is declared by `[WakeOnEvent]`/`[WakeOnState]`/`[WakeOnInit]`/`[WakeOnExplicit]` (`WakeAttributes.cs`); in production no system is subscribed to the native wake registry (§3), and `TickScheduler.ShouldRun` selects the runnable set.
 
 ## §7 Feedback cycles and previous-tick snapshots
 
@@ -187,7 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. |
+| 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |
 | 0.1.0 (unreleased, AUTHORED) | 2026-07-15 | Successor of DOC-A-THREADING v2.0.0: new §7 absorbs the FEEDBACK_LOOPS cycle/snapshot rule (DD-1 resolved false); §8 corrected for reverse-stale analyzer claim; §2/§3 self-inconsistency fixed (native graph has zero edges in production); §10 adds the shutdown-gap pointer to the A1/A2 AUTHORED drafts. |

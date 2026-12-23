@@ -312,13 +312,13 @@ This section owns the census pins; `CODING_STANDARDS.md` section 5 registers the
 
 ### §4.1 — Reserved-surface census pin
 
-**Composition rule (canonical, quoted by briefs verbatim):** The reserved-surface census counts `[ReservedStub` attribute application sites in `src/**/*.cs` (rg --type cs), excluding the attribute definition file `src/DualFrontier.Contracts/Analyzer/ReservedStubAttribute.cs`, matching rg pattern `\[ReservedStub`; current pin: **34 application sites across 13 files**.
+**Composition rule (canonical, quoted by briefs verbatim):** The reserved-surface census counts `[ReservedStub` attribute application sites in `src/**/*.cs` (rg --type cs), excluding the attribute definition file `src/DualFrontier.Contracts/Analyzer/ReservedStubAttribute.cs`, matching rg pattern `\[ReservedStub`; current pin: **32 application sites across 13 files**.
 
 (Measured 2026-06-11; the definition file contributes 0 matches to the pattern, so the exclusion is currently vacuous but remains part of the rule.)
 
 **The meta-test contract:**
 
-1. A census meta-test asserts the **EXACT** pin — `34/13` today — not a bound.
+1. A census meta-test asserts the **EXACT** pin — `32/13` today — not a bound.
 2. Any commit that changes the count updates the pin **in the same commit**, with a `Skeleton revisions` / census-delta record in the commit body, per `RESERVED_SURFACE_MUTABILITY.md` and `CODING_STANDARDS.md §8`.
 3. **Monotonicity is NOT asserted.** Reserved stubs close per-feature as consumers materialize (Lesson #25), and reserved surface may legitimately grow when a cascade ships new structural-ahead-of-implementation surface (Lesson #N12). EXACTNESS, not direction, is the invariant — a census that only forbids growth would incentivize hiding stubs; a census that pins exactly forces every delta through a recorded decision.
 
@@ -330,7 +330,7 @@ public void ReservedSurfaceCensus_MatchesExactPin()
 {
     // Count [ReservedStub application sites under src/**/*.cs per the §4.1
     // composition rule (definition file excluded).
-    // Assert sites == 34 AND files == 13 — EXACT equality, not a bound.
+    // Assert sites == 32 AND files == 13 — EXACT equality, not a bound.
     // Failure message instructs: update the pin AND record the census delta
     // (Skeleton revisions) in the same commit — per RESERVED_SURFACE_MUTABILITY.md.
 }
@@ -344,8 +344,8 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
-| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 51 / 20 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 86 / 53 |
+| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 39 / 19 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 80 / 48 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 9 / 8 |
@@ -569,7 +569,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8.
+**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

@@ -437,11 +437,11 @@ Presentation, Application, Domain, Infrastructure, Contracts. When used as prope
 
 ### 13.3 Core ECS identifiers
 
-`World`, `EntityId`, `IComponent`, `IEvent`, `SystemBase`, `ComponentStore`, `SparseSet`, `Query`, `DependencyGraph`, `ParallelSystemScheduler`, `SystemPhase`, `SystemRegistry`, `ComponentRegistry`, `SystemExecutionContext`, `IsolationViolationException`, `ModIsolationException`, `SystemOrigin`.
+`World`, `EntityId`, `IComponent`, `IEvent`, `SystemBase`, `ComponentStore`, `SparseSet`, `Query`, `DependencyGraph`, `ParallelSystemScheduler`, `SystemPhase`, `SystemExecutionContext`, `IsolationViolationException`, `ModIsolationException`, `SystemOrigin`.
 
 ### 13.4 Bus and contract identifiers
 
-`IGameServices`, `ICombatBus`, `IInventoryBus`, `IMagicBus`, `IPawnBus`, `IWorldBus`, `IPowerBus`, `IEventBus`, `DomainEventBus`, `IntentBatcher`, `IModContract`, `IModApi`, `IMod`.
+`IGameServices`, `IInventoryBus`, `IPawnBus`, `IEventBus`, `DomainEventBus`, `IModContract`, `IModApi`, `IMod`.
 
 ### 13.5 Attributes
 

@@ -92,7 +92,7 @@ public sealed class M72UnloadChainTests
 
         h.Pipeline.UnloadMod(TestModId);
 
-        h.Services.Combat.Publish(new M72UnloadTestEvent(42));
+        h.Services.Pawns.Publish(new M72UnloadTestEvent(42));
         subscribingMod.HandlerCallCount.Should().Be(0,
             "step 1 must remove the subscription from the bus before the mod is gone");
     }

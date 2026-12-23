@@ -1,22 +1,13 @@
 using System;
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 
 namespace DualFrontier.Core.Interop.Marshalling;
 
 /// <summary>
-/// LEGACY: FNV-1a hash-based type identification.
-///
-/// Superseded by <see cref="ComponentTypeRegistry"/> (K2, 2026-05-07) which
-/// provides explicit deterministic ids per K-L4 of KERNEL_ARCHITECTURE.md.
-///
-/// Retained for backward compatibility with pre-K2 code paths. A
-/// <see cref="NativeWorld"/> constructed without an explicit registry uses
-/// this fallback. New code should always provide a
-/// <see cref="ComponentTypeRegistry"/> instance.
-///
-/// Will likely be removed at K8 cutover if Outcome 1 (native + batching wins
-/// decisively) materializes — no production path will use FNV-1a after that.
+/// Component id and size of <typeparamref name="T"/> for a
+/// <see cref="NativeWorld"/> without a registry: the id is the FNV-1a hash of the
+/// assembly-qualified name, and two names may collide. A world with a
+/// <see cref="ComponentTypeRegistry"/> issues its ids there (К-L4).
 /// </summary>
 [Obsolete("Use ComponentTypeRegistry for explicit deterministic ids. " +
           "FNV-1a hash collision-prone — see K-L4 rationale.", error: false)]
@@ -40,22 +31,4 @@ internal static class NativeComponentType<T> where T : unmanaged
         }
         return hash;
     }
-}
-
-/// <summary>
-/// LEGACY: diagnostic registry for FNV-1a ids.
-/// Superseded by <see cref="ComponentTypeRegistry"/>. Retained for backward
-/// compat with pre-K2 callers.
-/// </summary>
-[Obsolete("Use ComponentTypeRegistry. NativeComponentTypeRegistry will be " +
-          "removed when NativeComponentType<T> is removed (K8 cutover).",
-          error: false)]
-internal static class NativeComponentTypeRegistry
-{
-    private static readonly ConcurrentDictionary<uint, Type> _byId = new();
-
-    internal static void Register(uint id, Type type) => _byId[id] = type;
-
-    internal static Type? Lookup(uint id) =>
-        _byId.TryGetValue(id, out Type? t) ? t : null;
 }

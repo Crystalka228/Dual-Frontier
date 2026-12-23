@@ -3,18 +3,14 @@ using System;
 namespace DualFrontier.Contracts.Attributes;
 
 /// <summary>
-/// How often a system's <c>Update</c> method runs, in ticks.
-/// Value semantics: "one call every N game-time ticks".
+/// How often a system runs: once every N simulation ticks.
 /// See <see cref="TickRates"/> for the canonical constants.
-/// The scheduler groups systems with the same tick rate for better cache
-/// behaviour.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
 public sealed class TickRateAttribute : Attribute
 {
     /// <summary>
-    /// How many game-time ticks must pass between two consecutive
-    /// <c>Update</c> calls of this system.
+    /// The ticks from one run of the system to the next.
     /// </summary>
     public int TicksPerUpdate { get; }
 
@@ -32,7 +28,7 @@ public sealed class TickRateAttribute : Attribute
 /// Defined here so the attribute can be applied from anywhere without taking
 /// a dependency on <c>DualFrontier.Core.Scheduling</c>. The constants are
 /// duplicated in <c>DualFrontier.Core.Scheduling.TickRates</c> — values must
-/// match.
+/// match. Seconds are at 30 ticks per second.
 /// </summary>
 public static class TickRates
 {
@@ -45,9 +41,9 @@ public static class TickRates
     /// <summary>Every 15 ticks — normal logic: jobs, skills, mana.</summary>
     public const int NORMAL = 15;
 
-    /// <summary>Every 60 ticks (~1/sec) — needs, mood, ether growth.</summary>
+    /// <summary>Every 60 ticks (about 2 s) — needs, mood, ether growth.</summary>
     public const int SLOW = 60;
 
-    /// <summary>Every 3600 ticks (~1/min) — social, raids, trade.</summary>
+    /// <summary>Every 3600 ticks (about 2 min) — social, raids, trade.</summary>
     public const int RARE = 3600;
 }

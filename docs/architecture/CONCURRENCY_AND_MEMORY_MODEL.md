@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -88,12 +88,11 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | `SpanLease<T>` | The acquiring system's T3 worker | Nobody. The pointer is valid only until `Dispose`; the lease must not escape its phase (KERNEL_ARCHITECTURE §1.7; FIELDS §5 states the same window for field spans) |
 | `WriteBatch<T>` | The opening system's T3 worker | Nobody; record and `Flush` on the owner thread only. Managed guards throw on misuse (`WriteBatch.cs:185-189`) |
 | `DependencyGraph` / installed phase list | T1 at composition (`EngineComposer.CreateSession`, empty since W4) and at the boot `Apply`; menu path for later `Rebuild` | T2 reads `_phases` every tick (`ParallelSystemScheduler.ExecuteTick`). `Rebuild` is legal **only** while the loop is paused (`ModMenuController` hooks), before it starts, or after the shutdown fence. ⚠ Convention only; no runtime check |
-| `TickScheduler` | T2 (`Advance` after the last phase, `:180`) | T3 workers call `ShouldRun` inside phases (read-only, memoised lookup, `:151`) |
+| `TickScheduler` | T2 (`Advance` after the last phase, `:180`) | T3 workers call `ShouldRun` inside phases (read-only: one counter that only `Advance` writes) |
 | `GameServices` + its one `DomainEventBus` | Constructed on T1 in `EngineComposer.CreateSession`; held by `EngineSession` | Subscriber lists guarded by `lock (list)` (`Subscribe`, `Unsubscribe`, `DeliverSync`, `FlushDeferred`); `Publish` from any in-phase T3 worker; `FlushDeferred` from T2 only, at the phase boundary (`ParallelSystemScheduler.ExecutePhase` → `GameServices.FlushDeferred`); `DropDeferred` from T1 after the shutdown fence |
 | Deferred queue (one, in the single bus) | — (MPSC by convention) | `ConcurrentQueue<DeferredItem>` (`DomainEventBus`): many T3 producers, single T2 consumer. ⚠ Unbounded |
 | `_modeCache` of the `DomainEventBus` instance (delivery mode per event type) | — | `ConcurrentDictionary`, read-mostly (`DomainEventBus`) |
 | `SystemExecutionContext` current-context slot | The thread it is pushed on | `ThreadLocal<T>` per scheduler thread (THREADING §(execution context)); push/pop strictly scoped in `finally` (`ParallelSystemScheduler.cs:154-163`). The async ban exists because `await` breaks this affinity (THREADING §8 (async ban)) |
-| `IntentBatcher` caches | Resolver system's context | Enqueue during a phase, flush as a typed snapshot at the boundary (EVENT_BUS §(IntentBatcher)) |
 | `GameLoop` control flags (`_paused`, `_speedMultiplier`) | — (any controller context writes: menu hooks, pause coupling) | `volatile` fields (`GameLoop.cs:44-45`); T2 reads them each iteration (`:103,109`). Visibility-only guarantee — a write is *eventually* seen at the next loop iteration; no synchronization with the tick body (§4.11) |
 | `EngineSession` (world, bus bridge, mod pipeline, `GameServices`, loop, menu controller) | T1 | `ReportDegraded` is called from T3 workers inside a phase and is serialized by the session's health lock; `Dispose` runs the shutdown transaction (§6; RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps)) |
 
@@ -123,13 +122,13 @@ Format: resource | operation | allowed context | synchronization primitive | on 
 
 | Resource | Operation | Allowed context | Primitive | On violation today |
 |---|---|---|---|---|
-| Component stores | `add/remove_component`, `destroy_entity`, `flush_destroyed`, `add_components_bulk` | One phase-legal writer (K-L11 declaration graph); **no** active spans or batches | `active_spans_` / `active_batches_` atomics, acq/rel (`world.h:167-168`) | Native `std::logic_error` (`world.cpp:84-119,150-159,177-183`) → swallowed at the C ABI (`catch (...)`, KERNEL:759) → status 0 → managed `void` wrapper drops the status → **silent no-op** (`NativeWorld.cs:337` documents "silently rejected") |
+| Component stores | `add/remove_component`, `destroy_entity`, `flush_destroyed`, `add_components_bulk` | One phase-legal writer (K-L11 declaration graph); **no** active spans or batches | `active_spans_` / `active_batches_` atomics, acq/rel (`world.h:167-168`) | Native `std::logic_error` (`world.cpp:84-119,150-159,177-183`) → swallowed at the C ABI (`catch (...)`, KERNEL:759) → status 0 → managed `void` wrapper drops the status → **silent no-op** (`NativeWorld` documents that the refusal is silent on the managed side) |
 | Component stores | `acquire_span` / `release_span` | Phase-legal reader; multiple concurrent readers explicitly allowed (KERNEL §1.7:426) | Counter `fetch_add(acquire)` / `fetch_sub(release)` (`world.cpp:231-262`) | Release underflow silently clamped to 0 (`world.cpp:258-261`) — double-release is masked |
 | `WriteBatch<T>` | record Add/Remove/Destroy | Owner thread, batch open | Single-owner handle | Managed throw: `ObjectDisposedException` / `InvalidOperationException` (`WriteBatch.cs:185-189`) |
 | `WriteBatch<T>` | `Flush` (or dispose auto-flush) | Owner thread; **no active spans** — the flusher's own batch is exempt from the batch gate | `active_spans_` gate inside `add/remove_component_unchecked` (`world.cpp:121-133,161-170`) | Native throw → ABI 0 → managed `InvalidOperationException` (`WriteBatch.cs:129-130`) — the one honest lifecycle path |
 | Entity index | `create_entity` | Same single-writer discipline as mutation (not span-gated) | `World::mutation_mutex_`, shared with destroy, flush and the versions view | No native data race within that family; no `[SystemAccess]` declaration covers the entity table (F-61). Growth while a versions view is held is refused and surfaces as a managed exception |
 | All const accessors | `is_alive`, `get/has_component`, bulk get, counts | Any context | Generation check gates every accessor (`world.cpp:74-78,89-218`) | Dead or stale id → `false` / zero-fill — silent **by design** (sparse-category semantics, KERNEL Part 7:763) |
-| String pool / keyed maps / sets / composites | intern, resolve, get-or-create, element ops | Same single-logical-writer discipline as the owning `World` (K8.1 primitives are world-owned; wrapper id counters are `Interlocked` "for future thread-safety", `NativeWorld.cs:33-42`) | None native-side beyond phase legality | Concurrent structural mutation = **data race / UB**; stale-generation resolve → `null` (honest, `NativeWorld.cs:578-582`) |
+| String pool / keyed maps / sets / composites | intern, resolve, get-or-create, element ops | Same single-logical-writer discipline as the owning `World` (K8.1 primitives are world-owned; wrapper id counters are `Interlocked`, `NativeWorld.cs`) | None native-side beyond phase legality | Concurrent structural mutation = **data race / UB**; stale-generation resolve → `null` (honest, `NativeWorld.cs`) |
 
 ### 3.2 Field storage (K9)
 
@@ -279,6 +278,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §6.1 states what the shutdown transaction guarantees, and §6.2 is law that is built: a bounded fail-fast join, the device wait after the world, the step list by pointer. §1-§3 name `EngineSession` and `EngineComposer`, one managed bus and the entity-table mutex; §7 states the symmetric fault routing without the closed asymmetry; §8 and §9 follow the code (CI workflows, analyzer census, tests, teardown, entity versions). |
 | 1.0.1 | 2026-07-18 | EQ_A1_FAULT_SYMMETRY (Cascade A): §7 records the ratified D2 core-origin policy (catch → record with full context on the existing logging surface → rethrow, fail-fast preserved; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`) and adds the "Realized" note — the symmetric-isolation law is now implemented at all three managed fault-crossing points (M1 + M4). **PATCH** on the LOCKED 1.0.0 baseline (the 0.1.4 content was ratified LOCKED → 1.0.0 on 2026-07-17 per `EVT-2026-07-17-DRAFTS_RATIFICATION`, a lifecycle bump carrying no separate content row). |

@@ -18,8 +18,8 @@ them. It is game code that still lives in `src/`.
   publisher's call. A deferred one runs after the phase barrier, in the context the subscriber had
   when it subscribed. That is how one system asks another to write a component it may not write.
 - Many records are placeholders: some declare no fields yet, and most are never published.
-- `PawnMovedEvent`, `PawnStateChangedEvent` and `MoodBreakEvent` are published to nobody
-  (F-86 in [the ledger](../../docs/LEDGER.md)).
+- `PawnStateChangedEvent` and `MoodBreakEvent` are published, and nothing in `src/` or `mods/`
+  subscribes to them.
 
 ## Tests
 Delivery behaviour is pinned in `tests/DualFrontier.Core.Tests/Bus`.
