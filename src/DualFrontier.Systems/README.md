@@ -19,7 +19,7 @@ are placeholders for later game slices. It is game code that still lives in `src
 - `ConsumeSystem` and `SleepSystem` cannot write `JobComponent`. They publish deferred events that
   `JobSystem` handles.
 - Systems that subscribe do it through `SystemBase.Services`, past every record, so unloading
-  their mod leaves the handlers on the bus (F-102).
+  their mod leaves it to the bus to drop their handlers (`DropHandlersOf`).
 - They are mod systems: a throw quarantines the whole scenario mod, and the
   game shows it by a mark and in the mod menu.
 - `MovementSystem` assumes a 200 by 200 map whatever the manifest says (F-104). Its draws come

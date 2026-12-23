@@ -59,10 +59,12 @@ internal static class ManifestParser
 
             string name = ReadRequiredString(root, "name", sourcePath);
             string version = ReadRequiredString(root, "version", sourcePath);
+            RequireReadable(ContractsVersion.Parse, version, "version", sourcePath);
 
             string author = ReadOptionalString(root, "author", "", sourcePath);
             string requiresVersion = ReadOptionalString(
                 root, "requiresContractsVersion", ModManifest.DefaultRequiredContractsVersion, sourcePath);
+            RequireReadable(VersionConstraint.Parse, requiresVersion, "requiresContractsVersion", sourcePath);
             string entryAssembly = ReadOptionalString(root, "entryAssembly", "", sourcePath);
             string entryType = ReadOptionalString(root, "entryType", "", sourcePath);
 
@@ -185,21 +187,23 @@ internal static class ManifestParser
             throw new InvalidOperationException(
                 $"Mod manifest field 'apiVersion' at '{sourcePath}' must be a string.");
 
-        string value = element.GetString()!;
+        return RequireReadable(VersionConstraint.Parse, element.GetString()!, "apiVersion", sourcePath);
+    }
 
+    /// <summary>
+    /// Reads a version at once, also one that is kept as text: whoever needs it later, such as the mod menu, has no
+    /// way to refuse the manifest any more.
+    /// </summary>
+    private static T RequireReadable<T>(Func<string, T> read, string value, string key, string sourcePath)
+    {
         try
         {
-            return VersionConstraint.Parse(value);
+            return read(value);
         }
         catch (FormatException ex)
         {
             throw new InvalidOperationException(
-                $"Mod manifest at '{sourcePath}' has invalid 'apiVersion': {ex.Message}", ex);
-        }
-        catch (ArgumentNullException ex)
-        {
-            throw new InvalidOperationException(
-                $"Mod manifest at '{sourcePath}' has invalid 'apiVersion': {ex.Message}", ex);
+                $"Mod manifest at '{sourcePath}' has invalid '{key}': {ex.Message}", ex);
         }
     }
 

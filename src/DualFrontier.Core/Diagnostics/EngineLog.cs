@@ -15,7 +15,7 @@ namespace DualFrontier.Core.Diagnostics;
 /// <para>
 /// A stream can be a pipe that nobody reads, and a write to it then never comes back. What waits is bounded,
 /// and the oldest goes first, because the last words of a process say why it ended. A thread that is caught in
-/// such a write is given up, and another one serves the other stream.
+/// such a write is given up while another line waits, and another thread serves the other stream.
 /// </para>
 ///
 /// <para>
@@ -32,8 +32,14 @@ public sealed class EngineLog
     /// <summary>The number of entries that stay readable.</summary>
     public const int MaxKept = 1000;
 
-    /// <summary>Characters that may wait for a stream.</summary>
+    /// <summary>Characters that may wait for a stream, each entry with <see cref="EntryWeight"/> more than its line.</summary>
     internal const int MaxWaiting = 4 * 1024 * 1024;
+
+    /// <summary>What an entry counts besides its line, so that short lines are bounded as well.</summary>
+    internal const int EntryWeight = 100;
+
+    /// <summary>The lines of mods that may still wait when the process ends and its streams are slow.</summary>
+    internal const int KeptAtTheEnd = 20;
 
     private static readonly TimeSpan LastWordWait = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan EndWait = TimeSpan.FromSeconds(2);
@@ -43,11 +49,14 @@ public sealed class EngineLog
     private readonly Func<TextWriter> _output;
     private readonly Func<TextWriter> _error;
 
+    // Looks after the thread that serves the queue while a line waits behind the one it puts out.
+    private readonly Timer _watch;
+
     // A leaf: nothing is put out and no code of a caller runs under it.
     private readonly object _gate = new();
     private readonly Queue<EngineLogEntry> _waiting = new();
     private readonly Queue<EngineLogEntry> _kept = new();
-    private int _waitingLength;
+    private int _waitingWeight;
     private long _lost;
 
     // Entries that came, and those that are out or given up. Both only grow.
@@ -60,6 +69,7 @@ public sealed class EngineLog
     private EngineLogStream? _busyWith;
     private long _busySince;
     private EngineLogStream? _caught;
+    private bool _isWatched;
 
     // Nobody took a line within a wait, so nobody else waits for one until the next line is out.
     private bool _late;
@@ -70,6 +80,17 @@ public sealed class EngineLog
     {
         _output = output ?? throw new ArgumentNullException(nameof(output));
         _error = error ?? throw new ArgumentNullException(nameof(error));
+
+        // The first use of the log can come from a mod, and what flows with its call would keep the mod loaded.
+        AsyncFlowControl? held = ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
+        try
+        {
+            _watch = new Timer(static log => ((EngineLog)log!).LookAfterTheServer(), this, Timeout.Infinite, Timeout.Infinite);
+        }
+        finally
+        {
+            held?.Undo();
+        }
     }
 
     /// <summary>The log of the process, over its two standard streams.</summary>
@@ -102,9 +123,9 @@ public sealed class EngineLog
             lock (_gate)
             {
                 Add(entry);
-                GiveUpACaughtThread();
                 if (!_serverRuns)
                     StartServer();
+                WatchTheServer();
                 Monitor.PulseAll(_gate);
             }
         }
@@ -131,8 +152,14 @@ public sealed class EngineLog
     /// </summary>
     public bool Flush() => WaitUntilOut(LastWordWait, whateverHappenedBefore: false);
 
-    /// <summary>The same with more patience, for whoever ends the process next.</summary>
-    public bool FlushBeforeTheEnd() => WaitUntilOut(EndWait, whateverHappenedBefore: true);
+    /// <summary>
+    /// The same with more patience, for whoever ends the process next. When the streams do not take everything at
+    /// once, the engine speaks first: it can say why the process ends. Of what the mods have said only the newest
+    /// lines still wait behind it, and the others are lost.
+    /// </summary>
+    public bool FlushBeforeTheEnd()
+        => WaitUntilOut(LastWordWait, whateverHappenedBefore: true)
+            || WaitUntilOut(EndWait, whateverHappenedBefore: true, theEngineFirst: true);
 
     /// <summary>The last entries, oldest first, those that wait for their stream included.</summary>
     public IReadOnlyList<EngineLogEntry> ReadLast()
@@ -186,14 +213,47 @@ public sealed class EngineLog
         _kept.Enqueue(entry);
 
         _waiting.Enqueue(entry);
-        _waitingLength += entry.Text.Length;
-        while (_waitingLength > MaxWaiting && _waiting.Count > 1)
-        {
-            _waitingLength -= _waiting.Dequeue().Text.Length;
-            _lost++;
-            _done++;
-        }
+        _waitingWeight += WeightOf(entry);
+        while (_waitingWeight > MaxWaiting && _waiting.Count > 1)
+            Lose(_waiting.Dequeue());
         Interlocked.Increment(ref _written);
+    }
+
+    // A mark and a blank stand before the text.
+    private static int WeightOf(EngineLogEntry entry) => entry.Mark.Length + 1 + entry.Text.Length + EntryWeight;
+
+    // For an entry that waited and does not any more.
+    private void Lose(EngineLogEntry entry)
+    {
+        _waitingWeight -= WeightOf(entry);
+        _lost++;
+        _done++;
+    }
+
+    private void PutTheEngineFirst()
+    {
+        int ofTheMods = 0;
+        foreach (EngineLogEntry entry in _waiting)
+        {
+            if (entry.Stream == EngineLogStream.Output)
+                ofTheMods++;
+        }
+        if (ofTheMods == 0)
+            return;
+
+        var behind = new Queue<EngineLogEntry>();
+        for (int left = _waiting.Count; left > 0; left--)
+        {
+            EngineLogEntry entry = _waiting.Dequeue();
+            if (entry.Stream == EngineLogStream.Error)
+                _waiting.Enqueue(entry);
+            else if (ofTheMods-- > KeptAtTheEnd)
+                Lose(entry);
+            else
+                behind.Enqueue(entry);
+        }
+        foreach (EngineLogEntry entry in behind)
+            _waiting.Enqueue(entry);
     }
 
     private void StartServer()
@@ -202,7 +262,8 @@ public sealed class EngineLog
         _serverRuns = true;
         try
         {
-            new Thread(() => Serve(number)) { IsBackground = true, Name = "EngineLog" }.Start();
+            // Unsafe, because nothing of the caller, who can be a mod, may live as long as the thread.
+            new Thread(() => Serve(number)) { IsBackground = true, Name = "EngineLog" }.UnsafeStart();
         }
         catch (Exception)
         {
@@ -223,6 +284,26 @@ public sealed class EngineLog
         StartServer();
     }
 
+    // Set once and then left alone until it goes off, so that a line costs no timer.
+    private void WatchTheServer()
+    {
+        if (_isWatched || _busyWith is null || _caught is not null || _waiting.Count == 0)
+            return;
+        TimeSpan left = CaughtAfter - Stopwatch.GetElapsedTime(_busySince);
+        _watch.Change(System.Math.Max(0L, (long)left.TotalMilliseconds + 1L), Timeout.Infinite);
+        _isWatched = true;
+    }
+
+    private void LookAfterTheServer()
+    {
+        lock (_gate)
+        {
+            _isWatched = false;
+            GiveUpACaughtThread();
+            WatchTheServer();
+        }
+    }
+
     private void Serve(int number)
     {
         while (true)
@@ -240,7 +321,7 @@ public sealed class EngineLog
                     }
                 }
                 entry = _waiting.Dequeue();
-                _waitingLength -= entry.Text.Length;
+                _waitingWeight -= WeightOf(entry);
                 if (entry.Stream == _caught)
                 {
                     _lost++;
@@ -251,6 +332,7 @@ public sealed class EngineLog
                 _lost = 0;
                 _busyWith = entry.Stream;
                 _busySince = Stopwatch.GetTimestamp();
+                WatchTheServer();
             }
 
             if (lost > 0)
@@ -290,7 +372,7 @@ public sealed class EngineLog
         }
     }
 
-    private bool WaitUntilOut(TimeSpan limit, bool whateverHappenedBefore)
+    private bool WaitUntilOut(TimeSpan limit, bool whateverHappenedBefore, bool theEngineFirst = false)
     {
         long start = Stopwatch.GetTimestamp();
         lock (_gate)
@@ -299,8 +381,14 @@ public sealed class EngineLog
             if (_late && !whateverHappenedBefore)
                 return _done >= last;
 
-            while (_done < last)
+            while (true)
             {
+                // Each time anew: another thread can go on writing.
+                if (theEngineFirst)
+                    PutTheEngineFirst();
+                if (_done >= last)
+                    return true;
+
                 TimeSpan left = limit - Stopwatch.GetElapsedTime(start);
                 if (left <= TimeSpan.Zero)
                 {
@@ -308,11 +396,10 @@ public sealed class EngineLog
                     return false;
                 }
 
-                // In short waits, because nobody else would notice here that the thread is caught.
+                // In short waits: in a process that ends, the thread of the timer can be late.
                 Monitor.Wait(_gate, left < LastWordWait ? left : LastWordWait);
                 GiveUpACaughtThread();
             }
-            return true;
         }
     }
 }

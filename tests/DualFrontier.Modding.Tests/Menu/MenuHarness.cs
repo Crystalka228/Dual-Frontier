@@ -34,6 +34,9 @@ internal sealed class MenuHarness : IDisposable
     /// <summary>What the disk answers with instead of its mods; null while it can be read.</summary>
     internal Exception? DiskFailure { get; set; }
 
+    /// <summary>A real folder of mods to look into, in place of the disk of the test; null for none.</summary>
+    internal string? Folder { get; set; }
+
     internal static ModManifest Manifest(
         string id, bool hotReload = true, string version = "1.0.0", ModKind kind = ModKind.Regular, params ModDependency[] needs)
         => new() { Id = id, Name = id, Version = version, HotReload = hotReload, Kind = kind, Dependencies = needs };
@@ -77,9 +80,14 @@ internal sealed class MenuHarness : IDisposable
 
     private sealed class Disk(MenuHarness menu) : IModDiscoverer
     {
-        public ModDiscovery Discover() => menu.DiskFailure is { } failure
-            ? throw failure
-            : ModDiscovery.Of(
-                menu._disk.Select(mod => new DiscoveredModInfo(mod.Key, mod.Value)).ToList(), menu._unreadable);
+        public ModDiscovery Discover()
+        {
+            if (menu.DiskFailure is { } failure)
+                throw failure;
+            return menu.Folder is { } folder
+                ? new DefaultModDiscoverer(folder).Discover()
+                : ModDiscovery.Of(
+                    menu._disk.Select(mod => new DiscoveredModInfo(mod.Key, mod.Value)).ToList(), menu._unreadable);
+        }
     }
 }

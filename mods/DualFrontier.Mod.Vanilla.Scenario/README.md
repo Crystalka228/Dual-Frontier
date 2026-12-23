@@ -18,8 +18,8 @@ because a mod's load context cannot find them in the mod directory.
 - The colony is seeded once, marked by a component of this mod's own. Terrain is scattered at every
   initialization, because the grid is new each time.
 - Unloading leaves the colony entities in the world.
-- The gameplay systems subscribe to the bus outside the mod's records, so unload does not
-  remove those subscriptions ([ledger](/docs/LEDGER.md) F-102).
+- The gameplay systems subscribe to the bus outside the API of the mod. The unload takes their handlers off
+  the bus by the context they were subscribed in.
 - A throw in one system, in its update or in an event handler, quarantines this mod, which stops
   all of the game's systems; a mark over the game says so, and the mod menu says why.
 - The presentation system compares the world with what it last drew, and does not subscribe to

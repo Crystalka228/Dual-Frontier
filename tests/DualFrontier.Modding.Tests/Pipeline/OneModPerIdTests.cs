@@ -230,7 +230,7 @@ public sealed class OneModPerIdTests
     }
 
     [Fact]
-    public void ARefusedSharedMod_StaysRefused_WhenOnlyItsFileIsMended()
+    public void ASharedModThatItsManifestRefuses_IsNotLoaded_SoAMendedFileIsEnough()
     {
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
@@ -240,7 +240,22 @@ public sealed class OneModPerIdTests
 
         WriteSharedManifest(directory);
 
-        h.Apply(directory).Success.Should().BeFalse("the loaded manifest still names the absent mod");
+        MustApply(h, directory);
+    }
+
+    /// <summary>The batch was refused after the load, and the shared mod stays loaded with the manifest it came with.</summary>
+    [Fact]
+    public void ASharedModOfARefusedBatch_IsJudgedByTheManifestOfItsLoad()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string directory = mods.CopyFixture("tests.shared.events");
+        h.Apply(directory, h.Add("tests.failing", _ => throw new InvalidOperationException("deliberate failure")))
+            .Success.Should().BeFalse();
+
+        WriteSharedManifest(directory, "\"dependencies\":[{\"id\":\"tests.absent\"}]");
+
+        MustApply(h, directory);
     }
 
     [Fact]

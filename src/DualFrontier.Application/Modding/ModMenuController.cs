@@ -170,7 +170,7 @@ internal sealed class ModMenuController
         ToggleResult result = ResultOf(judged, withOthers);
         if (result == ToggleResult.Toggled)
         {
-            _choice.Switch(modId, judged.Others);
+            _choice.Switch(modId);
             Revision++;
         }
         return result;
@@ -194,7 +194,7 @@ internal sealed class ModMenuController
         ToggleResult result = ResultOf(judged, withOthers);
         if (result == ToggleResult.Toggled)
         {
-            _choice.Reload(modId, judged.Others);
+            _choice.Reload(modId);
             Revision++;
         }
         return result;
@@ -236,7 +236,8 @@ internal sealed class ModMenuController
 
     /// <summary>
     /// Begins to make the choice true: unloads what leaves, the mods at fault among it, then applies what comes
-    /// as one batch. The unloads are not undone when the batch is refused. <see cref="Update"/> goes on with it,
+    /// as one batch. A batch that its manifests refuse is refused before the first unload; after that the unloads
+    /// are not undone. <see cref="Update"/> goes on with it,
     /// <see cref="Progress"/> says where it is, and <see cref="LastCommit"/> holds the result once
     /// <see cref="State"/> is no longer <see cref="ModMenuState.Committing"/>. False when the session cannot
     /// commit now, because it is not open or a commit runs.
@@ -338,7 +339,7 @@ internal sealed class ModMenuController
 
         // The unloads stand, and the mods at fault are gone too. With the old picture the next commit would take
         // a mod that is gone for active and not load it.
-        _choice!.Refresh(_pipeline);
+        _choice!.Refresh();
         Enter(ModMenuState.Editing);
     }
 
@@ -393,7 +394,8 @@ internal sealed class ModMenuController
             SwitchObstacleKind.NeededByMod => ToggleResult.RejectedNeededByMod,
             SwitchObstacleKind.RepeatedId => ToggleResult.RejectedRepeatedId,
             SwitchObstacleKind.NotOnDisk => ToggleResult.RejectedNotOnDisk,
-            _ => ToggleResult.RejectedNeedsMod,
+            SwitchObstacleKind.NeedsMod or SwitchObstacleKind.NeedsOtherVersion => ToggleResult.RejectedNeedsMod,
+            _ => ToggleResult.RejectedDoesNotFit,
         };
     }
 }

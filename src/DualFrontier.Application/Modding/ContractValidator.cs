@@ -11,9 +11,10 @@ using DualFrontier.Core.Modding;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Checks a batch before any of its code is initialized, and reports each fault under the mod that
+/// Checks a loaded batch before any of its code is initialized, and reports each fault under the mod that
 /// has it. The phases are named by letter in MOD_OS_ARCHITECTURE section 2.3 (parse time versus
-/// batch time).
+/// batch time). What the manifests show is judged by <see cref="ManifestRules"/>, here once more because a
+/// file can change before it is loaded.
 ///
 /// <para>
 /// A batch is judged together with the mods that are already active: they provide dependencies and
@@ -59,13 +60,17 @@ internal sealed class ContractValidator
 
         IReadOnlyList<LoadedMod> active = activeMods ?? Array.Empty<LoadedMod>();
 
-        ValidateContractsVersions(
-            ManifestsById(mods, sharedMods ?? Array.Empty<LoadedSharedMod>()), errors);
+        Dictionary<string, ModManifest> added = ManifestsById(mods, sharedMods ?? Array.Empty<LoadedSharedMod>());
+        Dictionary<string, ModManifest> staying = ManifestsById(active, activeSharedMods ?? Array.Empty<LoadedSharedMod>());
+
+        // An active shared mod that the batch names again is in both, and is judged with the batch.
+        foreach (string modId in added.Keys)
+            staying.Remove(modId);
+
+        ManifestRules.CheckApiVersions(added, errors);
         ValidateWriteWriteConflicts(mods, active, coreSystems, errors);
         ValidateRegularModContractTypes(mods, errors);
-        ValidateInterModDependencyVersions(
-            mods, active, sharedMods ?? Array.Empty<LoadedSharedMod>(),
-            activeSharedMods ?? Array.Empty<LoadedSharedMod>(), errors);
+        ManifestRules.CheckDependencyVersions(added, staying, errors);
         ValidateBridgeReplacements(mods, active, errors);
 
         if (kernelCapabilities is not null)
@@ -82,53 +87,6 @@ internal sealed class ContractValidator
 
         bool isValid = errors.Count == 0;
         return new ValidationReport(isValid, errors, warnings);
-    }
-
-    /// <summary>
-    /// Phase A: the kernel API version the mod asks for, against the version of this build
-    /// (MOD_OS_ARCHITECTURE section 7, axis 1). The error kind tells the author which manifest
-    /// field to change.
-    /// </summary>
-    private static void ValidateContractsVersions(
-        Dictionary<string, ModManifest> manifests,
-        List<ValidationError> errors)
-    {
-        ContractsVersion current = ContractsVersion.Current;
-
-        foreach ((string modId, ModManifest manifest) in manifests)
-        {
-            bool byApiVersion = manifest.ApiVersion is not null;
-            VersionConstraint constraint;
-            try
-            {
-                constraint = manifest.EffectiveApiVersion;
-            }
-            catch (FormatException ex)
-            {
-                errors.Add(new ValidationError(
-                    modId,
-                    ValidationErrorKind.IncompatibleContractsVersion,
-                    $"Mod '{modId}' has invalid requiresContracts: {ex.Message}"));
-                continue;
-            }
-
-            if (constraint.IsSatisfiedBy(current))
-                continue;
-
-            errors.Add(byApiVersion
-                ? new ValidationError(
-                    modId,
-                    ValidationErrorKind.IncompatibleVersion,
-                    $"Mod '{modId}' requires DualFrontier.Contracts " +
-                    $"{constraint} but the current build provides {current}. " +
-                    "The kernel API constraint must be satisfied at load time " +
-                    "(MOD_OS_ARCHITECTURE section 7, three SemVer axes: axis 1).") { FileAtFault = true }
-                : new ValidationError(
-                    modId,
-                    ValidationErrorKind.IncompatibleContractsVersion,
-                    $"Mod '{modId}' requires DualFrontier.Contracts {constraint.Floor} " +
-                    $"but the current build provides {current}.") { FileAtFault = true });
-        }
     }
 
     private readonly struct WriteEntry
@@ -393,11 +351,7 @@ internal sealed class ContractValidator
 
                 if (!satisfied)
                 {
-                    errors.Add(new ValidationError(
-                        mod.ModId,
-                        ValidationErrorKind.MissingCapability,
-                        $"Mod '{mod.ModId}' requires capability '{token}' " +
-                        "which is not provided by the kernel or any listed dependency."));
+                    errors.Add(ManifestRules.MissingCapability(mod.ModId, token));
                 }
             }
         }
@@ -460,37 +414,6 @@ internal sealed class ContractValidator
         return null;
     }
 
-    /// <summary>
-    /// Phase G: the version constraint of a dependency, against the version of the mod that provides
-    /// it (MOD_OS_ARCHITECTURE section 7, three SemVer axes: axis 3). Either side may be a regular
-    /// or a shared mod. A provider that is absent is the presence check of the pipeline, not a
-    /// version fault. An active mod's constraint is checked against a provider that arrives with
-    /// the batch.
-    /// </summary>
-    private static void ValidateInterModDependencyVersions(
-        IReadOnlyList<LoadedMod> mods,
-        IReadOnlyList<LoadedMod> activeMods,
-        IReadOnlyList<LoadedSharedMod> sharedMods,
-        IReadOnlyList<LoadedSharedMod> activeSharedMods,
-        List<ValidationError> errors)
-    {
-        Dictionary<string, ModManifest> added = ManifestsById(mods, sharedMods);
-        Dictionary<string, ModManifest> active = ManifestsById(activeMods, activeSharedMods);
-
-        foreach (KeyValuePair<string, ModManifest> mod in added)
-        {
-            ValidateDependencyVersions(
-                mod.Key, mod.Value,
-                id => added.GetValueOrDefault(id) ?? active.GetValueOrDefault(id), errors);
-        }
-        foreach (KeyValuePair<string, ModManifest> mod in active)
-        {
-            // An active shared mod that the batch names again is in both, and was judged above.
-            if (!added.ContainsKey(mod.Key))
-                ValidateDependencyVersions(mod.Key, mod.Value, id => added.GetValueOrDefault(id), errors);
-        }
-    }
-
     private static Dictionary<string, ModManifest> ManifestsById(
         IReadOnlyList<LoadedMod> mods, IReadOnlyList<LoadedSharedMod> sharedMods)
     {
@@ -502,104 +425,32 @@ internal sealed class ContractValidator
         return manifests;
     }
 
-    private static void ValidateDependencyVersions(
-        string modId,
-        ModManifest manifest,
-        Func<string, ModManifest?> findProvider,
-        List<ValidationError> errors)
-    {
-        foreach (ModDependency dep in manifest.Dependencies)
-        {
-            if (!dep.Version.HasValue)
-                continue;
-
-            ModManifest? provider = findProvider(dep.ModId);
-            if (provider is null)
-                continue;
-
-            ContractsVersion providerVersion;
-            try
-            {
-                providerVersion = ContractsVersion.Parse(provider.Version);
-            }
-            catch (FormatException ex)
-            {
-                errors.Add(new ValidationError(
-                    dep.ModId,
-                    ValidationErrorKind.IncompatibleVersion,
-                    $"Mod '{dep.ModId}' has invalid version " +
-                    $"'{provider.Version}': {ex.Message}. " +
-                    "The version field must be a valid SemVer MAJOR.MINOR.PATCH " +
-                    "(MOD_OS_ARCHITECTURE section 2.2, field reference)."));
-                continue;
-            }
-
-            if (!dep.Version.Value.IsSatisfiedBy(providerVersion))
-            {
-                errors.Add(new ValidationError(
-                    modId,
-                    ValidationErrorKind.IncompatibleVersion,
-                    $"Mod '{modId}' requires '{dep.ModId}' version " +
-                    $"{dep.Version.Value} but the loaded version is " +
-                    $"{providerVersion}. Inter-mod dependency version " +
-                    "constraints must be satisfied (MOD_OS_ARCHITECTURE " +
-                    "section 7, three SemVer axes: axis 3). Update one or both mods, or remove the " +
-                    "dependency.") { FileAtFault = true });
-            }
-        }
-    }
-
     /// <summary>
     /// Phase H: a system named in <see cref="ModManifest.Replaces"/> must exist, must be marked
     /// <c>[BridgeImplementation(Replaceable = true)]</c>, and must have one replacer
-    /// (MOD_OS_ARCHITECTURE section 6.2, conflict resolution and protection). Two replacers are an
-    /// error and not a question of priority: the player decides which mod to disable.
+    /// (MOD_OS_ARCHITECTURE section 6.2, conflict resolution and protection).
     /// </summary>
     private static void ValidateBridgeReplacements(
         IReadOnlyList<LoadedMod> mods,
         IReadOnlyList<LoadedMod> activeMods,
         List<ValidationError> errors)
     {
-        var activeReplacers = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (LoadedMod mod in activeMods)
-        {
-            foreach (string fqn in mod.Manifest.Replaces)
-                activeReplacers[fqn] = mod.ModId;
-        }
+        HashSet<string> disputed = ManifestRules.CheckReplacements(
+            ManifestsById(mods, Array.Empty<LoadedSharedMod>()),
+            ManifestsById(activeMods, Array.Empty<LoadedSharedMod>()),
+            errors);
 
         var fqnToMod = new Dictionary<string, string>(StringComparer.Ordinal);
-        var conflictedFqns = new HashSet<string>(StringComparer.Ordinal);
-
         foreach (LoadedMod mod in mods)
         {
             foreach (string fqn in mod.Manifest.Replaces)
-            {
-                if (activeReplacers.TryGetValue(fqn, out string? activeModId))
-                {
-                    conflictedFqns.Add(fqn);
-                    errors.Add(BuildReplacementConflict(mod.ModId, activeModId, fqn));
-                }
-
-                if (fqnToMod.TryGetValue(fqn, out string? existingModId))
-                {
-                    conflictedFqns.Add(fqn);
-                    errors.Add(BuildReplacementConflict(mod.ModId, existingModId, fqn));
-                    errors.Add(BuildReplacementConflict(existingModId, mod.ModId, fqn));
-                }
-                else
-                {
-                    fqnToMod[fqn] = mod.ModId;
-                }
-            }
+                fqnToMod[fqn] = mod.ModId;
         }
 
-        foreach (KeyValuePair<string, string> kv in fqnToMod)
+        foreach ((string fqn, string modId) in fqnToMod)
         {
-            string fqn = kv.Key;
-            string modId = kv.Value;
-
             // Already reported.
-            if (conflictedFqns.Contains(fqn))
+            if (disputed.Contains(fqn))
                 continue;
 
             Type? targetType = ResolveTypeAcrossAssemblies(fqn);
@@ -637,16 +488,6 @@ internal sealed class ContractValidator
         }
     }
 
-    private static ValidationError BuildReplacementConflict(string modId, string otherModId, string fqn)
-        => new(
-            modId,
-            ValidationErrorKind.BridgeReplacementConflict,
-            $"Mod '{modId}' replaces system '{fqn}' which is " +
-            $"also replaced by mod '{otherModId}'. Two mods may not replace " +
-            "the same system (MOD_OS_ARCHITECTURE section 6.2, conflict " +
-            "resolution and protection) — disable one of the conflicting mods.",
-            ConflictingModId: otherModId);
-
     /// <summary>
     /// Finds a type by full name in every loaded assembly, because
     /// <see cref="ModManifest.Replaces"/> does not say which assembly holds it.
@@ -675,38 +516,7 @@ internal sealed class ContractValidator
     {
         foreach (LoadedSharedMod mod in sharedMods)
         {
-            if (!string.IsNullOrEmpty(mod.Manifest.EntryAssembly))
-            {
-                errors.Add(new ValidationError(
-                    mod.ModId,
-                    ValidationErrorKind.SharedModWithEntryPoint,
-                    $"Shared mod '{mod.ModId}' has non-empty entryAssembly " +
-                    $"('{mod.Manifest.EntryAssembly}'). Shared mods are pure " +
-                    "type vendors (MOD_OS_ARCHITECTURE section 5.3, loader " +
-                    "rules) — remove the entryAssembly field from the manifest."));
-            }
-
-            if (!string.IsNullOrEmpty(mod.Manifest.EntryType))
-            {
-                errors.Add(new ValidationError(
-                    mod.ModId,
-                    ValidationErrorKind.SharedModWithEntryPoint,
-                    $"Shared mod '{mod.ModId}' has non-empty entryType " +
-                    $"('{mod.Manifest.EntryType}'). Shared mods are pure type " +
-                    "vendors (MOD_OS_ARCHITECTURE section 5.3, loader rules) " +
-                    "— remove the entryType field from the manifest."));
-            }
-
-            if (mod.Manifest.Replaces.Count > 0)
-            {
-                errors.Add(new ValidationError(
-                    mod.ModId,
-                    ValidationErrorKind.SharedModWithEntryPoint,
-                    $"Shared mod '{mod.ModId}' has non-empty replaces. Shared " +
-                    "mods cannot replace systems — they have no executable " +
-                    "code (MOD_OS_ARCHITECTURE section 5.3, loader rules). Remove " +
-                    "the replaces field from the manifest."));
-            }
+            ManifestRules.CheckSharedMod(mod.ModId, mod.Manifest, errors);
 
             foreach (Assembly asm in mod.Context.Assemblies)
             {

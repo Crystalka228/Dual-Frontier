@@ -105,7 +105,10 @@ public enum ValidationErrorKind
 /// <param name="ModId">Identifier of the mod the error belongs to.</param>
 /// <param name="Kind">Category of the failure.</param>
 /// <param name="Message">Human-readable diagnostic for the UI and the log.</param>
-/// <param name="ConflictingModId">Partner mod in a conflict, when applicable.</param>
+/// <param name="ConflictingModId">
+/// The other mod, when applicable: the partner in a conflict, a dependency that is absent, or the other side of a
+/// version that does not fit.
+/// </param>
 /// <param name="ConflictingComponent">Component type involved in a write-write conflict, when applicable.</param>
 public sealed record ValidationError(
     string ModId,

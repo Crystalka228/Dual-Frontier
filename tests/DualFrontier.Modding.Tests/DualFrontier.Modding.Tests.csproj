@@ -5,6 +5,8 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <CarriesNativeLibrary>true</CarriesNativeLibrary>
+    <!-- Loop/DyingGame.cs is the entry point: some tests start this assembly as a process that ends badly. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <!-- Helpers that the test projects have in common: tests/README.md. -->
   <ItemGroup>

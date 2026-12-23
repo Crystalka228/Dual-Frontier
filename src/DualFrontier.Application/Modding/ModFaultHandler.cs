@@ -17,9 +17,15 @@ namespace DualFrontier.Application.Modding;
 /// </para>
 ///
 /// <para>
-/// Only the first fault of a mod is written. An event handler of a faulted mod stays subscribed and
-/// can throw on every delivery, so the rest is counted. The fault of a mod that was unloaded stays readable
-/// until the mod is active again, because the unload is what a player sees of it.
+/// Only the first fault of a mod is written. An event handler of a faulted mod stays subscribed until the
+/// unload and can throw on every delivery, so the rest is counted. The fault of a mod that was unloaded stays
+/// readable until the mod is active again, because the unload is what a player sees of it.
+/// </para>
+///
+/// <para>
+/// Code of a mod can still run after its unload, on a thread of its own for example. A fault of it is one of a
+/// mod that has left: written once, readable like the fault with which a mod left when there is none, and no
+/// reason to unload anything.
 /// </para>
 /// </summary>
 internal sealed class ModFaultHandler : IModFaultSink
@@ -30,6 +36,9 @@ internal sealed class ModFaultHandler : IModFaultSink
     private readonly object _lock = new();
     private readonly Dictionary<string, ModFault> _faults = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModFault> _ended = new(StringComparer.Ordinal);
+
+    // The mods that have left, and whether a fault since then has been written.
+    private readonly Dictionary<string, bool> _left = new(StringComparer.Ordinal);
     private readonly EngineLog _log;
     private readonly Func<long> _tick;
     private long _revision;
@@ -48,36 +57,66 @@ internal sealed class ModFaultHandler : IModFaultSink
     /// </summary>
     public long Revision => Interlocked.Read(ref _revision);
 
-    /// <summary>Records a fault, and writes it when it is the first one of the mod.</summary>
-    public void ReportFault(ModFaultReport report)
+    /// <summary>
+    /// Records a fault, and writes it when it is the first one of the mod. False for a mod that has left. One that
+    /// nobody has heard of counts as loaded, so that a fault in doubt is not passed over.
+    /// </summary>
+    public bool ReportFault(ModFaultReport report)
     {
-        if (report?.ModId is null) return;
+        if (report?.ModId is null) return false;
 
         long tick = _tick();
         ModFault first;
+        bool isLate;
         lock (_lock)
         {
             if (_faults.TryGetValue(report.ModId, out ModFault? known))
             {
                 _faults[report.ModId] = known with { Count = known.Count + 1, LastTick = tick };
-                return;
+                return true;
             }
 
-            first = new ModFault(Bounded(report), tick, tick, Count: 1);
-            _faults.Add(report.ModId, first);
-            _ended.Remove(report.ModId);
-            Interlocked.Increment(ref _revision);
+            isLate = _left.TryGetValue(report.ModId, out bool isWritten);
+            if (isWritten)
+                return false;
+
+            first = new ModFault(Bounded(report), tick, tick, Count: 1, IsCounted: !isLate);
+            if (isLate)
+            {
+                _left[report.ModId] = true;
+                if (_ended.TryAdd(report.ModId, first))
+                    Interlocked.Increment(ref _revision);
+            }
+            else
+            {
+                _faults.Add(report.ModId, first);
+                _ended.Remove(report.ModId);
+                Interlocked.Increment(ref _revision);
+            }
         }
 
         // Outside the lock, so that the fault of another mod does not wait for this write.
         _log.Write(
             EngineLogLevel.Error, report.ModId,
-            $"{first.FirstMessage} -- contained: the game goes on without the systems " +
-            "of this mod, and its later faults are only counted.",
+            first.FirstMessage + (isLate
+                ? " -- the mod has been unloaded already, and code of it still ran. Later faults of it are not written."
+                : " -- contained: the game goes on without the systems " +
+                  "of this mod, and its later faults are only counted."),
             mark: $"[FAULT][{report.ModId}]");
 
         // What broke the mod can end the process next, in native code too.
         _log.Flush();
+        return !isLate;
+    }
+
+    /// <summary>
+    /// The code of the mod is about to run, so its faults are those of a loaded mod until <see cref="ClearFault"/>.
+    /// </summary>
+    public void NoteLoaded(string modId)
+    {
+        if (modId is null) return;
+        lock (_lock)
+            _left.Remove(modId);
     }
 
     /// <summary>The fault of a loaded mod, or null when it has none since it was loaded.</summary>
@@ -128,14 +167,15 @@ internal sealed class ModFaultHandler : IModFaultSink
     }
 
     /// <summary>
-    /// Ends the fault of a mod that leaves, so that the next one is a first fault again. An id without a
-    /// fault is not an error.
+    /// Notes that a mod has left and ends its fault, so that the next one after a load is a first fault again. An
+    /// id without a fault is not an error.
     /// </summary>
     public void ClearFault(string modId)
     {
         if (modId is null) return;
         lock (_lock)
         {
+            _left[modId] = false;
             if (!_faults.Remove(modId, out ModFault? fault))
                 return;
             _ended[modId] = fault with { IsCounted = false };

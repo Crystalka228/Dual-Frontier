@@ -10,13 +10,14 @@ internal interface IModFaultSink
     /// Takes a report. It is called on the thread of the fault, inside a phase or an event delivery, so it must
     /// be thread-safe and short, and it must not throw.
     /// </summary>
-    void ReportFault(ModFaultReport report);
+    /// <returns>
+    /// Whether the mod is loaded, so that its systems have to stop. Code of a mod can still throw after its unload.
+    /// </returns>
+    bool ReportFault(ModFaultReport report);
 }
 
 /// <summary>Drops every report, for a host that runs no mods.</summary>
 internal sealed class NullModFaultSink : IModFaultSink
 {
-    public void ReportFault(ModFaultReport report)
-    {
-    }
+    public bool ReportFault(ModFaultReport report) => true;
 }

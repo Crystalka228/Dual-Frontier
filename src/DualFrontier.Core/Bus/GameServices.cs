@@ -39,6 +39,8 @@ internal sealed class GameServices : IGameServices, IDeferredFlush
 
     RandomService IGameServices.Random => _random;
 
+    int IGameServices.DropHandlersOf(string modId) => _bus.DropHandlersOf(modId);
+
     /// <summary>
     /// Drops every subscription and every queued deferred event.
     /// </summary>

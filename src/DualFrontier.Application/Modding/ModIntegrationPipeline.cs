@@ -27,8 +27,8 @@ namespace DualFrontier.Application.Modding;
 /// load makes the whole result a failure.
 /// </param>
 /// <param name="FailedModIds">
-/// Every mod of a refused batch, at fault or not: its id, or its path when it did not load. Only
-/// <paramref name="Errors"/> says which mod is at fault.
+/// Every mod of a refused batch, at fault or not: its id, or its path when it could not be read or loaded.
+/// Only <paramref name="Errors"/> says which mod is at fault.
 /// </param>
 public sealed record PipelineResult(
     bool Success,
@@ -43,8 +43,9 @@ public sealed record PipelineResult(
     public IReadOnlyList<ValidationWarning> Warnings { get; init; } = Array.Empty<ValidationWarning>();
 
     /// <summary>
-    /// The active mods that were at fault, and that this apply unloaded before anything else. Set on success
-    /// and on failure.
+    /// The active mods that were at fault, and that this apply unloaded before it loaded anything. Set on success
+    /// and on failure; empty when the manifests of the batch were the reason of the failure, because then
+    /// nothing was unloaded.
     /// </summary>
     public IReadOnlyList<string> UnloadedAtFault { get; init; } = Array.Empty<string>();
 }
@@ -55,7 +56,7 @@ public sealed record PipelineResult(
 ///
 /// <para>
 /// <see cref="Apply"/> is one transaction (MOD_OS_ARCHITECTURE section 8.3, the commit guarantee).
-/// A batch that fails at any stage is discarded: its registrations and load contexts go, the graph
+/// What the manifests alone can refuse is refused before anything is unloaded or loaded. A batch that fails at any stage is discarded: its registrations and load contexts go, the graph
 /// that ran before runs again, and no active mod is touched. Two things outlive a refused batch: a
 /// shared mod, because the shared context cannot unload (section 5.2, the shared ALC), and whatever
 /// its systems and world seeders wrote into the world before the failure.
@@ -194,6 +195,92 @@ internal sealed class ModIntegrationPipeline
         return active;
     }
 
+    /// <summary>
+    /// The active mods among <paramref name="modIds"/> in the order in which they can leave: a mod before every
+    /// other one that it depends on, also when that one was loaded after it, and otherwise the last loaded first.
+    /// Not inlined, so that no frame keeps a mod reachable while its memory is waited for.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal IReadOnlyList<string> InOrderOfLeaving(IReadOnlyCollection<string> modIds)
+    {
+        var wanted = new HashSet<string>(modIds, StringComparer.Ordinal);
+        var asked = new HashSet<string>(StringComparer.Ordinal);
+        var order = new List<string>(wanted.Count);
+        AddThoseThatDependOn(null);
+        return order;
+
+        void AddThoseThatDependOn(string? provider)
+        {
+            for (int i = _activeMods.Count - 1; i >= 0; i--)
+            {
+                LoadedMod mod = _activeMods[i];
+                if ((provider is not null && !DependsOn(mod.Manifest, provider)) || !asked.Add(mod.ModId))
+                    continue;
+                AddThoseThatDependOn(mod.ModId);
+                if (wanted.Contains(mod.ModId))
+                    order.Add(mod.ModId);
+            }
+        }
+    }
+
+    // An optional dependency counts: the mod can hold what the other one gave it.
+    private static bool DependsOn(ModManifest manifest, string modId)
+    {
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (StringComparer.Ordinal.Equals(needed.ModId, modId))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// What the manifests on the disk say against a change that unloads <paramref name="leaving"/> and the mods at
+    /// fault and then applies <paramref name="modPaths"/>. Nothing is changed. Empty when only the change itself
+    /// can show whether it works.
+    /// </summary>
+    internal IReadOnlyList<ValidationError> JudgeBatch(
+        IReadOnlyCollection<string> leaving, IReadOnlyList<string> modPaths)
+    {
+        var gone = new HashSet<string>(leaving, StringComparer.Ordinal);
+        gone.UnionWith(GetModsAtFault());
+        var batch = new ApplyBatch(_scheduler.CurrentGraph);
+        ReadBatch(modPaths, gone, batch);
+        return batch.LoadErrors;
+    }
+
+    /// <summary>The same for manifests that the caller holds, by the ids of their mods.</summary>
+    /// <param name="arriving">The mods that come in, with the manifests of <see cref="ManifestAtLoad"/>.</param>
+    /// <param name="staying">The other mods that will be active, regular and shared.</param>
+    internal IReadOnlyList<ValidationError> JudgeManifests(
+        IReadOnlyDictionary<string, ModManifest> arriving, IReadOnlyDictionary<string, ModManifest> staying)
+        => ManifestRules.Judge(arriving, staying, _kernelCapabilities);
+
+    /// <summary>
+    /// The manifest that a mod on the disk would run with. It is not always the one that lies there: a shared mod
+    /// that was loaded once stays loaded, also after a refused batch. Null when the id of the mod belongs to
+    /// such a one from another place, so that only a restart frees it.
+    /// </summary>
+    internal ModManifest? ManifestAtLoad(DiscoveredModInfo mod)
+    {
+        if (_loader.TryGetLoadedShared(mod.Manifest.Id) is not { } resident)
+            return mod.Manifest;
+        return mod.Manifest.Kind == ModKind.Shared && IsLoadedFrom(resident, mod.Path) ? resident.Manifest : null;
+    }
+
+    /// <summary>
+    /// Ends the faults of mods that are not active. Nothing unloads such a mod any more, so without this they would
+    /// stand for ever.
+    /// </summary>
+    internal void EndFaultsOfAbsentMods(List<ValidationWarning> warnings)
+    {
+        foreach (string modId in _faultHandler.GetFaultedMods())
+        {
+            if (FindActiveMod(modId) is null)
+                ForgetFault(modId, warnings);
+        }
+    }
+
     /// <summary>The fault of a mod, or that with which it was unloaded; null when it has none.</summary>
     internal ModFault? GetLastFault(string modId) => _faultHandler.GetLastFault(modId);
 
@@ -212,7 +299,21 @@ internal sealed class ModIntegrationPipeline
         internal ApplyBatch(ParallelSystemScheduler.InstalledGraph graphBefore)
             => GraphBefore = graphBefore;
 
-        internal ParallelSystemScheduler.InstalledGraph GraphBefore { get; }
+        /// <summary>What a refusal puts back: the graph without the mods that this apply has unloaded.</summary>
+        internal ParallelSystemScheduler.InstalledGraph GraphBefore { get; set; }
+
+        /// <summary>The mods of the batch whose manifests could be read, by id, in the order of the batch.</summary>
+        internal Dictionary<string, ModManifest> Manifests { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Where they lie.</summary>
+        internal Dictionary<string, string> Paths { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Those of them that the loader does not hold yet.</summary>
+        internal HashSet<string> ToLoad { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>False as long as nothing but manifests was read.</summary>
+        internal bool LoadingHasBegun { get; set; }
+
         internal List<LoadedMod> Mods { get; } = new();
         internal List<LoadedSharedMod> SharedMods { get; } = new();
 
@@ -256,7 +357,9 @@ internal sealed class ModIntegrationPipeline
         /// <summary>The result; null until the run has ended, and for ever when it was abandoned.</summary>
         internal PipelineResult? Result { get; set; }
 
-        /// <summary>What the apply has put into the session; null while it unloads the mods at fault.</summary>
+        /// <summary>
+        /// What a refusal has to take out of the session; null while the mods at fault leave, which stands.
+        /// </summary>
         internal ApplyBatch? Batch { get; set; }
 
         internal List<string> UnloadedAtFault { get; } = new();
@@ -324,8 +427,9 @@ internal sealed class ModIntegrationPipeline
     /// and not an exception.
     ///
     /// <para>
-    /// Mods that faulted since the last call are unloaded first. That is a transition of its own and
-    /// stands even when the batch is refused.
+    /// Mods that faulted since the last call are unloaded before the batch is loaded. That is a transition of its
+    /// own and stands even when the batch is refused. Only a batch that its manifests alone refuse leaves them
+    /// in too.
     /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="IsRunning"/> is true.</exception>
@@ -360,20 +464,30 @@ internal sealed class ModIntegrationPipeline
 
     private IEnumerator<ModChangeStep> RunApplyStages(IReadOnlyList<string> modPaths, ApplyRun run)
     {
-        var drainWarnings = new List<ValidationWarning>();
-        foreach (string faultedId in _faultHandler.GetFaultedMods())
+        var batch = new ApplyBatch(_scheduler.CurrentGraph);
+        run.Batch = batch;
+        IReadOnlyList<string> atFault = InOrderOfLeaving(GetModsAtFault());
+        ReadBatch(modPaths, atFault, batch);
+        if (batch.LoadErrors.Count > 0)
         {
-            if (FindActiveMod(faultedId) is not null)
-                run.UnloadedAtFault.Add(faultedId);
+            run.Result = Refuse(run, batch.LoadErrors);
+            yield break;
+        }
+
+        run.Batch = null;
+        var drainWarnings = new List<ValidationWarning>();
+        EndFaultsOfAbsentMods(drainWarnings);
+        foreach (string faultedId in atFault)
+        {
+            run.UnloadedAtFault.Add(faultedId);
             foreach (ModChangeStep step in UnloadSteps(faultedId, drainWarnings))
                 yield return step;
         }
-
-        var batch = new ApplyBatch(_scheduler.CurrentGraph);
-        batch.Warnings.AddRange(drainWarnings);
+        batch.Warnings.InsertRange(0, drainWarnings);
+        batch.GraphBefore = _scheduler.CurrentGraph;
         run.Batch = batch;
 
-        foreach (ModChangeStep step in LoadBatch(modPaths, batch))
+        foreach (ModChangeStep step in LoadBatch(batch))
             yield return step;
 
         yield return new ModChangeStep(ModChangeStage.Checking, ModId: null);
@@ -475,23 +589,21 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Reads the manifests, orders them by dependency and loads the assemblies, shared mods first
-    /// so that a regular mod resolves their types (MOD_OS_ARCHITECTURE section 5.3, loader rules).
-    /// It does not stop at an error: the author gets all of them at once.
+    /// Reads the manifests of a batch and judges them against each other and against the active mods that are not
+    /// <paramref name="leaving"/>. It loads and unloads nothing, and it does not stop at an error: the author gets
+    /// all of them at once.
     /// </summary>
-    private IEnumerable<ModChangeStep> LoadBatch(IReadOnlyList<string> modPaths, ApplyBatch batch)
+    private void ReadBatch(IReadOnlyList<string> modPaths, IReadOnlyCollection<string> leaving, ApplyBatch batch)
     {
-        var toLoad = new HashSet<string>(StringComparer.Ordinal);
-        var manifestsById = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
-        var pathByModId = new Dictionary<string, string>(StringComparer.Ordinal);
-
+        var gone = new HashSet<string>(leaving, StringComparer.Ordinal);
         foreach (string path in modPaths)
         {
             // An id in place of a path names a mod the loader already holds.
             LoadedMod? preloaded = _loader.TryGetLoaded(path);
+            bool isLeaving = preloaded is not null && gone.Contains(preloaded.ModId);
 
             // It must not enter the batch: a refused batch unloads its mods.
-            if (preloaded is not null && _activeMods.Contains(preloaded))
+            if (preloaded is not null && !isLeaving && _activeMods.Contains(preloaded))
             {
                 AddLoadError(batch, path,
                     $"Failed to load mod from '{path}': mod '{preloaded.ModId}' is already active.");
@@ -512,9 +624,9 @@ internal sealed class ModIntegrationPipeline
             }
 
             string id = preloaded?.ModId ?? manifest.Id;
-            string? holder = pathByModId.TryGetValue(id, out string? otherPath)
+            string? holder = batch.Paths.TryGetValue(id, out string? otherPath)
                 ? $"the mod at '{otherPath}' in the same batch"
-                : FindHolderOfId(id, path, manifest.Kind, preloaded);
+                : FindHolderOfId(id, path, manifest.Kind, gone.Contains(id) ? _loader.TryGetLoaded(id) : preloaded);
             if (holder is not null)
             {
                 AddLoadError(batch, path,
@@ -528,79 +640,72 @@ internal sealed class ModIntegrationPipeline
             if (_loader.TryGetLoadedShared(id) is { } resident)
                 manifest = resident.Manifest;
 
-            manifestsById[id] = manifest;
-            pathByModId[id] = path;
-            if (preloaded is not null)
+            batch.Manifests[id] = manifest;
+            batch.Paths[id] = path;
+            if (preloaded is not null && !isLeaving)
                 batch.Mods.Add(preloaded);
             else
-                toLoad.Add(id);
+                batch.ToLoad.Add(id);
         }
 
-        // The active mods are ordered too: a dependency that arrives after its dependent can close a
-        // cycle that neither batch shows alone.
-        Dictionary<string, ModManifest> known = WithActiveManifests(manifestsById);
-        (IReadOnlyList<ModManifest> sortedShared, IReadOnlyList<ValidationError> sharedCycles) =
-            TopoSortSharedMods(ManifestsOfKind(known, ModKind.Shared), known);
-        (IReadOnlyList<ModManifest> sortedRegular, IReadOnlyList<ValidationError> regularCycles) =
-            TopoSortRegularMods(ManifestsOfKind(known, ModKind.Regular), known);
-        AddCycleErrors(batch, sharedCycles, manifestsById);
-        AddCycleErrors(batch, regularCycles, manifestsById);
+        Dictionary<string, ModManifest> staying = ManifestsBeside(batch, gone);
+        batch.LoadErrors.AddRange(ManifestRules.Judge(batch.Manifests, staying, _kernelCapabilities));
+        batch.Warnings.AddRange(CheckDependencyPresence(
+            batch.Manifests, new HashSet<string>(staying.Keys, StringComparer.Ordinal)).MissingOptionalWarnings);
+    }
 
-        HashSet<string> activeIds = CollectActiveIds();
-        (IReadOnlyList<ValidationError> missing, IReadOnlyList<ValidationWarning> missingOptional) =
-            CheckDependencyPresence(manifestsById, activeIds);
-        batch.LoadErrors.AddRange(missing);
-        batch.Warnings.AddRange(missingOptional);
-
-        foreach (ModManifest manifest in sortedShared)
+    /// <summary>The manifests of the active mods that stay and that the batch does not name.</summary>
+    private Dictionary<string, ModManifest> ManifestsBeside(ApplyBatch batch, HashSet<string> leaving)
+    {
+        var staying = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
+        foreach (LoadedMod mod in _activeMods)
         {
-            if (!toLoad.Contains(manifest.Id))
-                continue;
-            yield return new ModChangeStep(ModChangeStage.Loading, manifest.Id);
-            LoadSharedMod(pathByModId[manifest.Id], manifest.Id, batch);
+            if (!leaving.Contains(mod.ModId) && !batch.Manifests.ContainsKey(mod.ModId))
+                staying.Add(mod.ModId, mod.Manifest);
         }
-        foreach (ModManifest manifest in sortedRegular)
+        foreach (LoadedSharedMod mod in _activeShared)
         {
-            if (!toLoad.Contains(manifest.Id))
+            if (!batch.Manifests.ContainsKey(mod.ModId))
+                staying.Add(mod.ModId, mod.Manifest);
+        }
+        return staying;
+    }
+
+    /// <summary>
+    /// Loads the assemblies of a batch that <see cref="ReadBatch"/> has found nothing against, each behind what it
+    /// depends on and the shared mods first, so that a regular mod resolves their types (MOD_OS_ARCHITECTURE
+    /// section 5.3, loader rules). It does not stop at an error either.
+    /// </summary>
+    private IEnumerable<ModChangeStep> LoadBatch(ApplyBatch batch)
+    {
+        batch.LoadingHasBegun = true;
+        Dictionary<string, ModManifest> staying = ManifestsBeside(batch, new HashSet<string>());
+        Dictionary<string, ModManifest> known = ManifestRules.Together(batch.Manifests, staying);
+        foreach (ModManifest manifest in TopoSortSharedMods(ManifestRules.OfKind(known, ModKind.Shared), known).SortedShared)
+        {
+            if (!batch.ToLoad.Contains(manifest.Id))
                 continue;
             yield return new ModChangeStep(ModChangeStage.Loading, manifest.Id);
-            LoadRegularMod(pathByModId[manifest.Id], AbsentOptional(manifest, manifestsById, activeIds), batch);
+            LoadSharedMod(batch.Paths[manifest.Id], manifest.Id, batch);
+        }
+        foreach (ModManifest manifest in TopoSortRegularMods(ManifestRules.OfKind(known, ModKind.Regular), known).Sorted)
+        {
+            if (!batch.ToLoad.Contains(manifest.Id))
+                continue;
+            yield return new ModChangeStep(ModChangeStage.Loading, manifest.Id);
+            LoadRegularMod(batch.Paths[manifest.Id], AbsentOptional(manifest, known), batch);
         }
     }
 
-    private static List<string> AbsentOptional(
-        ModManifest manifest, Dictionary<string, ModManifest> batch, HashSet<string> activeIds)
+    private static List<string> AbsentOptional(ModManifest manifest, Dictionary<string, ModManifest> known)
     {
         var absent = new List<string>();
         foreach (ModDependency dep in manifest.Dependencies)
         {
-            if (dep.IsOptional && !batch.ContainsKey(dep.ModId) && !activeIds.Contains(dep.ModId))
+            if (dep.IsOptional && !known.ContainsKey(dep.ModId))
                 absent.Add(dep.ModId);
         }
         return absent;
-    }
-
-    /// <summary>The manifests of the batch, then those of the active mods it does not name.</summary>
-    private Dictionary<string, ModManifest> WithActiveManifests(Dictionary<string, ModManifest> batch)
-    {
-        var known = new Dictionary<string, ModManifest>(batch, StringComparer.Ordinal);
-        foreach (LoadedMod mod in _activeMods)
-            known.TryAdd(mod.ModId, mod.Manifest);
-        foreach (LoadedSharedMod mod in _activeShared)
-            known.TryAdd(mod.ModId, mod.Manifest);
-        return known;
-    }
-
-    private static List<ModManifest> ManifestsOfKind(
-        Dictionary<string, ModManifest> manifests, ModKind kind)
-    {
-        var result = new List<ModManifest>(manifests.Count);
-        foreach (ModManifest manifest in manifests.Values)
-        {
-            if (manifest.Kind == kind)
-                result.Add(manifest);
-        }
-        return result;
     }
 
     /// <summary>
@@ -609,10 +714,14 @@ internal sealed class ModIntegrationPipeline
     /// alone, so a second mod under the id would take the first one's entries with it when it leaves
     /// (MOD_OS_ARCHITECTURE section 1.5, one mod per id).
     /// </summary>
-    private string? FindHolderOfId(string id, string path, ModKind kind, LoadedMod? preloaded)
+    /// <param name="id">The id in question.</param>
+    /// <param name="path">Where the mod lies that wants it.</param>
+    /// <param name="kind">The kind of that mod.</param>
+    /// <param name="own">A loaded mod that does not stand in the way: the one that is asked for, or one that leaves.</param>
+    private string? FindHolderOfId(string id, string path, ModKind kind, LoadedMod? own)
     {
         LoadedMod? regular = _loader.TryGetLoaded(id);
-        if (regular is not null && !ReferenceEquals(regular, preloaded))
+        if (regular is not null && !ReferenceEquals(regular, own))
             return "a mod that is already loaded";
 
         LoadedSharedMod? shared = _loader.TryGetLoadedShared(id);
@@ -696,22 +805,6 @@ internal sealed class ModIntegrationPipeline
             new ValidationError(path, ValidationErrorKind.MissingDependency, message) { FileAtFault = fileAtFault });
     }
 
-    /// <summary>An active mod in a cycle is not refused: it is named in the errors of the others.</summary>
-    private static void AddCycleErrors(
-        ApplyBatch batch,
-        IReadOnlyList<ValidationError> cycleErrors,
-        Dictionary<string, ModManifest> manifestsOfBatch)
-    {
-        foreach (ValidationError error in cycleErrors)
-        {
-            if (!manifestsOfBatch.ContainsKey(error.ModId))
-                continue;
-
-            batch.LoadErrors.Add(error);
-            batch.FailedPaths.Add(error.ModId);
-        }
-    }
-
     /// <summary>
     /// Calls <c>IMod.Initialize</c> on a mod of the batch and gives its components their native ids.
     /// </summary>
@@ -722,6 +815,7 @@ internal sealed class ModIntegrationPipeline
             ownContext: _scheduler.ContextOfMod($"{mod.ModId} (outside its systems)", mod.ModId));
         mod.Api = api;
         _registry.RegisterRestrictedModApi(mod.ModId, api);
+        _faultHandler.NoteLoaded(mod.ModId);
 
         try
         {
@@ -819,7 +913,9 @@ internal sealed class ModIntegrationPipeline
     private PipelineResult Refuse(ApplyRun run, IReadOnlyList<ValidationError> errors)
     {
         ApplyBatch batch = run.Batch!;
-        List<string> failedModIds = CollectModIds(batch.Mods);
+        List<string> failedModIds = batch.LoadingHasBegun
+            ? CollectModIds(batch.Mods)
+            : new List<string>(batch.Manifests.Keys);
         foreach (LoadedSharedMod shared in batch.SharedMods)
             failedModIds.Add(shared.ModId);
         failedModIds.AddRange(batch.FailedPaths);
@@ -926,8 +1022,7 @@ internal sealed class ModIntegrationPipeline
         WeakReference? alcRef = RunUnloadSteps1Through6AndCaptureAlc(modId, warnings);
 
         // After the steps, because they still run code of the mod. For an id that is not active as
-        // well: a system that subscribed without the mod API leaves its handler on the bus, and a
-        // fault of that handler would skip the next load of the mod.
+        // well: a host can have reported a fault of it.
         ForgetFault(modId, warnings);
 
         if (alcRef is null)
@@ -1033,7 +1128,9 @@ internal sealed class ModIntegrationPipeline
         // First, so that no code of the mod that still runs can put back what the steps take out.
         mod.Api?.Close();
 
+        // The second takes what a system has subscribed past the API of its mod, where nothing records it.
         TryUnloadStep(1, modId, warnings, () => mod.Api?.UnsubscribeAll());
+        TryUnloadStep(1, modId, warnings, () => _services.DropHandlersOf(modId));
         TryUnloadStep(2, modId, warnings, () => _contractStore.RevokeAll(modId));
         TryUnloadStep(25, modId, warnings, () => _kernelCapabilities.RemoveOwner(OwnerOf(modId)));
         TryUnloadStep(3, modId, warnings, () => _registry.RemoveMod(modId));
@@ -1082,8 +1179,8 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Unloads every active regular mod, the last loaded first, so that a dependent leaves before
-    /// what it depends on. Returns the warnings of all of them. The shared mods stay
+    /// Unloads every active regular mod, a dependent before what it depends on and otherwise the last loaded
+    /// first. Returns the warnings of all of them. The shared mods stay
     /// (MOD_OS_ARCHITECTURE section 8.5, UnloadAll).
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="IsRunning"/> is true.</exception>
@@ -1094,8 +1191,8 @@ internal sealed class ModIntegrationPipeline
         var warnings = new List<ValidationWarning>();
 
         IReadOnlyList<string> modIds = SnapshotActiveModIds();
-        for (int i = modIds.Count - 1; i >= 0; i--)
-            warnings.AddRange(UnloadMod(modIds[i]));
+        foreach (string modId in modIds)
+            warnings.AddRange(UnloadMod(modId));
 
         // Otherwise UnloadMod has put a graph without the last mod in force.
         if (modIds.Count == 0)
@@ -1104,12 +1201,7 @@ internal sealed class ModIntegrationPipeline
         return warnings;
     }
 
-    /// <summary>
-    /// Not inlined: the loop variable would otherwise keep the last mod reachable from the frame of
-    /// <see cref="UnloadAll"/>, and its context would never be collected.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private List<string> SnapshotActiveModIds() => CollectModIds(_activeMods);
+    private IReadOnlyList<string> SnapshotActiveModIds() => InOrderOfLeaving(CollectModIds(_activeMods));
 
     /// <summary>Builds the graph for <paramref name="mods"/> and hands it to the scheduler.</summary>
     private void InstallGraph(IReadOnlyList<LoadedMod> mods)
@@ -1229,16 +1321,6 @@ internal sealed class ModIntegrationPipeline
         return null;
     }
 
-    private HashSet<string> CollectActiveIds()
-    {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (LoadedMod mod in _activeMods)
-            ids.Add(mod.ModId);
-        foreach (LoadedSharedMod mod in _activeShared)
-            ids.Add(mod.ModId);
-        return ids;
-    }
-
     /// <summary>
     /// The owner string of a mod in the capability ledger and in the component registry
     /// (MOD_OS_ARCHITECTURE section 3.3, reserved namespaces).
@@ -1338,7 +1420,8 @@ internal sealed class ModIntegrationPipeline
                         manifest.Id,
                         ValidationErrorKind.MissingDependency,
                         $"Mod '{manifest.Id}' requires dependency '{dep.ModId}' " +
-                        "which is neither active nor in the load batch.") { FileAtFault = true });
+                        "which is neither active nor in the load batch.",
+                        ConflictingModId: dep.ModId) { FileAtFault = true });
                 }
             }
         }

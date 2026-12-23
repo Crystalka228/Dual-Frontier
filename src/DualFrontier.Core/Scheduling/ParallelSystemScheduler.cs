@@ -203,13 +203,16 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
     }
 
     /// <summary>
-    /// Passes the fault on and skips the systems of the mod from the next system start on.
+    /// Passes the fault on and skips the systems of the mod from the next system start on. A mod that is not
+    /// loaded is not skipped: the skip would meet its next load.
     /// </summary>
-    void IModFaultSink.ReportFault(ModFaultReport report)
+    bool IModFaultSink.ReportFault(ModFaultReport report)
     {
-        _faultSink.ReportFault(report);
+        if (!_faultSink.ReportFault(report))
+            return false;
         if (_quarantine.Quarantine(report.ModId))
             OnModQuarantined?.Invoke(report.ModId, _ticks.CurrentTick);
+        return true;
     }
 
     /// <summary>Lets the systems of a mod run again. The pipeline calls it when a mod is unloaded.</summary>

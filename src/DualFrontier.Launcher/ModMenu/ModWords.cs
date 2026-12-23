@@ -77,6 +77,18 @@ internal sealed class ModWords
                 return _texts.With(MenuText.NeededByLocked, other);
             case SwitchObstacleKind.RepeatedId:
                 return _texts[MenuText.IsRepeated];
+            case SwitchObstacleKind.NeedsOtherEngine:
+                return _texts[MenuText.ForOtherEngine];
+            case SwitchObstacleKind.NotTheVersionNeeded:
+                return _texts.With(MenuText.IsOtherVersion, other, obstacle.Version is { } needed ? VersionIn(needed) : "?");
+            case SwitchObstacleKind.InACircle:
+                return _texts.With(MenuText.IsInACircle, other);
+            case SwitchObstacleKind.ReplacesTheSame:
+                return _texts.With(MenuText.ChangesTheSame, other);
+            case SwitchObstacleKind.NeedsCapability:
+                return _texts[MenuText.AsksTooMuch];
+            case SwitchObstacleKind.LibraryWithCode:
+                return _texts[MenuText.LibraryThatRuns];
             default:
                 return _texts[MenuText.IsGone];
         }
@@ -119,6 +131,20 @@ internal sealed class ModWords
 
     /// <summary>A version that is asked for: "1.2.0", "2.x", "1.2.0 or newer (1.x)".</summary>
     internal string VersionIn(string constraint) => VersionIn(VersionConstraint.Parse(constraint));
+
+    // A manifest from the disk can be read in this field. One that code has made is not checked, and what it says is
+    // shown as it is.
+    private string EngineFor(ModManifest manifest)
+    {
+        try
+        {
+            return VersionIn(manifest.EffectiveApiVersion);
+        }
+        catch (System.FormatException)
+        {
+            return manifest.RequiresContractsVersion;
+        }
+    }
 
     private string VersionIn(VersionConstraint constraint)
     {
@@ -226,7 +252,7 @@ internal sealed class ModWords
         facts.Add(new DetailsFact(
             _texts[MenuText.Author],
             string.IsNullOrWhiteSpace(manifest.Author) ? _texts[MenuText.AuthorUnknown] : manifest.Author));
-        facts.Add(new DetailsFact(_texts[MenuText.ForEngine], VersionIn(manifest.EffectiveApiVersion)));
+        facts.Add(new DetailsFact(_texts[MenuText.ForEngine], EngineFor(manifest)));
         if (manifest.Kind == ModKind.Shared)
             facts.Add(new DetailsFact(_texts[MenuText.Kind], _texts[MenuText.Library]));
         facts.Add(new DetailsFact(_texts[MenuText.Needs], _texts.List(NeedsOf(manifest))));

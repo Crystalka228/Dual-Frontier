@@ -33,6 +33,8 @@ public sealed class EngineLogTests
         log.Write(EngineLogLevel.Warning, "engine", null);
         log.Write(EngineLogLevel.Debug, "a.mod", "last", stream: EngineLogStream.Output);
 
+        // Not the flush at the end, which may put the engine first.
+        SpinWait.SpinUntil(() => _console.ToString().Contains("last"), Patience).Should().BeTrue();
         log.FlushBeforeTheEnd().Should().BeTrue();
         Written().Should().Equal(
             "[INFO][a.mod] first", "[FAULT][a.mod] second and more", "[WARNING][engine] ", "[DEBUG][a.mod] last");
@@ -168,6 +170,112 @@ public sealed class EngineLogTests
         }, Patience).Should().BeTrue();
     }
 
+    /// <summary>No later line and no flush comes to help: the line that is behind the stuck one has to get out itself.</summary>
+    [Fact]
+    public void TheLastLineBehindAStuckOutput_NeedsNoOtherOne()
+    {
+        using var pipe = new UnreadPipe();
+        var log = new EngineLog(() => pipe, () => _console);
+        log.Write(EngineLogLevel.Info, "a.mod", "stuck", stream: EngineLogStream.Output);
+        pipe.WaitUntilEntered(Patience);
+
+        log.Write(EngineLogLevel.Error, "engine", "heard");
+
+        SpinWait.SpinUntil(() => _console.ToString().Contains("heard"), Patience).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// The same when both lines wait before the thread takes the first one, as after a pause, in which it sleeps. It
+    /// can wake up quicker than the second write comes, so there are several tries.
+    /// </summary>
+    [Fact]
+    public void TheLastLineBehindAnOutputThatGetsStuckLater_NeedsNoOtherOneEither()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            using var pipe = new UnreadPipe();
+            var console = new StringWriter();
+            TextWriter output = TextWriter.Null;
+            var log = new EngineLog(() => output, () => console);
+            log.Write(EngineLogLevel.Info, "a.mod", "before the pause", stream: EngineLogStream.Output);
+            log.FlushBeforeTheEnd().Should().BeTrue();
+            Thread.Sleep(20);
+            output = pipe;
+
+            log.Write(EngineLogLevel.Info, "a.mod", "stuck", stream: EngineLogStream.Output);
+            log.Write(EngineLogLevel.Error, "engine", "heard");
+
+            SpinWait.SpinUntil(() => console.ToString().Contains("heard"), TimeSpan.FromSeconds(20)).Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    /// The mods have said more than a slow reader takes before the process ends, and why it ends is said last.
+    /// </summary>
+    [Fact]
+    public void AtTheEnd_TheEngineIsHeard_BeforeWhatTheModsStillHadToSay()
+    {
+        const int Lines = 5000;
+        var output = new SlowPipe();
+        var log = new EngineLog(() => output, () => _console);
+        for (int i = 1; i <= Lines; i++)
+            log.Write(EngineLogLevel.Info, "a.mod", $"line {i}", stream: EngineLogStream.Output);
+        log.Write(EngineLogLevel.Error, "engine", "why it ends");
+
+        log.FlushBeforeTheEnd().Should().BeTrue();
+
+        string[] engine = Written();
+        engine[^1].Should().Be("[ERROR][engine] why it ends");
+        engine[0].Should().StartWith("[WARNING][log] ").And.Contain(" lines before this one are lost");
+        string[] mods = output.Taken;
+        mods.Length.Should().BeLessThan(Lines);
+        mods[^EngineLog.KeptAtTheEnd..].Should().Equal(
+            Enumerable.Range(Lines - EngineLog.KeptAtTheEnd + 1, EngineLog.KeptAtTheEnd).Select(i => $"[INFO][a.mod] line {i}"));
+        int lost = int.Parse(engine[0].Split(' ')[1]);
+        (mods.Length + lost).Should().Be(Lines, "every line is out or counted");
+    }
+
+    /// <summary>What a screen or a tick would pay for each line, when nobody reads: one wait, until a line is out again.</summary>
+    [Fact]
+    public void AfterAWaitInVain_TheNextLineThatGetsOut_MakesAFlushWaitAgain()
+    {
+        using var first = new UnreadPipe();
+        TextWriter error = first;
+        var log = new EngineLog(() => _console, () => error);
+        log.Write(EngineLogLevel.Error, "engine", "stuck");
+        log.Flush().Should().BeFalse();
+        var slow = new SlowPipe();
+        error = slow;
+        first.Dispose();
+        SpinWait.SpinUntil(log.Flush, Patience).Should().BeTrue();
+
+        // A flush that returned at once would find the line still on its way.
+        SpinWait.SpinUntil(() =>
+        {
+            log.Write(EngineLogLevel.Error, "engine", "again");
+            return log.Flush();
+        }, Patience).Should().BeTrue();
+    }
+
+    /// <summary>A line without a text takes memory too.</summary>
+    [Fact]
+    public void ShortLinesThatNobodyTakes_AreBoundedAsWell()
+    {
+        using var pipe = new UnreadPipe();
+        var log = new EngineLog(() => _console, () => pipe);
+        log.Write(EngineLogLevel.Error, "engine", "in the pipe");
+        pipe.WaitUntilEntered(Patience);
+        int most = EngineLog.MaxWaiting / EngineLog.EntryWeight;
+
+        for (int i = 0; i < 2 * most; i++)
+            log.Write(EngineLogLevel.Error, "a.mod", "", mark: "");
+        log.Write(EngineLogLevel.Error, "engine", "the last word");
+        pipe.Dispose();
+
+        SpinWait.SpinUntil(() => pipe.Taken.Contains("the last word"), Patience).Should().BeTrue();
+        pipe.Taken.Split(Environment.NewLine).Length.Should().BeLessThan(most + 10);
+    }
+
     /// <summary>What waits is bounded, and the last words are the ones that are kept.</summary>
     [Fact]
     public void WhatNobodyTakes_IsBounded_AndTheOldestGoesFirst()
@@ -209,6 +317,24 @@ public sealed class EngineLogTests
         lines.Count(line => line.StartsWith("[ERROR][dying]", StringComparison.Ordinal)).Should().Be(DyingProcess.Lines);
         string.Join('\n', lines.SkipWhile(line => line != last)).Should().Contain(saysAfterThem);
         (process.ExitCode == 0).Should().Be(end == DyingProcess.Returns);
+    }
+
+    /// <summary>
+    /// The core rethrows its own fault, and that can end the process at once. The child is killed as soon as the
+    /// fault is recorded.
+    /// </summary>
+    [Fact]
+    public async Task AFaultOfTheCore_IsOutBeforeTheProcessCanEnd()
+    {
+        BoundedChildProcess.Result process = await BoundedChildProcess.RunAsync(
+            DotnetHost.Command("exec", typeof(DyingProcess).Assembly.Location, DyingProcess.CoreFault),
+            exitLimit: TimeSpan.FromMinutes(2), flushLimit: TimeSpan.FromSeconds(10));
+
+        string[] lines = process.Stderr.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().HaveCount(2);
+        lines[0].Should().StartWith("[FAULT][core] ").And.Contain("the core is broken");
+        lines[1].Should().StartWith("[STACK] ");
+        process.ExitCode.Should().NotBe(0);
     }
 
     private string[] Written() => _console.ToString().Split(Environment.NewLine)[..^1];
@@ -259,5 +385,29 @@ public sealed class EngineLogTests
         }
 
         protected override void Dispose(bool disposing) => _read.Set();
+    }
+
+    /// <summary>A pipe whose reader takes its time for each line.</summary>
+    private sealed class SlowPipe : TextWriter
+    {
+        private readonly List<string> _taken = new();
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public string[] Taken
+        {
+            get
+            {
+                lock (_taken)
+                    return _taken.ToArray();
+            }
+        }
+
+        public override void WriteLine(string? value)
+        {
+            Thread.Sleep(5);
+            lock (_taken)
+                _taken.Add(value!);
+        }
     }
 }

@@ -81,6 +81,15 @@ internal sealed class CommitRun
     private IEnumerator<ModChangeStep> Steps(
         ModChoice choice, IReadOnlyList<string> leaving, IReadOnlyList<string> arriving)
     {
+        // The disk can have changed since the choice was made, and no unload is undone.
+        IReadOnlyList<ValidationError> known = _pipeline.JudgeBatch(leaving, arriving);
+        if (known.Count > 0)
+        {
+            Result = new CommitResult(
+                Success: false, ById(choice, known), _warnings, Array.Empty<string>(), Array.Empty<string>());
+            yield break;
+        }
+
         var atFault = new List<string>();
         var reloaded = new List<string>();
         foreach (string modId in leaving)
@@ -109,6 +118,7 @@ internal sealed class CommitRun
             }
             applied = _apply.Result!;
         }
+        _pipeline.EndFaultsOfAbsentMods(_warnings);
 
         Result = ResultOf(choice, applied, leaving, reloaded, atFault);
     }

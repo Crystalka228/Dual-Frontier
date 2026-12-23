@@ -23,4 +23,10 @@ public interface IGameServices
     /// (TIME_AND_CONSISTENCY_MODEL section 6).
     /// </summary>
     internal RandomService Random { get; }
+
+    /// <summary>
+    /// Takes every handler that a mod has subscribed off the bus and returns how many there were. The unload of
+    /// the mod calls it.
+    /// </summary>
+    internal int DropHandlersOf(string modId);
 }

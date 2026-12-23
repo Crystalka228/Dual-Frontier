@@ -3,7 +3,10 @@ using DualFrontier.Core.ECS;
 
 namespace DualFrontier.Application.Modding;
 
-/// <summary>What is known about the faults of one mod between its load and its unload. Text and numbers only.</summary>
+/// <summary>
+/// What is known about the faults of one mod between its load and its unload, or about the first one of its code
+/// after that. Text and numbers only.
+/// </summary>
 /// <param name="First">The first fault: the ones after it often follow from it.</param>
 /// <param name="FirstTick">The tick of the first fault.</param>
 /// <param name="LastTick">
@@ -12,7 +15,8 @@ namespace DualFrontier.Application.Modding;
 /// </param>
 /// <param name="Count">All faults, the first one included.</param>
 /// <param name="IsCounted">
-/// Whether another fault would still be counted here: true while the mod is loaded, false once it is unloaded.
+/// Whether another fault would still be counted here: true while the mod is loaded, false once it is unloaded, and
+/// false from the start for a fault that comes after the unload.
 /// </param>
 internal sealed record ModFault(
     ModFaultReport First, long FirstTick, long LastTick, long Count, bool IsCounted = true)

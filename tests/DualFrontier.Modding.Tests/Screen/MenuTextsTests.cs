@@ -187,6 +187,9 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Fact, Fact, 2, [123_456, 9_999_999_999], MenuText.FaultsLast);
         Add(MenuStyle.Fact, Fact, 2, [Name, Name],
             MenuText.AuthorUnknown, MenuText.None, MenuText.Absent, MenuText.Optional, MenuText.Library, MenuText.Or, MenuText.And);
+        Add(MenuStyle.Sentence, Box, 4, [Name, "10.20.30 or newer (10.x)"],
+            MenuText.ForOtherEngine, MenuText.IsOtherVersion, MenuText.IsInACircle, MenuText.ChangesTheSame, MenuText.AsksTooMuch,
+            MenuText.LibraryThatRuns);
         Add(MenuStyle.BoxTitle, Box, 1, [9_999_999_999],
             MenuText.WhyNotOn, MenuText.WhyNotOff, MenuText.StoppedAt, MenuText.WasStoppedAt, MenuText.NotTurnedOn, MenuText.Notes,
             MenuText.CannotBeRead, MenuText.SeveralTimes);

@@ -130,7 +130,7 @@ Reserve-then-consume guarantees a lease cannot abort on its first tick because a
 
 ## §10 Subscription lifecycle
 
-A subscription requires an unsubscription — the bus holds a reference to the handler, and a missing `Unsubscribe` is a leak. Systems subscribe in `OnInitialize()` (the scheduler pushes the execution context for every `Initialize` call, which is why `Services` is reachable there) and must unsubscribe in `OnDispose()`. The four gameplay systems that subscribe through `SystemBase.Services` do not (RESOURCE_OWNERSHIP_AND_LIFETIME §2.3 (mods and buses), row R26; ledger F-102).
+A subscription requires an unsubscription — the bus holds a reference to the handler, and a missing `Unsubscribe` is a leak. Systems subscribe in `OnInitialize()` (the scheduler pushes the execution context for every `Initialize` call, which is why `Services` is reachable there) and must unsubscribe in `OnDispose()`. The four gameplay systems that subscribe through `SystemBase.Services` do not; the unload of their mod takes their handlers off the bus (`DropHandlersOf`; RESOURCE_OWNERSHIP_AND_LIFETIME §2.3 (mods and buses), row R26).
 
 Mods do not manage this manually: `RestrictedModApi.Subscribe` wraps the handler (re-pushing the captured execution context around each invocation) and records the subscription; the unload chain removes every recorded subscription when the mod's ALC unloads — managed-side from the recorded list, native-side via the per-mod bulk unsubscribe reached through `df_scheduler_unload_mod_native_state` (§4, `mod_unload.cpp:81-93`).
 
@@ -158,7 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2.6 | 2026-12-23 | **PATCH -- UI_1.** §5: the mod menu shows a contained fault. |
+| 1.2.6 | 2026-12-23 | **PATCH -- UI_1.** §5: the mod menu shows a contained fault. §10: the unload of a mod takes all its handlers off the bus. |
 | 1.2.5 | 2026-12-23 | **PATCH -- GRAPH_A.** §2: the bus does not read `[Immediate]`. |
 | 1.2.4 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §5 says that a handler of a mod always has a context. |
 | 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. §5 says that a fault contained in delivery quarantines the mod. Line numbers into source files that moved are gone; files and members are named. |

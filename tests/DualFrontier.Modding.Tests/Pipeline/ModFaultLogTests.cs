@@ -84,11 +84,56 @@ public sealed class ModFaultLogTests
         handler.ReportFault(Faults.Report(Mod, "first load"));
 
         handler.ClearFault(Mod);
-        handler.ReportFault(Faults.Report(Mod, "second load"));
+        handler.NoteLoaded(Mod);
+        handler.ReportFault(Faults.Report(Mod, "second load")).Should().BeTrue();
 
         handler.GetFault(Mod)!.Count.Should().Be(1);
         handler.ReadFaults().Should().ContainSingle().Which.First.Text.Should().Be("second load");
         Lines().Should().HaveCount(2);
+    }
+
+    /// <summary>
+    /// Code of the mod still ran after its unload. That is no fault of a mod that runs, so nothing has to stop and
+    /// nothing has to be unloaded, and it cannot stand for ever as one that does.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFaultAfterTheUnload_IsOfAModThatHasLeft_FromTheStart(bool hadLeftAtFault)
+    {
+        ModFaultHandler handler = Handler();
+        if (hadLeftAtFault)
+            handler.ReportFault(Faults.Report(Mod, "while it ran"));
+        handler.ClearFault(Mod);
+        long before = handler.Revision;
+
+        handler.ReportFault(Faults.Report(Mod, "late")).Should().BeFalse();
+        handler.ReportFault(Faults.Report(Mod, "later")).Should().BeFalse();
+
+        handler.GetFault(Mod).Should().BeNull();
+        handler.GetFaultedMods().Should().BeEmpty();
+        ModFault shown = handler.ReadFaults().Should().ContainSingle().Subject;
+        shown.IsCounted.Should().BeFalse();
+        shown.First.Text.Should().Be(hadLeftAtFault ? "while it ran" : "late", "why it left matters more");
+        (handler.Revision > before).Should().Be(!hadLeftAtFault, "a screen is laid out again when there is something new");
+        Lines()[^1].Should().StartWith($"[FAULT][{Mod}] {Faults.Kind}: late -- ").And.Contain("unloaded already");
+        Lines().Should().HaveCount(hadLeftAtFault ? 2 : 1);
+    }
+
+    /// <summary>A screen shows an ended fault, so it has to hear that there is none any more.</summary>
+    [Fact]
+    public void AnEndedFaultThatIsForgotten_IsNewForAScreen()
+    {
+        ModFaultHandler handler = Handler();
+        handler.ReportFault(Faults.Report(Mod, "boom"));
+        handler.ClearFault(Mod);
+        long before = handler.Revision;
+
+        handler.ForgetEndedFault(Mod);
+        handler.Revision.Should().BeGreaterThan(before);
+        before = handler.Revision;
+        handler.ForgetEndedFault(Mod);
+        handler.Revision.Should().Be(before);
     }
 
     [Fact]

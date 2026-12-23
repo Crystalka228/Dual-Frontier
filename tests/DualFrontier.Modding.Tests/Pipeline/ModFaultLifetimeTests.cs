@@ -72,7 +72,6 @@ public sealed class ModFaultLifetimeTests
         h.Apply(Faulty).Success.Should().BeFalse();
         h.Pipeline.GetFaultHandlerForTests().GetFaultedMods().Should().BeEmpty();
 
-        // The first handler stays on the bus: its system subscribed without the mod API.
         var again = new Trace();
         ApplyFaultySystem(h, again);
         h.Tick();
@@ -81,23 +80,61 @@ public sealed class ModFaultLifetimeTests
     }
 
     /// <summary>
-    /// The system subscribed without the mod API, so its handler is still on the bus after the
-    /// unload and can fault under the id of a mod that is not active.
+    /// The system subscribes past the mod API, which keeps no record of it. Its handlers go with the mod all the
+    /// same, also with one that never became active, and those of another mod stay.
     /// </summary>
-    [Fact]
-    public void AFaultOfAHandlerThatOutlivedItsMod_DoesNotSkipTheNextLoad()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheHandlersOfAMod_LeaveWithIt_HoweverItSubscribed(bool isRefused)
     {
         using var h = new ApplyHarness();
-        ApplyFaultySystem(h, new Trace { HandlerThrows = true });
+        var faulty = new Trace { HandlerThrows = true };
+        var other = new Trace();
+        h.Add(Healthy, api => api.RegisterSystem(_ => new FaultySystem(other)), new[] { typeof(FaultySystem) });
+        h.Apply(Healthy).Success.Should().BeTrue();
+        h.Add(Faulty, api =>
+        {
+            api.RegisterSystem(_ => new SubscribingSystem(faulty));
+            if (isRefused)
+                api.RegisterWorldSeeder(_ => throw new InvalidOperationException("deliberate seeder failure"));
+        });
+        h.Apply(Faulty).Success.Should().Be(!isRefused);
+
         h.Pipeline.UnloadMod(Faulty);
         h.Services.Pawns.Publish(new SyncSignal());
-        h.Pipeline.GetFaultHandlerForTests().GetFaultedMods().Should().Equal(Faulty);
+        h.Services.Pawns.Publish(new DeferredSignal());
+        h.Tick();
 
+        faulty.Handled.Should().Be(0);
+        h.Faults.ReadFaults().Should().BeEmpty();
+        other.Handled.Should().Be(2);
+    }
+
+    /// <summary>
+    /// Code that a mod has left running can still throw under its id. A skip that began then would meet the next
+    /// load, and a session that is degraded for a mod which is gone would never recover.
+    /// </summary>
+    [Fact]
+    public void AFaultAfterTheUnload_DoesNotSkipTheNextLoad()
+    {
+        using var h = new ApplyHarness();
+        ApplyFaultySystem(h, new Trace());
+        SystemExecutionContext late = h.Scheduler.ContextOfMod("a thread of the mod", Faulty);
+        h.Pipeline.UnloadMod(Faulty);
+        var degraded = new List<string>();
+        h.Scheduler.OnModQuarantined = (modId, _) => degraded.Add(modId);
+        late.RouteFault(new InvalidOperationException("late"), out _).Should().Be(FaultDisposition.ContainedMod);
+
+        degraded.Should().BeEmpty();
+        h.Faults.GetFaultedMods().Should().BeEmpty();
+        h.Faults.GetLastFault(Faulty)!.IsCounted.Should().BeFalse();
         var again = new Trace();
         ApplyFaultySystem(h, again);
         h.Tick();
 
         again.Ticks.Should().Be(1);
+        h.Faults.ReadFaults().Should().BeEmpty("it is active again");
     }
 
     [Fact]
@@ -208,6 +245,30 @@ public sealed class ModFaultLifetimeTests
             _trace.Handled++;
             if (_trace.HandlerThrows)
                 throw new InvalidOperationException("deliberate handler fault");
+        }
+    }
+
+    /// <summary>The same handlers on a system that writes nothing, so that it goes beside the other one.</summary>
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    internal sealed class SubscribingSystem : SystemBase
+    {
+        private readonly Trace _trace;
+
+        public SubscribingSystem(Trace trace) => _trace = trace;
+
+        protected override void OnInitialize()
+        {
+            Services.Pawns.Subscribe<SyncSignal>(_ => Handle());
+            Services.Inventory.Subscribe<DeferredSignal>(_ => Handle());
+        }
+
+        public override void Update(float delta) { }
+
+        private void Handle()
+        {
+            _trace.Handled++;
+            throw new InvalidOperationException("deliberate handler fault");
         }
     }
 

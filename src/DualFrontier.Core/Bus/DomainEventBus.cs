@@ -23,9 +23,8 @@ namespace DualFrontier.Core.Bus;
 /// <para>
 /// Both maps are keyed by <see cref="Type"/>, and neither keeps a mod's load context alive: the
 /// delivery-mode memory holds its keys weakly, and a key of the subscription map goes with its
-/// last subscriber. A handler that stays subscribed holds its type whatever the key does. The
-/// unload of a mod removes what was subscribed through the mod API; what a system subscribed
-/// through <c>SystemBase.Services</c> stays (MOD_OS_ARCHITECTURE section 8.3).
+/// last subscriber. A handler that stays subscribed holds its type whatever the key does, so the
+/// unload of a mod takes all its handlers out (<see cref="DropHandlersOf"/>).
 /// </para>
 /// </summary>
 internal sealed class DomainEventBus
@@ -94,14 +93,28 @@ internal sealed class DomainEventBus
                 }
             }
 
-            if (list.Count == 0)
+            ForgetIfEmpty(eventType, list);
+        }
+    }
+
+    /// <summary>
+    /// Removes every handler that was subscribed in a context of the mod, whichever way it came, and returns how
+    /// many there were. A system that subscribes through <c>SystemBase.Services</c> leaves no other record.
+    /// </summary>
+    public int DropHandlersOf(string modId)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        int dropped = 0;
+        foreach (KeyValuePair<Type, List<Subscription>> entry in _handlers)
+        {
+            lock (entry.Value)
             {
-                // This overload removes the entry only while it still holds this list, so a list that
-                // a concurrent Subscribe has put in its place stays.
-                ((ICollection<KeyValuePair<Type, List<Subscription>>>)_handlers)
-                    .Remove(new KeyValuePair<Type, List<Subscription>>(eventType, list));
+                dropped += entry.Value.RemoveAll(
+                    sub => string.Equals(sub.CapturedContext?.ModId, modId, StringComparison.Ordinal));
+                ForgetIfEmpty(entry.Key, entry.Value);
             }
         }
+        return dropped;
     }
 
     /// <summary>
@@ -165,6 +178,17 @@ internal sealed class DomainEventBus
         int dropped = 0;
         while (_deferred.TryDequeue(out _)) dropped++;
         return dropped;
+    }
+
+    // The caller holds the lock of the list. This overload removes the entry only while it still holds this
+    // list, so a list that a concurrent Subscribe has put in its place stays.
+    private void ForgetIfEmpty(Type eventType, List<Subscription> list)
+    {
+        if (list.Count == 0)
+        {
+            ((ICollection<KeyValuePair<Type, List<Subscription>>>)_handlers)
+                .Remove(new KeyValuePair<Type, List<Subscription>>(eventType, list));
+        }
     }
 
     private void DeliverSync(Type eventType, IEvent evt)

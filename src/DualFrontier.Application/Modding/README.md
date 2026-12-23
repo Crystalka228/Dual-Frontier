@@ -25,16 +25,18 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   (`BeginApply`, `UnloadInSteps`, `BeginCommit` with an `Update` in each frame), so that the thread that draws
   can do it. While one in steps runs, every other is refused. A step is not bounded: the code of a mod in it
   runs whole.
-- The menu judges a switch from the manifests alone (`ModChoice`) and gives the obstacles as data
+- The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
+  `ManifestRules`). It gives the obstacles as data
   (`SwitchObstacle`), for a screen in any language. The pipeline judges the batch again, and names a mod that it cannot
   load by its path; `CommitResult` names it by its id.
+- The pipeline judges the manifests before it unloads or loads anything, by the same rules. So a refusal that can
+  be known leaves everything as it was, the mods at fault included.
 - `Apply` is one transaction. A batch that fails at any stage, a throwing system `Initialize` or
   world seeder included, is a failed result: the graph from before runs again and nothing the batch
   registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 8.3).
 - What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
-  and its seeders wrote together with the component ids of that data, events it had already queued, and the bus subscriptions that a
-  `SystemBase` system made without the mod API (LEDGER F-102).
+  and its seeders wrote together with the component ids of that data, and events it had already queued.
 - The unload of faulted mods at the start of `Apply` is a transition of its own. A refusal of the
   batch does not bring them back.
 - A batch is validated together with the active mods. A dependency may be active already, and a mod
@@ -44,7 +46,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
   both, and `ModMenuController.DiscoveryProblems` names them, as it names a manifest that cannot be read.
 - `ManifestParser` refuses an id that no dependency could name (small letters, digits and dots, at least one
-  dot). A manifest object that code builds itself is not checked.
+  dot), and a version that cannot be read, in any field. A manifest object that code builds itself is not checked.
 - A regular mod with types that do not load is refused, and the error names them. Only with an absent optional
   dependency is it loaded without them, with a warning; the loader, the validator and the ledger then pass them
   over alike (`LoadableTypes`). A shared mod is refused for an exported type that does not load.
@@ -63,14 +65,14 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - The first fault of a mod, in a system or in an event handler, is kept as data (`ModFault`) and written once
   to standard error; later ones are counted. No exception and no type is kept: it would keep the mod loaded.
   `EngineSession.ReadFaults` also gives the fault of an unloaded mod until it is active again. From then on the scheduler skips the systems
-  of the mod, but its event handlers stay subscribed.
+  of the mod, but its event handlers stay subscribed until the unload.
 - A faulted mod is unloaded at the next `Apply`, and a commit of the menu makes one for it alone. The mods
   that need it stay. The unload ends the skip and the fault, so the same id can run again.
 - Unload is best effort: each step turns a throw into a warning. A context that is not collected
   within ten seconds is reported, not reclaimed.
 - An unload that cannot build the next graph, because a replaced core system throws or conflicts when
   it comes back, takes the systems of the mod out of the graph in force.
-- `UnloadAll` goes in reverse load order, so a dependent leaves before what it depends on.
+- `UnloadAll` unloads a dependent before what it depends on, whatever was loaded first.
 - Nothing throws `ModIsolationException` or calls `HandleModFault`, which reports a fault and
   degrades the session but does not skip the mod. No production code uses `SubscriberContractValidator`.
 - The Vulkan resource step of unload is a placeholder that always succeeds.
@@ -96,5 +98,5 @@ title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data; the screen that opens it.'
+last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data; the screen that opens it; one set of rules for manifests, asked before anything is unloaded.'
 ---

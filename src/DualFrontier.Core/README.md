@@ -20,8 +20,8 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 - One bus is live. The genre properties of `IGameServices` return the same object over one
   `DomainEventBus` ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 1 and 4).
 - The bus remembers the delivery mode of an event type weakly and drops the type's subscriber list
-  with its last subscriber. The unload of a mod removes what was subscribed through the mod API;
-  a subscription through `SystemBase.Services` stays and holds the mod (F-102). Every strong container
+  with its last subscriber. The unload of a mod removes all its handlers, also those subscribed through
+  `SystemBase.Services`. Every strong container
   of `Type` in `src/` is listed, with its reason, by `StrongTypeContainerMetaTests`.
 - A synchronous handler runs on the publisher's thread, inside a parallel phase, under the
   publisher's execution context. A handler subscribed through `SystemBase.Services` therefore sees
@@ -35,7 +35,7 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
   Only systems under `src/` reach it. A `GameServices` built without a tick reader counts flushes
   instead, so a session passes one.
 - Subscribing an equal delegate twice does nothing. A system that subscribes owes an
-  `Unsubscribe` in `OnDispose`; the gameplay systems do not do it (LEDGER F-102).
+  `Unsubscribe` in `OnDispose`; the gameplay systems do not do it, and the unload of their mod does.
 - One component type has one writer across the whole graph, and a second system of the same type
   is rejected at build.
 - `Services` and `NativeWorld` work only on a thread the scheduler set up. An `await` inside a
@@ -70,5 +70,5 @@ title: DualFrontier.Core module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the engine log.'
+last_review_event: 'UI_1 2026-12-23: the engine log; the unload takes every handler of a mod off the bus.'
 ---

@@ -72,6 +72,27 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
         sink.Reports.Should().ContainSingle("the fault is reported once — the skipped ticks never re-enter the system");
     }
 
+    /// <summary>
+    /// The sink knows which mods are loaded. A skip that began after the unload would meet the next load of the mod.
+    /// </summary>
+    [Fact]
+    public void AFaultOfAModThatIsNotLoaded_SkipsNothing()
+    {
+        var faulting = new FaultingSystem();
+        var sink = new RecordingFaultSink { IsLoaded = false };
+        var scheduler = BuildScheduler(
+            new SystemBase[] { faulting }, Mod(faulting, "test.mod.epsilon"), sink, services: null);
+        var skipped = new List<string>();
+        scheduler.OnModQuarantined = (modId, _) => skipped.Add(modId);
+
+        scheduler.ExecuteTick(0.016f);
+        scheduler.ExecuteTick(0.016f);
+
+        faulting.Runs.Should().Be(2);
+        skipped.Should().BeEmpty();
+        sink.Reports.Should().HaveCount(2);
+    }
+
     [Fact]
     public void CoreSystemFault_Propagates_SinkEmpty()
     {
@@ -83,7 +104,7 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
 
         Action act = () => scheduler.ExecuteTick(0.016f);
 
-        act.Should().Throw<AggregateException>("a core-origin system fault must fail fast, as before")
+        act.Should().Throw<AggregateException>("a core-origin system fault must fail fast")
             .WithInnerException<InvalidOperationException>();
         sink.Reports.Should().BeEmpty("a core fault is never routed to the mod-fault sink");
     }
@@ -133,8 +154,6 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
             "once the faulted mod's systems leave the graph the scheduler runs clean; the stale quarantine entry is inert");
     }
 
-    // ── Fixtures ─────────────────────────────────────────────────────────────
-
     private ParallelSystemScheduler BuildScheduler(
         SystemBase[] systems,
         IReadOnlyDictionary<SystemBase, SystemMetadata> metadata,
@@ -157,10 +176,16 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
     {
         public readonly List<ModFaultReport> Reports = new();
 
-        public void ReportFault(ModFaultReport report) => Reports.Add(report);
+        public bool IsLoaded { get; init; } = true;
+
+        public bool ReportFault(ModFaultReport report)
+        {
+            Reports.Add(report);
+            return IsLoaded;
+        }
     }
 
-    // ── Test systems (disjoint writes -> a single concurrent phase) ───────────
+    // Each writes a component of its own, so that all of them stand in one phase.
 
     public struct FaultMarker : IComponent { }
     public struct NormalMarker : IComponent { }

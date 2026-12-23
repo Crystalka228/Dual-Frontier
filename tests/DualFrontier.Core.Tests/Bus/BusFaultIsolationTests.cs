@@ -173,7 +173,11 @@ public sealed class BusFaultIsolationTests : IDisposable
     {
         public readonly List<ModFaultReport> Reports = new();
 
-        public void ReportFault(ModFaultReport report) => Reports.Add(report);
+        public bool ReportFault(ModFaultReport report)
+        {
+            Reports.Add(report);
+            return true;
+        }
     }
 
     internal sealed record PlainEvent : IEvent;

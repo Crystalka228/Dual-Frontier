@@ -151,7 +151,11 @@ public sealed class FaultRecordTests : IDisposable
 
         public IEnumerable<string> Messages => Reports.Select(report => report.Describe());
 
-        public void ReportFault(ModFaultReport report) => Reports.Add(report);
+        public bool ReportFault(ModFaultReport report)
+        {
+            Reports.Add(report);
+            return true;
+        }
     }
 
     private sealed class BrokenText : Exception

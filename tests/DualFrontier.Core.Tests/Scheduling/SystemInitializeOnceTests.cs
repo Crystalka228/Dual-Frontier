@@ -90,7 +90,7 @@ public sealed class SystemInitializeOnceTests : IDisposable
 
     private sealed class NullFaultSink : IModFaultSink
     {
-        public void ReportFault(ModFaultReport report) { }
+        public bool ReportFault(ModFaultReport report) => true;
     }
 
     public struct InitMarker : IComponent { }
