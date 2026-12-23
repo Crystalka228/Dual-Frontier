@@ -1,61 +1,35 @@
 # DualFrontier.Systems
 
 ## Purpose
-All Dual Frontier game logic. Each system is a `SystemBase` subclass that
-declares its READ/WRITE dependencies via `[SystemAccess]` and its update
-frequency via `[TickRate]`. The Core scheduler uses these declarations to
-build the dependency graph and execute phases in parallel (see TechArch
-11.4–11.6).
+The gameplay systems. The vanilla scenario mod registers some of them where they stand; the rest
+are placeholders for later game slices. It is game code that still lives in `src/`.
 
-## Dependencies
-- `DualFrontier.Contracts` — `SystemAccessAttribute`, `TickRateAttribute`,
-  `IGameServices` and the domain buses (`ICombatBus`, `IMagicBus`, …),
-  `EntityId`, `IEvent`, `IComponent`.
-- `DualFrontier.Core` — `SystemBase`, `TickRates`, the execution context,
-  and the scheduler.
-- `DualFrontier.Components` — every domain component the systems read and
-  write.
-- `DualFrontier.Events` — the events the systems publish and subscribe to.
+## Boundaries
+- References Contracts, Core, Components and Events
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 3).
+- A system declares what it reads and writes, and each component type has one writer
+  ([THREADING](../../docs/architecture/THREADING.md) section 4). No `async` (section 8).
 
-## Contents
-- `Pawn/` — needs, jobs, mood, skills, movement, sleep, consume, comfort.
-- `Magic/` — mana, spells, golems, ether fields, rituals.
-- `Combat/` — combat initiation, projectiles, damage, effects.
-- `Inventory/` — storage, hauling, crafting.
-- `Power/` — electric grid, ether grid, converters.
-- `World/` — map, weather.
-- `Faction/` — relations, trade, raids.
+## What the code does not show
+- The scenario mod registers the pawn systems except `SkillSystem`, and `InventorySystem` and
+  `HaulSystem`. No mod registers anything from `Combat/`, `Magic/` or `Faction/`, nor
+  `CraftSystem`, `SkillSystem` or `MapSystem`.
+- Most unregistered systems have an empty `Update`: they run nothing if registered. Some handlers
+  in `Combat/` and `Magic/`, and the lease registry, throw `NotImplementedException`.
+- `ConsumeSystem` and `SleepSystem` cannot write `JobComponent`. They publish deferred events that
+  `JobSystem` handles.
+- Systems that subscribe do it through `SystemBase.Services`, past every record, so unloading
+  their mod leaves the handlers on the bus (F-102).
+- They are mod systems: a throw quarantines the whole scenario mod and nothing shows it (F-97).
+- `MovementSystem` assumes a 200 by 200 map whatever the manifest says, and draws from its own
+  fixed seed (F-42).
+- `HaulSystem` moves a stored stack to another storage as data; no pawn walks. With no storage
+  seeded, it and `InventorySystem` have nothing to do.
+- State a system keeps in fields lives and dies with the instance.
 
-## Rules
-- Each system is `public sealed class XSystem : SystemBase`.
-- Each system MUST have `[SystemAccess(reads, writes, bus)]` and
-  `[TickRate(TickRates.X)]`.
-- Direct access to `World` is forbidden — only through
-  `SystemExecutionContext` in `SystemBase`.
-- Async APIs (`async`/`await`, `Task.Run`) are forbidden — they break the
-  `ThreadLocal` isolation guard (see THREADING).
-- Inter-system communication only through buses (`IGameServices.X`)
-  and component access from the system's READ/WRITE sets.
-- The bus property name in `bus:` is set via `nameof(IGameServices.Combat)` —
-  not as a string literal.
-
-## Usage examples
-```csharp
-[SystemAccess(
-    reads:  new[] { typeof(PositionComponent), typeof(ArmorComponent) },
-    writes: new[] { typeof(HealthComponent) },
-    bus:    nameof(IGameServices.Combat)
-)]
-[TickRate(TickRates.FAST)]
-public sealed class CombatSystem : SystemBase { /* ... */ }
-```
-
-## TODO
-- [ ] Implement `Update` bodies in every system once `SystemBase` and
-      `SystemExecutionContext` are ready.
-- [ ] Subscribe to relevant events in each system's `OnInitialize()`.
-- [ ] Cover dependency-graph tests (READ/WRITE conflicts → error).
-- [ ] Add integration tests for "one phase — one bus pass".
+## Tests
+`tests/DualFrontier.Modding.Tests` (`Vanilla/`, `Loop/`) runs them through the real mod pipeline.
+`tests/DualFrontier.Systems.Tests` holds only a storage smoke test.
 
 ---
 register_id: DOC-F-SRC-SYSTEMS
@@ -66,10 +40,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: null
 title: DualFrontier.Systems module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---

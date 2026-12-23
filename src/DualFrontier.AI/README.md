@@ -1,51 +1,30 @@
 # DualFrontier.AI
 
 ## Purpose
-The behavioral layer for pawns and units: behaviour trees, jobs (tasks the pawn
-executes step by step), and A* pathfinding. Systems from `DualFrontier.Systems`
-call AI as pure utilities (no world state of their own) — and apply effects
-through their own WRITE components.
+Behaviour a pawn can be given: A* pathfinding, behaviour-tree nodes and jobs. It is game code that
+still lives in `src/`. The only production consumer is the vanilla scenario mod, which builds the
+grid and the pathfinder and hands the pathfinder to movement.
 
-## Dependencies
-- `DualFrontier.Contracts` — `EntityId`, `GridVector`, base types.
-- `DualFrontier.Components` — for reading pawn data (skills, position,
-  inventory) — through `BTContext` / `IJob`.
+## Boundaries
+- References Contracts and Components only
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 3).
+- AI takes what it needs as arguments. It is handed no world and no bus.
+- Where each part ends up:
+  [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)
+  section 3.
 
-**Does NOT depend** on `DualFrontier.Core` (otherwise the graph cycles —
-Core contains the scheduler, which calls Systems, which call AI). Every
-primitive AI shares with Systems and Components (e.g., `GridVector`)
-lives in `Contracts` — the same layer mods depend on.
+## What the code does not show
+- Nothing in production constructs a behaviour-tree node or a job. Of the jobs only `JobMeditate`
+  runs; the others throw `NotImplementedException`.
+- `Selector` and `Sequence` remember which child was running, so one tree instance serves one pawn.
+- `TryFindPath` returns false both when there is no path and when it stops at its iteration cap.
+  A caller cannot tell the two apart.
+- A found path leaves out the start cell and ends at the target.
+- The grid is built and scattered by the scenario mod when it initialises. A fresh `NavGrid` is
+  wholly passable.
 
-## Contents
-- `BehaviourTree/` — generic BT (Selector / Sequence / Leaf).
-- `Jobs/` — `IJob` + concrete jobs (haul, craft, cast, meditate,
-  golem-command).
-- `Pathfinding/` — `IPathfindingService`, A* implementation, passability grid.
-
-## Rules
-- AI has NO access to `World` or to the buses — data is fed to it through
-  `BTContext` / `IJob.Tick` arguments.
-- AI MUST NOT cache state between system ticks unless the job is marked
-  stateful (a stateful job stores local progress in its own fields).
-- No `async` / `await` — pathfinding is synchronous (see THREADING).
-  Long A* is sliced across frames via `TryFindPath` with an iteration cap.
-- BT nodes are pure functions over `BTContext`, no global singletons.
-
-## Usage examples
-```csharp
-// In Pawn/JobSystem:
-var job = new JobHaul(/* args */);
-job.Start();
-if (job.Tick(delta) == JobStatus.Done) { /* ... */ }
-```
-
-## TODO
-- [x] Implement `AStarPathfinding` with a per-tick iteration cap
-      (2000 iterations per call, no path cache — see
-      `Pathfinding/README.md`).
-- [ ] Write a BT JSON parser for mods.
-- [ ] Cover `Selector` / `Sequence` / `Leaf` with unit tests.
-- [ ] Implement `JobCast` (integration with `SpellSystem` through the bus).
+## Tests
+No test names a type of this project.
 
 ---
 register_id: DOC-F-SRC-AI
@@ -56,11 +35,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: null
 title: DualFrontier.AI module
-last_modified_commit: fe35f00
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---

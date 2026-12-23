@@ -7,52 +7,45 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-18
-last_modified: 2026-05-18
-content_language: mixed
+last_modified: '2026-12-22'
+content_language: en
 next_review_due: 2026-Q4
 title: DualFrontier.Runtime — module doc
-last_modified_commit: 5c6a064
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---
 
 # DualFrontier.Runtime
 
-**Purpose:** Generic 2D Vulkan substrate — window management, Vulkan instance/device/queues,
-rendering primitives, sprite batching, texture loading, input events, UI primitives, compute
-pipeline plumbing, scalar field compute primitives. Knows nothing of Domain. Could be
-open-sourced separately.
+## Purpose
+The 2D Vulkan substrate: window, device, swapchain, batched sprites, asset loading, input events
+and field compute. The Launcher is its production user.
 
-**Spec authority:** [VULKAN_SUBSTRATE.md](../../docs/architecture/VULKAN_SUBSTRATE.md) v1.0 LOCKED §2.2.
+## Boundaries
+- Knows nothing of gameplay. Its one project reference is Core.Interop, for field compute.
+- Module layering and dependency rules:
+  [VULKAN_SUBSTRATE](../../docs/architecture/VULKAN_SUBSTRATE.md) section 1.3. Hardware floor,
+  refused at startup: section 0.1. Threads: section 2.4.
 
-## V0.A scope (this commit cascade)
+## What the code does not show
+- Who disposes what: `Runtime.Dispose` releases everything `Runtime` exposes, after a device idle
+  wait, and `Create` disposes what it built when it fails. The caller disposes what it allocates
+  from those objects (command buffers, semaphores, fences) and its own `SpriteTexture`, which
+  owns the image and the sampler it was given, all before the runtime.
+- Window calls belong to the thread that created the window.
+- Validation is on by default in Debug, and startup fails if the layer is not installed.
+- Shaders are compiled only by a Windows build. On Linux the committed `.spv` files are what runs,
+  so editing shader source there changes nothing.
+- A relative asset root is looked for under the working directory, then up from the binary, and
+  must hold `shaders/`.
+- The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest.
+- One sprite batch is recorded per frame and overflowing its capacity throws (F-32). A ring slot
+  must not be begun again before its batch is submitted; the guard cannot see submission (F-69).
+- `ValidationLog` is written from driver threads and is thread-safe.
+- Input events queue without bound until someone drains them.
 
-Foundation layer only:
-
-- Win32 window lifecycle (`Window/`)
-- Vulkan instance + physical/logical device + queue family enumeration (`Graphics/`)
-- Validation layer (`VK_LAYER_KHRONOS_validation`) ALWAYS-ON в DEBUG (`Graphics/ValidationLayer.cs`)
-- Pure P/Invoke surfaces (`Native/Win32/`, `Native/Vulkan/`) — minimal V0.A subset
-
-Subsequent V0.B + V0.C add swapchain, compute pipeline plumbing, sprite/text/atlas batching,
-PNG decoder, threading model integration, clear color → first textured quad.
-
-## Dependency rules (per VULKAN_SUBSTRATE.md §2.4)
-
-- **Rule 1:** Runtime references **nothing from Domain**. No `ProjectReference` to
-  `DualFrontier.Contracts`, `.Core`, `.Components`, `.Events`, `.Systems`, `.AI`,
-  `.Application`, `.Modding`, `.Persistence`.
-- **Rule 3:** Internal layering — `Native.{Win32,Vulkan}` (lowest) → `Window/Input` →
-  `Graphics` → `Compute` (V0.B) → `Sprite/Text` (V0.C) → `Diagnostic` → `Runtime.cs`
-  facade (top).
-- **Rule 4:** No layer skipping (e.g. Diagnostic does not import Native.Vulkan directly).
-- **Rule 5:** Minimal public API; implementation details `internal`.
-
-## Conventions
-
-- Vulkan struct types: canonical `VkInstanceCreateInfo` naming (matches Vulkan 1.3 spec).
-- Win32 struct types: canonical `WNDCLASSEX` naming (matches Win32 docs).
-- C# wrapper classes: Pascal case (`VulkanInstance`, `Window`).
-- P/Invoke surfaces: `internal` accessibility (do not leak past Runtime project boundary).
-- Pure P/Invoke к `vulkan-1.dll` + `user32.dll` + `kernel32.dll` (S-LOCK-6 per V0.A brief).
+## Tests
+`tests/DualFrontier.Runtime.Tests`; GPU scenes in `tests/DualFrontier.Runtime.SmokeTest`.

@@ -172,7 +172,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.7
+  version: 1.0.8
 - register_id: DOC-B-BRIEF_TEMPLATE
   path: docs/methodology/BRIEF_TEMPLATE.md
   category: B
@@ -395,24 +395,6 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-AI-BEHAVIOURTREE
-  path: src/DualFrontier.AI/BehaviourTree/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-AI-JOBS
-  path: src/DualFrontier.AI/Jobs/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-AI-PATHFINDING
-  path: src/DualFrontier.AI/Pathfinding/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-APPLICATION
   path: src/DualFrontier.Application/README.md
   category: F
@@ -437,48 +419,6 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-COMPONENTS-BUILDING
-  path: src/DualFrontier.Components/Building/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-COMBAT
-  path: src/DualFrontier.Components/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-ITEMS
-  path: src/DualFrontier.Components/Items/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-MAGIC
-  path: src/DualFrontier.Components/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-PAWN
-  path: src/DualFrontier.Components/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-SHARED
-  path: src/DualFrontier.Components/Shared/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-WORLD
-  path: src/DualFrontier.Components/World/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-CONTRACTS
   path: src/DualFrontier.Contracts/README.md
   category: F
@@ -497,38 +437,14 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
+- register_id: DOC-F-SRC-CRYPTO-FUTURE
+  path: src/DualFrontier.Crypto.Future/README.md
+  category: F
+  tier: 4
+  lifecycle: Live
+  version: Live
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-COMBAT
-  path: src/DualFrontier.Events/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-INVENTORY
-  path: src/DualFrontier.Events/Inventory/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-MAGIC
-  path: src/DualFrontier.Events/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-PAWN
-  path: src/DualFrontier.Events/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-WORLD
-  path: src/DualFrontier.Events/World/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -551,32 +467,8 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-RUNTIME-ASSETS
-  path: src/DualFrontier.Runtime/Assets/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-DIAGNOSTIC
-  path: src/DualFrontier.Runtime/Diagnostic/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-GRAPHICS
-  path: src/DualFrontier.Runtime/Graphics/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-INPUT
-  path: src/DualFrontier.Runtime/Input/MODULE.md
   category: F
   tier: 4
   lifecycle: Live
@@ -587,80 +479,8 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-VULKAN
-  path: src/DualFrontier.Runtime/Native/Vulkan/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-WIN32
-  path: src/DualFrontier.Runtime/Native/Win32/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-XCB
-  path: src/DualFrontier.Runtime/Native/Xcb/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-SPRITE
-  path: src/DualFrontier.Runtime/Sprite/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-WINDOW
-  path: src/DualFrontier.Runtime/Window/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-COMBAT
-  path: src/DualFrontier.Systems/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-FACTION
-  path: src/DualFrontier.Systems/Faction/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-INVENTORY
-  path: src/DualFrontier.Systems/Inventory/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC
-  path: src/DualFrontier.Systems/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC-INTERNAL
-  path: src/DualFrontier.Systems/Magic/Internal/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-PAWN
-  path: src/DualFrontier.Systems/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-WORLD
-  path: src/DualFrontier.Systems/World/README.md
   category: F
   tier: 4
   lifecycle: Live

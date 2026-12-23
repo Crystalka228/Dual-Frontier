@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: AUTHORED
 owner: Crystalka
-version: 0.1.4
+version: 0.1.5
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -14,7 +14,7 @@ title: Persistence Snapshot Contract — snapshot boundary, inclusion/exclusion,
 last_modified_commit: 6888246
 review_cadence: on-status-transition
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.3 -> 0.1.4: the RNG example names ScenarioSeeder.SeedPawns. The document stays AUTHORED and is not ratified.'
+last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.4 -> 0.1.5: two passages that quoted the old Persistence README follow the new one. The document stays AUTHORED and is not ratified.'
 reviewer: Crystalka
 special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 ---
@@ -109,7 +109,7 @@ Persistent identity is where today's code actively contradicts the invariants th
 
 1. **PS-5 — `EntityId` generations MUST be serialized.** Today they are not:
    - `EntityEncoder.DecodeRanges` "Returns entities with version 0; callers reassign versions when re-creating live entities through their world" (`src/DualFrontier.Persistence/Compression/EntityEncoder.cs:68–85`);
-   - the package README states "`Version` is lost — saves freeze a moment, and on load every restored entity gets a fresh version" (`src/DualFrontier.Persistence/README.md:75–77`).
+   - the module document of the package says the same: the encoded form carries indices only, and whoever restores an entity must give it a version (`src/DualFrontier.Persistence/README.md`).
    - This silently kills the ABA guarantee across save/load. The versioning law ([ECS.md](./ECS.md) §6 (versioning law)) and the native `is_alive` generation check make stale references safely invalid *within* a session — but any serialized state that carries an `EntityId` (background-queue event payloads per §2, component-embedded references) would revalidate against freshly-zeroed generations after load.
    - The law: entity identity in a snapshot is `(Index, Version)`, and load restores generations verbatim. The version-0 idiom is a codec-scaffold convention, not a contract.
 2. **PS-6 — Component TypeIds MUST NOT be serialized as raw integers.**
@@ -150,7 +150,7 @@ Persistent identity is where today's code actively contradicts the invariants th
 2. **Updated-mod migration hooks** (§4): per-mod data migration vs strip-as-if-missing; where the hook lives (manifest-declared? `IMod` surface?).
 3. **Path β reconstruction contract** (§2): "save system reconstructs on load post-G-series" (MIGRATION_PLAN line 245) names no mechanism — mod-driven rebuild during load-time registration, event replay, or lazy fault-in. Must be pinned before any gameplay state of consequence lands in Path β.
 4. **Background queue at saturation:** interaction of the persisted queue with the size cap and drop-oldest policy (KFNS Q-N-45 (historical/); EVENT_BUS §6 — 10 MB default cap) at the snapshot boundary.
-5. **Incremental/delta saves — out of scope for this contract.** The codec README plans delta encoding (`src/DualFrontier.Persistence/README.md:60–62`); nothing here forbids it, but the §1 boundary invariant applies to every delta base and every delta alike.
+5. **Incremental/delta saves — out of scope for this contract.** Nothing plans or forbids delta encoding; if it comes, the §1 boundary invariant applies to every delta base and every delta alike.
 6. **Orphaned codec layer disposition.** `DualFrontier.Persistence` (RLE, quantization, range encoding, string pool + snapshot records) is functional but production-orphaned — only tests reference it; its "architectural redesign… happens when save system implementation begins" ([MIGRATION_PLAN_KERNEL_TO_VANILLA.md](./historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md) §8.5, lines 687–689). Note the §3.1 tension: `EntityEncoder`'s version-0 range encoding is exactly the compression trick the generation law breaks — the redesign must resolve that (e.g., ranges + parallel version array), not inherit it.
 7. **Async/copy-on-write saves.** Baseline assumption is a blocking save inside the quiesce window (bounded by KFNS Prediction 17's <100 ms initiation target); saving off a copied snapshot while simulation resumes is a later optimization that must not weaken §1.
 

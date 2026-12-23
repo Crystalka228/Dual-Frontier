@@ -1,120 +1,29 @@
 # DualFrontier.Persistence
 
 ## Purpose
+Snapshot records and codecs for save data: tile run-length encoding, float quantisation, entity
+index ranges and a string pool. All of it works on bytes in memory and does no I/O.
 
-Compression algorithms for save files. An engine-layer assembly — it does
-**not** depend on `Core`, `Systems`, or `Application`; it knows only
-`Contracts` (for `EntityId`) and `Components` (for `TerrainKind`,
-`TileComponent`, etc.).
+## Boundaries
+- References Contracts and Components only
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 3).
+- The save format is not law yet:
+  [PERSISTENCE_SNAPSHOT_CONTRACT](../../docs/architecture/PERSISTENCE_SNAPSHOT_CONTRACT.md) is a
+  draft.
 
-No I/O. All work is `byte[] → byte[]` in memory. File writes and integration
-with `GameLoop` are wired by `SaveSystem` in `Application` — this package
-gives it the underlying codecs.
-
-## Internal layers
-
-```
-Snapshots/      ← read-only world snapshots (data only, no logic)
-  ├── SaveMeta            — header: version, tick, map size
-  ├── TileMapSnapshot     — flat row-major TerrainKind[]
-  ├── PawnSnapshot        — position + 5 needs + job
-  ├── StorageSnapshot     — capacity + dictionary of stacks
-  └── WorldSnapshot       — composition of everything above
-
-Compression/    ← codecs, one file per algorithm
-  ├── TileEncoder         — RLE over the tile map
-  ├── ComponentEncoder    — quantize float [0..1] to byte
-  ├── EntityEncoder       — range encoding over EntityId.Index
-  ├── StringPool          — string-tag deduplication
-  └── DfCompressor        — facade / entry point
-```
-
-## Algorithms
-
-### TileEncoder — RLE
-
-A 100×100 map = 10,000 tiles. Naive byte encoding = 10,000 bytes.
-
-Format: `(count: ushort)(kind: byte)` pairs. A run longer than `ushort.MaxValue`
-(65,535) splits into chunks. If 95% of tiles are `Grass`, the size drops to a
-few dozen bytes.
-
-```csharp
-var bytes = TileEncoder.Encode(snapshot);    // ~30 bytes for a homogeneous biome
-var back  = TileEncoder.Decode(bytes, w, h); // round trip restores the original
-```
-
-### ComponentEncoder — quantization
-
-`NeedsComponent.Hunger` and similar float fields live in `[0, 1]`.
-Quantization into a `byte`:
-
-```csharp
-byte q = ComponentEncoder.QuantizeFloat(0.75f);     // 191
-float v = ComponentEncoder.DequantizeFloat(q);      // 0.7490..
-```
-
-The worst round-trip error is `1/255 ≈ 0.004`, below the resolution any
-needs/mood system actually inspects.
-
-Delta encoding between saves (writing only the changed fields with a
-`fieldMask: byte` and a value list) is planned as part of the full
-`DfCompressor.Compress(WorldSnapshot)` integration in a later phase.
-
-### EntityEncoder — range encoding
-
-`EntityId.Index` grows monotonically; live entities form sparse dense
-ranges. Instead of "one int per entity", pairs `(start: int)(count: ushort)`:
-
-```
-[1, 2, 3, 4, 5, 10, 11, 12]
-  → (start=1, count=5), (start=10, count=3)
-  → 12 bytes instead of 32
-```
-
-`Version` is lost — saves freeze a moment, and on load every restored entity
-gets a fresh version. Internal references inside the save work by `Index`,
-not by full `EntityId`.
-
-### StringPool — deduplication
-
-`StorageComponent.Items` uses strings like `iron_ore`, `wood`, `cloth` as
-keys; in a large colony the same strings repeat tens of thousands of times.
-The pool interns a string on first access and returns a 16-bit `ushort`
-handle.
-
-Serialization format: `[count: ushort]` then per string
-`[len: ushort][bytes: utf8]`. The pool's capacity is bounded by
-`ushort.MaxValue` (65,535) unique strings — on overflow the codec screams
-rather than silently losing data.
-
-## Boundary
-
-```
-DualFrontier.Persistence
-  ├── depends on: Contracts, Components
-  └── does NOT depend on: Core, Systems, AI, Application, Presentation
-```
-
-This gives three guarantees:
-1. Algorithms are tested without the ECS infrastructure.
-2. Persistence can be loaded as part of the mod API without dragging in the
-   whole engine.
-3. The package is reusable in tools outside the main assembly (mod editor,
-   save inspector).
+## What the code does not show
+- No project in `src/` or `mods/` references this one. `SaveSystem` in Application does not use
+  it, and its `Save` and `Load` throw. The game cannot save.
+- `DfCompressor.Compress` and `Decompress` throw `NotImplementedException`.
+- `Version` is lost: the encoded form carries indices only, `DecodeRanges` returns version 0, and
+  whoever restores an entity must give it a version through its world.
+- `EncodeRanges` silently skips ids whose index is zero or less.
+- Quantisation clamps to 0..1 and truncates, so a round trip loses up to 1/255.
+- The encoded tile map carries no dimensions; the caller keeps width and height.
+- The string pool throws when it is full rather than losing data.
 
 ## Tests
-
-`tests/DualFrontier.Persistence.Tests/` — four round-trip tests:
-
-- `TileEncoder_RLE_roundtrip` — 100×100 95% Grass + 5% Rock; checks identity
-  and `encoded.Length < 100`.
-- `ComponentEncoder_quantize_roundtrip` — `0.75f → byte → float`, error
-  `< 0.005f`.
-- `EntityEncoder_range_roundtrip` — indices `{1..5, 10..12}`; checks identity
-  and `encoded.Length < 32`.
-- `StringPool_intern_dedup` — a repeated `Intern` returns the same handle
-  and does not grow the pool.
+`tests/DualFrontier.Persistence.Tests`.
 
 ---
 register_id: DOC-F-SRC-PERSISTENCE
@@ -125,10 +34,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: null
 title: DualFrontier.Persistence module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---
