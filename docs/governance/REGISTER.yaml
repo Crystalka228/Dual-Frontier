@@ -2483,6 +2483,21 @@ documents:
   title: 'GRAPH_A -- the structural layer of the project graph: a module says what it can do, a program derives who depends on whom, and rules that were written twice get one home'
   authored_by: Claude Opus (architect session)
   basis: 'operator, chat, 2026-12-23: rulings K-7 to K-11, K-16, K-17 (/mnt/Work/Temporal/modmap1-run/RULINGS_SOURCE.md); designs DESIGN.md and DESIGN_GRAPH.md and recon E1 to E4 in the same place; facts re-measured on 2026-12-23 at 88545251'
+- register_id: DOC-D-GRAPH_B_BRIEF
+  path: tools/briefs/GRAPH_B_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: Draft
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'GRAPH_B -- a system touches what it declares: the border of the mods refuses the rest, the build sees it earlier, and what no declaration can name gets a lock'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23: rulings K-17 and K-18; design DESIGN.md, recon recon/B1.md and measurement PROTOTYPE.md in /mnt/Work/Temporal/graph-b-run/; facts measured at d16e459b'
 - register_id: DOC-D-ID_A_COMPONENT_IDENTITY_BRIEF
   path: tools/briefs/ID_A_COMPONENT_IDENTITY_BRIEF.md
   project: Dual Frontier
