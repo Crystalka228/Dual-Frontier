@@ -41,12 +41,6 @@ public static class RepoPaths
     public static string AuthoritySurfacePath(string repoRoot) =>
         Path.Combine(GovernanceDir(repoRoot), "CURRENT_AUTHORITY_SURFACE.yaml");
 
-    /// <summary>The derived module map (<c>docs/governance/MODULE_MAP.yaml</c>).</summary>
-    public static string ModuleMapPath(string repoRoot) => Path.Combine(GovernanceDir(repoRoot), "MODULE_MAP.yaml");
-
-    /// <summary>The words a module may use for what it can do (<c>docs/governance/CAPABILITIES.yaml</c>).</summary>
-    public static string CapabilitiesPath(string repoRoot) => Path.Combine(GovernanceDir(repoRoot), "CAPABILITIES.yaml");
-
     /// <summary>The exclusion config seed (<c>tools/governance/SCOPE_EXCLUSIONS.yaml</c>).</summary>
     public static string ExclusionsPath(string repoRoot) =>
         Path.Combine(repoRoot, "tools", "governance", "SCOPE_EXCLUSIONS.yaml");

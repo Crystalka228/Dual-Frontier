@@ -15,22 +15,6 @@ review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-22
 last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
-module:
-  can:
-    component-type.register: Gives a component type its number in a world, by the mod that owns it
-    compute.imitate: Runs the diffusion on the processor, the reference for the shader; tests only
-    directory.find: Finds the directory of the game's own files, from the program upwards (ProgramDirectory)
-    entity-id.pack: An entity id as the 64-bit number of the C ABI and back; the form is that of the C header
-    entity-storage.access: Entities, components, spans and write batches, maps and sets of a world, from C#
-    field.access: Registers, reads and writes the tile fields of a world, and says who registered one
-    library-load.explain: Says why the system does not load a native library
-    name.hash: 32 bits of a name, for a component type without a registry and for the id of a mod in the kernel
-    native-kernel.call: The C# declarations of the kernel's entry points, and the wrappers over them
-    native-kernel.start: Checks the ABI of the library and makes a world
-    text.access: Turns a text into a handle of one world and back
-  mirrors:
-    dev-bridge: DevBridge/DevBridgeContract.cs VersionMajor VersionMinor
-    kernel-abi: Bootstrap.cs AbiMajor
 ---
 
 # DualFrontier.Core.Interop
@@ -43,7 +27,8 @@ storage through it.
 
 ## Boundaries
 
-- It names no game type (boundary law B-1,
+- It references Contracts only, plus the native library loaded at run time. It names no game
+  type (boundary law B-1,
   [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
 - Calls into the kernel library are declared here, by pure P/Invoke
   ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md), K-L2 and section 4).

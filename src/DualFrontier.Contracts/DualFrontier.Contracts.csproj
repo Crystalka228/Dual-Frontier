@@ -2,7 +2,6 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Contracts</AssemblyName>
     <RootNamespace>DualFrontier.Contracts</RootNamespace>
-    <ModuleKind>engine</ModuleKind>
   </PropertyGroup>
   <ItemGroup>
     <!--

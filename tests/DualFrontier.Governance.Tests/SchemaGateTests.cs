@@ -36,6 +36,17 @@ public sealed class SchemaGateTests
         findings.Should().OnlyContain(f => f.Gate == "G-SCHEMA" && f.Severity == Severity.Error);
     }
 
+    [Theory]
+    [InlineData("owner: A\nowner: B\n")]
+    [InlineData("reviews:\n  first: x\n  first: y\n")]
+    public void Red_AKeyWrittenTwice_DoesNotParse(string yaml)
+    {
+        (Frontmatter? doc, string? error) = Frontmatter.TryParse(yaml, "docs/X.md");
+
+        doc.Should().BeNull();
+        error.Should().StartWith("YAML parse error").And.Contain("uplicate key");
+    }
+
     [Fact]
     public void Red_PendingCommitPlaceholder_IsOutlawed()
     {

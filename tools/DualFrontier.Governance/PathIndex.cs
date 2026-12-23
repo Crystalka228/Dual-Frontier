@@ -30,7 +30,6 @@ public sealed record PathResolution(IReadOnlyList<string> Files)
 public sealed class PathIndex
 {
     private readonly HashSet<string> _files = new(StringComparer.Ordinal);
-    private readonly List<string> _ordered = new();
     private readonly HashSet<string> _directories = new(StringComparer.Ordinal) { string.Empty };
     private readonly Dictionary<string, List<string>> _byName = new(StringComparer.Ordinal);
 
@@ -43,7 +42,6 @@ public sealed class PathIndex
                 continue;
             }
 
-            _ordered.Add(file);
             string name = file[(file.LastIndexOf('/') + 1)..];
             if (!_byName.TryGetValue(name, out List<string>? homes))
             {
@@ -118,15 +116,9 @@ public sealed class PathIndex
         return patterns;
     }
 
-    /// <summary>Every file, in ordinal order.</summary>
-    public IReadOnlyList<string> Files => _ordered;
-
     public bool ContainsFile(string path) => _files.Contains(path);
 
     public bool ContainsDirectory(string path) => _directories.Contains(path);
-
-    /// <summary>The directory that holds a path; the empty text is the root.</summary>
-    public static string DirectoryOf(string path) => path[..Math.Max(path.LastIndexOf('/'), 0)];
 
     /// <summary>
     /// The root-relative form of <paramref name="path"/> written in

@@ -2,7 +2,6 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Core</AssemblyName>
     <RootNamespace>DualFrontier.Core</RootNamespace>
-    <ModuleKind>engine</ModuleKind>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />

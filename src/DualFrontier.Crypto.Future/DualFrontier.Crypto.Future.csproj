@@ -2,6 +2,5 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Crypto.Future</AssemblyName>
     <RootNamespace>DualFrontier.Crypto.Future</RootNamespace>
-    <ModuleKind>engine</ModuleKind>
   </PropertyGroup>
 </Project>

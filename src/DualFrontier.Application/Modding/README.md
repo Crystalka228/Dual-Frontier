@@ -78,7 +78,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-23
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Application Modding submodule
@@ -86,21 +86,4 @@ review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-22
 last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
-module:
-  can:
-    manifest-json.parse: Reads the JSON of a manifest with comments and trailing commas, a field by its name in any case
-    mod.apply: Loads and registers a batch of mods, all or nothing
-    mod.discover: Finds the mods in a folder by their manifests; an id that occurs twice gives neither
-    mod.select: Collects which mods a player wants and applies them; no host drives it yet
-    mod.unload: Takes a mod out of the running session, with the kernel's part of it
-    mod.validate: Refuses a batch that breaks a rule and names the mod; LoadableTypes in Core says which types count
-    mod-capability.check: Refuses a call the manifest does not ask for; the ledger of who owns a type is in Core
-    mod-fault.record: Keeps the first exception of a mod and counts the rest; ExceptionText in Core writes it as text
-    mod-manifest.parse: Turns mod.manifest.json into a manifest object; what a legal mod id is says ModIdRule in Contracts
-    mod-owner.compose: Writes the name under which a mod owns its types, fields and tokens
-    write-conflict.find: Refuses a batch in which two systems write one component, and names their mods
-  provides:
-    mod-manifest: src/DualFrontier.Contracts/Modding/ModManifest.cs SchemaVersion
-  repeats:
-    graph.sort: One linear order of mods with an error for each mod in a cycle, not phases of systems
 ---

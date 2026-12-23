@@ -15,8 +15,8 @@ public static class Validators
 {
     // --- Schema v2 (FRAMEWORK 14.3) ---
 
-    /// <summary>The schema version the register and the authority surface declare (FRAMEWORK 7.1: a new optional field is MINOR).</summary>
-    public const string SchemaVersion = "2.2";
+    /// <summary>The schema version both derived artifacts declare (FRAMEWORK 7.1: a new optional field is MINOR).</summary>
+    public const string SchemaVersion = "2.1";
 
     /// <summary>The G-RATIO threshold: the share of documents carrying a special_case_rationale at which the gate reports (FRAMEWORK 10 #5).</summary>
     public const int RationaleThresholdPercent = 20;
@@ -420,8 +420,7 @@ public static class Validators
 
     /// <summary>
     /// Renders the derived archive REGISTER.yaml: every document as an entry
-    /// (register_id + path first, then its frontmatter fields without the <c>module</c>
-    /// block, whose home is the module map), plus the
+    /// (register_id + path first, then its frontmatter fields), plus the
     /// deterministic DOC-G-REGISTER self-entry, sorted by register_id, with the four
     /// global collections merged in. LF-normalized and free of volatile timestamps,
     /// so an unchanged corpus is byte-reproducible (the derived-register integrity
@@ -443,7 +442,7 @@ public static class Validators
             };
             foreach (var kv in fm.Fields)
             {
-                if (kv.Key is not ("register_id" or ModuleBlock.Key))
+                if (kv.Key != "register_id")
                 {
                     entry[kv.Key] = kv.Value;
                 }

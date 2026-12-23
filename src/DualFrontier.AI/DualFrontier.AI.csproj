@@ -2,7 +2,6 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.AI</AssemblyName>
     <RootNamespace>DualFrontier.AI</RootNamespace>
-    <ModuleKind>game</ModuleKind>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />

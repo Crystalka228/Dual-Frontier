@@ -84,7 +84,7 @@ Composition: 9 Architecture + 6 NativeBoundary + 3 Discipline = 18, matching the
 
 ### §1.2 — Wiring truth
 
-`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to every managed project under `src/`: MSBuild gives this file to each project below its directory, so a new one is analyzed without being named (`dotnet run --project tools/DualFrontier.Governance -- map references` shows which projects it runs in):
+`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to every managed project under `src/`: MSBuild gives this file to each project below its directory, so a new one is analyzed without being named:
 
 ```xml
 <ItemGroup Label="DualFrontier.Analyzers (К-extensions cascade #5)">

@@ -41,8 +41,7 @@ public sealed class GateCatalogTests
         "| **G-SCHEMA** | s | x |\n| **G-UNIQUE** | s | x |\n| **G-XREF** | s | x |\n" +
         "| **G-CATLIFE** | s | x |\n| **G-TERMINAL** | s | x |\n| **G-SENTINEL** | s | x |\n" +
         "| **G-PATH** | s | x |\n| **G-NAMESPACE** | s | x |\n| **G-GLOBALS** | s | x |\n" +
-        "| **G-RATIO** | s | x |\n| **G-ROWFORM** | s | x |\n| **G-LINK** | s | x |\n" +
-        "| **G-MODULE** | s | x |\n\n" +
+        "| **G-RATIO** | s | x |\n| **G-ROWFORM** | s | x |\n| **G-LINK** | s | x |\n\n" +
         "### 14.6 The globals protocol\n\n" +
         "| **G-AFTER** | a row of a later table is not the catalog | x |\n";
 
@@ -105,8 +104,6 @@ public sealed class GateCatalogTests
         root.Write("docs/governance/LINK.md", "[a](gone.md)\n");
         var linking = new List<Frontmatter> { new(new Dictionary<string, object?>(), "docs/governance/LINK.md") };
         emitted.UnionWith(LinkGate.Validate(root.Path, linking).Select(f => f.Gate));
-        root.Write("docs/governance/CAPABILITIES.yaml", "verbs: x\n");
-        emitted.UnionWith(ModuleGate.Run(root.Path, PathIndex.Walk(root.Path), linking).Findings.Select(f => f.Gate));
 
         emitted.Should().BeEquivalentTo(GateCatalog.All);
     }

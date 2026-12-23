@@ -2,7 +2,6 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Runtime</AssemblyName>
     <RootNamespace>DualFrontier.Runtime</RootNamespace>
-    <ModuleKind>engine</ModuleKind>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
