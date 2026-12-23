@@ -53,6 +53,26 @@ public sealed class ExceptionTextTests
     }
 
     [Fact]
+    public void ACauseWhoseTextIsPartOfAWord_IsNamed()
+        => ExceptionText.Describe(new InvalidOperationException("mod 12 failed", new FormatException("1")))
+            .Should().Be("System.InvalidOperationException: mod 12 failed -- caused by System.FormatException: 1");
+
+    /// <summary>The text of an exception can be code of a mod, and that code can fail too.</summary>
+    [Fact]
+    public void ATextThatCannotBeRead_IsSaidToBeSo_WhereverItStands()
+    {
+        var broken = new BrokenText();
+        string told = $"{typeof(BrokenText)}: (its text cannot be read)";
+
+        ExceptionText.Describe(broken).Should().Be(told);
+        ExceptionText.Describe(new InvalidOperationException("outer", broken)).Should().Be(
+            $"System.InvalidOperationException: outer -- caused by {told}");
+        ExceptionText.Describe(new AggregateException(broken, new FormatException("a2"))).Should()
+            .Contain($"caused by {told}").And.EndWith("caused by System.FormatException: a2");
+        ExceptionText.Describe(new NoText()).Should().Be($"{typeof(NoText)}: ");
+    }
+
+    [Fact]
     public void AnAggregate_GivesTheTypesOfItsFirstCauses()
         => ExceptionText.Describe(new AggregateException(
                 new FormatException("a1"), new NotSupportedException("a2"), new FormatException("a3"),
@@ -78,6 +98,16 @@ public sealed class ExceptionTextTests
 
         result.Errors.Should().ContainSingle().Which.Message
             .Should().EndWith("System.NotSupportedException: the constructor of the system threw");
+    }
+
+    private sealed class BrokenText : Exception
+    {
+        public override string Message => throw new NullReferenceException();
+    }
+
+    private sealed class NoText : AggregateException
+    {
+        public override string Message => null!;
     }
 
     [SystemAccess(reads: new Type[0], writes: new Type[0])]

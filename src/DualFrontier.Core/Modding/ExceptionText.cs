@@ -13,6 +13,7 @@ internal static class ExceptionText
 {
     private const int MaxDepth = 3;
     private const int MaxCausesOfOne = 3;
+    private const string UnreadableText = "(its text cannot be read)";
 
     /// <summary>
     /// The type and the text of what went wrong, then those of the causes behind it. A cause whose text is
@@ -38,8 +39,8 @@ internal static class ExceptionText
         for (int i = 0; i < causes.Count && i < MaxCausesOfOne; i++)
         {
             Exception cause = LookThrough(causes[i]);
-            string said = OneLine(cause.Message);
-            if (said.Length == 0 || !text.Contains(said, StringComparison.Ordinal))
+            string said = OneLine(TextOf(cause));
+            if (said == UnreadableText || !HoldsAsWords(text, said))
                 text = $"{text} -- caused by {TypeAndText(cause)}";
             text = WithCauses(text, cause, depth - 1);
         }
@@ -57,19 +58,50 @@ internal static class ExceptionText
 
     private static string TypeAndText(Exception exception)
     {
-        string text = exception.Message;
+        string text = TextOf(exception);
 
         // The message of an aggregate ends with the texts of all it holds, without their types.
         if (exception is AggregateException several)
         {
             string held = "";
             foreach (Exception inner in several.InnerExceptions)
-                held += $" ({inner.Message})";
+                held += $" ({TextOf(inner)})";
             if (text.EndsWith(held, StringComparison.Ordinal))
                 text = text.Substring(0, text.Length - held.Length);
         }
         return $"{exception.GetType()}: {OneLine(text)}";
     }
 
-    private static string OneLine(string? text) => (text ?? "").ReplaceLineEndings(" ").Trim();
+    // Message is virtual, so for an exception of a mod this runs code of the mod. What it throws must not
+    // leave here: the caller is about to record a fault, and the fault would be lost.
+    private static string TextOf(Exception exception)
+    {
+        try
+        {
+            return exception.Message ?? "";
+        }
+        catch (Exception)
+        {
+            return UnreadableText;
+        }
+    }
+
+    private static string OneLine(string text) => text.ReplaceLineEndings(" ").Trim();
+
+    // A short text such as "1" also stands inside "mod 12", where it says nothing about the cause.
+    private static bool HoldsAsWords(string text, string said)
+    {
+        if (said.Length == 0) return false;
+
+        for (int at = text.IndexOf(said, StringComparison.Ordinal);
+             at >= 0;
+             at = text.IndexOf(said, at + 1, StringComparison.Ordinal))
+        {
+            int end = at + said.Length;
+            bool begins = at == 0 || !char.IsLetterOrDigit(text[at - 1]) || !char.IsLetterOrDigit(said[0]);
+            bool ends = end == text.Length || !char.IsLetterOrDigit(text[end]) || !char.IsLetterOrDigit(said[^1]);
+            if (begins && ends) return true;
+        }
+        return false;
+    }
 }

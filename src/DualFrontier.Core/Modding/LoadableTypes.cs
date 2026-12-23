@@ -22,6 +22,8 @@ namespace DualFrontier.Core.Modding;
 /// </summary>
 internal static class LoadableTypes
 {
+    private const int MaxNamesOfOneReason = 5;
+
     internal static IReadOnlyList<Type> Of(Assembly assembly)
     {
         try
@@ -74,6 +76,9 @@ internal static class LoadableTypes
         MetadataReader metadata = file.GetMetadataReader();
         foreach (TypeDefinitionHandle handle in metadata.TypeDefinitions)
         {
+            // The first row is the pseudo-type of the module itself, which is never resolved.
+            if (MetadataTokens.GetRowNumber(handle) == 1) continue;
+
             try
             {
                 assembly.ManifestModule.ResolveType(MetadataTokens.GetToken(handle));
@@ -89,7 +94,14 @@ internal static class LoadableTypes
 
         var parts = new List<string>(namesByReason.Count);
         foreach (KeyValuePair<string, List<string>> entry in namesByReason)
-            parts.Add($"'{string.Join("', '", entry.Value)}' ({entry.Key})");
+        {
+            List<string> names = entry.Value;
+            int left = names.Count - MaxNamesOfOneReason;
+            if (left > 0)
+                names.RemoveRange(MaxNamesOfOneReason, left);
+            string named = $"'{string.Join("', '", names)}'";
+            parts.Add(left > 0 ? $"{named} and {left} more ({entry.Key})" : $"{named} ({entry.Key})");
+        }
         return string.Join("; ", parts);
     }
 
