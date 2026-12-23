@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.1
+version: 1.2.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1: section 5 states the symmetric fault isolation the code has had since 2026-07-18. No lifecycle transition (LOCKED).'
+last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.1 -> 1.2.2: section 9 names the ledger row that owns the unbuilt lease registry. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
@@ -122,7 +122,7 @@ Intents target discrete requests (one bullet, one mana charge); a resource drain
 Open → Active (drain per tick) → Closed
 ```
 
-**Wiring truth:** the lease vocabulary (all four event types) and the `ManaLeaseRegistry`/`ManaLease` types are on disk, but every registry method is an explicit `[ReservedStub]` throwing `NotImplementedException` (Magic Phase 5 roadmap stubs, `ManaLeaseRegistry.cs:40-43,59-62,76-79,93-96,109-112`), and the `ManaSystem` lease handlers are likewise stubs — the reserve-then-consume mechanics below are the designed contract, not executing behavior.
+**Wiring truth:** the lease vocabulary (all four event types) and the `ManaLeaseRegistry`/`ManaLease` types are on disk, but every registry method is an explicit `[ReservedStub]` throwing `NotImplementedException` (`ManaLeaseRegistry`; ledger F-103), and the `ManaSystem` lease handlers are likewise stubs — the reserve-then-consume mechanics below are the designed contract, not executing behavior.
 
 **Open.** The initiator publishes `ManaLeaseOpenRequest` (`DrainPerTick`, `MinDurationTicks`, `MaxDurationTicks`); `ManaLeaseRegistry` (`src/DualFrontier.Systems/Magic/Internal/`) reserves `MinDurationTicks × DrainPerTick` up front (reserve-then-consume) and answers `ManaLeaseOpened` with a `LeaseId` or `ManaLeaseRefused` with a `RefusalReason`. **Active.** Each tick drains `DrainPerTick`; on exhaustion the lease extends or closes. **Closed.** `ManaLeaseClosed` (`[Deferred]`) with a `CloseReason`; the reserve remainder returns to the mana component.
 
@@ -158,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.2 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** §9 names the ledger row that owns the unbuilt lease registry, in place of line numbers. |
 | 1.2.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5 states that both delivery modes isolate a faulting subscriber; it said that deferred delivery had no catch. The title follows. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-15/16/17): §9 gains the wiring-truth sentence — lease mechanics are the designed contract over an all-stub `ManaLeaseRegistry`, mirroring §8's Intent-model disclosure (truth-law repair); §6 comment anchor `:124-130`→`:125-130` with the quote's trailing truncation closed; §5 CMM corroboration reworded to overlapping-anchors truth. |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework, light-touch restyle (predecessor HOLDS against code): added the verified fault-isolation asymmetry (sync try/catch vs. deferred uncaught) with pointer to CONCURRENCY_AND_MEMORY_MODEL.md's law; added capacity truths (unbounded managed queues; 10 MB cap enforced only in `force_coalesce`; BACKPRESSURE/EXPAND accepted-but-unimplemented); reframed Diagnostics as observability inversion; anchors refreshed at HEAD `35364c2`. |

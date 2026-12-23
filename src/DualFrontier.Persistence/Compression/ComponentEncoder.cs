@@ -5,13 +5,11 @@ namespace DualFrontier.Persistence.Compression;
 /// <summary>
 /// Quantisation primitives for components whose fields live in a known
 /// continuous range (typically pawn needs, mood, percentages). Float-to-byte
-/// quantisation drops a 4× overhead with a worst-case error of <c>1/255</c>
-/// (~0.4%), which is below the resolution any gameplay system reads back.
+/// quantisation takes a quarter of the space, with a worst-case error of
+/// <c>1/255</c>.
 ///
-/// Delta encoding between successive saves is sketched in the README — the
-/// concrete layout lives with <c>DfCompressor</c> once incremental saves
-/// land. This file owns only the field-level primitives the higher-level
-/// encoder composes.
+/// Only field-level primitives live here. Delta encoding between saves would
+/// belong to <c>DfCompressor</c>, whose pipeline is not built.
 /// </summary>
 public static class ComponentEncoder
 {

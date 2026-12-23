@@ -2,7 +2,7 @@
 
 ## Purpose
 The component structs of the game: pawn, item, building, combat, magic, world and shared data.
-Systems read and write them; the vanilla scenario mod registers them. It is game code that still
+Systems read and write them; the vanilla scenario mod registers most of them. It is game code that still
 lives in `src/`.
 
 ## Boundaries
