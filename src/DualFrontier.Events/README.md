@@ -1,55 +1,28 @@
 # DualFrontier.Events
 
 ## Purpose
-The assembly of all domain events, intents, and queries. Each event is an
-immutable `record` that implements `IEvent` from `DualFrontier.Contracts.Core`.
-They are split by domain (Combat / Magic / Inventory / Power / Pawn / World),
-one folder per domain — one for each domain `IEventBus`.
+The event, command and query records of the game. `DualFrontier.Systems` publishes and subscribes
+them. It is game code that still lives in `src/`.
 
-The assembly implements two key architectural patterns (TechArch 11):
-- **Intent vs Event**: two-step mechanics (AmmoIntent → AmmoGranted/Refused,
-  ManaIntent → ManaGranted/Refused) instead of a blocking request/response.
-- **Deferred**: events deferred to the next scheduler phase
-  (`DeathEvent`, `EtherLevelUpEvent`) — marked with the `[Deferred]` attribute.
+## Boundaries
+- References Contracts and Components only
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 3).
+- An event is an immutable record.
+- Delivery rules, and the intent then granted or refused model, are law in
+  [EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 2 and 8.
 
-## Dependencies
-- `DualFrontier.Contracts` — `IEvent`, `EntityId`, `[Deferred]`, `[Immediate]`.
+## What the code does not show
+- There is one bus keyed by the event type. The folders and the genre getters on `IGameServices`
+  route nothing.
+- An event without `[Deferred]` runs its handlers on the publisher's thread, inside the
+  publisher's call. A deferred one runs after the phase barrier, in the context the subscriber had
+  when it subscribed. That is how one system asks another to write a component it may not write.
+- Many records are placeholders: some declare no fields yet, and most are never published.
+- `PawnMovedEvent`, `PawnStateChangedEvent` and `MoodBreakEvent` are published to nobody
+  (F-86 in [the ledger](../../docs/LEDGER.md)).
 
-Events do NOT depend on `Components` (shared types — `EntityId`, enums — must
-live either in `Contracts` or in `Components`; field types in this scaffold are
-left as TODO).
-
-## Contents
-- `Combat/` — ShootAttempt, Ammo Intent/Granted/Refused, Damage, Death, StatusApplied.
-- `Magic/` — Mana Intent/Granted/Refused, SpellCast, EtherSurge, GolemActivated, EtherLevelUp.
-- `Inventory/` — ItemAdded, ItemRemoved, ItemReserved, CraftRequest.
-- `Power/` — PowerRequest, PowerGranted, GridOverload.
-- `Pawn/` — MoodBreak, DeathReaction, SkillGain.
-- `World/` — EtherNodeChanged, RaidIncoming.
-
-## Rules
-- `public sealed record XxxEvent : IEvent` only — no classes.
-- All fields use `init` or `required init` — events are immutable after creation.
-- `[Deferred]` for events that cannot be reacted to instantly (e.g., entity
-  destruction — `DeathEvent`).
-- `[Immediate]` only for critical phase preemptions (extremely rare).
-
-## Usage examples
-```csharp
-// Step 1 of the two-step model — CombatSystem publishes the intent.
-_bus.Publish(new AmmoIntent { /* RequesterId = pawn, AmmoType = ..., Position = ... */ });
-
-// InventorySystem collects a batch of AmmoIntents and in the next phase publishes
-// AmmoGranted / AmmoRefused per request.
-```
-
-## TODO
-- [ ] Fill in event fields once the base types appear
-      (`GridVector`, `AmmoType`, `DamageType`, `MagicSchool`, `PowerType`).
-- [ ] Verify `[Deferred]` markup once EventBus implements deferred-delivery
-      handling (Phase 1).
-- [ ] Write a generator for "who publishes / who subscribes" diagrams from
-      attributes and event names (Phase 3, tooling).
+## Tests
+Delivery behaviour is pinned in `tests/DualFrontier.Core.Tests/Bus`.
 
 ---
 register_id: DOC-F-SRC-EVENTS
@@ -60,10 +33,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: '2026-08-20'
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: null
 title: DualFrontier.Events module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---

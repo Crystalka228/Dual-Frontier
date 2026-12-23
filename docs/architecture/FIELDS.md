@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.0.3
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2: section 9 says that field storage goes with the native world, which the shutdown transaction destroys. No lifecycle transition (LOCKED).'
+last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone; section 3 says that no shipped kernel writes the back buffer. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -50,7 +50,7 @@ Two orthogonal data systems live under the managed Application layer. ECS ([ECS.
 | Mutation | `WriteBatch<T>` stages, flushed at phase boundary | Point write (rejected during active spans) or compute dispatch |
 | Capability verbs | `read`, `write` | `field.read/write/acquire/conductivity/storage/dispatch` |
 
-(`WriteBatch<T>` — `src/DualFrontier.Core.Interop/WriteBatch.cs:49` — is current; no `WriteCommandBuffer` type exists on disk — the predecessor's name lingers only in a stale `Core.Interop/MODULE.md` prose line.)
+(`WriteBatch<T>` — `src/DualFrontier.Core.Interop/WriteBatch.cs:49` — is current; no `WriteCommandBuffer` type exists on disk.)
 
 ## §2 Scope
 
@@ -61,13 +61,13 @@ This is the **storage contract**: the substrate VULKAN_SUBSTRATE.md's compute pr
 A field is a typed dense 2D array bound to a registered string id, fixed structural shape regardless of element type (`tile_field.h:1-30`, allocation `tile_field.cpp:5-19`):
 
 - **Primary buffer** — `width×height×cell_size` bytes, zero-filled at construction.
-- **Back buffer** — identical layout, ping-pong target for compute kernels.
+- **Back buffer** — identical layout, zero-filled; only `swap_buffers` reaches it. No shipped kernel writes it.
 - **Conductivity map** — `width×height` floats, default `1.0` (uniform isotropic).
 - **Storage-flag bitmap** — `(width×height+7)/8` bytes, byte-packed, default clear; marks capacitance-retaining cells.
 
 Element type `T` is `unmanaged` (K-L3's blittable-layout requirement, KERNEL_ARCHITECTURE.md Part 0): `float`, `Vector2`, `int32` are common; modder types are accepted if blittable. Dimensions/cell-size must be positive or the constructor throws `std::invalid_argument`.
 
-**Why ping-pong from day one.** Reading and writing the same buffer during a diffusion update produces order-dependent Gauss-Seidel semantics; GPU compute parallelises across cells with no order guarantee (Jacobi), and the CPU reference kernel serving as the shader equivalence oracle (§10) must match it. Ping-pong is the only model that survives that requirement — the back buffer is allocated at registration, never lazily.
+**Why ping-pong from day one.** Reading and writing the same buffer during a diffusion update produces order-dependent Gauss-Seidel semantics; GPU compute parallelises across cells with no order guarantee (Jacobi), and the CPU reference kernel serving as the shader equivalence oracle (§10) must match it. Ping-pong is the only model that survives that requirement — the back buffer is allocated at registration, never lazily. The shipped V1 dispatch gets the separation from its own GPU input and output buffers and copies the result into the primary buffer, so no swap belongs between its iterations (VULKAN_SUBSTRATE §4.3 (V1 diffusion)).
 
 **Why conductivity map and storage flags from day one.** Retrofitting anisotropy onto an isotropic-only field forces a storage migration (buffer growth, new C ABI entry, new managed method, every field-aware test updated). The fixed cost of carrying both from the start (≈+52% footprint over a bare `float` field: 160 KB float conductivity + 5 KB flags over the 320 KB two-buffer base — VULKAN_SUBSTRATE.md §4.8 has current budget figures) beats a flag-day migration later.
 
@@ -196,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.3 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** The sentence on `WriteCommandBuffer` no longer names a module document line that is gone. §3 says that no shipped kernel writes the back buffer. |
 | 1.0.2 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 9: field storage goes with the native world, which the shutdown transaction destroys at session exit. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-9..R3-14): batch re-point of every MOD_OS and VULKAN cross-document §-pointer from the superseded predecessors' section maps to the same-rework successors (MOD_OS §11.2→§12, §4.6.x→§4.3, §9.5→§9.4, §3.4↔§3.5, §2.3-step-6→parse-time validation; VULKAN §7.1→§6.1, §2.3/§2.3.1→§2.4/§5.1, §2.3.1/§7.3.0→§2.5/§5.2, §3.4→§4.3, §7.4→§4.8); §6 uint32_t-sketch attribution corrected (drift lived in the predecessor; the VULKAN successor already fixed it); footprint arithmetic +25%→≈+52% (float-per-cell conductivity); ABI census ten→twelve entry points, range→`:737-905`, field_count exception noted; `WriteCommandBuffer` wording → no-such-type + stale MODULE.md prose note. |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework: killed the transparent CPU/GPU fallback framing (exclusion-not-fallback); fixed "non-blocking dispatch" to the verified sync-blocks-until-fence truth; corrected the capability grammar to the single code-verified shape; corrected `FieldRegistrationConflict` to its reserved-not-implemented status; corrected the mod-unload sweep and reload-survival claims against a verified zero-call-site finding; corrected the C ABI field-id type and `WriteCommandBuffer`→`WriteBatch<T>` naming; fenced mod-facing compute-dispatch and save/load as target-only. |

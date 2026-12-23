@@ -8332,3 +8332,144 @@ audit_trail:
     - F-100
     - F-101
     - F-102
+- id: EVT-2026-12-22-REV_5B
+  date: 2026-12-22
+  event: >-
+    REV_5B cascade executed -- the seventh cascade of CORPUS_REVISION_1. Module documents take a
+    short form that says what the code cannot: 80 documents become 26. FRAMEWORK 3.2.4 is the law
+    of the form; docs/README.md guides instead of listing; live links resolve, but for one report
+    that REV_6 settles.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_5B_BRIEF
+  - DOC-C-LEDGER
+  - DOC-G-DOCS_README
+  - DOC-C-ROADMAP
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-FIELDS_V2
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-J-RESOURCE_MODELS
+  - DOC-B-MAXIMUM_ENGINEERING_REFACTOR
+  - DOC-E-ARCHITECTURE_RECON_REPORT
+  - DOC-E-NORMALIZATION_REPORT
+  - DOC-E-NAMESPACE_CASCADE_MAP
+  - DOC-F-MODS-EXAMPLE
+  - DOC-F-MODS-VANILLA-CORE
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-MODS-WEATHER-CONTRACTS
+  - DOC-F-MODS-WEATHER
+  - DOC-F-MODS
+  - DOC-F-NATIVE-CORE
+  - DOC-F-SRC-AI
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-COMPONENTS
+  - DOC-F-SRC-CONTRACTS
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-CRYPTO-FUTURE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-PERSISTENCE
+  - DOC-F-SRC-RUNTIME-COMPUTE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-F-TOOLS-BRIEFS
+  - DOC-F-TOOLS-GOVERNANCE
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: fb9c17e..(the closure commit carries this entry)
+    key_commits:
+    - e4aae1b
+    - 1a528b1
+    - fd8e08a
+    - 0e75e4a
+    - fdcd6f5
+    - 7e427d7
+    - a26cc21
+    - 1a3085b
+    - a965171
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: the short form, and a subfolder without rules of its
+    own loses its document. The brief applies it; its own points are architect rulings E-24 to
+    E-33 in the run home.
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", for the
+    series F-92, REV_4, REV_5 and REV_6; the pull request stays open ten minutes for the
+    automated review.
+
+
+    LAW THAT MOVED. FRAMEWORK 2.2.0 gains section 3.2.4. FIELDS, PERSISTENCE_SNAPSHOT_CONTRACT and
+    VULKAN_SUBSTRATE take corrections of fact: no dispatch writes the back buffer of a field, so
+    a swap between iterations would replace the result with that buffer's contents.
+
+
+    RETIRED IDS, never to be reused:
+    DOC-F-MODS-VANILLA-COMBAT, DOC-F-MODS-VANILLA-INVENTORY, DOC-F-MODS-VANILLA-MAGIC,
+    DOC-F-MODS-VANILLA-PAWN, DOC-F-MODS-VANILLA-WORLD, DOC-F-NATIVE-CORE-INCLUDE,
+    DOC-F-NATIVE-CORE-SRC, DOC-F-NATIVE-CORE-TEST, DOC-F-SRC-AI-BEHAVIOURTREE,
+    DOC-F-SRC-AI-JOBS, DOC-F-SRC-AI-PATHFINDING, DOC-F-SRC-APPLICATION-BRIDGE,
+    DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS, DOC-F-SRC-APPLICATION-INPUT,
+    DOC-F-SRC-APPLICATION-RENDERING, DOC-F-SRC-APPLICATION-SAVE, DOC-F-SRC-COMPONENTS-BUILDING,
+    DOC-F-SRC-COMPONENTS-COMBAT, DOC-F-SRC-COMPONENTS-ITEMS, DOC-F-SRC-COMPONENTS-MAGIC,
+    DOC-F-SRC-COMPONENTS-PAWN, DOC-F-SRC-COMPONENTS-SHARED, DOC-F-SRC-COMPONENTS-WORLD,
+    DOC-F-SRC-CONTRACTS-ATTRIBUTES, DOC-F-SRC-CONTRACTS-BUS, DOC-F-SRC-CONTRACTS-CORE,
+    DOC-F-SRC-CONTRACTS-MODDING, DOC-F-SRC-CORE-BUS, DOC-F-SRC-CORE-ECS, DOC-F-SRC-CORE-MATH,
+    DOC-F-SRC-CORE-REGISTRY, DOC-F-SRC-CORE-SCHEDULING, DOC-F-SRC-EVENTS-COMBAT,
+    DOC-F-SRC-EVENTS-INVENTORY, DOC-F-SRC-EVENTS-MAGIC, DOC-F-SRC-EVENTS-PAWN,
+    DOC-F-SRC-EVENTS-WORLD, DOC-F-SRC-RUNTIME-ASSETS, DOC-F-SRC-RUNTIME-DIAGNOSTIC,
+    DOC-F-SRC-RUNTIME-GRAPHICS, DOC-F-SRC-RUNTIME-INPUT, DOC-F-SRC-RUNTIME-NATIVE-VULKAN,
+    DOC-F-SRC-RUNTIME-NATIVE-WIN32, DOC-F-SRC-RUNTIME-NATIVE-XCB, DOC-F-SRC-RUNTIME-SPRITE,
+    DOC-F-SRC-RUNTIME-WINDOW, DOC-F-SRC-SYSTEMS-COMBAT, DOC-F-SRC-SYSTEMS-FACTION,
+    DOC-F-SRC-SYSTEMS-INVENTORY, DOC-F-SRC-SYSTEMS-MAGIC, DOC-F-SRC-SYSTEMS-MAGIC-INTERNAL,
+    DOC-F-SRC-SYSTEMS-PAWN, DOC-F-SRC-SYSTEMS-WORLD, DOC-F-TESTS-CORE, DOC-F-TESTS-CORE-INTEROP,
+    DOC-F-TESTS-MODDING, DOC-F-TESTS-RUNTIME-VULKAN, DOC-F-TESTS-SYSTEMS.
+
+
+    DESIGN SENTENCES WITHOUT CODE, dropped with their documents and listed for W5: one
+    TileComponent for each grid position; ether node radii are summed; a golem stops when its owner
+    dies; a golem must have an owner; the ether level is clamped to 1..5; a mage without
+    ManaComponent cannot cast; mana is spent only through ManaIntent; InventorySystem is the only
+    writer of storage.
+
+
+    LEDGER. Closed: F-21, F-84. Minted: F-103 (the mana lease is designed and unbuilt).
+
+
+    REVIEW. One lens on both axes at 7e427d7: 18 findings, no P1, 5 P2, 13 P3, all confirmed and
+    repaired in a26cc21 and 1a3085b, except the wording of commit bodies, recorded below. The lens
+    over the repairs: 6 more, 2 of them P2, repaired in 1a3085b and read once more; the one P3 of
+    that read is repaired in a965171.
+    One document exceeds the 60 lines of the brief: tools/governance/MODULE.md, 80, because
+    the document of a tool holds its commands and configuration files (FRAMEWORK 3.2.4).
+
+
+    RECORD CORRECTIONS. Bodies of this range before a26cc21 use ADDED where CODING_STANDARDS 8.2
+    has NEW, and one says "three shipped mods" where three mods is meant. The bodies are not
+    rewritten.
+
+
+    GATES. Every commit: validate --armed exit 0 and Governance.Tests 140 of 140. The range holds one
+    code-tier commit, 1a3085b (comments, ReservedStub reasons and exception texts of three source
+    files), so the whole chain ran once on its sources: build 0W/0E over 57 projects; full suite
+    1521 = 1516 passed, 0 failed, 5 skipped, 13 TRX; native selftest ALL PASSED; Launcher smoke
+    exit 124 with a clean log. No census pin moved. The benchmarks were not run.
+
+
+    FRICTION, short form. (1) Two comments in the code cited documents of this cascade, and the brief
+    expected none; the lens found them, and one commit moved from the document tier to the code tier.
+    (2) Rewriting a comment broke a quotation of it and the line anchors in two LOCKED documents and
+    one Draft; a search for the file name with a line number, before the edit, would have shown them.
+    (3) A comment was rewritten from the old comment and not from the shader, and kept a false claim.
+    (4) The laptop was busy with other work: the build waited for it, and the documents went on.
+  cross_references:
+    ledger_rows:
+    - F-21
+    - F-84
+    - F-103

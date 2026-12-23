@@ -7,37 +7,52 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-18
-last_modified: 2026-05-18
-content_language: mixed
+last_modified: '2026-12-22'
+content_language: en
 next_review_due: 2026-Q4
 title: DualFrontier.Runtime.Native — module doc
-last_modified_commit: 0cc72ca
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---
 
 # DualFrontier.Runtime.Native
 
-**Purpose:** Pure P/Invoke surfaces for OS + GPU APIs. Two sub-modules:
+## Purpose
+The P/Invoke declarations for Vulkan, Win32 and XCB (with xkbcommon), and their structs and
+constants. Only the rest of Runtime calls them.
 
-- `Native/Win32/` — Win32 P/Invoke (`user32.dll`, `kernel32.dll`)
-- `Native/Vulkan/` — Vulkan P/Invoke (`vulkan-1.dll`)
+## Boundaries
+- Declarations stay `internal`. No third-party binding library
+  ([VULKAN_SUBSTRATE](../../../docs/architecture/VULKAN_SUBSTRATE.md) section 0.2).
+- Where P/Invoke may be declared at all:
+  [KERNEL_ARCHITECTURE](../../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 2.
+- Win32 and Xcb do not reference each other; the platform is chosen once, in
+  `Window/PlatformWindow.cs`.
 
-**Spec authority:** [VULKAN_SUBSTRATE.md](../../../docs/architecture/VULKAN_SUBSTRATE.md) §2.5.
+## What the code does not show
+Vulkan:
+- The library is declared as `vulkan-1.dll` everywhere. On Linux a resolver loads
+  `libvulkan.so.1`. An assembly takes one resolver, so extend it rather than add a second.
+- The surface and swapchain functions (KHR) are exports of the loader and are imported directly.
+  The debug-utils functions (EXT) are not: fetch them with `vkGetInstanceProcAddr`.
+- The driver writes whole C structs. A managed struct shorter than the C one corrupts memory, so
+  padding is declared by hand. `VkPhysicalDeviceProperties` is 824 bytes on x64,
+  `VkPhysicalDeviceMemoryProperties` 520. Add a size test with every new struct.
 
-## Discipline
+Win32:
+- `RegisterClassEx` uses `DllImport` because the source generator cannot marshal the strings
+  inside `WNDCLASSEX`.
 
-- **Pure P/Invoke к OS/GPU DLLs.** Zero third-party C# bindings (per VULKAN_SUBSTRATE §0 L2 + L3).
-- **`internal` accessibility.** P/Invoke surface does not leak past Runtime project (Rule 5).
-- **Source-generated marshalling preferred.** `[LibraryImport]` (.NET 7+) where source generator
-  can handle the signature. Fall back к `[DllImport]` only where struct fields have non-blittable
-  types (strings) that source generator cannot marshal in-struct.
-- **Canonical struct + enum naming.** `WNDCLASSEX` (Win32 docs), `VkInstanceCreateInfo` (Vulkan
-  1.3 spec). Pascal case wrapper classes (`Win32Api`, `VkApi`) per CODING_STANDARDS.
+XCB:
+- The Linux libraries are `libxcb.so.1`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0` and, for
+  `free`, `libc.so.6`.
+- Core libxcb only. Adding `libxcb-icccm` or `libxcb-keysyms` adds an install dependency that
+  nothing needs.
+- X11 wire layouts are fixed by the protocol; do not let a struct change its offsets.
 
-## V0.A subset
-
-- Win32: 14 functions для window creation + message pump (per V0.A brief §3 Commit 3)
-- Vulkan: ~12-15 functions для instance + device + queue family enumeration (per V0.A brief
-  §3 Commit 4). Swapchain/surface/command-pool/memory functions deferred к V0.B.
+## Tests
+`tests/DualFrontier.Runtime.Tests`: `Vulkan/VulkanStructSizeTests`, the marshalling tests in
+`Graphics/`, and `Window/XcbWindowTests`.

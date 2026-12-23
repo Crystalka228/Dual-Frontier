@@ -5,17 +5,16 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.3
+version: 1.1.4
 first_authored: 2026-07-17
-last_modified: 2026-07-17
+last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 2027-05-10
 title: Maximum Engineering Refactor — Discipline Escalation Brief
 last_modified_commit: 717641b
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'DRAFTS_RATIFICATION C8 (F-39 rider): dangling "METHODOLOGY §7.1 determinism invariant" citation re-anchored to TIME_AND_CONSISTENCY_MODEL §5 (ratified LOCKED this cascade) — the FHE-precedent treatment (was R3-22/ORC-2). PATCH 1.1.2 → 1.1.3.'
-last_review_event: A'.0.7 methodology rewrite
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.1.3 -> 1.1.4 2026-12-22 (REV_5B (CORPUS_REVISION_1)): four link targets re-pointed; no other word of the body changed except the history entry. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 capa_entries_referenced:
 - CAPA-2026-05-10-A_PRIME_0_7-AUDIENCE-INVERSION
@@ -243,7 +242,7 @@ Each analyzer ships as separate type. CI fails build if any analyzer reports err
 ### 3.6 Risk
 
 - **False positives on legitimate code.** Analyzer may flag patterns the codebase uses correctly; tuning required.
-- **Drift between analyzer and spec.** If LOCKED spec changes, analyzer must update synchronously; triple-binding risk per [TRANSLATION_PLAN](./TRANSLATION_PLAN.md) §2.1 precedent.
+- **Drift between analyzer and spec.** If LOCKED spec changes, analyzer must update synchronously; triple-binding risk per [TRANSLATION_PLAN](../TRANSLATION_PLAN.md) §2.1 precedent.
 - **Cognitive overhead.** Strict analyzer regime increases friction for legitimate refactoring.
 
 Mitigation: pilot scope (B1 only). Severity starts at warning, escalates to error after observed false-positive rate stabilizes near zero.
@@ -471,7 +470,7 @@ The discipline this brief proposes is not corrective — the existing corpus is 
 ## 10. Ratification
 
 Ratified at v1.0 on 2026-05-06 under the same discipline as
-[IDEAS_RESERVOIR](./IDEAS_RESERVOIR.md) and [FHE_INTEGRATION_CONTRACT](/docs/architecture/FHE_INTEGRATION_CONTRACT.md).
+[IDEAS_RESERVOIR](../IDEAS_RESERVOIR.md) and [FHE_INTEGRATION_CONTRACT](/docs/architecture/FHE_INTEGRATION_CONTRACT.md).
 
 The brief joins the LOCKED corpus on equal standing with other research-tier
 specifications. Per-track briefs will be authored when activation triggers
@@ -485,11 +484,14 @@ amended through the same ratification process.
   to ROADMAP backlog. No track activated.
 - **v1.1** (2026-05-10) — A'.0.7 amendment: §4.3 replication kit prompt directory rewritten к v1.6 reality (architect-mode / executor-mode prompts replace per-agent prompts; boundary-type-config.md added); §5.2 parallel-track discipline mapping rewritten к v1.6 reality с K8.0 / K-L3.1 / A'.0.7 / A'.0.5 / K9 / K8.3 / K8.4 / K8.5 / Phase 4 closure precedent cross-refs; document body otherwise unchanged. Tracks A / B / C architectural content untouched.
 
+- **1.1.4** (2026-12-22) -- PATCH (REV_5B): four link targets re-pointed
+  (TRANSLATION_PLAN, IDEAS_RESERVOIR twice, ROADMAP); no decision changed.
+
 ---
 
 ## See also
 
-- [ROADMAP](./ROADMAP.md) — active surface; this brief proposes parallel-track addition to backlog.
+- [ROADMAP](../ROADMAP.md) — active surface; this brief proposes parallel-track addition to backlog.
 - [METHODOLOGY](./METHODOLOGY.md) — methodology that Track C aims to make replicable; §8 open questions that motivate Track C.
 - [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) — capability model that Track A may verify formally; §3 isolation that Track B may enforce via analyzer.
 - [ARCHITECTURE](/docs/architecture/ARCHITECTURE.md) — layer rules that Track B (B1 analyzer) enforces.
@@ -497,4 +499,4 @@ amended through the same ratification process.
 - [MOD_OS_ARCHITECTURE §10](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the isolation model Track A's pilot (A2) targets (absorbed the former ISOLATION document; ratified LOCKED at the corpus-rework closure).
 - [NATIVE_CORE_EXPERIMENT](/docs/reports/NATIVE_CORE_EXPERIMENT.md) — precedent for measured commitment with abort criteria; cited in MR-2.
 - [FHE_INTEGRATION_CONTRACT](/docs/architecture/FHE_INTEGRATION_CONTRACT.md) — precedent for ratifying contracts before implementation activates; same discipline applies here.
-- [IDEAS_RESERVOIR](./IDEAS_RESERVOIR.md) — reservoir for post-release ideas; this brief differs by proposing parallel-track work during active development.
+- [IDEAS_RESERVOIR](../IDEAS_RESERVOIR.md) — reservoir for post-release ideas; this brief differs by proposing parallel-track work during active development.

@@ -7,46 +7,57 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-11
-last_modified: 2026-08-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Native Core module
-last_modified_commit: 80c9ba6
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---
 
-# DualFrontier.Core.Native — Module Documentation
+# DualFrontier.Core.Native
 
-**Purpose**: ECS kernel storage + bootstrap orchestration + thread pool. C++23 implementation built independently от .NET solution via CMake.
+The C++ kernel: component storage, scheduling primitives, the event bus, fields and the GPU
+compute side. Managed code reaches it only through `DualFrontier.Core.Interop`.
 
-**Reference**: `docs/architecture/KERNEL_ARCHITECTURE.md` §1.2, §1.3, §1.4
+## Boundaries
 
-**Public API surface** (post-K8):
-- `df_capi.h` — extern «C» functions (~20 total)
-- `df_world_*` — entity/component lifecycle
-- `df_engine_bootstrap` — startup entry point (K3)
-- `df_world_acquire_span` / `df_world_release_span` — span lifetime (K5)
-- `df_world_acquire_versions` / `df_world_release_versions` — read-only view over the per-slot `versions_` table, indexed by ENTITY INDEX, so managed pair-iterators reconstruct TRUE generations instead of fabricating `Version = 0` (ID-B; К-L22; `IDENTITY_AND_ABI_CONTRACT.md` §2). While a view is held, a `df_world_create_entity` that would GROW the table is REFUSED (the resize would dangle the view's pointer; creating from the free list or into spare capacity is permitted), and `df_world_destroy_entity` / `df_world_flush_destroyed` are refused for the whole window. A NEGATIVE table entry is a tombstone: the slot's entity is destroyed but its component row awaits the flush, and `df_world_is_alive` rejects such a slot so ids reconstructed from it fail closed
-- `df_world_flush_write_batch` — mutation flush (K5)
-- `df_world_register_component_type` — type registration (K2)
+- It knows nothing of the game.
+- The only surface is the C ABI (`DF_API`); the C++ classes are not exported. Its error
+  semantics: [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md) section 5 and
+  [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 4;
+  ownership and layout across it: section 3 of the latter.
+- Native code calls managed code only through the registered batched trampoline
+  (KERNEL_ARCHITECTURE section 4, Rule 5). The bus subscribe functions take a callback as well;
+  no production code uses them.
 
-**`DF_API` export census**: 209 — `df_capi.h` 155 · `pipeline_slot.h` 18 · `bus_native.h` 15 · `background_queue.h` 8 · `event_type_registry.h` 5 · `phase_compute.h` 5 · `mod_unload.h` 3. Measured by `grep -c "^DF_API" native/DualFrontier.Core.Native/include/*.h` (sum). Was 207 before the ID-B versions-view pair.
+## What the code does not show
 
-**Dependencies**:
-- C++23 stdlib only (`<vector>`, `<unordered_map>`, `<thread>`, `<atomic>`)
-- No third-party libraries
-- CMake 3.20+ build system
+- Several objects are one per process, not one per world: among them the system graph, the wake
+  registry, the event-type registry and the bus. Some are never cleared
+  ([RESOURCE_OWNERSHIP_AND_LIFETIME](/docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md)
+  rows R5, R11 and R23). The bus locks per tier. Register and compute on the others from one
+  thread; only the system graph and the wake registry fail loudly on concurrent entry.
+- The mod unload primitive looks complete and is not. It clears a mod's bus subscriptions and
+  drains the Normal batch. Revoking capabilities and clearing wake, shared-memory, affinity and
+  access registrations are stubs that report zero.
+- Its two preconditions can pass without checking anything. The sim-paused flag starts as
+  paused, and an uninitialized pipeline counts as quiescent. No production code initializes the pipeline.
+- Production registers no native subscriber, so the unload clears nothing there
+  ([EVENT_BUS](/docs/architecture/EVENT_BUS.md)).
 
-**Output artifact**: `DualFrontier.Core.Native.dll` (Windows) / `.so` (Linux) / `.dylib` (macOS)
+## Building
 
-**Layering**: lowest layer — knows nothing of game domain. Could be open-sourced separately as «sparse-set ECS in C++ с C ABI».
+`dotnet build` does not build this library. Build it with CMake first; the commands are in
+[DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3. Configuring needs
+the Vulkan SDK. If the library is missing, the managed build still succeeds and the failure
+shows as `DllNotFoundException` at run time.
 
-**TODO list**:
-- K0: cherry-pick existing implementation from experimental branch
-- K1: bulk operations + span access functions
-- K2: component type registry function
-- K3: bootstrap_graph.h/cpp + thread_pool.h/cpp
-- K5: write_command_buffer.h/cpp
+## Tests
 
-**Status**: scaffolding only. Implementation lives in cherry-picked branch contents (K0) и subsequent K-series milestones.
+`df_native_selftest`, built from `test/`, needs no .NET
+([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) sections 2.5 and 3.6). It compiles
+the sources into itself, so a pass says nothing about what the shared library exports. The
+managed side of the ABI is tested in `tests/DualFrontier.Core.Interop.Tests`.

@@ -339,7 +339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.1
+  version: 1.2.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -349,7 +349,7 @@ documents:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1: section 5 states the symmetric fault isolation the code has had since 2026-07-18. No lifecycle transition (LOCKED).'
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.1 -> 1.2.2: section 9 names the ledger row that owns the unbuilt lease registry. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
@@ -459,7 +459,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.0.3
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -469,7 +469,7 @@ documents:
   - DOC-A-FIELDS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2: section 9 says that field storage goes with the native world, which the shutdown transaction destroys. No lifecycle transition (LOCKED).'
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone; section 3 says that no shipped kernel writes the back buffer. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -479,7 +479,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.1.10
+  version: 2.2.0
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.1.9 -> 2.1.10 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 4.3 states the K-L range the requirement entries hold. No schema change. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 2.1.10 -> 2.2.0 2026-12-22 (REV_5B (CORPUS_REVISION_1)): section 3.2.4 states which directories have a module document, what it holds and what it never holds (operator ruling 2026-12-22). No schema or gate change. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -968,7 +968,7 @@ documents:
   tier: 1
   lifecycle: AUTHORED
   owner: Crystalka
-  version: 0.1.4
+  version: 0.1.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -977,7 +977,7 @@ documents:
   last_modified_commit: 6888246
   review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.3 -> 0.1.4: the RNG example names ScenarioSeeder.SeedPawns. The document stays AUTHORED and is not ratified.'
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.4 -> 0.1.5: two passages that quoted the old Persistence README follow the new one. The document stays AUTHORED and is not ratified.'
   reviewer: Crystalka
   special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 - register_id: DOC-A-PHASE_A_PRIME_SEQUENCING
@@ -1229,7 +1229,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.7
+  version: 1.0.8
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1239,7 +1239,7 @@ documents:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.6 -> 1.0.7. Section 3.2 says IModApi.Fields is null in production and names what the mods register, and the title says device-lost is fail-fast v1; section 3.3 says the lifetime document holds no per-handle rows for mod GPU resources.
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.7 -> 1.0.8: section 4.3 says that no buffer swap belongs between diffusion iterations; section 0.2 row L3 counts 31 XCB declarations; section 6.1 gives CPU reference kernels to the diffusion shader only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1319,16 +1319,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-17
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-05-10
   title: Maximum Engineering Refactor — Discipline Escalation Brief
   last_modified_commit: 717641b
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: A'.0.7 methodology rewrite
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.1.3 -> 1.1.4 2026-12-22 (REV_5B (CORPUS_REVISION_1)): four link targets re-pointed; no other word of the body changed except the history entry. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   capa_entries_referenced:
   - CAPA-2026-05-10-A_PRIME_0_7-AUDIENCE-INVERSION
@@ -3467,6 +3467,22 @@ documents:
   authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
   last_review_event: REV_5A EXECUTED 2026-12-22 (EVT-2026-12-22-REV_5A) on claude/rev-5a. Operator rulings E-1, E-3 and E-4 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.
   basis: recon R1, R2, R3 of 2026-12-22 (/mnt/Work/Temporal/rev5-run/recon/), operator rulings E-1 to E-4 and architect rulings E-5 to E-17 (/mnt/Work/Temporal/rev5-run/RULINGS.md), ledger rows F-72, F-84, F-88, F-93
+- register_id: DOC-D-REV_5B_BRIEF
+  path: tools/briefs/REV_5B_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 
+  title: 'REV_5B -- module documents take a short form that does not age: one per project, purpose, prohibitions, hidden behaviour, tests; the documentation guide and the live links are repaired -- the seventh cascade of CORPUS_REVISION_1'
+  authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
+  last_review_event: REV_5B EXECUTED 2026-12-22 (EVT-2026-12-22-REV_5B) on claude/rev-5b. Operator ruling E-2 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.
+  basis: recon R4 of 2026-12-22 (/mnt/Work/Temporal/rev5-run/recon/R4.md), operator ruling E-2 (the short form), architect rulings E-24 to E-28 (/mnt/Work/Temporal/rev5-run/RULINGS.md), ledger rows F-21 and F-84
 - register_id: DOC-D-STACK_UPDATE_BRIEF
   path: tools/briefs/STACK_UPDATE_BRIEF.md
   project: Dual Frontier
@@ -3702,7 +3718,7 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
-  last_modified: 2026-05-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Architecture Reconnaissance Report
@@ -4825,7 +4841,7 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
-  last_modified: 2026-05-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: M/G/R Namespace Cascade Map
@@ -4875,7 +4891,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Normalization Report
@@ -5206,11 +5222,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mods directory index
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-EXAMPLE
   path: mods/DualFrontier.Mod.Example/README.md
@@ -5221,26 +5239,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mod Example
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-COMBAT
-  path: mods/DualFrontier.Mod.Vanilla.Combat/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Mod Vanilla Combat
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-VANILLA-CORE
   path: mods/DualFrontier.Mod.Vanilla.Core/README.md
@@ -5251,71 +5256,64 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mod Vanilla Core
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-INVENTORY
-  path: mods/DualFrontier.Mod.Vanilla.Inventory/README.md
+- register_id: DOC-F-MODS-VANILLA-SCENARIO
+  path: mods/DualFrontier.Mod.Vanilla.Scenario/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Inventory
+  title: Mod Vanilla Scenario
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-MAGIC
-  path: mods/DualFrontier.Mod.Vanilla.Magic/README.md
+- register_id: DOC-F-MODS-WEATHER
+  path: mods/DualFrontier.Mod.Weather/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Magic
+  title: Mod Weather
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-PAWN
-  path: mods/DualFrontier.Mod.Vanilla.Pawn/README.md
+- register_id: DOC-F-MODS-WEATHER-CONTRACTS
+  path: mods/DualFrontier.Mod.Weather.Contracts/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Pawn
+  title: Mod Weather Contracts
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-WORLD
-  path: mods/DualFrontier.Mod.Vanilla.World/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Mod Vanilla World
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-NATIVE-CORE
   path: native/DualFrontier.Core.Native/MODULE.md
@@ -5326,60 +5324,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-11
-  last_modified: 2026-08-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Native Core module
-  last_modified_commit: 80c9ba6
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-INCLUDE
-  path: native/DualFrontier.Core.Native/include/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core include
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-SRC
-  path: native/DualFrontier.Core.Native/src/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core src
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-TEST
-  path: native/DualFrontier.Core.Native/test/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core test
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-SRC-AI
   path: src/DualFrontier.AI/README.md
@@ -5390,58 +5341,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.AI module
-  last_modified_commit: fe35f00
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-AI-BEHAVIOURTREE
-  path: src/DualFrontier.AI/BehaviourTree/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: AI BehaviourTree submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-AI-JOBS
-  path: src/DualFrontier.AI/Jobs/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: AI Jobs submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-AI-PATHFINDING
-  path: src/DualFrontier.AI/Pathfinding/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: AI Pathfinding submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-APPLICATION
   path: src/DualFrontier.Application/README.md
   project: Dual Frontier
@@ -5451,57 +5358,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Application module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE
-  path: src/DualFrontier.Application/Bridge/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Bridge submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS
-  path: src/DualFrontier.Application/Bridge/Commands/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-11-21
-  content_language: en
-  next_review_due: 
-  title: Application Bridge Commands submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-INPUT
-  path: src/DualFrontier.Application/Input/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Input submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents without rules of their own are removed.'
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   project: Dual Frontier
@@ -5511,12 +5375,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Application Loop submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5526,42 +5392,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Application Modding submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-RENDERING
-  path: src/DualFrontier.Application/Rendering/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Rendering submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-SAVE
-  path: src/DualFrontier.Application/Save/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Save submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5571,117 +5409,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Components module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-BUILDING
-  path: src/DualFrontier.Components/Building/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Building submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-COMBAT
-  path: src/DualFrontier.Components/Combat/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Combat submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-ITEMS
-  path: src/DualFrontier.Components/Items/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Items submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-MAGIC
-  path: src/DualFrontier.Components/Magic/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Magic submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-PAWN
-  path: src/DualFrontier.Components/Pawn/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Pawn submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-SHARED
-  path: src/DualFrontier.Components/Shared/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components Shared submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-COMPONENTS-WORLD
-  path: src/DualFrontier.Components/World/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Components World submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-CONTRACTS
   path: src/DualFrontier.Contracts/README.md
   project: Dual Frontier
@@ -5691,72 +5426,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Contracts module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-ATTRIBUTES
-  path: src/DualFrontier.Contracts/Attributes/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Attributes submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-BUS
-  path: src/DualFrontier.Contracts/Bus/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-08-20
-  content_language: en
-  next_review_due: 
-  title: Contracts Bus submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-CORE
-  path: src/DualFrontier.Contracts/Core/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Core submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-MODDING
-  path: src/DualFrontier.Contracts/Modding/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Modding submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 - register_id: DOC-F-SRC-CORE
   path: src/DualFrontier.Core/README.md
   project: Dual Frontier
@@ -5766,42 +5443,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Core module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-BUS
-  path: src/DualFrontier.Core/Bus/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Bus submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-ECS
-  path: src/DualFrontier.Core/ECS/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core ECS submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 - register_id: DOC-F-SRC-CORE-INTEROP
   path: src/DualFrontier.Core.Interop/MODULE.md
   project: Dual Frontier
@@ -5811,58 +5460,31 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-11
-  last_modified: 2026-05-11
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Core.Interop module
-  last_modified_commit: 80c9ba6
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-MATH
-  path: src/DualFrontier.Core/Math/README.md
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+- register_id: DOC-F-SRC-CRYPTO-FUTURE
+  path: src/DualFrontier.Crypto.Future/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Core Math submodule
+  title: DualFrontier.Crypto.Future module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-REGISTRY
-  path: src/DualFrontier.Core/Registry/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Registry submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-SCHEDULING
-  path: src/DualFrontier.Core/Scheduling/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Scheduling submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short form of a module document.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5872,87 +5494,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-08-20
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Events module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-EVENTS-COMBAT
-  path: src/DualFrontier.Events/Combat/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Events Combat submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-EVENTS-INVENTORY
-  path: src/DualFrontier.Events/Inventory/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Events Inventory submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-EVENTS-MAGIC
-  path: src/DualFrontier.Events/Magic/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Events Magic submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-EVENTS-PAWN
-  path: src/DualFrontier.Events/Pawn/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Events Pawn submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-EVENTS-WORLD
-  path: src/DualFrontier.Events/World/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-08-20
-  content_language: en
-  next_review_due: 
-  title: Events World submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-LAUNCHER
   path: src/DualFrontier.Launcher/README.md
   project: Dual Frontier
@@ -5962,14 +5511,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-23
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: post-Vanilla-mods-consumer-materialization closure
   title: DualFrontier.Launcher — Production Launch Entry Point
   review_cadence: phase-led
-  last_review_date: 2026-05-23
-  last_review_event: 'К-extensions cascade #3 β — Launcher dispatcher pawn-3 real implementations (HandlePawnSpawned/Moved/Died) + 3 deferred arms (PawnState/ItemSpawned/TickAdvanced) silent stubs per S-LOCK-4 amendment (Crystalka mid-cascade ratification 2026-05-23 — defensive throws would crash Launcher в production composition flow). LauncherRenderer Vulkan integration via Runtime.RecordSpritesFrame V0.C.2 batched API. Program.cs composition root extended с atlas upload (LauncherProceduralAtlas → SpriteTexture) + SceneState constructor injection per S-LOCK-10. Lesson #N12 semantic refined через cascade #3 (sub-pattern A test-only-fires + sub-pattern B production-fires).'
   reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier
@@ -6013,12 +5562,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Persistence module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-RUNTIME
   path: src/DualFrontier.Runtime/MODULE.md
   project: Dual Frontier
@@ -6028,31 +5579,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
+  last_modified: 2026-12-22
+  content_language: en
   next_review_due: 2026-Q4
   title: DualFrontier.Runtime — module doc
-  last_modified_commit: 5c6a064
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-- register_id: DOC-F-SRC-RUNTIME-ASSETS
-  path: src/DualFrontier.Runtime/Assets/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-19
-  last_modified: 2026-05-19
-  content_language: en
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Assets — module doc
-  last_modified_commit: 76e027a
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -6062,65 +5597,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-05-19
-  content_language: mixed
+  last_modified: 2026-12-22
+  content_language: en
   next_review_due: 2026-Q4
   title: DualFrontier.Runtime / Compute — module doc
-  last_modified_commit: 6758298
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-DIAGNOSTIC
-  path: src/DualFrontier.Runtime/Diagnostic/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Diagnostic — module doc
-  last_modified_commit: b7cfea0
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-GRAPHICS
-  path: src/DualFrontier.Runtime/Graphics/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Graphics — module doc
-  last_modified_commit: d854b8f
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-INPUT
-  path: src/DualFrontier.Runtime/Input/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Input — module doc
-  last_modified_commit: b2ba32d
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-RUNTIME-NATIVE
   path: src/DualFrontier.Runtime/Native/MODULE.md
   project: Dual Frontier
@@ -6130,98 +5615,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
+  last_modified: 2026-12-22
+  content_language: en
   next_review_due: 2026-Q4
   title: DualFrontier.Runtime.Native — module doc
-  last_modified_commit: 0cc72ca
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-VULKAN
-  path: src/DualFrontier.Runtime/Native/Vulkan/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Native.Vulkan — module doc
-  last_modified_commit: e6aedb0
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-WIN32
-  path: src/DualFrontier.Runtime/Native/Win32/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Native.Win32 — module doc
-  last_modified_commit: 0cc72ca
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-XCB
-  path: src/DualFrontier.Runtime/Native/Xcb/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-08-26
-  last_modified: 2026-08-26
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Native.Xcb — module doc
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Module doc for the Linux windowing leaf authored at LINUX_PRESENT_1 (2026-08-26), mirroring the enrolled DOC-F-SRC-RUNTIME-NATIVE-WIN32 form for its sibling backend (enroll F/4 per the CORPUS_CLOSURE_INVERSION_B CD2 orphan-triage convention).
-- register_id: DOC-F-SRC-RUNTIME-SPRITE
-  path: src/DualFrontier.Runtime/Sprite/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-19
-  last_modified: 2026-05-19
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Sprite — module doc
-  last_modified_commit: ff58b9b
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-SRC-RUNTIME-WINDOW
-  path: src/DualFrontier.Runtime/Window/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: mixed
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Window — module doc
-  last_modified_commit: b2ba32d
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   project: Dual Frontier
@@ -6231,117 +5633,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Systems module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-COMBAT
-  path: src/DualFrontier.Systems/Combat/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Combat submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-FACTION
-  path: src/DualFrontier.Systems/Faction/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Faction submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-INVENTORY
-  path: src/DualFrontier.Systems/Inventory/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Inventory submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC
-  path: src/DualFrontier.Systems/Magic/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Magic submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC-INTERNAL
-  path: src/DualFrontier.Systems/Magic/Internal/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Magic Internal submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-PAWN
-  path: src/DualFrontier.Systems/Pawn/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems Pawn submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-SYSTEMS-WORLD
-  path: src/DualFrontier.Systems/World/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-08-20
-  content_language: en
-  next_review_due: 
-  title: Systems World submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 - register_id: DOC-F-TESTS
   path: tests/README.md
   project: Dual Frontier
@@ -6351,89 +5650,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tests module index
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-CORE
-  path: tests/DualFrontier.Core.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core tests
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-CORE-INTEROP
-  path: tests/DualFrontier.Core.Interop.Tests/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Core Interop tests
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-MODDING
-  path: tests/DualFrontier.Modding.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Modding tests
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-RUNTIME-VULKAN
-  path: tests/DualFrontier.Runtime.Tests/Vulkan/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: en
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Tests / Vulkan — module doc
-  last_modified_commit: a9e5ebb
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-TESTS-SYSTEMS
-  path: tests/DualFrontier.Systems.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems tests
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md
@@ -6444,11 +5667,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tools briefs module
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md
@@ -6457,7 +5682,7 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.3
+  version: 2.4
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -6465,7 +5690,7 @@ documents:
   title: Tools governance module (register tooling)
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
+  last_review_event: 'MINOR 2.3 -> 2.4 2026-12-22 (REV_5B): the run section states the help command, the migrate options and exit codes, the default register version and the CI check of the derived register.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
@@ -6513,9 +5738,10 @@ documents:
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
-  title: Dual Frontier documentation index
-  last_modified_commit: 9b4968a
+  title: Dual Frontier documentation guide
   review_cadence: on-closure+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22: rewritten from a hand-kept index into a one-page guide.'
   reviewer: Crystalka
 - register_id: DOC-G-IDEAS_README
   path: docs/ideas/README.md
@@ -6739,7 +5965,7 @@ documents:
   owner: Crystalka
   version: 0.1.0
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Resource models — Intent vs Lease mechanic design (Category J; reclassified from DOC-A-RESOURCE_MODELS; honesty banner added per N-7)
@@ -16851,3 +16077,95 @@ audit_trail:
     - F-100
     - F-101
     - F-102
+- id: EVT-2026-12-22-REV_5B
+  date: 2026-12-22
+  event: 'REV_5B cascade executed -- the seventh cascade of CORPUS_REVISION_1. Module documents take a short form that says what the code cannot: 80 documents become 26. FRAMEWORK 3.2.4 is the law of the form; docs/README.md guides instead of listing; live links resolve, but for one report that REV_6 settles.'
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_5B_BRIEF
+  - DOC-C-LEDGER
+  - DOC-G-DOCS_README
+  - DOC-C-ROADMAP
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-FIELDS_V2
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-J-RESOURCE_MODELS
+  - DOC-B-MAXIMUM_ENGINEERING_REFACTOR
+  - DOC-E-ARCHITECTURE_RECON_REPORT
+  - DOC-E-NORMALIZATION_REPORT
+  - DOC-E-NAMESPACE_CASCADE_MAP
+  - DOC-F-MODS-EXAMPLE
+  - DOC-F-MODS-VANILLA-CORE
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-MODS-WEATHER-CONTRACTS
+  - DOC-F-MODS-WEATHER
+  - DOC-F-MODS
+  - DOC-F-NATIVE-CORE
+  - DOC-F-SRC-AI
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-COMPONENTS
+  - DOC-F-SRC-CONTRACTS
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-CRYPTO-FUTURE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-PERSISTENCE
+  - DOC-F-SRC-RUNTIME-COMPUTE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-F-TOOLS-BRIEFS
+  - DOC-F-TOOLS-GOVERNANCE
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: fb9c17e..(the closure commit carries this entry)
+    key_commits:
+    - e4aae1b
+    - 1a528b1
+    - fd8e08a
+    - 0e75e4a
+    - fdcd6f5
+    - 7e427d7
+    - a26cc21
+    - 1a3085b
+    - a965171
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: the short form, and a subfolder without rules of its own loses its document. The brief applies it; its own points are architect rulings E-24 to E-33 in the run home.
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", for the series F-92, REV_4, REV_5 and REV_6; the pull request stays open ten minutes for the automated review.
+
+
+    LAW THAT MOVED. FRAMEWORK 2.2.0 gains section 3.2.4. FIELDS, PERSISTENCE_SNAPSHOT_CONTRACT and VULKAN_SUBSTRATE take corrections of fact: no dispatch writes the back buffer of a field, so a swap between iterations would replace the result with that buffer's contents.
+
+
+    RETIRED IDS, never to be reused: DOC-F-MODS-VANILLA-COMBAT, DOC-F-MODS-VANILLA-INVENTORY, DOC-F-MODS-VANILLA-MAGIC, DOC-F-MODS-VANILLA-PAWN, DOC-F-MODS-VANILLA-WORLD, DOC-F-NATIVE-CORE-INCLUDE, DOC-F-NATIVE-CORE-SRC, DOC-F-NATIVE-CORE-TEST, DOC-F-SRC-AI-BEHAVIOURTREE, DOC-F-SRC-AI-JOBS, DOC-F-SRC-AI-PATHFINDING, DOC-F-SRC-APPLICATION-BRIDGE, DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS, DOC-F-SRC-APPLICATION-INPUT, DOC-F-SRC-APPLICATION-RENDERING, DOC-F-SRC-APPLICATION-SAVE, DOC-F-SRC-COMPONENTS-BUILDING, DOC-F-SRC-COMPONENTS-COMBAT, DOC-F-SRC-COMPONENTS-ITEMS, DOC-F-SRC-COMPONENTS-MAGIC, DOC-F-SRC-COMPONENTS-PAWN, DOC-F-SRC-COMPONENTS-SHARED, DOC-F-SRC-COMPONENTS-WORLD, DOC-F-SRC-CONTRACTS-ATTRIBUTES, DOC-F-SRC-CONTRACTS-BUS, DOC-F-SRC-CONTRACTS-CORE, DOC-F-SRC-CONTRACTS-MODDING, DOC-F-SRC-CORE-BUS, DOC-F-SRC-CORE-ECS, DOC-F-SRC-CORE-MATH, DOC-F-SRC-CORE-REGISTRY, DOC-F-SRC-CORE-SCHEDULING, DOC-F-SRC-EVENTS-COMBAT, DOC-F-SRC-EVENTS-INVENTORY, DOC-F-SRC-EVENTS-MAGIC, DOC-F-SRC-EVENTS-PAWN, DOC-F-SRC-EVENTS-WORLD, DOC-F-SRC-RUNTIME-ASSETS, DOC-F-SRC-RUNTIME-DIAGNOSTIC, DOC-F-SRC-RUNTIME-GRAPHICS, DOC-F-SRC-RUNTIME-INPUT, DOC-F-SRC-RUNTIME-NATIVE-VULKAN, DOC-F-SRC-RUNTIME-NATIVE-WIN32, DOC-F-SRC-RUNTIME-NATIVE-XCB, DOC-F-SRC-RUNTIME-SPRITE, DOC-F-SRC-RUNTIME-WINDOW, DOC-F-SRC-SYSTEMS-COMBAT, DOC-F-SRC-SYSTEMS-FACTION, DOC-F-SRC-SYSTEMS-INVENTORY, DOC-F-SRC-SYSTEMS-MAGIC, DOC-F-SRC-SYSTEMS-MAGIC-INTERNAL, DOC-F-SRC-SYSTEMS-PAWN, DOC-F-SRC-SYSTEMS-WORLD, DOC-F-TESTS-CORE, DOC-F-TESTS-CORE-INTEROP, DOC-F-TESTS-MODDING, DOC-F-TESTS-RUNTIME-VULKAN, DOC-F-TESTS-SYSTEMS.
+
+
+    DESIGN SENTENCES WITHOUT CODE, dropped with their documents and listed for W5: one TileComponent for each grid position; ether node radii are summed; a golem stops when its owner dies; a golem must have an owner; the ether level is clamped to 1..5; a mage without ManaComponent cannot cast; mana is spent only through ManaIntent; InventorySystem is the only writer of storage.
+
+
+    LEDGER. Closed: F-21, F-84. Minted: F-103 (the mana lease is designed and unbuilt).
+
+
+    REVIEW. One lens on both axes at 7e427d7: 18 findings, no P1, 5 P2, 13 P3, all confirmed and repaired in a26cc21 and 1a3085b, except the wording of commit bodies, recorded below. The lens over the repairs: 6 more, 2 of them P2, repaired in 1a3085b and read once more; the one P3 of that read is repaired in a965171. One document exceeds the 60 lines of the brief: tools/governance/MODULE.md, 80, because the document of a tool holds its commands and configuration files (FRAMEWORK 3.2.4).
+
+
+    RECORD CORRECTIONS. Bodies of this range before a26cc21 use ADDED where CODING_STANDARDS 8.2 has NEW, and one says "three shipped mods" where three mods is meant. The bodies are not rewritten.
+
+
+    GATES. Every commit: validate --armed exit 0 and Governance.Tests 140 of 140. The range holds one code-tier commit, 1a3085b (comments, ReservedStub reasons and exception texts of three source files), so the whole chain ran once on its sources: build 0W/0E over 57 projects; full suite 1521 = 1516 passed, 0 failed, 5 skipped, 13 TRX; native selftest ALL PASSED; Launcher smoke exit 124 with a clean log. No census pin moved. The benchmarks were not run.
+
+
+    FRICTION, short form. (1) Two comments in the code cited documents of this cascade, and the brief expected none; the lens found them, and one commit moved from the document tier to the code tier. (2) Rewriting a comment broke a quotation of it and the line anchors in two LOCKED documents and one Draft; a search for the file name with a line number, before the edit, would have shown them. (3) A comment was rewritten from the old comment and not from the shader, and kept a false claim. (4) The laptop was busy with other work: the build waited for it, and the documents went on.
+  cross_references:
+    ledger_rows:
+    - F-21
+    - F-84
+    - F-103

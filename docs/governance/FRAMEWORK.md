@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.1.10
+version: 2.2.0
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.1.9 -> 2.1.10 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 4.3 states the K-L range the requirement entries hold. No schema change. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.1.10 -> 2.2.0 2026-12-22 (REV_5B (CORPUS_REVISION_1)): section 3.2.4 states which directories have a module document, what it holds and what it never holds (operator ruling 2026-12-22). No schema or gate change. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -191,7 +191,9 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.4 Tier 4 — Module-local
 
-- **Documents**: src/ READMEs + tests/ READMEs + mods/ READMEs + native/ MODULE.mds + tools/**/MODULE.md
+- **Documents**: src/ READMEs + tests/ README + mods/ READMEs + native/ MODULE.md + tools/**/MODULE.md
+- **Which directories have one**: every project under `src/` and `mods/`, the native kernel, the roots `mods/` and `tests/`, `tools/briefs` and `tools/governance`, and a subfolder only when it has rules of its own. A test fixture has none, nor has a tool whose document stands elsewhere, nor a mod with no mechanics yet, which `mods/README.md` names.
+- **What it holds, and nothing else**: the purpose; the boundaries, by pointer to their law; what the code does not show (ownership, threads, order, a stub that looks finished, a type nobody calls); where the tests are. It holds no list of files or types, no code example, no task list, no phase, no history and no count: those repeat the code and age with it. The document of a tool also holds its commands, options, exit codes and configuration files.
 - **Change authority**: updated as part of any commit touching the module's source
 - **Review cadence**: `on-source-commit+quarterly` — with source commits + quarterly Phase-led sweep (precedent: A'.0.5 Phase 6)
 - **Approval gate**: grouped with source commit (no separate gate)
@@ -607,6 +609,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.8 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the tool's new reading of a missing ledger file (14.2: the tool wins and the clause is narrowed to it): a configured ledger file that is absent from the root is a Report naming its path, where 2.1.7 recorded it as skipped; the gate stays inert only when the configuration file itself is absent. A behaviour change of the tool and its restatement in one landing. |
 | 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
 | 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
+| 2.2.0 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) | MINOR -- section 3.2.4 gives the module document its form: which directories have one, what it holds, and that it never lists files, types, examples or tasks. No schema or gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 

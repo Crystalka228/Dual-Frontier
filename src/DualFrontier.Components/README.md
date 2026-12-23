@@ -1,61 +1,33 @@
 # DualFrontier.Components
 
 ## Purpose
-The ECS components assembly. Pure POCO data, no logic. Every component
-implements `IComponent` from `DualFrontier.Contracts.Core`. Logic that mutates
-this data lives in `DualFrontier.Systems`.
+The component structs of the game: pawn, item, building, combat, magic, world and shared data.
+Systems read and write them; the vanilla scenario mod registers most of them. It is game code that still
+lives in `src/`.
 
-Components describe every game entity: pawns, buildings, magic nodes, the
-power grid, and so on. They are split by domain (Shared / Pawn / Magic /
-Combat / Building / World), one folder per domain.
+## Boundaries
+- Data only. Behaviour belongs to systems.
+- References Contracts and Core.Interop, the latter for the native string, map and set types
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 3).
+- `[ModAccessible]` states what a mod may declare on a component
+  ([MOD_OS_ARCHITECTURE](../../docs/architecture/MOD_OS_ARCHITECTURE.md), the capability model).
 
-## Dependencies
-- `DualFrontier.Contracts` — the `IComponent` marker, `EntityId`.
+## What the code does not show
+- The engine registers none of these types. The scenario mod does, except `FactionComponent` and
+  `WorkbenchComponent`. A type nobody registered gets an id under `kernel` on first use.
+- A `default` value or a fresh array element skips field initialisers: a `MindComponent` made that
+  way has zero mood and a zero break threshold.
+- `StorageComponent` holds native containers. A `default` one has no valid map, reports itself not
+  full and has a total of zero. `Capacity` bounds the number of item kinds, not the quantity.
+- The scenario seeds no storage, so no `StorageComponent` exists in the shipped colony.
+- A consumable with no charges left is skipped by `ConsumeSystem`, not destroyed.
+- No system reads `ReservationComponent`.
+- Native containers and strings belong to the world, not to the entity that carries them
+  ([RESOURCE_OWNERSHIP_AND_LIFETIME](../../docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md)
+  section 2.2).
 
-Components do NOT depend on `Systems`, `Events`, `Core`, the Godot engine, or
-any other project assembly. This isolates data from logic.
-
-## Contents
-- `Shared/` — base components for any entity (position, health, faction, race).
-- `Pawn/` — specific to sapient pawns (needs, skills, mood, work, social ties).
-- `Magic/` — mana, ether level, golem bond (GDD 4–5).
-- `Combat/` — armor (GDD 6, Combat Extended).
-- `Building/` — power consumers/producers, storages, workbenches.
-- `World/` — tiles, ether nodes.
-
-## Rules
-- POCO only — `public` fields, no methods (except expression-bodied ones like
-  `IsDead => Current <= 0`).
-- No references to other assemblies besides `Contracts`.
-- Naming: `XxxComponent.cs`, class `public sealed class XxxComponent : IComponent`.
-- Collections are initialized lazily or by systems — not in the component's ctor.
-- Any component-state change happens only through a system with
-  `[SystemAccess(writes: ...)]`.
-
-## Usage examples
-```csharp
-// A system reads and mutates components, but the component itself is just data.
-[SystemAccess(reads: new[] { typeof(HealthComponent) })]
-public class DeathReporterSystem : SystemBase
-{
-    public override void Update(float delta)
-    {
-        foreach (var entity in Query<HealthComponent>())
-        {
-            var health = GetComponent<HealthComponent>(entity);
-            if (health.IsDead) { /* publish DeathEvent */ }
-        }
-    }
-}
-```
-
-## TODO
-- [ ] Fill the TODO fields in every component (Phase 1–2).
-- [ ] Define enum types (`RaceKind`, `SkillKind`, `JobKind`, `DamageType`,
-      `PowerType`, `WorkbenchKind`, `TerrainKind`) — in their respective
-      domain folders.
-      (`GridVector` is already defined in `DualFrontier.Contracts.Math`.)
-- [ ] Write unit tests for component serialization (Phase 3, for save/load).
+## Tests
+`tests/DualFrontier.Core.Interop.Tests` (the component tests and the vanilla round trip).
 
 ---
 register_id: DOC-F-SRC-COMPONENTS
@@ -66,10 +38,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: null
 title: DualFrontier.Components module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: '2026-12-22'
+last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
 ---

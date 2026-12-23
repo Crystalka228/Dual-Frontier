@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3
 title: Normalization Report
@@ -28,9 +28,9 @@ nav_order: 101
 **Scope.** Russian source remains in Russian. Pass 1 made the source self-consistent so Pass 2 (documentation translation) and Pass 3 (code translation) can operate deterministically without architectural decisions. Concretely Pass 1 (a) locked all `⚠ DECISION` markers in `TRANSLATION_GLOSSARY.md` to `✓ LOCKED v1.0` or `⚠ ESCALATE TO HUMAN`, (b) audited terminology drift in `docs/`, (c) audited stale specifications in code-adjacent READMEs, (d) inventoried Russian content in `.cs` files, (e) registered user-facing string contracts, and (f) specified the `IsolationDiagnostics` refactor that Pass 3 will execute.
 
 **Companion artifacts:**
-- [TRANSLATION_GLOSSARY.md](./TRANSLATION_GLOSSARY.md) — v1.0, locked.
-- [TRANSLATION_PLAN.md](./TRANSLATION_PLAN.md) — campaign plan, unchanged by Pass 1.
-- [ISOLATION.md](/docs/architecture/ISOLATION.md) — referenced for §15.5 banner alignment and §15.3/§15.4 doc-only specifications.
+- [TRANSLATION_GLOSSARY.md](../TRANSLATION_GLOSSARY.md) — v1.0, locked.
+- [TRANSLATION_PLAN.md](../TRANSLATION_PLAN.md) — campaign plan, unchanged by Pass 1.
+- [ISOLATION.md](/docs/architecture/historical/ISOLATION.md) — referenced for §15.5 banner alignment and §15.3/§15.4 doc-only specifications.
 
 ---
 

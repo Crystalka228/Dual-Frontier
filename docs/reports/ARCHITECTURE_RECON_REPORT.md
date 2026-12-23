@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-15
-last_modified: 2026-05-15
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Architecture Reconnaissance Report
@@ -859,7 +859,7 @@ Path: `tools/briefs/G9_EIKONAL_UPGRADE_BRIEF.md` (40 lines, 1 345 bytes, AUTHORE
 
 `IDEAS_RESERVOIR.md` §1 reads:
 
-> The active surface for current development is [ROADMAP](./ROADMAP.md). The current scope explicitly excludes everything in this document, **with the single exception of dynamic map expansion, which lives in the active backlog**. All other entries are post-release.
+> The active surface for current development is [ROADMAP](../ROADMAP.md). The current scope explicitly excludes everything in this document, **with the single exception of dynamic map expansion, which lives in the active backlog**. All other entries are post-release.
 
 Recon searches the active surface (`ROADMAP.md`, `PHASE_A_PRIME_SEQUENCING.md`, `MIGRATION_PLAN_KERNEL_TO_VANILLA.md`, `KERNEL_ARCHITECTURE.md`, `MOD_OS_ARCHITECTURE.md`, all G-skeletons) for "dynamic map expansion", "map expansion", "map growth", "expandable map", "map resize". **No occurrence found.** The reservoir item is named once, in the reservoir's reading-discipline section, and never operationalized.
 

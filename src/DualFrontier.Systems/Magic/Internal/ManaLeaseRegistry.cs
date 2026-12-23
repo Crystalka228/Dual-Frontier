@@ -7,18 +7,16 @@ namespace DualFrontier.Systems.Magic.Internal;
 
 /// <summary>
 /// Internal registry of active mana leases. Accessible only to ManaSystem
-/// and related Magic systems. Not exported outside the assembly — the type
-/// is marked <c>internal</c> and the file lives in the <c>Internal/</c>
-/// subdirectory, whose boundaries are enforced by project conventions
-/// (see <c>Magic/Internal/README.md</c>).
+/// and related Magic systems; it is not exported outside the assembly.
 ///
-/// The registry stores the list of open leases, issues <see cref="LeaseId"/>
-/// values, drains mana on each tick, and locates expired leases.
+/// The lease model it carries is EVENT_BUS section 9 (lease model). The registry
+/// is to store the open leases, issue <see cref="LeaseId"/> values, drain mana on
+/// each tick, and find expired leases. Every member throws today.
 /// </summary>
 internal sealed class ManaLeaseRegistry
 {
-    // TODO: Phase 5 — private readonly Dictionary<LeaseId, ManaLease> _active = new();
-    // TODO: Phase 5 — track leases per caster (for ActiveCountForCaster).
+    // TODO(F-103): the open leases, keyed by LeaseId, have no storage.
+    // TODO(F-103): leases are not tracked per caster, which ActiveCountForCaster needs.
 
     /// <summary>
     /// Opens a new mana lease for the caster. The real implementation must
@@ -34,12 +32,11 @@ internal sealed class ManaLeaseRegistry
     /// <param name="max">Maximum lease duration in ticks.</param>
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Magic Phase 5 internal roadmap stub (Lesson #N12 sub-pattern A) — register new mana lease " +
-        "+ issue LeaseId. Validates drainPerTick > 0 and min ≤ max invariants. " +
-        "Activation: Phase 5 continuous lease model.")]
+        "Inert stub: opens a lease, refuses a drain of zero or less and a minimum above the maximum. " +
+        "Awaits EVENT_BUS section 9 (lease model); F-103.")]
     public LeaseId Open(EntityId caster, float drainPerTick, int min, int max)
     {
-        throw new NotImplementedException("TODO: Phase 5 — register a new mana lease and issue a LeaseId");
+        throw new NotImplementedException("TODO(F-103): no lease is opened");
     }
 
     /// <summary>
@@ -53,12 +50,11 @@ internal sealed class ManaLeaseRegistry
     /// corresponding event.</param>
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Magic Phase 5 internal roadmap stub (Lesson #N12 sub-pattern A) — remove lease " +
-        "from internal collection + return TotalDrained для ManaLeaseClosed event payload. " +
-        "Activation: Phase 5 continuous lease model.")]
+        "Inert stub: closes a lease and returns the mana it drained, for ManaLeaseClosed. " +
+        "Awaits EVENT_BUS section 9 (lease model); F-103.")]
     public float Close(LeaseId id, CloseReason reason)
     {
-        throw new NotImplementedException("TODO: Phase 5 — remove the lease and return TotalDrained");
+        throw new NotImplementedException("TODO(F-103): no lease is closed");
     }
 
     /// <summary>
@@ -69,13 +65,11 @@ internal sealed class ManaLeaseRegistry
     /// </summary>
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Magic Phase 5 internal roadmap stub (Lesson #N12 sub-pattern A) — per-tick iteration " +
-        "over active leases (drain DrainPerTick mana each + surface IDs of leases that have " +
-        "reached MaxDurationTicks or caster's pool exhausted). " +
-        "Activation: Phase 5 continuous lease model.")]
+        "Inert stub: drains every open lease once and returns those that expired. " +
+        "Awaits EVENT_BUS section 9 (lease model); F-103.")]
     public IReadOnlyList<LeaseId> DrainTick()
     {
-        throw new NotImplementedException("TODO: Phase 5 — iterate every active lease, drain mana, surface expired ones");
+        throw new NotImplementedException("TODO(F-103): no lease is drained");
     }
 
     /// <summary>
@@ -87,12 +81,11 @@ internal sealed class ManaLeaseRegistry
     /// <param name="lease">Lease record, if found.</param>
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Magic Phase 5 internal roadmap stub (Lesson #N12 sub-pattern A) — lease lookup by " +
-        "LeaseId с out-param semantics. Returns true if open, false с lease=null otherwise. " +
-        "Activation: Phase 5 continuous lease model.")]
+        "Inert stub: looks a lease up by its id. " +
+        "Awaits EVENT_BUS section 9 (lease model); F-103.")]
     public bool TryGet(LeaseId id, out ManaLease? lease)
     {
-        throw new NotImplementedException("TODO: Phase 5 — look up the lease in the internal collection");
+        throw new NotImplementedException("TODO(F-103): no lease can be looked up");
     }
 
     /// <summary>
@@ -103,11 +96,10 @@ internal sealed class ManaLeaseRegistry
     /// <param name="caster">Caster mage.</param>
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Magic Phase 5 internal roadmap stub (Lesson #N12 sub-pattern A) — per-caster open " +
-        "lease count used by ManaSystem к enforce LeaseCapExceeded RefusalReason. " +
-        "Activation: Phase 5 continuous lease model.")]
+        "Inert stub: counts the open leases of a caster, for the LeaseCapExceeded refusal. " +
+        "Awaits EVENT_BUS section 9 (lease model); F-103.")]
     public int ActiveCountForCaster(EntityId caster)
     {
-        throw new NotImplementedException("TODO: Phase 5 — count open leases for the caster");
+        throw new NotImplementedException("TODO(F-103): no lease is counted");
     }
 }

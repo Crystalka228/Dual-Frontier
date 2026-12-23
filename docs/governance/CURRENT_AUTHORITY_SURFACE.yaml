@@ -46,7 +46,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.1
+  version: 1.2.2
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
   path: docs/architecture/EXECUTION_AUTHORITY_MATRIX.md
   category: A
@@ -64,13 +64,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.2
+  version: 1.0.3
 - register_id: DOC-A-FRAMEWORK
   path: docs/governance/FRAMEWORK.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.1.10
+  version: 2.2.0
 - register_id: DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
   path: docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md
   category: A
@@ -172,7 +172,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.7
+  version: 1.0.8
 - register_id: DOC-B-BRIEF_TEMPLATE
   path: docs/methodology/BRIEF_TEMPLATE.md
   category: B
@@ -202,7 +202,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.3
+  version: 1.1.4
 - register_id: DOC-B-METHODOLOGY
   path: docs/methodology/METHODOLOGY.md
   category: B
@@ -329,38 +329,26 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-COMBAT
-  path: mods/DualFrontier.Mod.Vanilla.Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-MODS-VANILLA-CORE
   path: mods/DualFrontier.Mod.Vanilla.Core/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-INVENTORY
-  path: mods/DualFrontier.Mod.Vanilla.Inventory/README.md
+- register_id: DOC-F-MODS-VANILLA-SCENARIO
+  path: mods/DualFrontier.Mod.Vanilla.Scenario/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-MAGIC
-  path: mods/DualFrontier.Mod.Vanilla.Magic/README.md
+- register_id: DOC-F-MODS-WEATHER
+  path: mods/DualFrontier.Mod.Weather/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-PAWN
-  path: mods/DualFrontier.Mod.Vanilla.Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-MODS-VANILLA-WORLD
-  path: mods/DualFrontier.Mod.Vanilla.World/README.md
+- register_id: DOC-F-MODS-WEATHER-CONTRACTS
+  path: mods/DualFrontier.Mod.Weather.Contracts/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -371,68 +359,14 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-NATIVE-CORE-INCLUDE
-  path: native/DualFrontier.Core.Native/include/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-NATIVE-CORE-SRC
-  path: native/DualFrontier.Core.Native/src/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-NATIVE-CORE-TEST
-  path: native/DualFrontier.Core.Native/test/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-AI
   path: src/DualFrontier.AI/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-AI-BEHAVIOURTREE
-  path: src/DualFrontier.AI/BehaviourTree/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-AI-JOBS
-  path: src/DualFrontier.AI/Jobs/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-AI-PATHFINDING
-  path: src/DualFrontier.AI/Pathfinding/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-APPLICATION
   path: src/DualFrontier.Application/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE
-  path: src/DualFrontier.Application/Bridge/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS
-  path: src/DualFrontier.Application/Bridge/Commands/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-INPUT
-  path: src/DualFrontier.Application/Input/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -449,62 +383,8 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-APPLICATION-RENDERING
-  path: src/DualFrontier.Application/Rendering/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-SAVE
-  path: src/DualFrontier.Application/Save/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-BUILDING
-  path: src/DualFrontier.Components/Building/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-COMBAT
-  path: src/DualFrontier.Components/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-ITEMS
-  path: src/DualFrontier.Components/Items/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-MAGIC
-  path: src/DualFrontier.Components/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-PAWN
-  path: src/DualFrontier.Components/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-SHARED
-  path: src/DualFrontier.Components/Shared/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-COMPONENTS-WORLD
-  path: src/DualFrontier.Components/World/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -515,44 +395,8 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-CONTRACTS-ATTRIBUTES
-  path: src/DualFrontier.Contracts/Attributes/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-BUS
-  path: src/DualFrontier.Contracts/Bus/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-CORE
-  path: src/DualFrontier.Contracts/Core/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-MODDING
-  path: src/DualFrontier.Contracts/Modding/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-CORE
   path: src/DualFrontier.Core/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-BUS
-  path: src/DualFrontier.Core/Bus/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-ECS
-  path: src/DualFrontier.Core/ECS/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -563,56 +407,14 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-CORE-MATH
-  path: src/DualFrontier.Core/Math/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-REGISTRY
-  path: src/DualFrontier.Core/Registry/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-SCHEDULING
-  path: src/DualFrontier.Core/Scheduling/README.md
+- register_id: DOC-F-SRC-CRYPTO-FUTURE
+  path: src/DualFrontier.Crypto.Future/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-COMBAT
-  path: src/DualFrontier.Events/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-INVENTORY
-  path: src/DualFrontier.Events/Inventory/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-MAGIC
-  path: src/DualFrontier.Events/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-PAWN
-  path: src/DualFrontier.Events/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-EVENTS-WORLD
-  path: src/DualFrontier.Events/World/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -635,32 +437,8 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-RUNTIME-ASSETS
-  path: src/DualFrontier.Runtime/Assets/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-DIAGNOSTIC
-  path: src/DualFrontier.Runtime/Diagnostic/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-GRAPHICS
-  path: src/DualFrontier.Runtime/Graphics/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-INPUT
-  path: src/DualFrontier.Runtime/Input/MODULE.md
   category: F
   tier: 4
   lifecycle: Live
@@ -671,116 +449,14 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-VULKAN
-  path: src/DualFrontier.Runtime/Native/Vulkan/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-WIN32
-  path: src/DualFrontier.Runtime/Native/Win32/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-NATIVE-XCB
-  path: src/DualFrontier.Runtime/Native/Xcb/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-SPRITE
-  path: src/DualFrontier.Runtime/Sprite/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-RUNTIME-WINDOW
-  path: src/DualFrontier.Runtime/Window/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-SYSTEMS-COMBAT
-  path: src/DualFrontier.Systems/Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-FACTION
-  path: src/DualFrontier.Systems/Faction/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-INVENTORY
-  path: src/DualFrontier.Systems/Inventory/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC
-  path: src/DualFrontier.Systems/Magic/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-MAGIC-INTERNAL
-  path: src/DualFrontier.Systems/Magic/Internal/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-PAWN
-  path: src/DualFrontier.Systems/Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-SYSTEMS-WORLD
-  path: src/DualFrontier.Systems/World/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-TESTS
   path: tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-CORE
-  path: tests/DualFrontier.Core.Tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-CORE-INTEROP
-  path: tests/DualFrontier.Core.Interop.Tests/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-MODDING
-  path: tests/DualFrontier.Modding.Tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-RUNTIME-VULKAN
-  path: tests/DualFrontier.Runtime.Tests/Vulkan/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-SYSTEMS
-  path: tests/DualFrontier.Systems.Tests/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -796,7 +472,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.3
+  version: 2.4
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G
