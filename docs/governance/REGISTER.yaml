@@ -2085,11 +2085,11 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.0
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: 'DEVBRIDGE_1 -- a development bridge: one C ABI contract with two providers, a client, a command line and an MCP server, so that an agent can start the engine, see a frame, step the simulation and read its state without a person at the screen'
@@ -16456,3 +16456,69 @@ audit_trail:
     - F-100
     - F-102
     - F-104
+- id: EVT-2026-12-23-DEVBRIDGE_1
+  date: 2026-12-23
+  event: 'DEVBRIDGE_1 executed -- the engine can be seen without a person at the screen. A tool starts the game on a virtual display, holds the simulation still, runs an exact number of ticks, takes a picture, reads any component by its fields and moves the camera; every run ends in a verdict in plain words: as intended, an expected failure, or a breakage with what, where and why. One contract, df_devbridge.h, with a native and a managed provider; a client library, a command line and an MCP server on it. A normal build holds neither the host nor the native export.'
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-FIELDS_V2
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-NATIVE-CORE
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-DEVBRIDGE
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-D-DEVBRIDGE_1_BRIEF
+  commits:
+    range: 4d9d99b6..(the closure commit carries this entry)
+    key_commits:
+    - 644087a
+    - c951227
+    - b747c15
+    - 989b34f
+    - 1994137
+    - b0964c5
+    - 06e60a3
+    - 8011888
+    - 7d6f6c2
+    - 7eb8fe2
+    - e71fb39
+    - e0b1764
+    - dba733f
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: a bridge, "a kind of MCP", so that visuals can be checked without asking for confirmation; through a C ABI, with the server in whatever form is convenient; the contract may be made on both sides; the architect may develop the bridge and the server alone and check live that all of it works; every run has to say whether a failure was a test, the norm or a deviation. The merge was not delegated: the pull request waits. Operator, chat, 2026-12-23: the whole chain of tests runs only at the very end; until then what is touched and its neighbours on a contract (DEVELOPMENT_HYGIENE 3.3.0). Rulings J-1 to J-19 are in the run home.
+
+
+    LEDGER. F-105 minted (a mod ends the engine by a throw in a handler it subscribed in its Initialize) and F-106 (the hosted runner has no Vulkan device). Neither comes from the bridge.
+
+
+    PROVEN LIVE by the architect: 60 ticks by the software driver and by the real card differ in 6 of 921,600 pixels; a colonist read by its components stands in the picture where its position says; an unannounced crash is a breakage, the same crash announced an expected failure, a kill from outside neither; no process is left behind.
+
+
+    REVIEW. Lens A (engine side) 9 findings, one P2; lens B (tools, record) 19, two P1: a second failure of an announced kind was excused, and the announced text matched any line of the log. A lens over the repairs: 8 findings, five P2, repaired and then proven by the architect live. All accepted and repaired.
+
+
+    GATES. Over the last code commit, once, by the ruling of the same day (the whole chain runs at the end of a cascade): a normal build 0 warnings, 0 errors; 13 test projects, 2130 total = 2123 passed + 0 failed + 7 skipped (the load probes, and two that need the bridge library); a bridge build 0 warnings, 0 errors, its tests 116 of 120 with 4 skipped that look at a normal build, the interop tests 262 of 262; both native selftests ALL PASSED; validate --armed exit 0; the game from a normal build ends by its timeout with a clean log, holds no file and no export of the bridge, and its frame of second 8 equals that of main in every pixel.
+
+
+    FRICTION, short form. (1) Two units wrote the two ends of one socket at the same time from the header alone, and the first live run worked; the contract had been the whole specification. (2) The tests of the host were written after its code, against the dispatch; 44 changes to the finished code replaced the red-first proof, and one property stayed unproven. (3) The server was first built with files of the command line compiled in by link, and one rule stood twice; it went back once. (4) The architect's landing scripts went on after a failed text step twice this night; a landing now starts only when the step before it has said that it is done. (5) A verdict needs a lens that tries to make it lie: neither the writers nor the live runs had. (6) The body of 7eb8fe2e counts seven test files; it changes eight and two helpers. Measured, wall time: contract and capture not recorded; loop 1943 s, host 4630 s, client 2819 s, server 2220 s, repairs 1596 s, 4116 s and 5040 s, lenses 911 s, 1548 s and 3108 s.
+  cross_references:
+    ledger_rows:
+    - F-105
+    - F-106
