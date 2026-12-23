@@ -3,7 +3,7 @@ register_id: DOC-D-REV_5A_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-22'
@@ -12,6 +12,7 @@ content_language: en
 next_review_due: null
 title: 'REV_5A -- the architecture documents describe the engine that exists: the deleted composition root leaves them, RESOURCE_OWNERSHIP_AND_LIFETIME is rewritten from measurement, requirements name evidence that is there -- the sixth cascade of CORPUS_REVISION_1'
 authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
+last_review_event: 'REV_5A EXECUTED 2026-12-22 (EVT-2026-12-22-REV_5A) on claude/rev-5a. Operator rulings E-1, E-3 and E-4 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.'
 basis: 'recon R1, R2, R3 of 2026-12-22 (/mnt/Work/Temporal/rev5-run/recon/), operator rulings E-1 to E-4 and architect rulings E-5 to E-17 (/mnt/Work/Temporal/rev5-run/RULINGS.md), ledger rows F-72, F-84, F-88, F-93'
 ---
 
