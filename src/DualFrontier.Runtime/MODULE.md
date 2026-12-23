@@ -46,7 +46,8 @@ and field compute. The Launcher is its production user.
 - `Runtime.FrameCapture` is null unless `RuntimeOptions.EnableFrameCapture` is set, and a surface that
   cannot be copied from then refuses to start. Whoever drives the frames calls `Record` after the
   render pass and `Collect` after the fence. It holds one allocator block, so a window of more than
-  64 MiB of pixels (16.7 million) cannot be captured.
+  64 MiB of pixels (`FrameCapture.MaxPixels`) cannot be captured: it is drawn all the same, and the
+  request waits until the window is smaller. Ask for the size before the picture.
 - All sprites of a frame go into one batch, of up to 64 textures over the renderer's life; one
   more, or more sprites than its capacity, throws. Sprites of different textures are not drawn in
   submission order.

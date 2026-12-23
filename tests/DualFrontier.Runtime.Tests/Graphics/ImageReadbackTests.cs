@@ -54,6 +54,33 @@ public sealed class ImageReadbackTests
         act.Should().Throw<NotSupportedException>().WithMessage($"*{format}*");
     }
 
+    [Theory]
+    [InlineData(4096u, 4096u, true)]
+    [InlineData(4097u, 4096u, false)]
+    [InlineData(5000u, 3600u, false)]
+    [InlineData(65_536u, 65_536u, false)]
+    public void An_image_fits_up_to_the_largest_picture(uint width, uint height, bool fits)
+        => ImageReadback.Fits(width, height).Should().Be(fits);
+
+    /// <summary>The bound is stated apart from the allocator, so the two are held together here.</summary>
+    [RequiresVulkanFact]
+    public void The_allocator_has_room_for_the_largest_picture_and_no_more()
+    {
+        using var instance = new VulkanInstance(enableValidation: false);
+        using var device = new VulkanDevice(instance);
+        using var allocator = new MemoryAllocator(device);
+        VulkanBuffer BufferFor(long pixels) => new(
+            device, allocator, (ulong)pixels * 4,
+            VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent,
+            VkBufferUsageFlagsPublic.TransferDst);
+
+        BufferFor(ImageReadback.MaxPixels).Dispose();
+        allocator.Reset();
+        Action more = () => BufferFor(ImageReadback.MaxPixels + 1L).Dispose();
+
+        more.Should().Throw<InvalidOperationException>().WithMessage("*exhausted*");
+    }
+
     [RequiresVulkanFact]
     public void Reading_before_any_copy_is_refused()
     {

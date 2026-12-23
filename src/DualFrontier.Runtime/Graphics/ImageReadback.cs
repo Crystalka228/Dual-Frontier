@@ -10,6 +10,12 @@ namespace DualFrontier.Runtime.Graphics;
 /// </summary>
 internal sealed class ImageReadback : IDisposable
 {
+    /// <summary>
+    /// What the copy buffer can hold: it comes out of one block of <see cref="MemoryAllocator"/>, which has
+    /// 64 MiB. A larger image cannot be copied.
+    /// </summary>
+    public const int MaxPixels = 64 * 1024 * 1024 / BytesPerPixel;
+
     private const int BytesPerPixel = 4;
     private const uint QueueFamilyIgnored = ~0u;
     private const uint OpaqueAlpha = 0xFF000000;
@@ -42,6 +48,9 @@ internal sealed class ImageReadback : IDisposable
         _ => throw new NotSupportedException(
             $"A picture in the format {format} cannot be read back; only 8-bit RGBA and BGRA can."),
     };
+
+    /// <summary>Whether <see cref="Record"/> can copy an image of this size.</summary>
+    public static bool Fits(uint width, uint height) => (ulong)width * height <= MaxPixels;
 
     /// <summary>
     /// Records a copy of the image, which stays in <paramref name="layout"/>. The image must have been

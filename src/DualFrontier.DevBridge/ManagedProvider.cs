@@ -28,6 +28,10 @@ internal sealed unsafe class ManagedProvider : IDisposable
     private readonly LogLines _log;
     private readonly GCHandle _self;
 
+    // A picture and its header are one message.
+    private static readonly int s_maxPicturePixels =
+        ((int)DevBridgeContract.MaxPayloadBytes - sizeof(DevBridgeFrame)) / 4;
+
     // The picture belongs to the main thread. It outlives a call whose buffer was too small.
     private bool _pictureRequested;
     private long _pictureTick;
@@ -57,6 +61,16 @@ internal sealed unsafe class ManagedProvider : IDisposable
 
     /// <summary>Why the last call on this thread did not succeed, for a person; null when nobody said.</summary>
     public static string? LastExplanation => s_explanation;
+
+    /// <summary>
+    /// Gives up the picture asked for, so that the next request gets a new one. For the main thread, when
+    /// the request behind it is over.
+    /// </summary>
+    public void ForgetPicture()
+    {
+        _pictureRequested = false;
+        _picture = null;
+    }
 
     public void Dispose() => _self.Free();
 
@@ -235,6 +249,15 @@ internal sealed unsafe class ManagedProvider : IDisposable
             return DevBridgeStatus.ErrSizeMismatch;
         if (!_screen.CanCapture)
             return Refuse(DevBridgeStatus.ErrUnsupported, "The engine was started without capture.");
+
+        // On every turn, because the window can grow while its picture is open.
+        (int width, int height) = _screen.PictureSize;
+        if ((long)width * height > s_maxPicturePixels)
+        {
+            return Refuse(DevBridgeStatus.ErrUnsupported,
+                $"The window is {width} by {height} pixels, and a picture has at most {s_maxPicturePixels} pixels. " +
+                "Make the window smaller.");
+        }
 
         if (_picture is null)
         {

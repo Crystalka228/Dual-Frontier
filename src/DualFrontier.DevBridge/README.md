@@ -24,16 +24,23 @@ no normal build.
 ## What the code does not show
 - The directory of the socket must be private (mode 0700). A missing one is made so, any other is
   refused. A socket that a dead engine left is replaced; a file that is no socket is never removed.
-- One tool at a time. A second connection is closed at once, and the place is free the moment the first
-  tool has closed its end. Closing only the sending half counts as leaving.
+- One tool at a time. A second connection is closed at once, and the place is free as soon as the first
+  tool has closed its end, even with requests still unread in the pipe. Closing only the sending half
+  counts as leaving once everything sent before has been read.
 - **The pause outlives the connection.** A command line attaches anew for every call, so an engine paused
   by one call must still stand still for the next. A tool that wants the engine to run on resumes it
   before it leaves.
 - What a tool has asked and no thread has begun when it leaves is dropped. What has begun, such as a step,
   runs to its end without a reply.
 - A request waits 10 seconds for its thread, then it is dropped and answered as pending. A step of many
-  ticks can take longer than that and holds up the requests for the simulation behind it; a picture
-  holds up those for the main thread.
+  ticks can take longer than that and holds up the requests for the simulation behind it.
+- **A picture** gets the next frame, and what is asked behind it is done after that frame. A frame that is lost,
+  as while the window changes its size, gives none: the picture then waits for another one, for the same
+  10 seconds in all, and everything but a second picture passes it.
+- A window of more than 16,777,208 pixels has no picture, because it would not fit into one message. The
+  request is refused before any memory is taken.
+- **A tick that throws ends the process**, also inside a step. That step gets no reply, so the tool sees the
+  connection end and reads the rest from the exit code. Any other throw is a reply, and the engine goes on.
 - At most 32 requests are in flight. The host then stops reading, so even a request that any thread could
   answer waits.
 - No engine thread waits for a tool: it leaves its reply in a queue, and a tool that does not read
@@ -53,7 +60,7 @@ no normal build.
 
 ## Tests
 `tests/DualFrontier.DevBridge.Tests`: `Bridge/` runs real sessions behind a real socket and is compiled in a
-bridge build only; `Absence/` proves that a normal build has nothing of the bridge.
+bridge build only; `Absence/` proves that a normal build has neither this assembly nor the native export.
 
 ---
 register_id: DOC-F-SRC-DEVBRIDGE

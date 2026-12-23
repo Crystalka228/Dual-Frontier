@@ -107,6 +107,31 @@ public sealed class SimulationWorkTests
             LoopHarness.Answer(works[i]).Should().Be(i);
     }
 
+    /// <summary>
+    /// The loop takes the lock of the queue whenever the word says that work waits. A word that went on
+    /// saying so would change nothing but the cost of every gap, which no other test sees.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnceTheQueueIsEmpty_TheSignalsSaySo(bool withdrawn)
+    {
+        var requests = new SimulationRequests();
+        var first = new SimulationWork<int>(() => 1);
+        var last = new SimulationWork<int>(() => 2);
+        requests.Post(first);
+        requests.Post(last);
+        requests.Signals.Should().Be(SimulationRequests.WorkWaiting);
+
+        requests.TakeNext().Should().BeSameAs(first);
+        requests.Signals.Should().Be(SimulationRequests.WorkWaiting, "one more waits");
+        if (withdrawn)
+            last.TryWithdraw().Should().BeTrue();
+
+        requests.TakeNext().Should().BeSameAs(withdrawn ? null : last);
+        requests.Signals.Should().Be(0);
+    }
+
     /// <summary>Each piece posts the next one before it returns, so the queue is never empty.</summary>
     [Fact]
     public void ASenderThatNeverStops_DoesNotKeepTheSimulationFromTicking()

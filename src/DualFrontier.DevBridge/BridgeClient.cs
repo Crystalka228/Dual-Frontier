@@ -45,6 +45,25 @@ internal sealed class BridgeClient
     }
 
     /// <summary>
+    /// Whether the tool has closed its end, also when bytes of it are still unread. A tool that closed only
+    /// its sending half is not seen: that shows at the end of the stream alone.
+    /// </summary>
+    public bool HasLeft()
+    {
+        try
+        {
+            // An empty write fails on a connection that the other side has closed and does nothing on
+            // any other, not even wait for a tool that does not read.
+            _socket.Send(ReadOnlySpan<byte>.Empty);
+            return false;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Reads the next message. False at the end of the stream and for a message that no tool may send,
     /// which leaves the place of the next one unknown.
     /// </summary>

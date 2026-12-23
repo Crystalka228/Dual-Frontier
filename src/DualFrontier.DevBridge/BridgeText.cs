@@ -17,7 +17,7 @@ internal static class BridgeText
         DevBridgeStatus.CondBufferTooSmall =>
             $"The reply would be longer than the {DevBridgeContract.MaxPayloadBytes} bytes of a message. Ask for less.",
         DevBridgeStatus.CondBusy => EngineHoldsThePause,
-        DevBridgeStatus.CondPending => "The engine did not take the request in time. It was dropped and did nothing.",
+        DevBridgeStatus.CondPending => "The request was not done in time. It was dropped and did nothing.",
         _ => string.Empty,
     };
 }

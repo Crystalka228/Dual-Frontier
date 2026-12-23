@@ -38,6 +38,10 @@ internal sealed class DevBridgeHost
     // hangs does not hold the process.
     private static readonly TimeSpan ThreadWait = TimeSpan.FromMilliseconds(500);
 
+    // How often a reader that may take no more looks whether its tool is still there. Well below
+    // ThreadWait, so that the next tool does not find the place taken.
+    private static readonly TimeSpan LeavingCheck = TimeSpan.FromMilliseconds(50);
+
     private readonly object _gate = new();
     private readonly DevBridgeOptions _options;
     private readonly GameLoop _loop;
@@ -50,10 +54,9 @@ internal sealed class DevBridgeHost
 
     // Everything below is guarded by the gate.
 
-    // Requests that no thread has begun, in the order they came and so by rising deadline. Taking one out
+    // Requests that no thread works on, in the order they came and so by rising deadline. Taking one out
     // decides its fate once: begun, dropped, or left behind by its tool.
     private readonly List<BridgeRequest> _waiting = new();
-    private readonly Queue<BridgeRequest> _mainQueue = new();
     private readonly Queue<BridgeReply> _replies = new();
     private BridgeClient? _client;
     private int _inFlight;
@@ -63,8 +66,9 @@ internal sealed class DevBridgeHost
     private bool _quitAsked;
     private bool _released;
 
-    // Belongs to the main thread: a request that was begun and goes on with the next frame.
-    private BridgeRequest? _unfinished;
+    // Belongs to the main thread: the picture that was asked of the window and has not come. Between two
+    // frames it stands among the waiting ones, so it can be dropped like them.
+    private BridgeRequest? _openPicture;
 
     private DevBridgeHost(DevBridgeOptions options, EngineSession session, IBridgeScreen screen, LogLines log)
     {
@@ -112,19 +116,47 @@ internal sealed class DevBridgeHost
     /// </summary>
     public void ServeMainThread()
     {
+        if (_openPicture is not null)
+            GoOnWithPicture(_openPicture);
+
         // Bounded, so that a tool that never stops asking cannot keep the frame from being drawn.
         for (int i = 0; i < MaxRequestsInFlight; i++)
         {
-            BridgeRequest? request = _unfinished ?? NextForMainThread();
-            if (request is null)
+            if (NextForMainThread() is not { } request)
                 return;
-            _unfinished = null;
-            if (!TryFinish(request, CallManaged))
+            if (Ask(request, CallManaged) is { } reply)
             {
-                _unfinished = request;
+                Finish(reply);
+                continue;
+            }
+
+            // The frame is drawn before anything else is done, so that it does not show what was asked
+            // behind the picture.
+            PutBack(request);
+            _openPicture = request;
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Asks for the open picture again. When its frame was lost the others pass it, because the next one
+    /// may be lost as well.
+    /// </summary>
+    private void GoOnWithPicture(BridgeRequest picture)
+    {
+        if (TryBegin(picture))
+        {
+            if (Ask(picture, CallManaged) is not { } reply)
+            {
+                PutBack(picture);
                 return;
             }
+            Finish(reply);
         }
+
+        // It was answered, or dropped since the last frame.
+        _openPicture = null;
+        _managed.ForgetPicture();
     }
 
     /// <summary>
@@ -142,11 +174,6 @@ internal sealed class DevBridgeHost
             _closing = true;
             _inFlight -= _waiting.Count;
             _waiting.Clear();
-            if (_unfinished is not null)
-            {
-                _unfinished = null;
-                _running--;
-            }
             Monitor.PulseAll(_gate);
         }
 
@@ -202,10 +229,10 @@ internal sealed class DevBridgeHost
 
         while (true)
         {
-            Socket socket;
+            BridgeClient client;
             try
             {
-                socket = _listener.Accept();
+                client = new BridgeClient(_listener.Accept(), _options.RequestTimeout);
             }
             catch (Exception ex)
             {
@@ -219,18 +246,18 @@ internal sealed class DevBridgeHost
                 continue;
             }
 
-            if (TryAdmit(socket) is { } client)
+            if (TryAdmit(client))
                 new Thread(() => ReadRequests(client)) { Name = "DevBridgeRead", IsBackground = true }.Start();
             else
-                socket.Dispose();
+                client.Close();
         }
     }
 
     /// <summary>
-    /// Makes the connection the present one, or returns null when a tool is there already. One that has
-    /// just left must not cost the next its place, so its reading thread gets time to see that.
+    /// Makes the connection the present one. False when a tool is there already. One that has just left
+    /// must not cost the next its place, so its reading thread gets time to see that.
     /// </summary>
-    private BridgeClient? TryAdmit(Socket socket)
+    private bool TryAdmit(BridgeClient client)
     {
         long start = Stopwatch.GetTimestamp();
         while (true)
@@ -239,15 +266,18 @@ internal sealed class DevBridgeHost
             lock (_gate)
             {
                 if (_closing)
-                    return null;
+                    return false;
                 present = _client;
                 if (present is null)
-                    return _client = new BridgeClient(socket, _options.RequestTimeout);
+                {
+                    _client = client;
+                    return true;
+                }
             }
 
             // Input that stays belongs to a tool that waits for room, so this ends.
             if (!present.HasInput() || Stopwatch.GetElapsedTime(start) >= ThreadWait)
-                return null;
+                return false;
             Thread.Sleep(1);
         }
     }
@@ -280,32 +310,8 @@ internal sealed class DevBridgeHost
                      && group is DevBridgeContract.GroupNativeSim
                          or DevBridgeContract.GroupSim
                          or DevBridgeContract.GroupMain;
-        BridgeRequest request;
-        lock (_gate)
-        {
-            while (_inFlight >= MaxRequestsInFlight && !_closing && !client.HasEnded)
-                Monitor.Wait(_gate);
-            if (_closing || client.HasEnded)
-                return false;
-
-            _inFlight++;
-            long deadline = Stopwatch.GetTimestamp()
-                            + (long)(_options.RequestTimeout.TotalSeconds * Stopwatch.Frequency);
-            request = new BridgeRequest(client, header, payload ?? [], deadline);
-            if (waits)
-            {
-                _waiting.Add(request);
-                if (group == DevBridgeContract.GroupMain)
-                    _mainQueue.Enqueue(request);
-
-                // The reply thread learns of the new deadline.
-                Monitor.PulseAll(_gate);
-            }
-            else
-            {
-                _running++;
-            }
-        }
+        if (Enter(client, header, payload ?? [], waits) is not { } request)
+            return false;
 
         if (payload is null)
             Finish(Refusal(request, DevBridgeStatus.ErrSizeMismatch));
@@ -314,16 +320,63 @@ internal sealed class DevBridgeHost
         else if (group == DevBridgeContract.GroupNativeSim)
             _loop.Post(() => RunOnSimulationThread(request, CallNative));
         else if (group == DevBridgeContract.GroupAny)
-            TryFinish(request, CallManaged);
+            Finish(AskOnce(request, CallManaged));
         else if (!waits)
             Finish(Refusal(request, DevBridgeStatus.ErrUnsupported));
         return true;
     }
 
+    /// <summary>
+    /// Counts a request as in flight, once there is room for it, and puts it among the waiting ones or
+    /// begins it at once. Null when the connection or the host ends first.
+    /// </summary>
+    private BridgeRequest? Enter(BridgeClient client, DevBridgeMessage header, byte[] payload, bool waits)
+    {
+        while (true)
+        {
+            lock (_gate)
+            {
+                if (_inFlight >= MaxRequestsInFlight && !_closing && !client.HasEnded)
+                    Monitor.Wait(_gate, LeavingCheck);
+                if (_closing || client.HasEnded)
+                    return null;
+                if (_inFlight < MaxRequestsInFlight)
+                {
+                    long deadline = Stopwatch.GetTimestamp()
+                                    + (long)(_options.RequestTimeout.TotalSeconds * Stopwatch.Frequency);
+                    var request = new BridgeRequest(client, header, payload, deadline);
+                    _inFlight++;
+                    if (!waits)
+                    {
+                        _running++;
+                        return request;
+                    }
+                    _waiting.Add(request);
+
+                    // The reply thread learns of the new deadline.
+                    Monitor.PulseAll(_gate);
+                    return request;
+                }
+            }
+
+            // Nobody reads now, so nobody meets the end of the stream behind the bytes that wait.
+            if (client.HasLeft())
+                return null;
+        }
+    }
+
     private int RunOnSimulationThread(BridgeRequest request, ProviderCall call)
     {
-        if (TryBegin(request))
-            TryFinish(request, call);
+        if (!TryBegin(request))
+            return 0;
+        BridgeReply reply = AskOnce(request, call);
+
+        // The process ends when this work returns, so no reply may speak of an engine that goes on. The
+        // tool sees the connection end.
+        if (_loop.TickThrew)
+            Abandon(request);
+        else
+            Finish(reply);
         return 0;
     }
 
@@ -331,12 +384,11 @@ internal sealed class DevBridgeHost
     {
         lock (_gate)
         {
-            while (_mainQueue.TryDequeue(out BridgeRequest? request))
-            {
-                if (TryBegin(request))
-                    return request;
-            }
-            return null;
+            // Pictures are taken one after the other: one that is open holds up those behind it.
+            BridgeRequest? next = _waiting.Find(request =>
+                DevBridgeContract.GroupOf(request.Op) == DevBridgeContract.GroupMain
+                && (_openPicture is null || request.Op != _openPicture.Op));
+            return next is not null && TryBegin(next) ? next : null;
         }
     }
 
@@ -353,28 +405,61 @@ internal sealed class DevBridgeHost
     }
 
     /// <summary>
-    /// Asks the provider and queues the reply. False when the provider needs its thread to go on first;
-    /// the same call is then repeated on the next turn of that thread.
+    /// Lets a begun request wait again, for the same call on the next turn of its thread. Its deadline
+    /// stays, so it is answered in the end even when that turn never comes.
     /// </summary>
-    private bool TryFinish(BridgeRequest request, ProviderCall call)
+    private void PutBack(BridgeRequest request)
     {
-        BridgeReply reply;
+        lock (_gate)
+        {
+            if (!_closing && !request.Client.HasEnded)
+            {
+                _running--;
+                int later = _waiting.FindIndex(other => other.Deadline > request.Deadline);
+                _waiting.Insert(later < 0 ? _waiting.Count : later, request);
+                Monitor.PulseAll(_gate);
+                return;
+            }
+        }
+        Abandon(request);
+    }
+
+    /// <summary>Forgets a begun request without a reply.</summary>
+    private void Abandon(BridgeRequest request)
+    {
+        lock (_gate)
+        {
+            _running--;
+            _inFlight--;
+            Monitor.PulseAll(_gate);
+        }
+        ReleaseProviderWhenUnused();
+    }
+
+    /// <summary>Asks a provider that has no reason to let its thread go on first.</summary>
+    private static BridgeReply AskOnce(BridgeRequest request, ProviderCall call)
+        => Ask(request, call) ?? Refusal(request, DevBridgeStatus.CondPending);
+
+    /// <summary>
+    /// The reply of the provider. Null when it needs its thread to go on first; the same call is then
+    /// repeated on the next turn of that thread.
+    /// </summary>
+    private static BridgeReply? Ask(BridgeRequest request, ProviderCall call)
+    {
         try
         {
             byte[] buffer = new byte[4096];
             DevBridgeStatus status = call(request, ref buffer, out int length, out string? why);
             if (status == DevBridgeStatus.CondPending)
-                return false;
-            reply = status == DevBridgeStatus.Ok
+                return null;
+            return status == DevBridgeStatus.Ok
                 ? new BridgeReply(request, status, buffer, length)
                 : Refusal(request, status, why);
         }
         catch (Exception ex)
         {
-            reply = Refusal(request, DevBridgeStatus.FailProvider, $"{ex.GetType().Name}: {ex.Message}");
+            return Refusal(request, DevBridgeStatus.FailProvider, $"{ex.GetType().Name}: {ex.Message}");
         }
-        Finish(reply);
-        return true;
     }
 
     private DevBridgeStatus CallManaged(BridgeRequest request, ref byte[] buffer, out int length, out string? why)
@@ -446,8 +531,8 @@ internal sealed class DevBridgeHost
     }
 
     /// <summary>
-    /// Drops the requests whose thread did not come in time. Whoever takes a request out of the waiting
-    /// ones under the gate owns it, so a dropped one can no longer be begun.
+    /// Drops the requests whose thread, or whose frame, did not come in time. Whoever takes a request out
+    /// of the waiting ones under the gate owns it, so a dropped one can no longer be begun.
     /// </summary>
     private TimeSpan DropLateRequests()
     {

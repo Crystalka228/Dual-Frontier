@@ -104,10 +104,15 @@ public sealed class LogTeeTests : IDisposable
         TextWriter error = Console.Error;
 
         using (LogTee.Install(_lines))
+        {
             Console.Out.Should().NotBeSameAs(output);
+            Console.Error.Should().NotBeSameAs(error);
+        }
 
         Console.WriteLine("later");
+        Console.Error.WriteLine("later still");
         _shownOutput.ToString().Should().Be("later" + Environment.NewLine);
+        _shownError.ToString().Should().Be("later still" + Environment.NewLine);
         _lines.Tail(10, "").Should().BeEmpty();
     }
 

@@ -627,11 +627,10 @@ buffer. After present the image is no longer the application's. The order is:
 
 The pixels are read on the render thread after the frame fence (section 5.3), so one frame in flight needs one buffer.
 The capture owns its allocator, since the shared one frees nothing and its block may be mapped only once at a time.
-The buffer has the size of the swapchain and is replaced when that changes. One allocator block of 64 MiB bounds the
-window at 16.7 million pixels.
+The buffer has the size of the swapchain and is replaced when that changes. One allocator block of 64 MiB bounds a picture at 16,777,216 pixels (`FrameCapture.MaxPixels`). A larger window is drawn and not copied.
 
-A request stays open until a frame is drawn, presented and read. A frame skipped at acquire, or one whose present was
-out of date, leaves it to the next frame.
+A request stays open until a frame is drawn, presented and read. A frame skipped at acquire, one whose present was out of date, or one too large
+for a picture leaves it to the next frame. A new request drops a picture that nobody has taken.
 
 The result is a value: width, height, RGBA bytes, the number of the frame. BGRA images are reordered, sRGB bytes are
 kept as stored, which is what the display shows, and the alpha is set to opaque, as the window is composited. A
@@ -750,7 +749,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
-| 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. |
+| 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |

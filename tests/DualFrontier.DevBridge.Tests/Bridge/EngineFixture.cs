@@ -30,8 +30,10 @@ internal sealed class EngineFixture : IDisposable
     /// <param name="prepare">Runs before the loop starts, when this thread still owns the world.</param>
     /// <param name="paused">Whether the bridge starts with its pause.</param>
     /// <param name="requestTimeout">Replaces the time a request waits for its thread.</param>
+    /// <param name="simulate">False leaves the simulation thread out: the test calls <see cref="RunGap"/>.</param>
     internal EngineFixture(
-        Action<EngineFixture>? prepare = null, bool paused = true, TimeSpan? requestTimeout = null)
+        Action<EngineFixture>? prepare = null, bool paused = true, TimeSpan? requestTimeout = null,
+        bool simulate = true)
     {
         SocketPath = Path.Combine(_directory.FullName, "engine.sock");
         Session = EngineComposer.CreateSession(new PresentationBridge(), EmptyDistribution, AppContext.BaseDirectory);
@@ -41,7 +43,8 @@ internal sealed class EngineFixture : IDisposable
         Host = DevBridgeHost.Open(
             new DevBridgeOptions(SocketPath, paused) { RequestTimeout = requestTimeout ?? Patience },
             Session, Screen, Log);
-        Session.Loop.Start();
+        if (simulate)
+            Session.Loop.Start();
         _mainThread = new Thread(RunFrames) { IsBackground = true };
         _mainThread.Start();
     }
@@ -63,11 +66,21 @@ internal sealed class EngineFixture : IDisposable
     {
         if (!hold)
         {
+            // Until the thread has seen it, a new hold would take the old one for its own.
             _framesRun.Set();
+            SpinWait.SpinUntil(() => !_framesHeld, Patience).Should().BeTrue();
             return;
         }
         _framesRun.Reset();
         SpinWait.SpinUntil(() => _framesHeld, Patience).Should().BeTrue();
+    }
+
+    /// <summary>From the next frame on no frame is shown, or every one is again.</summary>
+    internal void LoseFrames(bool lose)
+    {
+        HoldFrames(true);
+        Screen.FramesToLose = lose ? int.MaxValue : 0;
+        HoldFrames(false);
     }
 
     /// <summary>Keeps the simulation thread busy until the result is disposed.</summary>
@@ -80,6 +93,19 @@ internal sealed class EngineFixture : IDisposable
         work.Completion.Wait(Patience).Should().BeTrue();
         return work.Completion.Result;
     }
+
+    /// <summary>
+    /// Runs the posted work on this thread, as the simulation thread does between two ticks. What would
+    /// leave that thread and end the process comes out here.
+    /// </summary>
+    internal void RunGap()
+        => typeof(GameLoop).GetMethod("MustStandStill", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(Session.Loop, BindingFlags.DoNotWrapExceptions, null, null, null);
+
+    /// <summary>Makes every tick from now on throw a <see cref="NullReferenceException"/>.</summary>
+    internal void BreakTheTick()
+        => typeof(GameLoop).GetField("_bridge", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(Session.Loop, null);
 
     public void Dispose()
     {

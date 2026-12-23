@@ -103,6 +103,53 @@ public sealed class LauncherCaptureTests
         PixelAt(picture, picture.Width - 1, picture.Height - 1).Should().Be(Background);
     }
 
+    /// <summary>
+    /// The window grows after the request, which whoever asked cannot foresee. A copy of it would need
+    /// more memory than the capture can take, and taking it throws out of the frame loop.
+    /// </summary>
+    [RequiresXcbFact]
+    public void A_window_too_large_for_a_picture_is_drawn_and_the_request_waits()
+    {
+        const int hugeWidth = 5000;
+        const int hugeHeight = 3600;
+        using var scene = new Scene(capture: true);
+        FrameCapture capture = scene.Runtime.FrameCapture!;
+        scene.DrawUntilTheWindowIs(Scene.Width, Scene.Height);
+
+        // Every frame is asked for, so the one that is lost at present leaves a copy that nobody has
+        // collected. No later frame may collect it.
+        scene.Resize(hugeWidth, hugeHeight);
+        scene.DrawUntilTheWindowIs(hugeWidth, hugeHeight, beforeEachFrame: capture.Request);
+        scene.Renderer.RenderFrame(0);
+        scene.Renderer.RenderFrame(0);
+
+        capture.TryTake(out _).Should().BeFalse();
+        capture.IsRequested.Should().BeTrue();
+
+        scene.Resize(Scene.Width, Scene.Height);
+        scene.DrawUntilTheWindowIs(Scene.Width, Scene.Height);
+        CapturedFrame picture = scene.Take();
+        picture.Width.Should().Be(Scene.Width);
+        picture.Height.Should().Be(Scene.Height);
+    }
+
+    [RequiresDisplayFact]
+    public void A_new_request_forgets_the_picture_nobody_took()
+    {
+        using var scene = new Scene(capture: true);
+        FrameCapture capture = scene.Runtime.FrameCapture!;
+        capture.Request();
+        for (int i = 0; i < 200 && capture.IsRequested; i++)
+        {
+            scene.Renderer.RenderFrame(0);
+        }
+        capture.IsRequested.Should().BeFalse();
+
+        capture.Request();
+
+        capture.TryTake(out _).Should().BeFalse("that picture is older than the request");
+    }
+
     [RequiresVulkanValidationFact]
     public void The_validation_layer_has_nothing_to_say_about_a_capture()
     {
@@ -185,6 +232,20 @@ public sealed class LauncherCaptureTests
             }
             throw new InvalidOperationException("No frame reached the display.");
         }
+
+        /// <summary>The driver may notice a new size only after some frames.</summary>
+        public void DrawUntilTheWindowIs(int width, int height, Action? beforeEachFrame = null)
+        {
+            for (int i = 0; i < 200 && !IsDrawnAs(width, height); i++)
+            {
+                beforeEachFrame?.Invoke();
+                Renderer.RenderFrame(0);
+            }
+            IsDrawnAs(width, height).Should().BeTrue();
+        }
+
+        private bool IsDrawnAs(int width, int height)
+            => Runtime.Swapchain.Width == width && Runtime.Swapchain.Height == height;
 
         // The window is not mapped, so no window manager can overrule the size.
         public void Resize(int width, int height)

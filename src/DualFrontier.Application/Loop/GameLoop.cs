@@ -213,6 +213,19 @@ namespace DualFrontier.Application.Loop
             return new StepResult(StepStatus.Stepped, run, ReadState());
         }
 
+        /// <summary>
+        /// Whether a tick threw in the work that runs now. The process ends as soon as that work returns,
+        /// so its body must not tell anybody that the engine goes on. It needs a turn.
+        /// </summary>
+        public bool TickThrew
+        {
+            get
+            {
+                RequireTurn();
+                return _tickFailure is not null;
+            }
+        }
+
         /// <summary>Throws unless the caller is a work item that the loop is running now.</summary>
         internal void RequireTurn()
         {

@@ -12,7 +12,13 @@ internal interface IBridgeScreen
     /// <summary>Whether the window can be read back.</summary>
     bool CanCapture { get; }
 
-    /// <summary>Asks for a picture of a frame that is drawn after this call.</summary>
+    /// <summary>Pixels of a picture of the window as it is now.</summary>
+    (int Width, int Height) PictureSize { get; }
+
+    /// <summary>
+    /// Asks for a picture of a frame that is drawn after this call. A picture asked for before and not taken
+    /// is given up.
+    /// </summary>
     void RequestPicture();
 
     /// <summary>Hands over the picture asked for, once; false until its frame has been shown.</summary>

@@ -216,7 +216,10 @@ only the rules.
   `GameLoop`, the main group once before every frame.
 - **The managed provider** is `ManagedProvider`: a table whose context is a `GCHandle` and whose function is
   `[UnmanagedCallersOnly]` and absorbs every exception (section 3.4). Only the managed host calls it.
-- **Late, not twice.** A request that its thread has not begun in time is dropped for good and answered `DF_COND_PENDING`.
+- **Late, not twice.** A request that its thread has not begun in time, or a picture whose frame has not come in time, is dropped for good and
+  answered `DF_COND_PENDING`.
+- **A tick that throws gets no reply.** The provider absorbs the exception like any other, but the loop throws it again and the process ends
+  (CONCURRENCY_AND_MEMORY_MODEL §7), so the host sends nothing: the tool sees the connection end.
 - **Out of a normal build.** The MSBuild property `DevBridge` adds the reference, the calls and the friend access; without it
   the outputs hold no host, no flag, no friend access and no native export (`BuildOutputTests`, `ProjectEvaluationTests`).
   What stays in every build is the managed mirror in `Core.Interop` and the seams of the loop (`GameLoop.Post`, `EngineProbe`).
@@ -343,7 +346,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
-| **1.4.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §3.7, the development bridge. §3.1: an entry point behind a build option does not move the version. §4 lists the codes the bridge defines. §3.7 names the host, the managed provider, the fate of a late request and what a normal build holds. §3.7 says what of the bridge stays in a normal build. |
+| **1.4.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §3.7, the development bridge. §3.1: an entry point behind a build option does not move the version. §4 lists the codes the bridge defines. §3.7 names the host, the managed provider, the fate of a late request and what a normal build holds. §3.7 says what of the bridge stays in a normal build. §3.7: a tick that throws gets no reply. |
 | **1.3.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §3.1 ships: `df_abi_version` at 1.0, read by the bootstrap before any other native call. §1 note 3 (a) ships at the native registry: another name on a registered event id is refused. §1 row 3, §3.3, §6 and the single-DLL law follow the check and the suite workflow. Line numbers into source files that moved are gone; files and members are named. |
 | **1.2.4** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.2.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The section 0 examples are stated in the past tense; the system-id allocation names `EngineComposer.CreateSession`; the CI sentences say what no CI job does. |

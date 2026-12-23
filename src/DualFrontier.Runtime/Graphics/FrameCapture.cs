@@ -7,10 +7,14 @@ namespace DualFrontier.Runtime.Graphics;
 /// Pictures of the window, on request. The frame loop calls <see cref="Record"/> between the end of
 /// the render pass and the end of the command buffer, because after present the image is no longer the
 /// application's, and <see cref="Collect"/> once the frame's fence has signalled. A request waits
-/// until a frame is both drawn and collected. All members belong to the render thread.
+/// until a frame is both drawn and collected, and while the window is too large for a picture
+/// (<see cref="MaxPixels"/>). All members belong to the render thread.
 /// </summary>
 public sealed class FrameCapture : IDisposable
 {
+    /// <summary>A window of more pixels than this is drawn and not copied.</summary>
+    public const int MaxPixels = ImageReadback.MaxPixels;
+
     private readonly VulkanSwapchain _swapchain;
     private readonly ImageReadback _readback;
 
@@ -43,9 +47,13 @@ public sealed class FrameCapture : IDisposable
 
     /// <summary>
     /// Asks for a picture of the next frame that reaches the display. A second request before that is
-    /// the same request.
+    /// the same request. A picture that nobody has taken is dropped, being older than the request.
     /// </summary>
-    public void Request() => IsRequested = true;
+    public void Request()
+    {
+        IsRequested = true;
+        _picture = null;
+    }
 
     /// <summary>
     /// Counts the frame and, when a picture was asked for, records its copy. Call it for every frame,
@@ -55,7 +63,10 @@ public sealed class FrameCapture : IDisposable
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
         _frameNumber++;
-        if (!IsRequested)
+
+        // A copy whose frame was never collected is worth nothing now.
+        _recordedInto = null;
+        if (!IsRequested || !ImageReadback.Fits(_swapchain.Width, _swapchain.Height))
         {
             return;
         }

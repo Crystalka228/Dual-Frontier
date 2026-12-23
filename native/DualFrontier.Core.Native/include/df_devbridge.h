@@ -70,7 +70,8 @@ extern "C" {
 #define DF_COND_BUFFER_TOO_SMALL   3   /* *out_len holds the size that is needed */
 #define DF_COND_PENDING            5   /* not done and not started; ask again */
 #define DF_COND_BUSY               7   /* the engine itself needs the simulation to stand still */
-#define DF_FAIL_PROVIDER         100   /* the provider failed inside; the engine goes on */
+#define DF_FAIL_PROVIDER         100   /* the provider failed inside; when a tool gets
+                                          this in a reply, the engine goes on */
 
 /*
  * The one function of a provider.
@@ -346,6 +347,8 @@ typedef struct {
  * Runs exactly that many ticks, as fast as they go, and stands still again. An
  * engine that is told to shut down, or that takes the pause itself, stops between
  * two ticks; ticks_run is then smaller than ticks.
+ * A tick that throws ends the engine: the provider returns DF_FAIL_PROVIDER, the
+ * host sends no reply, and the connection ends with the process.
  * Request: df_devbridge_sim_step_request.  Reply: df_devbridge_sim_state.
  * Status: DF_ERR_INVALID_STATE when the bridge does not hold the pause;
  * DF_COND_BUSY when the engine holds it too; DF_ERR_INVALID_ARGUMENT for 0 ticks
@@ -415,12 +418,16 @@ typedef struct {
 
 /*
  * A picture of the window. It is of a frame drawn after the request came in, so
- * it shows the result of every operation answered before.
+ * it shows the result of every operation answered before. The next frame is drawn
+ * before a later request for the main thread is done. When that frame is lost, as
+ * when the window changes its size, later requests pass the picture, all but
+ * those for another picture.
  * Request: none.  Reply: df_devbridge_frame, then height rows of row_bytes bytes,
  * the top row first. A pixel is 4 bytes in the order the format names; the
  * fourth byte means nothing.
  * Status: DF_COND_PENDING until such a frame is drawn; DF_ERR_UNSUPPORTED when
- * the engine was started without capture or draws in another format.
+ * the engine was started without capture, or when the window has so many pixels
+ * that the reply would pass DF_DEVBRIDGE_MAX_PAYLOAD_BYTES.
  */
 #define DF_DEVBRIDGE_OP_FRAME_CAPTURE 0x0401
 
@@ -486,15 +493,17 @@ typedef struct {
  *   of the operation. With any other status it is a short explanation in UTF-8
  *   for a person, which may be empty; do not take it apart.
  *
- * Every request gets one reply. Requests for one thread run in the order they
- * came, but replies of different threads overtake each other: match them by
- * request_id. So a tool can send DF_DEVBRIDGE_OP_STATUS while a long step runs and see
- * that the engine lives.
+ * Every request gets one reply, unless the connection ends first. Requests for
+ * one thread run in the order they came, but for a picture whose frame was lost
+ * (DF_DEVBRIDGE_OP_FRAME_CAPTURE), and replies of different threads overtake each
+ * other: match them by request_id. So a tool can send DF_DEVBRIDGE_OP_STATUS while
+ * a long step runs and see that the engine lives.
  *
  * WAITING. Wait for the reply as long as the connection stands; a request that has
  * begun is always answered, or the connection ends. DF_COND_PENDING here means
- * that the thread did not take the request in time and that the host has dropped
- * it: it did nothing and will do nothing, so sending it again is safe.
+ * that the thread did not take the request in time, or that no frame came in time
+ * for a picture, and that the host has dropped the request: it did nothing and
+ * will do nothing, so sending it again is safe.
  *
  * SIZE. The host finds the buffer, so a tool sees DF_COND_BUFFER_TOO_SMALL only
  * when the reply would pass DF_DEVBRIDGE_MAX_PAYLOAD_BYTES: ask for less. A message

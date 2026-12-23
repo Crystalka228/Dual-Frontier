@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using DualFrontier.Core.Interop.DevBridge;
@@ -15,6 +16,19 @@ internal sealed class FakeScreen : IBridgeScreen
     private int _framesDrawn;
 
     public bool CanCapture { get; set; } = true;
+
+    /// <summary>What the window says of its size; the pictures stay as small as they are.</summary>
+    public (int Width, int Height) PictureSize { get; set; } = (2, 1);
+
+    public int PicturesAskedFor { get; private set; }
+
+    /// <summary>Runs on the main thread inside every request that reads the camera.</summary>
+    public Action WhenTheCameraIsRead { get; set; } = () => { };
+
+    public bool CameraWasRead { get; private set; }
+
+    /// <summary>The camera as the last picture shows it.</summary>
+    public DevBridgeCamera CameraInThePicture { get; private set; }
 
     /// <summary>Frames that are drawn and never shown, as when the window changes its size.</summary>
     public int FramesToLose { get; set; }
@@ -38,12 +52,18 @@ internal sealed class FakeScreen : IBridgeScreen
             return;
         }
         var pixels = new byte[8];
-        System.Array.Fill(pixels, (byte)index);
+        Array.Fill(pixels, (byte)index);
         _picture = new ScreenPicture(2, 1, pixels, index);
+        CameraInThePicture = Camera;
         _requested = false;
     }
 
-    public void RequestPicture() => _requested = true;
+    public void RequestPicture()
+    {
+        PicturesAskedFor++;
+        _picture = null;
+        _requested = true;
+    }
 
     public bool TryTakePicture([NotNullWhen(true)] out ScreenPicture? picture)
     {
@@ -52,7 +72,12 @@ internal sealed class FakeScreen : IBridgeScreen
         return picture is not null;
     }
 
-    public DevBridgeCamera ReadCamera() => Camera;
+    public DevBridgeCamera ReadCamera()
+    {
+        CameraWasRead = true;
+        WhenTheCameraIsRead();
+        return Camera;
+    }
 
     public void MoveCamera(float x, float y, float zoom) => Camera = Camera with { X = x, Y = y, Zoom = zoom };
 }

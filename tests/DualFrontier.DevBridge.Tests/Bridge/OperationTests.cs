@@ -94,6 +94,18 @@ public sealed class OperationTests
     }
 
     [Fact]
+    public void Status_IsPausedWhoeverHoldsThePause()
+    {
+        using var engine = new EngineFixture(paused: false);
+        using ToolClient tool = engine.Attach();
+
+        tool.Ask(DevBridgeOp.Status).Json.GetProperty("paused").GetBoolean().Should().BeFalse();
+        engine.Session.Loop.SetPaused(true);
+
+        tool.Ask(DevBridgeOp.Status).Json.GetProperty("paused").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public void LogTail_GivesTheLastLinesThatFit()
     {
         using var engine = new EngineFixture();
@@ -225,6 +237,54 @@ public sealed class OperationTests
 
         tool.Ask(DevBridgeOp.FrameCapture).Status.Should().Be(DevBridgeStatus.ErrUnsupported);
         tool.Ask(DevBridgeOp.CameraGet).Status.Should().Be(DevBridgeStatus.Ok);
+    }
+
+    /// <summary>
+    /// The largest picture is one message with its header: 16,777,208 pixels. The window is only asked for a
+    /// picture that fits, because taking one is what needs the memory.
+    /// </summary>
+    [Theory]
+    [InlineData(5000, 3600)]
+    [InlineData(4096, 4096)]
+    [InlineData(16_777_209, 1)]
+    [InlineData(65_536, 65_536)]
+    public void AWindowTooLargeForAPicture_IsUnsupported_AndTheBoundIsNamed(int width, int height)
+    {
+        using var engine = new EngineFixture();
+        using ToolClient tool = engine.Attach();
+        engine.Screen.PictureSize = (width, height);
+
+        ToolClient.Reply reply = tool.Ask(DevBridgeOp.FrameCapture);
+
+        reply.Status.Should().Be(DevBridgeStatus.ErrUnsupported);
+        reply.Text.Should().Contain($"{width} by {height}").And.Contain("16777208 pixels");
+        engine.Screen.PicturesAskedFor.Should().Be(0);
+        engine.Screen.PictureSize = (16_777_208, 1);
+        tool.Ask(DevBridgeOp.FrameCapture).Status.Should().Be(DevBridgeStatus.Ok);
+    }
+
+    [Fact]
+    public void AWindowThatGrowsTooLargeBeforeThePictureIsTaken_IsUnsupported_AndTheNextPictureIsNew()
+    {
+        using var engine = new EngineFixture();
+        using ToolClient tool = engine.Attach();
+        engine.LoseFrames(true);
+        uint picture = tool.Send(DevBridgeOp.FrameCapture);
+        SpinWait.SpinUntil(() => engine.Screen.PictureIsRequested, EngineFixture.Patience).Should().BeTrue();
+
+        engine.HoldFrames(true);
+        engine.Screen.PictureSize = (5000, 3600);
+        engine.HoldFrames(false);
+        tool.Receive(picture).Status.Should().Be(DevBridgeStatus.ErrUnsupported);
+
+        engine.HoldFrames(true);
+        engine.Screen.PictureSize = (2, 1);
+        engine.Screen.FramesToLose = 0;
+        engine.HoldFrames(false);
+        int drawn = engine.Screen.FramesDrawn;
+        SpinWait.SpinUntil(() => engine.Screen.FramesDrawn > drawn + 2, EngineFixture.Patience).Should().BeTrue();
+        int asked = engine.Screen.FramesDrawn;
+        tool.Ask(DevBridgeOp.FrameCapture).As<DevBridgeFrame>().FrameIndex.Should().BeGreaterThanOrEqualTo(asked);
     }
 
     [Fact]

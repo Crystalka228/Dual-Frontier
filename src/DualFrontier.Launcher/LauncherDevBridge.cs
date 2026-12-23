@@ -30,6 +30,9 @@ internal sealed class LauncherDevBridge : IBridgeScreen
 
     bool IBridgeScreen.CanCapture => _runtime!.FrameCapture is not null;
 
+    (int Width, int Height) IBridgeScreen.PictureSize
+        => ((int)_runtime!.Swapchain.Width, (int)_runtime.Swapchain.Height);
+
     /// <summary>
     /// Reads the command line and starts to keep the log. False when the arguments or the place of the
     /// socket are refused; the reason is on standard error then and the engine must not start.

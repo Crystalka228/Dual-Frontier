@@ -161,6 +161,27 @@ namespace DualFrontier.DevBridge.Tests.Bridge
         }
 
         /// <summary>
+        /// A registration that is taken back, as when a mod fails to load, leaves its number unused. So
+        /// the last number is higher than the count.
+        /// </summary>
+        [Fact]
+        public void ANumberThatWasGivenBack_HidesNoComponentBehindIt()
+        {
+            using var engine = new EngineFixture(prepare: e =>
+            {
+                e.World.Registry!.Register<Holder.Alone>();
+                e.World.Registry!.Register<Holder.Marked>();
+                e.World.Registry!.Register<Marked>();
+                e.World.Registry!.RollbackRegistration(typeof(Holder.Alone), "kernel");
+                e.World.Registry!.RollbackRegistration(typeof(Holder.Marked), "kernel");
+            });
+            using ToolClient tool = engine.Attach();
+
+            tool.Ask(DevBridgeOp.ComponentList).Text.Should().Be(
+                $$"""[{"id":3,"name":"{{Prefix}}Marked","owner":"kernel","size":4,"rows":0}]""");
+        }
+
+        /// <summary>
         /// Two mods may each have a component of one name. The second type is the same source in another
         /// load context, as it would be there.
         /// </summary>

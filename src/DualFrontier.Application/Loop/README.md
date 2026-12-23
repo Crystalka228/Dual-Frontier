@@ -34,15 +34,15 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   that no tick is running.
 - `GameLoop.Post` runs work on the simulation thread between two ticks, paused or not. After about
   a third of a step of such work the loop goes on to the next tick. The loop looks for work and for a
-  pause with one volatile read in each gap; work can wait up to one step, because the loop sleeps
+  pause in one volatile word, in each gap; work can wait up to one step, because the loop sleeps
   and nobody wakes it.
 - While mods are edited the main thread owns the world. `EngineProbe.TryGetWorld` refuses then, but
   a work item that had begun before the menu opened still runs to its end, like a tick.
 - `EngineSession.OpenProbe` keeps nothing until it is called for the first time.
 - `SimulationStateController` sets a flag of its own; with no pipeline initialised, "quiescent"
   is true at once.
-- An exception that escapes the scheduler ends the process, also out of a step. A throw of posted
-  work goes to its sender and the loop goes on.
+- An exception that escapes the scheduler ends the process, also out of a step; `TickThrew` tells
+  the work that asked for the step. A throw of posted work goes to its sender and the loop goes on.
 - `EngineHealth` records a quarantined mod until the mod is unloaded. Only the probe
   reads it; the player sees the fault on standard error only (LEDGER F-97).
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone

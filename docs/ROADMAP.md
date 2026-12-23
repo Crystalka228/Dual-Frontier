@@ -137,7 +137,8 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   section 1 amendments of
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
 - The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
-  step here holds it, so whether it precedes W5 is a question for the operator.
+  step here holds it, so whether it precedes W5 is a question for the operator. F-105 comes before
+  it: a throw in a handler that a mod subscribed in its `Initialize` ends the engine.
 - The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
 - An exit code and the teardown checks of the shutdown: F-98.

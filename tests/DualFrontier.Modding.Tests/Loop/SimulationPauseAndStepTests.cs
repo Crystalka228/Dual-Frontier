@@ -277,6 +277,7 @@ public sealed class SimulationPauseAndStepTests
                  {
                      () => h.Loop.Step(1), () => h.Loop.ReadState(),
                      () => h.Loop.PauseForBridge(), () => h.Loop.ResumeForBridge(),
+                     () => _ = h.Loop.TickThrew,
                  })
         {
             call.Should().Throw<InvalidOperationException>();
@@ -294,10 +295,20 @@ public sealed class SimulationPauseAndStepTests
     {
         using var h = new LoopHarness();
         h.System.OnUpdate = _ => throw new InvalidOperationException("core fault");
+        bool before = true;
+        bool after = false;
         SimulationWork<StepResult> work = h.Loop.Post(() =>
         {
             h.Loop.PauseForBridge();
-            return h.Loop.Step(1);
+            before = h.Loop.TickThrew;
+            try
+            {
+                return h.Loop.Step(1);
+            }
+            finally
+            {
+                after = h.Loop.TickThrew;
+            }
         });
         MethodInfo gap = typeof(GameLoop).GetMethod("MustStandStill", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -305,6 +316,8 @@ public sealed class SimulationPauseAndStepTests
 
         run.Should().Throw<AggregateException>().WithInnerException<InvalidOperationException>().WithMessage("core fault");
         work.Completion.IsFaulted.Should().BeTrue();
+        before.Should().BeFalse();
+        after.Should().BeTrue("the sender must know that the process ends");
     }
 
     /// <summary>
