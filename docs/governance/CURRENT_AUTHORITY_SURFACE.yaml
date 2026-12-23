@@ -185,6 +185,12 @@ documents:
   tier: 1
   lifecycle: LOCKED
   version: 3.1.0
+- register_id: DOC-B-DEVELOPMENT_SYSTEM
+  path: docs/methodology/DEVELOPMENT_SYSTEM.md
+  category: B
+  tier: 1
+  lifecycle: LOCKED
+  version: 1.0.0
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   category: B

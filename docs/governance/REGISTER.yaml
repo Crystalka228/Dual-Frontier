@@ -1280,6 +1280,23 @@ documents:
   risks_referenced:
   - RISK-011
   - RISK-012
+- register_id: DOC-B-DEVELOPMENT_SYSTEM
+  path: docs/methodology/DEVELOPMENT_SYSTEM.md
+  project: Dual Frontier
+  category: B
+  tier: 1
+  lifecycle: LOCKED
+  owner: Crystalka
+  version: 1.0.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q2
+  title: Development system
+  review_cadence: on-change+annual
+  last_review_date: 2026-12-22
+  last_review_event: 'BORN LOCKED at 1.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the law for how a change to this repository is made. It owns the process rules that had no home and points at every rule that has one.'
+  reviewer: Crystalka
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   project: Dual Frontier
