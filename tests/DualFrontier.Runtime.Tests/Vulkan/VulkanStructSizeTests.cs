@@ -6,37 +6,26 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Vulkan;
 
 /// <summary>
-/// Marshal.SizeOf verification tests per Lesson #7 strengthening (P/Invoke ABI alignment audit recipe).
-/// Each new Vulkan struct gets size verification против Vulkan 1.3 spec sizeof on x64 MSVC ABI.
-/// Caught alignment regressions early — V0.A executor surfaced VkPhysicalDeviceProperties
-/// 816 → 824 bytes alignment fix; pattern inherited V0.B + future V briefs.
+/// The size of each struct handed to the driver, as the C compiler lays it out on a 64-bit host. The
+/// driver writes the whole C struct, so one that is too short here corrupts memory.
 /// </summary>
 public sealed class VulkanStructSizeTests
 {
-    // ============================================================
-    // V0.A baseline structs (regression coverage)
-    // ============================================================
-
     [Fact]
     public void VkApplicationInfo_Size_Matches_Spec()
     {
         // sType (4) + pad (4) + pNext (8) + pApplicationName (8) + appVersion (4) + pad (4)
-        // + pEngineName (8) + engineVersion (4) + apiVersion (4) = 48 bytes на x64
+        // + pEngineName (8) + engineVersion (4) + apiVersion (4) = 48
         Marshal.SizeOf<VkApplicationInfo>().Should().Be(48);
     }
 
     [Fact]
     public void VkPhysicalDeviceProperties_Size_Matches_Spec()
     {
-        // Per Vulkan 1.3 spec on x64: 824 bytes (V0.A alignment fix landed here).
-        // Composition: header 20 + deviceName 256 + pipelineCacheUUID 16 + _padBeforeLimits 4
+        // header 20 + deviceName 256 + pipelineCacheUUID 16 + _padBeforeLimits 4
         //   + limits 504 + sparseProperties 20 + _padTrailing 4 = 824.
         Marshal.SizeOf<VkPhysicalDeviceProperties>().Should().Be(824);
     }
-
-    // ============================================================
-    // V0.B Commit 3 — Win32 surface foundation
-    // ============================================================
 
     [Fact]
     public void VkWin32SurfaceCreateInfoKHR_Size_Matches_Spec()
@@ -44,10 +33,6 @@ public sealed class VulkanStructSizeTests
         // sType (4) + pad (4) + pNext (8) + flags (4) + pad (4) + hinstance (8) + hwnd (8) = 40
         Marshal.SizeOf<VkWin32SurfaceCreateInfoKHR>().Should().Be(40);
     }
-
-    // ============================================================
-    // V0.B Commit 6 — Memory + buffer + image
-    // ============================================================
 
     [Fact]
     public void VkExtent2D_Size_Matches_Spec() => Marshal.SizeOf<VkExtent2D>().Should().Be(8);
@@ -96,10 +81,6 @@ public sealed class VulkanStructSizeTests
     [Fact]
     public void VkImageViewCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkImageViewCreateInfo>().Should().Be(80);
 
-    // ============================================================
-    // V0.B Commit 7 — Surface + swapchain
-    // ============================================================
-
     [Fact]
     public void VkSurfaceCapabilitiesKHR_Size_Matches_Spec()
     {
@@ -121,10 +102,6 @@ public sealed class VulkanStructSizeTests
         Marshal.SizeOf<VkPresentInfoKHR>().Should().Be(64);
     }
 
-    // ============================================================
-    // V0.B Commit 8 — Render pass + framebuffer
-    // ============================================================
-
     [Fact]
     public void VkAttachmentDescription_Size_Matches_Spec() => Marshal.SizeOf<VkAttachmentDescription>().Should().Be(36);
 
@@ -142,10 +119,6 @@ public sealed class VulkanStructSizeTests
 
     [Fact]
     public void VkFramebufferCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkFramebufferCreateInfo>().Should().Be(64);
-
-    // ============================================================
-    // V0.B Commit 9 — Command pool + buffer + fence + semaphore
-    // ============================================================
 
     [Fact]
     public void VkCommandPoolCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkCommandPoolCreateInfo>().Should().Be(24);
@@ -177,10 +150,6 @@ public sealed class VulkanStructSizeTests
     [Fact]
     public void VkViewport_Size_Matches_Spec() => Marshal.SizeOf<VkViewport>().Should().Be(24);
 
-    // ============================================================
-    // V0.B Commit 10 — Shader module + pipeline shader stage
-    // ============================================================
-
     [Fact]
     public void VkShaderModuleCreateInfo_Size_Matches_Spec()
     {
@@ -194,10 +163,6 @@ public sealed class VulkanStructSizeTests
         // sType (4) + pad (4) + pNext (8) + flags (4) + stage (4) + module (8) + pName (8) + pSpecializationInfo (8) = 48
         Marshal.SizeOf<VkPipelineShaderStageCreateInfo>().Should().Be(48);
     }
-
-    // ============================================================
-    // V0.B Commit 11 — Graphics pipeline
-    // ============================================================
 
     [Fact]
     public void VkPipelineVertexInputStateCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkPipelineVertexInputStateCreateInfo>().Should().Be(48);
@@ -229,10 +194,6 @@ public sealed class VulkanStructSizeTests
     [Fact]
     public void VkGraphicsPipelineCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkGraphicsPipelineCreateInfo>().Should().Be(144);
 
-    // ============================================================
-    // V0.B Commit 12 — Compute pipeline + descriptors
-    // ============================================================
-
     [Fact]
     public void VkComputePipelineCreateInfo_Size_Matches_Spec() => Marshal.SizeOf<VkComputePipelineCreateInfo>().Should().Be(96);
 
@@ -259,10 +220,6 @@ public sealed class VulkanStructSizeTests
 
     [Fact]
     public void VkWriteDescriptorSet_Size_Matches_Spec() => Marshal.SizeOf<VkWriteDescriptorSet>().Should().Be(64);
-
-    // ============================================================
-    // V0.C.1 — Sampler + texture upload + vertex input + push constants
-    // ============================================================
 
     [Fact]
     public void VkSamplerCreateInfo_Size_Matches_Spec()
@@ -306,15 +263,17 @@ public sealed class VulkanStructSizeTests
         Marshal.SizeOf<VkImageMemoryBarrier>().Should().Be(72);
     }
 
-    // ============================================================
-    // V0.C.2 — Indexed draw enum
-    // ============================================================
+    [Fact]
+    public void VkMemoryBarrier_Size_Matches_Spec()
+    {
+        // sType (4) + pad (4) + pNext (8) + srcAccess (4) + dstAccess (4) = 24
+        Marshal.SizeOf<VkMemoryBarrier>().Should().Be(24);
+    }
 
     [Fact]
     public unsafe void VkIndexType_Size_Matches_Spec()
     {
-        // enum underlying type uint = 4 bytes. Marshal.SizeOf<T>() does not support enums
-        // in .NET 8 ("cannot be marshaled as an unmanaged structure"); use sizeof() instead.
+        // Marshal.SizeOf refuses an enum, so this one is measured with sizeof.
         sizeof(VkIndexType).Should().Be(4);
         Enum.GetUnderlyingType(typeof(VkIndexType)).Should().Be(typeof(uint));
     }

@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -104,7 +104,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | `PresentationBridge` queue | — (MPSC by design: "many writers, one reader") | `ConcurrentQueue<IRenderCommand>` (`PresentationBridge.cs:21`); producers = T2 (`TickAdvancedCommand`), T3 (sprite and tint calls of mod systems) and T1 (`OnDispose` at unload); sole consumer = T1 per frame (`:45-52`); `QueueDepth` is an eventually-consistent diagnostic (`:62`). ⚠ Unbounded |
 | `SceneState` | T1 exclusively | Written by `RenderCommandDispatcher` during drain, read by `LauncherRenderer` in the same frame — both on T1 by construction (`Program.cs:59-61`, S-LOCK-10) |
 | `InputQueue` | T1 (pump + drain, `Program.cs:76-84`) | Nobody else today; forwarding to the Domain is an unwired future cascade |
-| Vulkan objects: instance, device, swapchain, graphics queue, per-frame semaphores/fences, sprite/atlas resources | T1 | **Vulkan external synchronization**: a `VkQueue` and most `Vk*` handles admit one owning thread at a time. Graphics queue = T1 only. **Async compute queue = native side, driven from T2** via `df_world_field_dispatch_compute` (VULKAN_SUBSTRATE §5.1 (async-compute affinity)). The two queues must never swap threads without an explicit handoff fence. `vkDeviceWaitIdle` policy per VULKAN_SUBSTRATE §5.4 (the successor's census: shutdown-path calls plus swapchain recreation; no save path exists yet) (`LauncherRenderer.cs:199-205`) |
+| Vulkan objects: instance, device, swapchain, graphics queue, per-frame semaphores/fences, sprite/atlas resources, the frame capture and its buffer | T1 | **Vulkan external synchronization**: a `VkQueue` and most `Vk*` handles admit one owning thread at a time. Graphics queue = T1 only. **Async compute queue = native side, driven from T2** via `df_world_field_dispatch_compute` (VULKAN_SUBSTRATE §5.1 (async-compute affinity)). The two queues must never swap threads without an explicit handoff fence. `vkDeviceWaitIdle` policy per VULKAN_SUBSTRATE §5.4 (the successor's census: shutdown-path calls plus swapchain recreation; no save path exists yet) (`LauncherRenderer.cs:199-205`) |
 | Compute pipeline registry + Vulkan attachment inside `World` | T2 (attach, register, dispatch) | Read by the native dispatch path; gated by `has_vulkan_attached` (`world.cpp:41-43`) |
 
 ### 2.4 Mod & lifecycle objects
@@ -279,6 +279,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** The Vulkan row names the frame capture. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. The thread inventory says that the native pools live only during the bootstrap. §1, §2, §5.1, §6.1 and §7 follow the fault path and the shutdown as built: the `ModFaultLog` thread, the fault state and its leaf locks, one deadline for the fence, and the written core record. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §6.1 states what the shutdown transaction guarantees, and §6.2 is law that is built: a bounded fail-fast join, the device wait after the world, the step list by pointer. §1-§3 name `EngineSession` and `EngineComposer`, one managed bus and the entity-table mutex; §7 states the symmetric fault routing without the closed asymmetry; §8 and §9 follow the code (CI workflows, analyzer census, tests, teardown, entity versions). |

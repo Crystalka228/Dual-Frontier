@@ -80,6 +80,7 @@ internal enum VkStructureType : int
     VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO = 42,
     VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO = 43,
     VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER = 45,
+    VK_STRUCTURE_TYPE_MEMORY_BARRIER = 46,
     VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO = 31,
     VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR = 1000001000,
     VK_STRUCTURE_TYPE_PRESENT_INFO_KHR = 1000001001,
@@ -106,10 +107,6 @@ internal enum VkDebugUtilsMessageTypeFlagsEXT : uint
     VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT = 0x00000004,
     VK_DEBUG_UTILS_MESSAGE_TYPE_DEVICE_ADDRESS_BINDING_BIT_EXT = 0x00000008,
 }
-
-// ===========================================================================
-// V0.B Commit 6 — Memory allocator + buffer/image primitives
-// ===========================================================================
 
 [Flags]
 internal enum VkMemoryPropertyFlags : uint
@@ -229,8 +226,7 @@ internal enum VkComponentSwizzle : int
 }
 
 /// <summary>
-/// VkFormat. V0.B includes only formats actually consumed by swapchain + compute primitives.
-/// Full enum has hundreds of values per Vulkan 1.3 spec; extend as needed by later briefs.
+/// The formats the runtime names. A surface may report others, and they arrive as unnamed values.
 /// </summary>
 internal enum VkFormat : int
 {
@@ -243,10 +239,6 @@ internal enum VkFormat : int
     VK_FORMAT_R32G32_SFLOAT = 103,
     VK_FORMAT_R32G32B32A32_SFLOAT = 109,
 }
-
-// ===========================================================================
-// V0.B Commit 7 — Surface + swapchain
-// ===========================================================================
 
 internal enum VkColorSpaceKHR : int
 {
@@ -279,10 +271,6 @@ internal enum VkCompositeAlphaFlagsKHR : uint
     VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR = 0x00000008,
 }
 
-// ===========================================================================
-// V0.B Commit 8 — Render pass + framebuffer
-// ===========================================================================
-
 internal enum VkAttachmentLoadOp : int
 {
     VK_ATTACHMENT_LOAD_OP_LOAD = 0,
@@ -310,6 +298,7 @@ internal enum VkPipelineStageFlags : uint
     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT = 0x00000800,
     VK_PIPELINE_STAGE_TRANSFER_BIT = 0x00001000,
     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT = 0x00002000,
+    VK_PIPELINE_STAGE_HOST_BIT = 0x00004000,
     VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT = 0x00008000,
     VK_PIPELINE_STAGE_ALL_COMMANDS_BIT = 0x00010000,
 }
@@ -326,6 +315,7 @@ internal enum VkAccessFlags : uint
     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT = 0x00000100,
     VK_ACCESS_TRANSFER_READ_BIT = 0x00000800,
     VK_ACCESS_TRANSFER_WRITE_BIT = 0x00001000,
+    VK_ACCESS_HOST_READ_BIT = 0x00002000,
     VK_ACCESS_MEMORY_READ_BIT = 0x00008000,
     VK_ACCESS_MEMORY_WRITE_BIT = 0x00010000,
 }
@@ -341,10 +331,6 @@ internal enum VkPipelineBindPoint : int
     VK_PIPELINE_BIND_POINT_GRAPHICS = 0,
     VK_PIPELINE_BIND_POINT_COMPUTE = 1,
 }
-
-// ===========================================================================
-// V0.B Commit 9 — Command pool + buffer + fence + semaphore
-// ===========================================================================
 
 [Flags]
 internal enum VkCommandPoolCreateFlags : uint
@@ -379,10 +365,6 @@ internal enum VkFenceCreateFlags : uint
     VK_FENCE_CREATE_SIGNALED_BIT = 0x00000001,
 }
 
-// ===========================================================================
-// V0.B Commit 10 — Shader module + pipeline shader stage
-// ===========================================================================
-
 [Flags]
 internal enum VkShaderStageFlags : uint
 {
@@ -395,10 +377,6 @@ internal enum VkShaderStageFlags : uint
     VK_SHADER_STAGE_ALL_GRAPHICS = 0x0000001F,
     VK_SHADER_STAGE_ALL = 0x7FFFFFFF,
 }
-
-// ===========================================================================
-// V0.B Commit 11 — Graphics pipeline
-// ===========================================================================
 
 internal enum VkPrimitiveTopology : int
 {
@@ -473,10 +451,6 @@ internal enum VkDynamicState : int
     VK_DYNAMIC_STATE_LINE_WIDTH = 2,
 }
 
-// ===========================================================================
-// V0.B Commit 12 — Compute pipeline + descriptors
-// ===========================================================================
-
 internal enum VkDescriptorType : int
 {
     VK_DESCRIPTOR_TYPE_SAMPLER = 0,
@@ -492,10 +466,6 @@ internal enum VkDescriptorPoolCreateFlags : uint
 {
     VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT = 0x00000001,
 }
-
-// ===========================================================================
-// V0.C.1 — Sampler + texture upload + vertex input
-// ===========================================================================
 
 internal enum VkFilter : int
 {
@@ -544,10 +514,6 @@ internal enum VkVertexInputRate : int
     VK_VERTEX_INPUT_RATE_VERTEX = 0,
     VK_VERTEX_INPUT_RATE_INSTANCE = 1,
 }
-
-// ===========================================================================
-// V0.C.2 — Indexed draw
-// ===========================================================================
 
 internal enum VkIndexType : uint
 {

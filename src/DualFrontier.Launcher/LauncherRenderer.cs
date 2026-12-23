@@ -134,6 +134,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
                 BaseClearColor.Y * ambient.Y,
                 BaseClearColor.Z * ambient.Z,
                 BaseClearColor.W));
+        _runtime.FrameCapture?.Record(_commandBuffer, (int)imageIndex);
         _commandBuffer.End();
 
         IntPtr renderFinishedHandle = _renderFinished![imageIndex].Handle;
@@ -154,8 +155,11 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
 
         if (presentOutOfDate)
         {
+            // A picture asked for is not collected: it would show a frame that may not have been shown.
             RecreateSwapchain();
+            return;
         }
+        _runtime.FrameCapture?.Collect();
     }
 
     // Everything sized by the swapchain follows it here: the framebuffers by its views, the semaphores

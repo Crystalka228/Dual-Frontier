@@ -3,15 +3,16 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkSwapchainKHR lifecycle. Owns: format/present mode/extent selection, image acquisition,
-/// per-image VkImageView, present invocation. Recreation supported via <see cref="Recreate"/>
-/// (caller invokes after <c>WindowResizeEvent</c>).
+/// The swapchain of a window surface and the views of its images. It chooses the format, the extent
+/// and the present mode; the caller calls <see cref="Recreate"/> when acquire or present reports that
+/// it is out of date.
 /// </summary>
 public sealed class VulkanSwapchain : IDisposable
 {
     private readonly IntPtr _device;
     private readonly IntPtr _physicalDevice;
     private readonly IntPtr _surface;
+    private readonly bool _readable;
 
     private IntPtr _swapchain;
     private SwapchainImage[] _images = Array.Empty<SwapchainImage>();
@@ -25,24 +26,30 @@ public sealed class VulkanSwapchain : IDisposable
     public uint Height { get; private set; }
     public VkPresentModePublic PresentMode { get; private set; }
 
-    public VulkanSwapchain(VulkanDevice device, VulkanSurface surface, uint width, uint height)
+    /// <param name="device">Must be able to present to <paramref name="surface"/>.</param>
+    /// <param name="surface">Stays the caller's and outlives the swapchain.</param>
+    /// <param name="width">Used only when the surface leaves its size to the swapchain.</param>
+    /// <param name="height">As <paramref name="width"/>.</param>
+    /// <param name="readable">
+    /// Asks for images that can be copied from, which <see cref="FrameCapture"/> needs. Throws when the
+    /// surface does not offer them.
+    /// </param>
+    public VulkanSwapchain(
+        VulkanDevice device, VulkanSurface surface, uint width, uint height, bool readable = false)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(surface);
         _device = device.Handle;
         _physicalDevice = device.PhysicalDevice;
         _surface = surface.Handle;
-        // First creation: prepare then commit; nothing to reclaim (no prior swapchain).
+        _readable = readable;
         Commit(PrepareSwapchain(width, height, oldSwapchain: IntPtr.Zero));
     }
 
     /// <summary>
-    /// Recreate swapchain с new extent as a prepare-before-reclaim transaction
-    /// (ELT §2.5 swapchain recreation): PREPARE the new swapchain + image views alongside the
-    /// old, COMMIT them in one infallible assignment, then RECLAIM the old set. A mid-prepare
-    /// failure leaves the old swapchain + views intact with no field mutated (ELT §1.1
-    /// corollary 1: reclaim MUST NOT begin before commit succeeds). Preserves the underlying
-    /// VkSurfaceKHR. Caller must ensure GPU idle (vkDeviceWaitIdle) before invoking.
+    /// Replaces the swapchain and its views. The device must be idle. The new set is built beside the
+    /// old one and published in one step, so a failure leaves the old set in use
+    /// (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 2.5, swapchain recreation).
     /// </summary>
     public void Recreate(uint width, uint height)
     {
@@ -50,15 +57,8 @@ public sealed class VulkanSwapchain : IDisposable
         IntPtr oldSwapchain = _swapchain;
         SwapchainImage[] oldImages = _images;
 
-        // PREPARE -- the old swapchain is still alive here, so it feeds
-        // VkSwapchainCreateInfoKHR.oldSwapchain (:oldSwapchain hint). A failure throws BEFORE
-        // commit, so the old resources below are never reached and stay intact.
-        SwapchainResources prepared = PrepareSwapchain(width, height, oldSwapchain);
+        Commit(PrepareSwapchain(width, height, oldSwapchain));
 
-        // COMMIT -- straight-line, no vk calls: publish the new resources atomically.
-        Commit(prepared);
-
-        // RECLAIM -- only after a successful commit (ELT §2.5, best-effort teardown of old set).
         DestroyImageViews(oldImages);
         if (oldSwapchain != IntPtr.Zero)
         {
@@ -66,7 +66,7 @@ public sealed class VulkanSwapchain : IDisposable
         }
     }
 
-    /// <summary>Publishes prepared swapchain resources onto the instance (the ELT §2.5 commit step; no vk calls, cannot fail).</summary>
+    /// <summary>Publishes a prepared set. It makes no Vulkan call and cannot fail.</summary>
     private void Commit(SwapchainResources prepared)
     {
         _swapchain = prepared.Swapchain;
@@ -78,8 +78,8 @@ public sealed class VulkanSwapchain : IDisposable
     }
 
     /// <summary>
-    /// Acquire next swapchain image. Returns image index. Caller submits commands к graphics queue
-    /// using this image, then calls <see cref="Present"/>.
+    /// The index of the next image to draw. When <paramref name="outOfDate"/> is set there is none,
+    /// nothing was signalled, and the swapchain must be recreated.
     /// </summary>
     public uint AcquireNextImage(IntPtr signalSemaphore, IntPtr signalFence, out bool outOfDate)
     {
@@ -95,9 +95,8 @@ public sealed class VulkanSwapchain : IDisposable
     }
 
     /// <summary>
-    /// Submit present command к graphics queue. Caller passes waiting semaphore(s) signaled by
-    /// command buffer submission. Returns <see langword="true"/> if swapchain became out-of-date
-    /// и caller should recreate.
+    /// Presents an image once <paramref name="waitSemaphore"/> is signalled. True when the swapchain no
+    /// longer fits the surface and should be recreated.
     /// </summary>
     public unsafe bool Present(IntPtr queue, IntPtr waitSemaphore, uint imageIndex)
     {
@@ -129,14 +128,10 @@ public sealed class VulkanSwapchain : IDisposable
     }
 
     /// <summary>
-    /// The ELT §2.5 PREPARE step: build a new VkSwapchainKHR (with <paramref name="oldSwapchain"/>
-    /// as the recreation hint) and its per-image views into fresh locals, WITHOUT touching any
-    /// instance field. On any failure the partial new resources are reclaimed and the exception
-    /// propagates -- so the caller's old state is never disturbed.
+    /// Builds a swapchain and its views and touches no field. A failure releases what was built.
     /// </summary>
     private unsafe SwapchainResources PrepareSwapchain(uint width, uint height, IntPtr oldSwapchain)
     {
-        // Query surface capabilities.
         VkResult capResult = VkApi.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
             _physicalDevice, _surface, out VkSurfaceCapabilitiesKHR caps);
         if (capResult != VkResult.VK_SUCCESS)
@@ -144,21 +139,20 @@ public sealed class VulkanSwapchain : IDisposable
             throw new InvalidOperationException($"vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed: {capResult}");
         }
 
-        // Choose extent (currentExtent == 0xFFFFFFFF means surface size determined by swapchain;
-        // clamp к min/max capabilities).
+        // An extent of 0xFFFFFFFF says that the swapchain sets the size of the surface.
         uint actualWidth = caps.currentExtent.width != uint.MaxValue ? caps.currentExtent.width
             : Math.Clamp(width, caps.minImageExtent.width, caps.maxImageExtent.width);
         uint actualHeight = caps.currentExtent.height != uint.MaxValue ? caps.currentExtent.height
             : Math.Clamp(height, caps.minImageExtent.height, caps.maxImageExtent.height);
 
-        // Choose image count: min + 1 if not capped by max.
+        // One image above the minimum, so that acquire need not wait for the driver. A maximum of zero
+        // means that there is none.
         uint imageCount = caps.minImageCount + 1;
         if (caps.maxImageCount > 0 && imageCount > caps.maxImageCount)
         {
             imageCount = caps.maxImageCount;
         }
 
-        // Choose format: prefer B8G8R8A8_SRGB + SRGB_NONLINEAR.
         uint fmtCount = 0;
         VkApi.vkGetPhysicalDeviceSurfaceFormatsKHR(_physicalDevice, _surface, ref fmtCount, null);
         var formats = new VkSurfaceFormatKHR[fmtCount];
@@ -177,7 +171,7 @@ public sealed class VulkanSwapchain : IDisposable
             }
         }
 
-        // Choose present mode: prefer MAILBOX, fallback FIFO (guaranteed available).
+        // FIFO is the one mode every surface has.
         uint pmCount = 0;
         VkApi.vkGetPhysicalDeviceSurfacePresentModesKHR(_physicalDevice, _surface, ref pmCount, null);
         var presentModes = new VkPresentModeKHR[pmCount];
@@ -195,27 +189,10 @@ public sealed class VulkanSwapchain : IDisposable
             }
         }
 
-        var createInfo = new VkSwapchainCreateInfoKHR
-        {
-            sType = VkStructureType.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
-            pNext = IntPtr.Zero,
-            flags = 0,
-            surface = _surface,
-            minImageCount = imageCount,
-            imageFormat = chosenFormat.format,
-            imageColorSpace = chosenFormat.colorSpace,
-            imageExtent = new VkExtent2D { width = actualWidth, height = actualHeight },
-            imageArrayLayers = 1,
-            imageUsage = VkImageUsageFlags.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-            imageSharingMode = VkSharingMode.VK_SHARING_MODE_EXCLUSIVE,
-            queueFamilyIndexCount = 0,
-            pQueueFamilyIndices = null,
-            preTransform = caps.currentTransform,
-            compositeAlpha = VkCompositeAlphaFlagsKHR.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-            presentMode = chosenPresent,
-            clipped = 1,    // VK_TRUE
-            oldSwapchain = oldSwapchain,
-        };
+        VkSwapchainCreateInfoKHR createInfo = CreateInfo(
+            _surface, in caps, imageCount, chosenFormat,
+            new VkExtent2D { width = actualWidth, height = actualHeight },
+            chosenPresent, oldSwapchain, _readable);
 
         VkResult result = VkApi.vkCreateSwapchainKHR(_device, in createInfo, IntPtr.Zero, out IntPtr newSwapchain);
         if (result != VkResult.VK_SUCCESS)
@@ -225,7 +202,6 @@ public sealed class VulkanSwapchain : IDisposable
 
         try
         {
-            // Enumerate images of the NEW swapchain.
             uint count = 0;
             VkApi.vkGetSwapchainImagesKHR(_device, newSwapchain, ref count, null);
             var rawImages = new IntPtr[count];
@@ -234,8 +210,6 @@ public sealed class VulkanSwapchain : IDisposable
                 VkApi.vkGetSwapchainImagesKHR(_device, newSwapchain, ref count, imgsPtr);
             }
 
-            // Build the per-image views all-or-nothing (ELT §2.5 prepare): a mid-loop
-            // vkCreateImageView failure rolls back the views already built in this call.
             SwapchainImage[] newImages = PrepareBeforeReclaim.Build(
                 rawImages,
                 build: img => new SwapchainImage(img, CreateImageView(img, chosenFormat.format)),
@@ -257,11 +231,61 @@ public sealed class VulkanSwapchain : IDisposable
         }
         catch
         {
-            // Any new views are already reclaimed by Build; drop the new swapchain too so a
-            // failed prepare leaks nothing and leaves the caller's old state fully intact.
+            // Build has released the views it made.
             VkApi.vkDestroySwapchainKHR(_device, newSwapchain, IntPtr.Zero);
             throw;
         }
+    }
+
+    /// <summary>
+    /// What the driver is asked for. Only a <paramref name="readable"/> swapchain asks for more than
+    /// drawing, and it throws when the surface cannot give it.
+    /// </summary>
+    internal static unsafe VkSwapchainCreateInfoKHR CreateInfo(
+        IntPtr surface,
+        in VkSurfaceCapabilitiesKHR capabilities,
+        uint imageCount,
+        VkSurfaceFormatKHR format,
+        VkExtent2D extent,
+        VkPresentModeKHR presentMode,
+        IntPtr oldSwapchain,
+        bool readable)
+    {
+        VkImageUsageFlags usage = VkImageUsageFlags.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        if (readable)
+        {
+            if ((capabilities.supportedUsageFlags & VkImageUsageFlags.VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0)
+            {
+                throw new InvalidOperationException(
+                    "Frame capture is switched on (RuntimeOptions.EnableFrameCapture), but this window " +
+                    "surface does not allow copying from its images: its supported usage is " +
+                    $"{capabilities.supportedUsageFlags}, without VK_IMAGE_USAGE_TRANSFER_SRC_BIT. " +
+                    "Switch frame capture off, or run on another display or driver.");
+            }
+            usage |= VkImageUsageFlags.VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        }
+
+        return new VkSwapchainCreateInfoKHR
+        {
+            sType = VkStructureType.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+            pNext = IntPtr.Zero,
+            flags = 0,
+            surface = surface,
+            minImageCount = imageCount,
+            imageFormat = format.format,
+            imageColorSpace = format.colorSpace,
+            imageExtent = extent,
+            imageArrayLayers = 1,
+            imageUsage = usage,
+            imageSharingMode = VkSharingMode.VK_SHARING_MODE_EXCLUSIVE,
+            queueFamilyIndexCount = 0,
+            pQueueFamilyIndices = null,
+            preTransform = capabilities.currentTransform,
+            compositeAlpha = VkCompositeAlphaFlagsKHR.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+            presentMode = presentMode,
+            clipped = 1,
+            oldSwapchain = oldSwapchain,
+        };
     }
 
     private unsafe IntPtr CreateImageView(IntPtr image, VkFormat format)
@@ -325,7 +349,7 @@ public sealed class VulkanSwapchain : IDisposable
         _disposed = true;
     }
 
-    /// <summary>Prepared-but-not-yet-committed swapchain resources (the ELT §2.5 prepare output).</summary>
+    /// <summary>A built swapchain that no field names so far.</summary>
     private readonly record struct SwapchainResources(
         IntPtr Swapchain,
         SwapchainImage[] Images,
@@ -335,7 +359,7 @@ public sealed class VulkanSwapchain : IDisposable
         VkPresentModePublic PresentMode);
 }
 
-/// <summary>Public-facing mirror of VkPresentModeKHR.</summary>
+/// <summary>Public mirror of VkPresentModeKHR.</summary>
 public enum VkPresentModePublic : int
 {
     Immediate = 0,

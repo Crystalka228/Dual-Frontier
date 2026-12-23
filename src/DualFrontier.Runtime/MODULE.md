@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-18
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: en
 next_review_due: 2027-Q2
 title: DualFrontier.Runtime — module doc
@@ -41,7 +41,12 @@ and field compute. The Launcher is its production user.
   so editing shader source there changes nothing.
 - A relative asset root is looked for under the working directory, then up from the binary, and
   must hold `shaders/`.
-- The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest.
+- The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest. The encoder
+  writes the same two and nothing else.
+- `Runtime.FrameCapture` is null unless `RuntimeOptions.EnableFrameCapture` is set, and a surface that
+  cannot be copied from then refuses to start. Whoever drives the frames calls `Record` after the
+  render pass and `Collect` after the fence. It holds one allocator block, so a window of more than
+  64 MiB of pixels (16.7 million) cannot be captured.
 - All sprites of a frame go into one batch, of up to 64 textures over the renderer's life; one
   more, or more sprites than its capacity, throws. Sprites of different textures are not drawn in
   submission order.

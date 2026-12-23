@@ -64,17 +64,13 @@ internal static unsafe partial class VkApi
         uint queueIndex,
         out IntPtr pQueue);
 
+    /// <summary>
+    /// The way to the debug-utils functions, which the loader does not export. The core and the
+    /// KHR surface and swapchain functions it does export, so they are bound here directly.
+    /// </summary>
     [LibraryImport(VulkanLib, EntryPoint = "vkGetInstanceProcAddr",
         StringMarshalling = StringMarshalling.Utf8)]
     internal static partial IntPtr vkGetInstanceProcAddr(IntPtr instance, string pName);
-
-    // Note: vkCreateDebugUtilsMessengerEXT / vkDestroyDebugUtilsMessengerEXT are extension
-    // functions — not direct exports of vulkan-1.dll. Loaded at runtime via
-    // vkGetInstanceProcAddr by ValidationLayer (Commit 7).
-
-    // =======================================================================
-    // V0.B Commit 6 — Memory + buffer + image
-    // =======================================================================
 
     [LibraryImport(VulkanLib, EntryPoint = "vkGetPhysicalDeviceMemoryProperties")]
     internal static partial void vkGetPhysicalDeviceMemoryProperties(
@@ -159,16 +155,6 @@ internal static unsafe partial class VkApi
     [LibraryImport(VulkanLib, EntryPoint = "vkDestroyImageView")]
     internal static partial void vkDestroyImageView(IntPtr device, IntPtr imageView, IntPtr pAllocator);
 
-    // =======================================================================
-    // V0.B Commit 7 — Surface + swapchain
-    //
-    // KHR functions are exported by the Vulkan loader itself on every platform (the
-    // vulkan-1.dll trampoline on Windows, libvulkan.so.1 on Linux — see VulkanLibraryResolver),
-    // so bind them with [LibraryImport] directly. Function pointers acquired при first call would also work via vkGetInstanceProcAddr
-    // / vkGetDeviceProcAddr per Vulkan loader contract, but direct binding matches V0.A core
-    // function approach (simpler + statically verifiable).
-    // =======================================================================
-
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateWin32SurfaceKHR")]
     internal static partial VkResult vkCreateWin32SurfaceKHR(
         IntPtr instance,
@@ -248,10 +234,6 @@ internal static unsafe partial class VkApi
     [LibraryImport(VulkanLib, EntryPoint = "vkQueueWaitIdle")]
     internal static partial VkResult vkQueueWaitIdle(IntPtr queue);
 
-    // =======================================================================
-    // V0.B Commit 8 — Render pass + framebuffer
-    // =======================================================================
-
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateRenderPass")]
     internal static partial VkResult vkCreateRenderPass(
         IntPtr device,
@@ -271,10 +253,6 @@ internal static unsafe partial class VkApi
 
     [LibraryImport(VulkanLib, EntryPoint = "vkDestroyFramebuffer")]
     internal static partial void vkDestroyFramebuffer(IntPtr device, IntPtr framebuffer, IntPtr pAllocator);
-
-    // =======================================================================
-    // V0.B Commit 9 — Command pool + buffer + fence + semaphore
-    // =======================================================================
 
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateCommandPool")]
     internal static partial VkResult vkCreateCommandPool(
@@ -392,10 +370,6 @@ internal static unsafe partial class VkApi
     [LibraryImport(VulkanLib, EntryPoint = "vkDestroySemaphore")]
     internal static partial void vkDestroySemaphore(IntPtr device, IntPtr semaphore, IntPtr pAllocator);
 
-    // =======================================================================
-    // V0.B Commit 10 — Shader module
-    // =======================================================================
-
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateShaderModule")]
     internal static partial VkResult vkCreateShaderModule(
         IntPtr device,
@@ -405,10 +379,6 @@ internal static unsafe partial class VkApi
 
     [LibraryImport(VulkanLib, EntryPoint = "vkDestroyShaderModule")]
     internal static partial void vkDestroyShaderModule(IntPtr device, IntPtr shaderModule, IntPtr pAllocator);
-
-    // =======================================================================
-    // V0.B Commit 11 — Graphics pipeline
-    // =======================================================================
 
     [LibraryImport(VulkanLib, EntryPoint = "vkCreatePipelineLayout")]
     internal static partial VkResult vkCreatePipelineLayout(
@@ -431,10 +401,6 @@ internal static unsafe partial class VkApi
 
     [LibraryImport(VulkanLib, EntryPoint = "vkDestroyPipeline")]
     internal static partial void vkDestroyPipeline(IntPtr device, IntPtr pipeline, IntPtr pAllocator);
-
-    // =======================================================================
-    // V0.B Commit 12 — Compute pipeline + descriptors
-    // =======================================================================
 
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateComputePipelines")]
     internal static unsafe partial VkResult vkCreateComputePipelines(
@@ -490,10 +456,6 @@ internal static unsafe partial class VkApi
         uint dynamicOffsetCount,
         uint* pDynamicOffsets);
 
-    // =======================================================================
-    // V0.C.1 — Sampler + texture upload + push constants + vertex buffers
-    // =======================================================================
-
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateSampler")]
     internal static partial VkResult vkCreateSampler(
         IntPtr device,
@@ -510,6 +472,15 @@ internal static unsafe partial class VkApi
         IntPtr srcBuffer,
         IntPtr dstImage,
         VkImageLayout dstImageLayout,
+        uint regionCount,
+        in VkBufferImageCopy pRegions);
+
+    [LibraryImport(VulkanLib, EntryPoint = "vkCmdCopyImageToBuffer")]
+    internal static partial void vkCmdCopyImageToBuffer(
+        IntPtr commandBuffer,
+        IntPtr srcImage,
+        VkImageLayout srcImageLayout,
+        IntPtr dstBuffer,
         uint regionCount,
         in VkBufferImageCopy pRegions);
 
@@ -542,10 +513,6 @@ internal static unsafe partial class VkApi
         uint bindingCount,
         IntPtr* pBuffers,
         ulong* pOffsets);
-
-    // =======================================================================
-    // V0.C.2 — Indexed draw + index buffer binding
-    // =======================================================================
 
     [LibraryImport(VulkanLib, EntryPoint = "vkCmdBindIndexBuffer")]
     internal static partial void vkCmdBindIndexBuffer(
