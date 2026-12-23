@@ -192,6 +192,9 @@ This project is distributed under the
 [PolyForm Noncommercial 1.0.0](./LICENSE) license. Commercial use of the
 engine code requires a separate agreement.
 
+The fonts in `tools/font-atlas/fonts` are under the SIL Open Font License 1.1, with their texts beside
+them.
+
 ### Architecture documents
 
 - `docs/methodology/METHODOLOGY.md` — pipeline и methodology

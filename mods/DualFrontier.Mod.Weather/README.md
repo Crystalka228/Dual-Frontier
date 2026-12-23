@@ -12,7 +12,8 @@ the publish and subscribe capabilities for the event
 
 ## What the code does not show
 
-- The shipped game does not load it: it is not in the root set of `game.manifest.json`.
+- The game ships it switched off: it is no root mod of `game.manifest.json`, and the mod menu (F10) switches it
+  on and off.
 - The next weather depends only on the tick and the current weather. There is no random state.
 - The weather state is one entity this mod creates. After a reload the mod adopts the existing
   entity, so the weather resumes and does not reset.
@@ -34,12 +35,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-12-22
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Mod Weather
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: the game ships it, switched off.'
 reviewer: Crystalka
 ---

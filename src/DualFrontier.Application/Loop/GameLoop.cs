@@ -155,8 +155,8 @@ namespace DualFrontier.Application.Loop
         }
 
         /// <summary>
-        /// The time and the pause. Like the next three members it needs a turn: it is called from
-        /// posted work, and throws elsewhere. So no tick is running when it answers.
+        /// The time and the pause. It needs a turn: it is called from posted work, and throws elsewhere. So
+        /// no tick is running when it answers.
         /// </summary>
         public SimulationState ReadState()
         {

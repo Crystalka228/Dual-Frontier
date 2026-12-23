@@ -72,7 +72,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 |---|---|---|
 | `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the opt-in load probes (section 2.6) | section 3.1, section 3.7 |
 | `DualFrontier.Core.Interop.Tests` | P/Invoke boundary suite | section 3.2 |
-| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates | section 3.3, section 3.4 |
+| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates; the mod menu of the Launcher over the real controller, without a window | section 3.3, section 3.4 |
 | `DualFrontier.Runtime.Tests` | Runtime and presentation substrate; carries the host-capability-gated tests (section 2.6 item 3) | section 3.1, section 3.3 |
 | `DualFrontier.Application.Tests` | Application layer: bridge, loop, display | section 3.3 |
 | `DualFrontier.Mod.ManifestRewriter.Tests` | Tooling suite for the manifest rewriter | section 3.1 |
@@ -137,11 +137,13 @@ the class alone, so no other heavy class shares the testhost, and allow at least
 3. Host-capability skips -- skipped by design where the host lacks the capability, never failed. Tests
    carrying the capability-probing attributes of
    `tests/DualFrontier.Runtime.Tests/TestInfrastructure/PlatformFacts.cs` (`RequiresVulkanFact`,
-   `RequiresVulkanTheory`, `RequiresDisplayFact`, `RequiresXcbFact`, `RequiresVulkanValidationFact`)
+   `RequiresVulkanTheory`, `RequiresDisplayFact`, `RequiresXcbFact`, `RequiresVulkanValidationFact`,
+   `RequiresVirtualDisplayFact`, `RequiresVirtualDisplayTheory`) and `RequiresShaderCompilerFact` beside them
    probe the host -- a Vulkan loader, a reachable X display (an xcb connection is actually opened), the
-   Khronos validation layer -- and skip with a stated reason when it is absent. On the reference host
-   none skips. On the hosted runner those with `RequiresVulkanValidationFact` skip, because the
-   validation layer is not installed there. A skip of this
+   Khronos validation layer, an Xvfb for a display of the test's own, the shader compiler in the version of the
+   committed one -- and skip with a stated reason when it is absent. On the reference host
+   none skips. On the hosted runner those with `RequiresVulkanValidationFact` and `RequiresShaderCompilerFact` skip,
+   because neither the validation layer nor that compiler is installed there. A skip of this
    class is a host fact, not a defect, and the closure report names it. Without a reachable `DISPLAY`
    the display-gated tests also skip, so the baseline of section 2.7 is only comparable from a session that
    has one.
@@ -585,7 +587,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1, and its entry of that number stands in 2.4.5 now. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks.
+**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1, and its entry of that number stands in 2.4.5 now. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks. Section 2.6 item 3: tests that need a virtual display or the shader compiler. Section 2.1: the mod menu in the mod tests.
 
 **v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2 pins: `deferred` 62/41 -> 63/41. Section 2: the suite is a required check.
 

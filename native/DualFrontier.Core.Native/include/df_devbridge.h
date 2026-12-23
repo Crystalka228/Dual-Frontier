@@ -308,8 +308,8 @@ typedef struct {
  */
 
 /*
- * The four operations of time reply with df_devbridge_sim_state. The answer
- * comes from the simulation thread, so no tick is running when it is written.
+ * The operations of time reply with df_devbridge_sim_state. The answer comes
+ * from the simulation thread, so no tick is running when it is written.
  */
 typedef struct {
     int64_t  tick;           /* ticks finished */
@@ -362,8 +362,8 @@ typedef struct {
 } df_devbridge_sim_step_request;
 
 /*
- * The next three read the world, so they too answer DF_COND_BUSY while the engine
- * holds the pause to edit mods. They name a component. A name is the full type name that
+ * The operations that name a component read the world, so they too answer
+ * DF_COND_BUSY while the engine holds the pause to edit mods. A name is the full type name that
  * DF_DEVBRIDGE_OP_COMPONENT_LIST gives, or its last part when only one component
  * ends so. DF_ERR_INVALID_ARGUMENT means that the name fits several components.
  *
@@ -481,11 +481,11 @@ typedef struct {
 #define DF_DEVBRIDGE_OP_QUIT 0x0404
 
 /*
- * The two operations of input put events into the queue that the window fills, and
+ * The operations of input put events into the queue that the window fills, and
  * let the game take them before they reply. So the frame that is drawn next shows
  * what they did. Every request leaves one line in the log of the engine.
  *
- * Both reply with df_devbridge_input_sent. The game drops an event that nothing
+ * They reply with df_devbridge_input_sent. The game drops an event that nothing
  * on the screen takes; that is no mistake, and taken says it.
  */
 typedef struct {

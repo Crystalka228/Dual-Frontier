@@ -157,6 +157,10 @@ src/
     Game.cs                            // the parts of a running game: Runtime.Create + EngineComposer + renderer
     LauncherRenderer.cs                // IRenderer impl: bridge drain → dispatch → RecordSpritesFrame (§2.3, §5.3)
     RenderCommandDispatcher.cs / SceneState.cs / LauncherProceduralAtlas.cs / PawnSpriteEntry.cs
+    MapView.cs / DistributionAssemblyProbe.cs
+    InputRouter.cs / IInputScreen.cs    // where input goes (§2.2)
+    LauncherDevBridge.cs / BridgeInput.cs                              // in a build with the development bridge only
+    ModMenu/                           // the mod menu, an IInputScreen and an IUiView (MODULE.md)
 
 tests/
   DualFrontier.Runtime.Tests/          // §1.5
@@ -231,7 +235,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 | `diffusion.comp` | V1 substrate shader (one template serving isotropic + anisotropic — §4.3) |
 | `ui.vert` / `ui.frag` | Views over the sprites: shapes and distance-field text, one instance for each primitive (§2.9) |
 
-`mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll` + pre-compiled `.spv` files; no shader-compiler dependency ships.
+`mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll`, the pre-compiled `.spv` files and `assets/fonts/ui.dfatlas`, without which the start is refused; no shader-compiler dependency ships.
 
 > **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). `CompileShaders` takes a V2 `wave.comp` as soon as it lies in `tools/shaders/`. Planned — see [ROADMAP §V substrate](../ROADMAP.md).
 
@@ -305,7 +309,7 @@ Direct-`LibraryImport` dispatch (rather than `vkGetInstanceProcAddr` procedure-a
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding into the Domain — an input bridge carries events from the Launcher loop into Application and gives Domain systems a typed input stream. Planned — see [ROADMAP §UI_1](../ROADMAP.md); the *contract* of it (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding into the Domain — an input bridge carries events from the Launcher loop into Application and gives Domain systems a typed input stream. Planned — see [ROADMAP](../ROADMAP.md), Native foundation tracks; the *contract* of it (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
@@ -760,7 +764,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
-| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. §0.2 L3, §1.2, §1.3, §1.5, §1.6, §2.2, §2.4 and OQ-V2: a key is named by its place, input goes to the open screen, and the loss of the focus pauses the simulation. §0.2 L6, §1.2 to §1.6, §2.1, §2.9 and OQ-V11: views over the sprites, text from one distance-field atlas, and shaders that every system with the compiler builds, with the hashes of their sources. §2.9: characters that a face lacks. |
+| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. §0.2 L3, §1.2, §1.3, §1.5, §1.6, §2.2, §2.4 and OQ-V2: a key is named by its place, input goes to the open screen, and the loss of the focus pauses the simulation. §0.2 L6, §1.2 to §1.6, §2.1, §2.9 and OQ-V11: views over the sprites, text from one distance-field atlas, and shaders that every system with the compiler builds, with the hashes of their sources. §2.9: characters that a face lacks. §1.2, §1.4 and §2.2: the files of the Launcher, the atlas the start needs, and where the input bridge stands in the plan. |
 | 2026-12-23 | GRAPH_A (v1.2.1 -> v1.2.2 PATCH): the anchor of `FieldRegistry.Register` names the member. |
 | 2026-12-23 | DIST_1 (v1.2.0 -> v1.2.1 PATCH): section 0.1, the two startup gates read the loader and the device and refuse with a sentence, and hardware of the tier is chosen first; section 1.4, what the mods targets do; the asset root is found from the manifest upwards. |
 | 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |

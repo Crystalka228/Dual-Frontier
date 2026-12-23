@@ -88,7 +88,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.9
+  version: 1.4.10
 - register_id: DOC-A-K_EXTENSIONS_LEDGER
   path: docs/architecture/K_EXTENSIONS_LEDGER.md
   category: A
