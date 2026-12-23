@@ -27,6 +27,13 @@ public static class CorpusWalker
         }
     }
 
+    /// <summary>
+    /// The directories in a directory, without those that are symbolic links. Git keeps a link and not what it
+    /// leads to, and one that leads back into the tree would make a walk of it run without end.
+    /// </summary>
+    internal static string[] SubdirectoriesOf(string dir)
+        => Array.FindAll(Directory.GetDirectories(dir), sub => new DirectoryInfo(sub).LinkTarget is null);
+
     private static IEnumerable<string> WalkMarkdown(string dir)
     {
         string[] files;
@@ -34,7 +41,7 @@ public static class CorpusWalker
         try
         {
             files = Directory.GetFiles(dir, "*.md");
-            subdirs = Directory.GetDirectories(dir);
+            subdirs = SubdirectoriesOf(dir);
         }
         catch (Exception ex) when (ex is DirectoryNotFoundException or UnauthorizedAccessException)
         {
