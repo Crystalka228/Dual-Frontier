@@ -105,8 +105,8 @@ Scheduling and event routing have not cut over. Today, in production:
 One process, several thread populations:
 
 - **Render main thread** — Launcher's window/render loop; consumes `PresentationBridge` commands each frame.
-- **Simulation thread** — `GameLoop` runs the fixed-step tick (`TargetTps = 30f`, `GameLoop.cs:29`) on a dedicated background thread (`:64-69`).
-- **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs:90`; see [THREADING.md](./THREADING.md)).
+- **Simulation thread** — `GameLoop` runs the fixed-step tick (`TargetTps = 30f`, `GameLoop.cs`) on a dedicated background thread.
+- **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs`; see [THREADING.md](./THREADING.md)).
 - **Native bootstrap pools** — the startup graph runs on them, and none outlives `df_engine_bootstrap`; while the engine runs there is no native worker thread.
 
 Mods load into per-mod `AssemblyLoadContext`s in the same process; a mod whose system throws in `Update` or in an event handler is contained: its systems are skipped until it is unloaded and the core keeps running. The other fault paths, contained and not, are [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) §9.5.
@@ -150,7 +150,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
-| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The event routing line counts the `IGameServices` getters that remain. The thread list says the same of the native pools as SCHEDULER_ARCHITECTURE §2.5. The §5 fault sentence covers event handlers and ends the skip at the unload. |
+| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The event routing line counts the `IGameServices` getters that remain. The thread list says the same of the native pools as SCHEDULER_ARCHITECTURE §2.5. The §5 fault sentence covers event handlers and ends the skip at the unload. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §2 Systems and mods rows, §3 scheduling and event routing, §4 `DualFrontier.AI`, the §5 fault sentence and the §6 CONTRACTS row describe the tree: one managed `DomainEventBus`, no AI reference from Systems or Application. §2.1 states the grant rule and the test that holds it in place of a census; §4 places the `SaveSystem` stub. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-1): §3 К-L15 quotation restored to canon fidelity — "для" reinstated inside the verbatim quote (the rework had silently anglicized it). |
 | **0.1.0** (AUTHORED, pending ratification) | 2026-07-15 | Corpus rework: one current/target story for scheduling + event routing (§3); corrected mods-row mechanism (§2); added IVT census (§2.1) and governed/ungoverned census (§4); repointed §6 to the post-rework corpus. |

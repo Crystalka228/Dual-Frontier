@@ -82,7 +82,7 @@ Everything in this section is evidence-marked current truth at HEAD `35364c2`. F
 | Primitive | Title | State — evidence |
 |---|---|---|
 | **V0** | Vulkan substrate foundation (rendering + compute plumbing) | **Shipped.** Sub-closures V0.A/V0.B 2026-05-18, V0.C.1/V0.C.2 2026-05-19; V0 substrate close 2026-05-19 per Q8 ratification (chronicle: `docs/MIGRATION_PROGRESS.md`, V-series table). Text/overlay scope was explicitly excluded from V0 — §1.6. |
-| **V1** | Scalar field + diffusion shader (isotropic + anisotropic in one template) | **Shipped.** Closure 2026-05-19 (PR #40, recorded merge `88aebf2`). On disk: `tools/shaders/diffusion.comp` + `assets/shaders/diffusion.comp.spv`, `src/DualFrontier.Runtime/Compute/V1DiffusionPipeline.cs`, `DiffusionPushConstants.cs`, `Runtime.CreateFieldStorageBinding` / `Runtime.CreateV1DiffusionPipeline` factories (`Runtime.cs:392,416`), CPU oracle kernels (§6.2). |
+| **V1** | Scalar field + diffusion shader (isotropic + anisotropic in one template) | **Shipped.** Closure 2026-05-19 (PR #40, recorded merge `88aebf2`). On disk: `tools/shaders/diffusion.comp` + `assets/shaders/diffusion.comp.spv`, `src/DualFrontier.Runtime/Compute/V1DiffusionPipeline.cs`, `DiffusionPushConstants.cs`, `Runtime.CreateFieldStorageBinding` / `Runtime.CreateV1DiffusionPipeline` factories (`Runtime.cs`), CPU oracle kernels (§6.2). |
 | **V2** | Scalar field + wave shader (routed, breakable, distance/direction side products) | **Not on disk.** `tools/shaders/` contains no `wave.comp`; `assets/shaders/` contains no `wave.comp.spv`. Design rationale preserved in §4.4 (FENCED). |
 | V close | Multi-field coexistence acceptance criterion | Pending — gated on V2; criteria tracked in ROADMAP. |
 
@@ -265,7 +265,7 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 **Device and queue selection.** `VulkanDevice` selects the physical device and resolves two queue handles:
 
 - **Graphics queue** — `GraphicsQueue` / `GraphicsQueueFamilyIndex` (`Graphics/VulkanDevice.cs`). Drives the render path and — via `TextureUploader` — staging uploads (`Graphics/TextureUploader.cs:121` submits to the graphics queue).
-- **Async compute queue** — `AsyncComputeQueue` / `AsyncComputeQueueFamilyIndex` (`VulkanDevice.cs:36,42`). Selection prefers a **dedicated compute-only family** and falls back to any compute-capable family (`VulkanDevice.cs:183-202`). On hardware without a dedicated compute-only family, the async compute queue **aliases the graphics queue handle** — a single queue create-info is used and Vulkan returns the same `VkQueue` (`VulkanDevice.cs:222,285`).
+- **Async compute queue** — `AsyncComputeQueue` / `AsyncComputeQueueFamilyIndex` (`VulkanDevice.cs`). Selection prefers a **dedicated compute-only family** and falls back to any compute-capable family (`VulkanDevice.cs`). On hardware without a dedicated compute-only family, the async compute queue **aliases the graphics queue handle** — a single queue create-info is used and Vulkan returns the same `VkQueue` (`VulkanDevice.cs`).
 
 Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.cs:36-47`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
 
@@ -300,11 +300,11 @@ while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
 }
 ```
 
-(`src/DualFrontier.Launcher/Program.cs:79-84`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
+(`src/DualFrontier.Launcher/Program.cs`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs:80`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
@@ -336,7 +336,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 │      + frame fence Wait/Reset each frame (§5.3)                  │
 │                                                                  │
 │  Simulation thread (GameLoop — self-ticking background thread,   │
-│  30 TPS fixed step; GameLoop.cs:29)                              │
+│  30 TPS fixed step; GameLoop.cs)                              │
 │    system execution per THREADING.md (native graph authority     │
 │    per К-L12; managed executor as current wiring)                │
 │    → PresentationBridge.Enqueue (any-thread producer)            │
@@ -418,7 +418,7 @@ disk PNG file
   → Sprite instances → SpriteRenderer.Submit   (consumed by the Launcher's SceneState)
 ```
 
-`AssetManager` owns root-directory smart-resolve; `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs:136-141`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs:48-52`); atlas metadata format (code vs data file) remains an open decision (§8).
+`AssetManager` owns root-directory smart-resolve; `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
 
 ### 2.8 Relationship to the K substrate
 
@@ -512,7 +512,7 @@ DF_API int32_t  df_world_field_set_storage_flag / _get_storage_flag(…, const c
 DF_API int32_t  df_world_field_swap_buffers(df_world_handle, const char* field_id);
 DF_API int32_t  df_world_field_count(df_world_handle);
 
-/* Compute surface (V0.B; df_capi.h:551-577) */
+/* Compute surface (V0.B; df_capi.h) */
 DF_API int32_t  df_world_attach_vulkan(df_world_handle,
                     void* vk_instance, void* vk_physical_device, void* vk_device,
                     void* vk_async_compute_queue, uint32_t async_compute_queue_family_index);
@@ -530,9 +530,9 @@ Identity law as shipped: **fields are addressed by string id everywhere**; a com
 
 **Managed layers above the ABI.**
 
-- `DualFrontier.Core.Interop`: `NativeWorld.Fields` (`NativeWorld.cs:118`) → `FieldRegistry` (`Register<T>(string id, int, int)` at `FieldRegistry.cs:33`, `Get<T>`/`TryGet<T>`/`IsRegistered`/`Unregister`/`Count`) → `FieldHandle<T>` (`ReadCell`/`WriteCell` at `FieldHandle.cs:43,63`, `AcquireSpan()` returning the ref-struct `FieldSpanLease<T>` at `:82`, `SetConductivity`/`GetConductivity` at `:103,120`, `SetStorageFlag`/`GetStorageFlag` at `:134,152`, `SwapBuffers` at `:166`). Semantics (mutation rejection while spans are active, span lifetime, ping-pong law) are FIELDS.md's.
+- `DualFrontier.Core.Interop`: `NativeWorld.Fields` (`NativeWorld.cs`) → `FieldRegistry` (`Register<T>(string id, int, int)` at `FieldRegistry.cs:33`, `Get<T>`/`TryGet<T>`/`IsRegistered`/`Unregister`/`Count`) → `FieldHandle<T>` (`ReadCell`/`WriteCell` at `FieldHandle.cs:43,63`, `AcquireSpan()` returning the ref-struct `FieldSpanLease<T>` at `:82`, `SetConductivity`/`GetConductivity` at `:103,120`, `SetStorageFlag`/`GetStorageFlag` at `:134,152`, `SwapBuffers` at `:166`). Semantics (mutation rejection while spans are active, span lifetime, ping-pong law) are FIELDS.md's.
 - `DualFrontier.Runtime.Compute`: `FieldStorageBinding` wraps world attachment and pipeline registration — `Attach(VulkanInstance, VulkanDevice)` (`FieldStorageBinding.cs:31`) hands the instance/physical-device/device/async-compute-queue handles to the kernel via `df_world_attach_vulkan`; `Register(name, spirv, bindingCount, pushConstantSize)` (`:54`) wraps pipeline registration; `DispatchField(...)` (`:66`) wraps dispatch. `V1DiffusionPipeline` composes on top: construction registers the diffusion pipeline (3 bindings, 16-byte push range) and `ExecuteIteration(fieldName, pushConstants, dispatchX, dispatchY)` performs one synchronous iteration; the consumer owns the iteration loop (typical gameplay use 5–10 iterations per dispatch tick). The kernel copies the result back into the primary buffer, so the next iteration reads it as it is; a `SwapBuffers` between iterations would replace it with the back buffer, which no dispatch writes.
-- `Runtime` facade factories: `CreateFieldStorageBinding(NativeWorld)` (`Runtime.cs:392` — world ownership stays with the caller; validates attachment) and `CreateV1DiffusionPipeline(binding, pipelineName)` (`Runtime.cs:416` — loads `diffusion.comp.spv` once via the AssetManager root and caches the bytecode for subsequent registrations).
+- `Runtime` facade factories: `CreateFieldStorageBinding(NativeWorld)` (`Runtime.cs` — world ownership stays with the caller; validates attachment) and `CreateV1DiffusionPipeline(binding, pipelineName)` (`Runtime.cs` — loads `diffusion.comp.spv` once via the AssetManager root and caches the bytecode for subsequent registrations).
 
 **Native dispatch flow (К-L7 sync path).** `dispatch_compute_field` maintains per-field shadow `VkBuffer`s (input + output + conductivity), uploads CPU field state, records and submits the dispatch to the attached async-compute queue, **blocks on the dispatch `VkFence`**, then reads the GPU result back into the field's primary CPU buffer (`native/DualFrontier.Core.Native/include/compute_dispatch.h:1-11`; fence wait at `src/compute_dispatch.cpp:326-332`). Two architectural consequences: the **CPU-side `RawTileField` remains the canonical state at every instant the call is not executing** (the GPU is a transient executor, which is what makes the CPU oracle and the future save story coherent — §6.2, §7), and dispatch is a blocking simulation-thread operation by design (§5.1). Failure modes returned as `false`/0: unknown pipeline id, unregistered field, Vulkan operation failure, push-constant overflow, world not Vulkan-attached.
 
@@ -720,7 +720,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) (v1.0.6 → v1.0.7 PATCH): §3.2 `IModApi.Fields` is not wired in production; the §3.2 mod census and the title say what is on disk; §3.3 pointer to the lifetime document. |
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
-| 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. |
+| 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |
