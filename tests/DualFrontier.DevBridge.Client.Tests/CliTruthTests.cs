@@ -61,6 +61,39 @@ public sealed class CliTruthTests
     }
 
     [UnixFact]
+    public async Task TwoOperationsThatFailWithOneMessage_AreTwoFailures()
+    {
+        const string Message = "NullReferenceException: Object reference not set to an instance of an object.";
+        using CliHarness cli = new();
+        cli.Script(engine =>
+        {
+            engine.On(DevBridgeOp.ComponentList, (r, c) => c.Refuse(r, DevBridgeStatus.FailProvider, Message));
+            engine.On(DevBridgeOp.CameraGet, (r, c) => c.Refuse(r, DevBridgeStatus.FailProvider, Message));
+        });
+        await cli.StartAsync("--expect-failure", "bridge-failed:ComponentList");
+
+        (await FirstAsync(cli, 3, "components")).Should().Be("EXPECTED FAILURE: the bridge failed inside the engine");
+        (await FirstAsync(cli, 3, "components")).Should().StartWith("EXPECTED FAILURE: ");
+        (await FirstAsync(cli, 1, "camera")).Should().Be("BREAKAGE: the bridge failed inside the engine");
+        (int exit, string output) = await cli.RunAsync("stop");
+
+        exit.Should().Be(1, output);
+        output.Should().StartWith("BREAKAGE: the bridge failed inside the engine").And.Contain("during `camera`");
+    }
+
+    [UnixFact]
+    public async Task TheSameDifferenceDrawnElsewhere_IsOneFailure()
+    {
+        using CliHarness cli = new();
+        FrameImage.FromRgb(2, 2, new byte[12]).SavePng(cli.File("one.png"));
+        await cli.StartAsync("--expect-failure", "images-differ");
+
+        (await FirstAsync(cli, 3, "compare", "one.png", "--diff", "a.png")).Should().StartWith("EXPECTED FAILURE: ");
+        (await FirstAsync(cli, 3, "compare", "one.png")).Should().StartWith("EXPECTED FAILURE: ");
+        (await FirstAsync(cli, 3, "stop")).Should().Be("EXPECTED FAILURE: the picture differs from the reference");
+    }
+
+    [UnixFact]
     public async Task ASecondPictureThatDiffers_IsNotExcusedByTheFirst()
     {
         using CliHarness cli = new();
@@ -423,6 +456,19 @@ public sealed class CliTruthTests
 
         cli.Engine.On(DevBridgeOp.Hello, cli.Engine.Healthy);
         (await FirstAsync(cli, 1, "stop")).Should().Be("BREAKAGE: the engine stopped answering");
+    }
+
+    [UnixFact]
+    public async Task AHangOfTheWholeEngine_IsOneFailure_AlsoWhenAStepMetItFirst()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync("--expect-failure", "engine-hung");
+        cli.Engine.On(DevBridgeOp.SimStep, (_, _) => cli.Engine.On(DevBridgeOp.Hello, (_, _) => { }));
+
+        foreach (string command in (string[])["step", "shot", "log", "stop"])
+        {
+            (await FirstAsync(cli, 3, command, "--wait", "1")).Should().Be("EXPECTED FAILURE: the engine stopped answering");
+        }
     }
 
     [UnixFact]

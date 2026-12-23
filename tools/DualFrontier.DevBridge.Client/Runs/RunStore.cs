@@ -76,15 +76,14 @@ public sealed class RunStore
 
     public KeptRun? Load()
     {
-        if (!File.Exists(File_))
-        {
-            return null;
-        }
-
         try
         {
             return JsonSerializer.Deserialize<KeptRun>(File.ReadAllText(File_))
                 ?? throw new UsageException($"{File_} is empty; remove it");
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
         }
         catch (JsonException ex)
         {
@@ -92,28 +91,78 @@ public sealed class RunStore
         }
     }
 
-    /// <summary>Writes the run, together with what another command has written of the same run meanwhile.</summary>
+    /// <summary>Makes a run the one that is kept.</summary>
     public void Save(KeptRun state)
     {
         using FileStream alone = LockWrites();
+        TryTakeOver(state);
+        Write(state);
+    }
+
+    /// <summary>
+    /// Writes a run that is kept, together with what other commands have written of it meanwhile. False, and
+    /// nothing is done, when one of them has closed it. No other command can close it while
+    /// <paramref name="first"/> runs, which is ahead of the write.
+    /// </summary>
+    public bool Update(KeptRun state, Action? first = null)
+    {
+        using FileStream alone = LockWrites();
+        if (!TryTakeOver(state))
+        {
+            return false;
+        }
+
+        first?.Invoke();
+        Write(state);
+        return true;
+    }
+
+    /// <summary>Brings into <paramref name="state"/> what other commands have written; false when one has closed the run.</summary>
+    public bool TryTakeOver(KeptRun state)
+    {
         try
         {
-            if (Load() is KeptRun written && written.RunDirectory == state.RunDirectory)
+            if (Load() is not KeptRun written || written.RunDirectory != state.RunDirectory)
             {
-                state.TakeOver(written);
+                return false;
             }
+
+            state.TakeOver(written);
         }
         catch (UsageException)
         {
-            // What cannot be read is replaced.
+            // What cannot be read is replaced by the next write.
         }
 
-        string partial = File_ + ".partial";
-        File.WriteAllText(partial, JsonSerializer.Serialize(state));
-        File.Move(partial, File_, overwrite: true);
+        return true;
+    }
+
+    /// <summary>
+    /// Forgets the run, after <paramref name="last"/> has judged it with what every command has seen. Of the
+    /// commands that close one run at once a single one gets true, and the others do nothing.
+    /// </summary>
+    public bool Close(KeptRun state, Action last)
+    {
+        using FileStream alone = LockWrites();
+        if (!TryTakeOver(state))
+        {
+            return false;
+        }
+
+        last();
+        Clear();
+        return true;
     }
 
     public void Clear() => File.Delete(File_);
+
+    private void Write(KeptRun state)
+    {
+        string partial = File_ + ".partial";
+        File.WriteAllText(partial, JsonSerializer.Serialize(state));
+        File.Move(partial, File_, overwrite: true);
+        state.QuitIsUnwritten = false;
+    }
 
     // A write is short, so a lock that stays is an error of the file system like any other.
     private FileStream LockWrites()

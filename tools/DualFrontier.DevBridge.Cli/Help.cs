@@ -43,7 +43,8 @@ internal static class Help
         VERDICT, always the first line, and the exit code
           AS INTENDED        0
           BREAKAGE           1     with what happened, where, why, the last picture and the end of the log
-          WRONG USE          2     also a file you named that cannot be used; the run is as it was
+          WRONG USE          2     also a file you named that cannot be used, and a run that another command is
+                                   ending; the run is as it was
           EXPECTED FAILURE   3     the failure you announced, and it was that one
         An announcement excuses one failure: a second one of the same kind is a BREAKAGE, and so is an announced
         failure that does not come. A line NOT WRITTEN below the verdict names a file that is missing. Failure codes:

@@ -44,6 +44,9 @@ public sealed class DevBridgeClient : IAsyncDisposable
     /// <summary>Told of every operation the engine did, before the caller has the answer.</summary>
     internal Action<DevBridgeOp>? Answered { get; set; }
 
+    /// <summary>Told of every other reply: the engine did not do what was asked, and its bridge answers.</summary>
+    internal Action? Declined { get; set; }
+
     /// <summary>
     /// Attaches to the socket of a running engine and asks who it is. The engine serves one tool at a
     /// time and closes a second connection at once; that is tried again for a while, then answered as
@@ -87,7 +90,8 @@ public sealed class DevBridgeClient : IAsyncDisposable
             if (hello.IsOk)
             {
                 return BridgeResult<DevBridgeClient>.Broken(
-                    $"the engine speaks contract {hello.Value!.Contract} and this tool {DevBridgeContract.VersionMajor}.x");
+                    $"the engine speaks contract {hello.Value!.Contract} and this tool {DevBridgeContract.VersionMajor}.x",
+                    DevBridgeOp.Hello);
             }
 
             if (hello.Outcome != BridgeOutcome.Lost)
@@ -274,7 +278,7 @@ public sealed class DevBridgeClient : IAsyncDisposable
             }
             catch (ConnectionEndedException ex) when (ex.ProtocolViolation)
             {
-                return BridgeResult<T>.Broken(ex.Message);
+                return BridgeResult<T>.Broken(ex.Message, op);
             }
             catch (ConnectionEndedException ex)
             {
@@ -292,14 +296,15 @@ public sealed class DevBridgeClient : IAsyncDisposable
                 }
                 catch (InvalidDataException ex)
                 {
-                    return BridgeResult<T>.Broken($"the reply to {op} does not fit the contract: {ex.Message}");
+                    return BridgeResult<T>.Broken($"the reply to {op} does not fit the contract: {ex.Message}", op);
                 }
             }
 
+            Declined?.Invoke();
             string explanation = Encoding.UTF8.GetString(reply.Payload);
             if (reply.Status != DevBridgeStatus.CondPending)
             {
-                return BridgeResult<T>.Refused(reply.Status, explanation);
+                return BridgeResult<T>.Refused(reply.Status, explanation, op);
             }
 
             // The engine dropped the request without doing anything, so sending it again is safe.

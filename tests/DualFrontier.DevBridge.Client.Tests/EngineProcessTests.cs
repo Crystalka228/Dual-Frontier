@@ -154,6 +154,46 @@ public sealed class EngineProcessTests
     }
 
     [UnixFact]
+    public async Task AnEngineThatIgnoresTheEndOfItsOwner_IsKilled_AndItsEndIsStillWritten()
+    {
+        using FakeLaunch fake = new();
+        File.WriteAllText(Path.Combine(fake.Directory, "ignore-term"), "");
+        EngineStart start = await fake.StartAsync();
+        EngineRun run = start.Run!;
+        ProcessIdentity? engine = run.Engine, display = run.Display;
+
+        run.CloseOwnerPipe();
+
+        (await FakeLaunch.GoneAsync(engine, display, run.Keeper)).Should().BeTrue();
+        run.ExitCode.Should().Be(ExitWords.Killed);
+        await start.Client!.DisposeAsync();
+    }
+
+    // A signal that interrupts the wait of the keeper can cost the exit code, so none may reach it but the last.
+    [UnixFact]
+    public async Task TheSignalThatEndsTheGroup_IsIgnoredByTheKeeper_AndNotByWhatItStarted()
+    {
+        using FakeLaunch fake = new();
+        EngineStart start = await fake.StartAsync();
+        await using EngineRun run = start.Run!;
+        await using DevBridgeClient client = start.Client!;
+
+        foreach (int signal in (int[])[1, 15])
+        {
+            IsIgnored(run.Keeper, signal).Should().BeTrue($"signal {signal} at the keeper");
+            IsIgnored(run.Engine!.Value, signal).Should().BeFalse($"signal {signal} at the engine");
+            IsIgnored(run.Display!.Value, signal).Should().BeFalse($"signal {signal} at the display");
+        }
+
+        static bool IsIgnored(ProcessIdentity process, int signal)
+        {
+            string line = Array.Find(
+                File.ReadAllLines($"/proc/{process.Pid}/status"), l => l.StartsWith("SigIgn:", StringComparison.Ordinal))!;
+            return (Convert.ToUInt64(line["SigIgn:".Length..].Trim(), 16) >> (signal - 1) & 1) != 0;
+        }
+    }
+
+    [UnixFact]
     public async Task WhatTheCallerHeldOpen_IsNotKeptOpenByTheRun()
     {
         using FakeLaunch fake = new();

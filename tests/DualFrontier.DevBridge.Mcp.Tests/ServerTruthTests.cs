@@ -127,6 +127,37 @@ public sealed class ServerTruthTests
     }
 
     [UnixFact]
+    public async Task AHangOfTheWholeEngine_IsOneFailure_AlsoWhenASteppingToolMeetsItFirst()
+    {
+        using McpHarness mcp = new();
+        await mcp.StartServerAsync("--wait", "2");
+        (string session, _) = await mcp.StartGameAsync(new { expect_failure = "engine-hung" });
+        foreach (DevBridgeOp op in new[] { DevBridgeOp.SimState, DevBridgeOp.FrameCapture, DevBridgeOp.Status })
+        {
+            mcp.Engine.On(op, (_, _) => { });
+        }
+
+        (await mcp.CallAsync("sim_step", new { session, ticks = 5 })).First.Should().Be("EXPECTED FAILURE: the engine stopped answering");
+        (await mcp.CallAsync("screenshot", new { session })).First.Should().Be("EXPECTED FAILURE: the engine stopped answering");
+        (await mcp.CallAsync("game_stop", new { session })).First.Should().Be("EXPECTED FAILURE: the engine stopped answering");
+    }
+
+    [UnixFact]
+    public async Task TwoToolsThatHangWhileTheBridgeAnswers_AreTwoFailures()
+    {
+        using McpHarness mcp = new();
+        await mcp.StartServerAsync("--wait", "2");
+        (string session, _) = await mcp.StartGameAsync(new { expect_failure = "engine-hung" });
+        mcp.Engine.On(DevBridgeOp.SimState, (_, _) => { });
+        mcp.Engine.On(DevBridgeOp.CameraGet, (_, _) => { });
+
+        (await mcp.CallAsync("sim_step", new { session, ticks = 5 })).First.Should().StartWith("EXPECTED FAILURE: ");
+        (await mcp.CallAsync("status", new { session })).First.Should().StartWith("AS INTENDED: ");
+        (await mcp.CallAsync("camera", new { session })).First.Should().Be("BREAKAGE: the engine stopped answering");
+        (await mcp.CallAsync("game_stop", new { session })).First.Should().Be("BREAKAGE: the engine stopped answering");
+    }
+
+    [UnixFact]
     public async Task AnAnnouncedHangThatOnlyTheEndOfTheServerMeets_IsConfirmed()
     {
         using McpHarness mcp = new();

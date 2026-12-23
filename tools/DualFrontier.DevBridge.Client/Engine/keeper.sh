@@ -30,9 +30,9 @@ started() { stat_of "$1" && printf '%s' "${fields[19]}"; }
 stat_of $$
 if [[ ${fields[2]} != "$$" ]]; then echo "not the leader of its own process group"; record done; exit 70; fi
 
-# The keeper must survive the signal it sends to its group, to take the display down and to record.
-interrupted=
-trap 'interrupted=1' TERM INT HUP
+# The keeper must survive the signal it sends to its group, to take the display down and to record. The
+# signals are caught here and not ignored: a child would inherit that, and the engine must end by them.
+trap : TERM INT HUP
 
 (
     trap '' TERM
@@ -40,6 +40,11 @@ trap 'interrupted=1' TERM INT HUP
     record pipe-closed
     kill -TERM -- "-$$"
     for ((i = 0; i < 100; i++)); do sleep 0.1; done
+    # An engine that ignores the signal goes first and alone, so that the keeper still writes how it ended.
+    while read -r what pid start; do
+        if [[ $what == engine && $(started "$pid") == "$start" ]]; then kill -KILL "$pid"; fi
+    done <"$run/record"
+    for ((i = 0; i < 50; i++)); do sleep 0.1; done
     kill -KILL -- "-$$"
 ) &
 watcher=$!
@@ -69,16 +74,13 @@ record number "$number"
 
 DISPLAY=":$number" "$@" >>"$run/engine.log" 2>&1 &
 engine=$!
+# From here on no child that must end by them is started. A caught signal would interrupt the wait, and a
+# second wait may never return when the engine has ended meanwhile.
+trap '' TERM INT HUP
 record engine "$engine" "$(started "$engine")"
 
-# A trapped signal ends a wait early, and what the wait then returns is that signal and not how the engine
-# ended.
-while
-    interrupted=
-    wait "$engine"; code=$?
-    [[ -n $interrupted ]]
-do :; done
-record exit "$code"
+wait "$engine"
+record exit "$?"
 
 stop_display
 kill -KILL "$watcher" 2>/dev/null

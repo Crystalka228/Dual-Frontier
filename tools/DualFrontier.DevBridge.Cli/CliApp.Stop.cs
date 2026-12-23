@@ -26,7 +26,8 @@ internal sealed partial class CliApp
             .ConfigureAwait(false);
         if (closing is null)
         {
-            return Outcome.Wrong("another command holds the bridge; wait for it, or `stop --force`");
+            return Outcome.Wrong(
+                tracked.ClosedByAnother ?? "another command holds the bridge; wait for it, or `stop --force`");
         }
 
         JsonArray others = new();

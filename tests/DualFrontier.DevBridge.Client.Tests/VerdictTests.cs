@@ -125,6 +125,8 @@ public sealed class VerdictTests
         RunFailures.Ended(134, log, "x").Why.Should().EndWith(
             "; the log says: Unhandled exception. System.TypeInitializationException: outer ---> System.OutOfMemoryException: inner");
         RunFailures.Ended(139, log[..1], "x").Why.Should().NotContain("handled");
+        RunFailures.Ended(134, ["Process terminated.", "the map is broken", "   at Game.Main()"], "x").Why.Should().EndWith(
+            "; the log says: Process terminated. the map is broken", "a fail-fast says its reason on the next line");
         RunFailures.Ended(137, log, "x").Why.Should().NotContain("the log says", "a signal from outside has no cause in the log");
     }
 

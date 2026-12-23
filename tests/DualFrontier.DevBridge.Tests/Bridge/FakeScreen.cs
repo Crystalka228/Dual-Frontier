@@ -27,6 +27,9 @@ internal sealed class FakeScreen : IBridgeScreen
 
     public bool CameraWasRead { get; private set; }
 
+    /// <summary>Runs on the main thread inside every look for a picture that was asked for.</summary>
+    public Action WhenAPictureIsLookedFor { get; set; } = () => { };
+
     /// <summary>The camera as the last picture shows it.</summary>
     public DevBridgeCamera CameraInThePicture { get; private set; }
 
@@ -67,6 +70,7 @@ internal sealed class FakeScreen : IBridgeScreen
 
     public bool TryTakePicture([NotNullWhen(true)] out ScreenPicture? picture)
     {
+        WhenAPictureIsLookedFor();
         picture = _picture;
         _picture = null;
         return picture is not null;

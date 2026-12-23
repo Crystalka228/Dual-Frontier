@@ -19,13 +19,18 @@ public sealed record RunFailure(string Code, string What, string Where, string W
     /// <summary>A hang or a lost connection that has ended: the engine answered again.</summary>
     public bool Over { get; init; }
 
+    /// <summary>For a hang that goes on: the bridge has answered something since, so not the whole engine hangs.</summary>
+    public bool BridgeAnswered { get; init; }
+
     private bool IsDeath => Code is FailureCodes.EngineCrashed or FailureCodes.EngineExited
         or FailureCodes.KilledFromOutside or FailureCodes.ExitUnseen;
 
     /// <summary>
     /// Whether <paramref name="later"/> is this failure seen again. A process dies once. A hang and a lost
     /// connection last until the engine answers, whatever each call says of them; a bridge that does not
-    /// answer at all covers a hang of any thread. Everything else must be the same in kind, cause and evidence.
+    /// answer at all covers a hang of any thread, and as long as nothing has answered since this hang, a second
+    /// thread shows no more than that. Everything else must be the same in kind and evidence; where a
+    /// difference was drawn is no evidence.
     /// </summary>
     public bool IsSeenAgainIn(RunFailure later)
     {
@@ -42,16 +47,21 @@ public sealed record RunFailure(string Code, string What, string Where, string W
         return Code switch
         {
             FailureCodes.EngineHung => !Over
-                && (Thread == later.Thread || Thread is EngineThread.Any || later.Thread is EngineThread.Any),
+                && (!BridgeAnswered || Thread == later.Thread
+                    || Thread is EngineThread.Any || later.Thread is EngineThread.Any),
             FailureCodes.ConnectionLost => !Over,
-            _ => What == later.What && Why == later.Why && Evidence == later.Evidence,
+            _ => What == later.What && (Evidence ?? Why) == (later.Evidence ?? later.Why),
         };
     }
+
+    /// <summary>Equal in all but what became of it later.</summary>
+    public bool IsEqualButForItsCourse(RunFailure other)
+        => this with { Over = other.Over, BridgeAnswered = other.BridgeAnswered } == other;
 
     /// <summary>Whether an answer from <paramref name="thread"/> shows that this failure has ended.</summary>
     public bool IsEndedByAnswerOf(EngineThread thread) => !Over && Code switch
     {
-        FailureCodes.EngineHung => Thread == thread,
+        FailureCodes.EngineHung => Thread == thread || Thread is EngineThread.Any,
         FailureCodes.ConnectionLost => true,
         _ => false,
     };

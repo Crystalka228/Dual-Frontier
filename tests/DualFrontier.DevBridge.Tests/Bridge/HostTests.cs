@@ -347,6 +347,24 @@ public sealed class HostTests
         frame.FrameIndex.Should().BeGreaterThan(asked);
     }
 
+    /// <summary>
+    /// The end of the connection finds only what waits, and this request is in the hand of the main thread
+    /// then. Put back, it would wait for its frame ahead of the next tool until its deadline.
+    /// </summary>
+    [Fact]
+    public void APictureWhoseToolLeavesWhileItIsLookedFor_IsForgotten()
+    {
+        using var engine = new EngineFixture();
+        engine.LoseFrames(true);
+
+        LeaveWhileThePictureIsLookedFor(engine);
+
+        SpinWait.SpinUntil(() => InFlight(engine.Host) == 0, EngineFixture.Patience / 4).Should().BeTrue();
+        engine.LoseFrames(false);
+        using ToolClient next = engine.Attach();
+        next.Ask(DevBridgeOp.FrameCapture).Status.Should().Be(DevBridgeStatus.Ok);
+    }
+
     [Theory]
     [InlineData("too long")]
     [InlineData("a status in a request")]
@@ -487,10 +505,12 @@ public sealed class HostTests
     /// The table that native code sees holds the provider by a handle, so a handle that is not given back
     /// keeps the provider, and with it the session, for the life of the process.
     /// </summary>
-    [Fact]
-    public void AfterTheClose_NothingHoldsTheProvider()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AfterTheClose_NothingHoldsTheProvider(bool aToolLeftInTheMiddle)
     {
-        WeakReference provider = ProviderOfAClosedBridge();
+        WeakReference provider = ProviderOfAClosedBridge(aToolLeftInTheMiddle);
 
         for (int i = 0; i < 10 && provider.IsAlive; i++)
         {
@@ -502,14 +522,38 @@ public sealed class HostTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference ProviderOfAClosedBridge()
+    private static WeakReference ProviderOfAClosedBridge(bool aToolLeftInTheMiddle)
     {
         using var engine = new EngineFixture();
+        if (aToolLeftInTheMiddle)
+        {
+            engine.LoseFrames(true);
+            LeaveWhileThePictureIsLookedFor(engine);
+        }
         using ToolClient tool = engine.Attach();
         tool.Ask(DevBridgeOp.SimState).Status.Should().Be(DevBridgeStatus.Ok);
         return new WeakReference(typeof(DevBridgeHost)
             .GetField("_managed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(engine.Host));
     }
+
+    /// <summary>Asks for a picture and leaves while the main thread works on that request.</summary>
+    private static void LeaveWhileThePictureIsLookedFor(EngineFixture engine)
+    {
+        using ToolClient leaving = engine.Attach();
+        using var left = new ManualResetEventSlim();
+        engine.Screen.WhenAPictureIsLookedFor = () =>
+        {
+            engine.Screen.WhenAPictureIsLookedFor = () => { };
+            leaving.Dispose();
+            if (SpinWait.SpinUntil(() => !IsAttached(engine.Host), EngineFixture.Patience))
+                left.Set();
+        };
+        leaving.Send(DevBridgeOp.FrameCapture);
+        left.Wait(EngineFixture.Patience).Should().BeTrue();
+    }
+
+    private static bool IsAttached(DevBridgeHost host)
+        => typeof(DevBridgeHost).GetField("_client", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(host) is not null;
 
     private static byte[] Header(uint length, DevBridgeStatus status = DevBridgeStatus.Ok)
         => ToolClient.Bytes(new DevBridgeMessage

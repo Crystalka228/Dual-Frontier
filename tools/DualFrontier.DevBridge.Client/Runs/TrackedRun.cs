@@ -18,6 +18,10 @@ namespace DualFrontier.DevBridge.Client.Runs;
 /// later process must know is written there; without one the run lives in this object. A verdict never says
 /// better than what was seen, and a file that cannot be written changes none: it becomes a note.
 /// </summary>
+/// <remarks>
+/// Another command may stop the run meanwhile. So the store is read again before an end is judged: an end that
+/// the other asked for is none of the failures of the run, and a run that it has closed is not written again.
+/// </remarks>
 public sealed class TrackedRun
 {
     private const int LogLines = 40;
@@ -27,17 +31,30 @@ public sealed class TrackedRun
     private readonly RunStore? _store;
     private readonly FileNotes _notes;
 
-    private TrackedRun(EngineRun run, KeptRun state, RunStore? store, FileNotes? notes)
+    // Whether the store holds the run, which it does from the first save on until somebody closes it.
+    private bool _kept;
+    private bool _closedByAnother;
+
+    private TrackedRun(EngineRun run, KeptRun state, RunStore? store, bool kept, FileNotes? notes)
     {
         Run = run;
         State = state;
         _store = store;
+        _kept = kept;
         _notes = notes ?? new FileNotes();
     }
 
     public EngineRun Run { get; }
 
     public KeptRun State { get; }
+
+    /// <summary>What to say of a run that another command has closed; null as long as nobody has.</summary>
+    public string? ClosedByAnother => _closedByAnother
+        ? $"another stop has closed the run {Run.Directory}" +
+          (File.Exists(VerdictPath) ? $"; its verdict is in {VerdictPath}" : "")
+        : null;
+
+    private string VerdictPath => Path.Combine(Run.Directory, "verdict.txt");
 
     private FailureExpectation? Expected => FailureExpectation.Parse(State.Expect);
 
@@ -48,7 +65,7 @@ public sealed class TrackedRun
         => new(
             EngineRun.Open(
                 state.RunDirectory, new ProcessIdentity(state.KeeperPid, state.KeeperStart), state.Engine, state.Display),
-            state, store, notes);
+            state, store, kept: store is not null, notes);
 
     /// <summary>A run that has just started, with the failure announced for it. Not yet saved.</summary>
     public static TrackedRun Begin(
@@ -67,6 +84,7 @@ public sealed class TrackedRun
                 Expect = expected?.ToString(),
             },
             store,
+            kept: false,
             notes);
         if (client is not null)
         {
@@ -122,9 +140,7 @@ public sealed class TrackedRun
     }
 
     /// <summary>Writes the run for later processes; false when they will not know of the last change.</summary>
-    public bool Save()
-        => _store is null
-            || _notes.Try("a later command will not know what this one saw, because the run was not saved", () => _store.Save(State));
+    public bool Save() => Save(null);
 
     /// <summary>Writes a file of the run beside its logs; false, and a note, when that fails.</summary>
     public bool Write(string path, FrameImage picture)
@@ -156,7 +172,7 @@ public sealed class TrackedRun
             : !answer.Loss!.EngineAlive ? EndOf(answer.Loss.ExitCode, where)
 
             // An engine that is quitting closes its end first.
-            : State.QuitAsked ? null
+            : !Reread() || State.QuitAsked ? null
             : RunFailures.Of(answer, where);
         return failure is null ? null : Keep(failure);
     }
@@ -275,7 +291,7 @@ public sealed class TrackedRun
     public RunVerdict NeverStarted(RunFailure failure)
     {
         State.Add(failure);
-        return Close("started", failure.Where);
+        return Close("started", failure.Where) ?? Judge(failure);
     }
 
     /// <summary>
@@ -286,8 +302,7 @@ public sealed class TrackedRun
         Func<Task<BridgeResult<DevBridgeClient>>> attach, int lines, string? filter, string during,
         CancellationToken cancellation = default)
     {
-        RunVerdict? problem = null;
-        string ended = "";
+        RunVerdict? problem;
         if (Run.EngineAlive)
         {
             BridgeResult<DevBridgeClient> connected = await attach().ConfigureAwait(false);
@@ -303,11 +318,12 @@ public sealed class TrackedRun
         }
         else
         {
-            CallProblem gone = await GoneAsync($"before `{during}`").ConfigureAwait(false);
-            problem = gone.Verdict;
-            ended = gone.Refusal is null ? "" : "; the engine has ended, as an interrupted stop asked it to";
+            problem = (await GoneAsync($"before `{during}`").ConfigureAwait(false)).Verdict;
         }
 
+        string ended = _closedByAnother ? "; another stop has closed the run"
+            : (State.QuitAsked || State.KilledByTool) && !Run.EngineAlive ? "; the engine has ended, as a stop asked it to"
+            : "";
         IReadOnlyList<string> file = Run.LogTail(lines, filter);
         return new LogReading(problem ?? AsIntended($"{file.Count} lines from the log file{ended}", "log"), file, false);
     }
@@ -316,20 +332,22 @@ public sealed class TrackedRun
     public void Keep(FrameImage frame)
     {
         string path = Path.Combine(Run.Directory, "last-frame.png");
-        if (Write(path, frame))
-        {
-            State.LastFrame = path;
-        }
-
         State.Tick = frame.Tick ?? State.Tick;
-        Save();
+        Save(() =>
+        {
+            if (Write(path, frame))
+            {
+                State.LastFrame = path;
+            }
+        });
     }
 
     /// <summary>
     /// Ends the engine and judges the whole run: what earlier calls saw and what the stop sees. The verdict is
     /// written beside the logs and the store forgets the run. Null, and nothing done, when another tool holds
-    /// the bridge and the options do not force the end. Without a <paramref name="client"/>, which stays the
-    /// caller's, it attaches here.
+    /// the bridge and the options do not force the end, and also when another command has closed the run
+    /// (<see cref="ClosedByAnother"/>). Without a <paramref name="client"/>, which stays the caller's, it
+    /// attaches here.
     /// </summary>
     /// <remarks>
     /// Everything is kept as soon as it is known, so that a stop after an interrupted one judges the same run.
@@ -355,6 +373,11 @@ public sealed class TrackedRun
                 if (!connected.IsOk)
                 {
                     obstacle = Note(connected, "attaching for the stop");
+                    if (!Reread())
+                    {
+                        return null;
+                    }
+
                     if (obstacle is null && !State.QuitAsked)
                     {
                         if (connected.Status == DevBridgeStatus.CondBusy && !options.Force)
@@ -405,7 +428,8 @@ public sealed class TrackedRun
             Kill(Hang, where, why);
         }
 
-        return await EndedAsync(where, CancellationToken.None).ConfigureAwait(false);
+        return await EndedAsync(where, CancellationToken.None).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The run was closed by another command.");
     }
 
     /// <summary>
@@ -424,9 +448,12 @@ public sealed class TrackedRun
     private RunVerdict Judge(IReadOnlyList<RunFailure> shown)
         => RunVerdict.JudgeShown(State.Failures, shown, Expected, State.LastFrame, Run.LogTail(LogLines));
 
-    private static CallProblem EndedByAStop(bool engineAlive) => new(
-        "a stop that was interrupted has already asked the engine to end" +
-        (engineAlive ? ", which it is doing" : ", and it has ended") + "; stop the run again for its verdict",
+    // Whether that stop still goes on or was interrupted cannot be seen here.
+    private CallProblem EndedByAStop(bool engineAlive) => new(
+        ClosedByAnother
+        ?? (State.KilledByTool ? "a stop has already killed the engine"
+            : "a stop has already asked the engine to end" + (engineAlive ? ", which it is doing" : ", and it has ended"))
+        + "; if that stop was interrupted, stop the run again for its verdict",
         null);
 
     private string During(string call)
@@ -435,17 +462,68 @@ public sealed class TrackedRun
     private RunFailure Keep(RunFailure failure)
     {
         RunFailure kept = State.Add(failure);
+        int at = State.Failures.FindIndex(f => ReferenceEquals(f, kept));
         Save();
-        return kept;
+        if (_closedByAnother)
+        {
+            _notes.Add("the verdict of the run does not know what this command saw, because another stop has closed the run");
+        }
+
+        // The save can bring news of this very failure.
+        return State.Failures[at];
+    }
+
+    // The first save makes the run known to other commands; after that one of them may have closed it, and
+    // then nothing is written. What else is to be written into the run is done first.
+    private bool Save(Action? first)
+    {
+        if (_store is null || !_kept)
+        {
+            first?.Invoke();
+        }
+
+        return _store is null
+            || (_notes.Try("a later command will not know what this one saw, because the run was not saved", () =>
+                {
+                    if (_kept)
+                    {
+                        _closedByAnother = !_store.Update(State, first);
+                    }
+                    else
+                    {
+                        _store.Save(State);
+                        _kept = true;
+                    }
+                })
+                && !_closedByAnother);
+    }
+
+    // Takes over what other commands have written of the run; false when one of them has closed it.
+    private bool Reread()
+    {
+        if (_store is not null && _kept)
+        {
+            _notes.Try("what other commands saw is not known, because the run was not read", () =>
+                _closedByAnother = !_store.TryTakeOver(State));
+        }
+
+        return !_closedByAnother;
+    }
+
+    private void NoteQuit(bool asked)
+    {
+        State.NoteQuit(asked);
+        Save();
     }
 
     private IReadOnlyList<RunFailure> KeepDegraded(EngineStatus status, string where)
         => RunFailures.Degraded(status, where).Select(Keep).ToArray();
 
-    // The engine has ended: what is wrong with that, or null when it is what a stop asked for or did itself.
+    // The engine has ended: what is wrong with that, or null when it is what a stop asked for or did itself,
+    // here or in another command.
     private RunFailure? EndOf(int? exitCode, string where)
     {
-        if ((State.QuitAsked && exitCode == 0) || (State.KilledByTool && exitCode is null or ExitWords.Killed))
+        if (!Reread() || (State.QuitAsked && exitCode == 0) || (State.KilledByTool && exitCode is null or ExitWords.Killed))
         {
             return null;
         }
@@ -460,23 +538,30 @@ public sealed class TrackedRun
     private void Watch(DevBridgeClient client)
     {
         client.Answered = Answered;
+        client.Declined = Declined;
         Answered(DevBridgeOp.Hello);
     }
 
     private void Answered(DevBridgeOp op)
     {
         EngineThread thread = EngineThreads.Of(op);
-        bool changed = State.Answered(thread);
+        if (State.Answered(thread))
+        {
+            Save();
+        }
 
         // Quit is served by the same thread and in order: an engine that does more there was never reached by
         // the request of the stop that was interrupted.
         if (State.QuitAsked && thread == EngineThread.Main && op != DevBridgeOp.Quit)
         {
-            State.QuitAsked = false;
-            changed = true;
+            NoteQuit(false);
         }
+    }
 
-        if (changed)
+    // A refusal comes from the bridge as often as from the thread that was asked, so it speaks for the bridge.
+    private void Declined()
+    {
+        if (State.Answered(EngineThread.Any))
         {
             Save();
         }
@@ -514,26 +599,30 @@ public sealed class TrackedRun
             return (noPicture, why);
         }
 
-        // Before the request goes out: this process may not live to see the answer.
-        State.QuitAsked = true;
-        Save();
+        // Before the request goes out: this process may not live to see the answer. Another stop may have asked
+        // already, and a refusal of this request takes nothing back of that one.
+        Reread();
+        bool askedBefore = State.QuitAsked;
+        NoteQuit(true);
         BridgeResult<bool> quit = await client.QuitAsync(cancellation).ConfigureAwait(false);
         if (quit.IsOk || quit.Outcome == BridgeOutcome.Lost)
         {
             return (null, why);
         }
 
-        State.QuitAsked = false;
+        NoteQuit(askedBefore);
         RunFailure? refused = Note(quit, "asking the engine to quit");
-        Save();
         return (refused, $"it refused to quit ({quit.Status}): {quit.Message}");
     }
 
     private void Kill(RunFailure? reason, string where, string why)
     {
+        Reread();
+        bool killedBefore = State.KilledByTool;
+
         // Before the kill, for the same reason as the request to quit.
         State.KilledByTool = true;
-        if (reason is null)
+        if (reason is null && !killedBefore)
         {
             State.Add(new RunFailure(FailureCodes.EngineKilled, "the engine had to be killed", where, why));
         }
@@ -542,7 +631,8 @@ public sealed class TrackedRun
         Run.Kill();
     }
 
-    private async Task<RunClosing> EndedAsync(string where, CancellationToken cancellation)
+    // Null when another command has closed the run.
+    private async Task<RunClosing?> EndedAsync(string where, CancellationToken cancellation)
     {
         int? code = await Run.WaitForExitAsync(SettleAfterEnd, cancellation).ConfigureAwait(false);
         if (EndOf(code, where) is RunFailure failure)
@@ -551,22 +641,39 @@ public sealed class TrackedRun
         }
 
         await Run.CloseAsync(cancellation).ConfigureAwait(false);
-        RunVerdict verdict = Close(
+        RunVerdict? verdict = Close(
             "the engine stopped when asked",
             State.Tick is long tick ? $"the whole run, {tick} ticks" : "the whole run");
+        if (verdict is null)
+        {
+            return null;
+        }
+
         bool killed = State.KilledByTool && code is null or ExitWords.Killed;
         return new RunClosing(verdict, code, State.Tick, State.Failures, killed);
     }
 
-    private RunVerdict Close(string intended, string where)
+    // Of several commands that close the run at once one gives the verdict; the others get null.
+    private RunVerdict? Close(string intended, string where)
     {
-        RunVerdict verdict = RunVerdict.Judge(
-            State.Failures, Expected, runEnded: true, intended, where, State.LastFrame, Run.LogTail(LogLines));
-        string path = Path.Combine(Run.Directory, "verdict.txt");
-        _notes.Try($"the verdict is not at {path}", () => File.WriteAllText(path, verdict.Describe()));
-        if (_store is not null)
+        RunVerdict? verdict = null;
+        void GiveVerdict()
         {
-            _notes.Try("the run is over and still looks unfinished to the next command", _store.Clear);
+            verdict = RunVerdict.Judge(
+                State.Failures, Expected, runEnded: true, intended, where, State.LastFrame, Run.LogTail(LogLines));
+            _notes.Try($"the verdict is not at {VerdictPath}", () => File.WriteAllText(VerdictPath, verdict.Describe()));
+        }
+
+        if (_store is not null && _kept)
+        {
+            _notes.Try("the run is over and still looks unfinished to the next command", () =>
+                _closedByAnother = !_store.Close(State, GiveVerdict));
+        }
+
+        // Also when the state directory could not even be locked.
+        if (verdict is null && !_closedByAnother)
+        {
+            GiveVerdict();
         }
 
         return verdict;

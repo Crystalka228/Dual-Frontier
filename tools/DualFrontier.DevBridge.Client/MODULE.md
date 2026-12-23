@@ -46,15 +46,18 @@ the game running between calls.
   engine ends; then the keeper takes the display down. A tool signals a process only after it has
   compared the start time it recorded.
 - **An exit code is seen only by the keeper.** A later tool is not the engine's parent; it reads
-  the code from the run's record. When the keeper was killed nobody sees the end, and the verdict says so.
+  the code from the run's record. The signal that ends the group does not interrupt the keeper's wait: a wait
+  that is interrupted as the engine dies can lose the code. When the keeper was killed nobody sees the end, and
+  the verdict says so.
 - **One home for the judging.** `Runs/TrackedRun` holds a run over several calls: what an answer means
   (a success, a refusal, a failure), what earlier calls saw, the whole stop and the comparison of
   pictures. `Verdicts/` holds the words and the match with an announced failure. `Runs/RunStore` is the state
   directory. The command line and the server call them and keep no rule of their own about what is a breakage;
   a new front end does the same.
 - **A crash, a kill and an end nobody saw** are three failures (`engine-crashed`, `killed-from-outside`,
-  `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, because .NET swallows the first
-  SIGSEGV or SIGABRT that comes from outside. SIGKILL and SIGTERM are kills from outside.
+  `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, with a short pause between
+  (`kill -ABRT $pid; sleep 0.3; kill -ABRT $pid`): .NET swallows the first SIGSEGV or SIGABRT that comes from
+  outside, and two that wait together are one. SIGKILL and SIGTERM are kills from outside.
 - **At tick 0** the window shows an empty map, because colonists are drawn from the first tick on.
 - **One client at a time.** The engine closes a second connection at once. The client tries again
   for a few seconds before it reports that, because a tool that follows another can arrive before
@@ -65,15 +68,24 @@ the game running between calls.
   the same when a change was announced (`--expect-difference`, `expect_difference`), and a tool that itself
   failed. A request the engine refuses is wrong use and leaves the run as it was.
 - **What is one failure.** An engine dies once. A hang lasts until the thread that hung answers again, and a
-  lost connection until the engine answers at all; two threads that hang are two failures. When the tool has
-  to kill the engine because of a hang, a lost connection or a failed bridge, the kill is no failure of its own.
+  lost connection until the engine answers at all. A second thread that hangs is a second failure only when
+  the bridge has answered something since the first: before that the whole engine may hang. Two operations of
+  the contract that fail are two failures, also with one message. The same difference from the same reference is
+  one, wherever it is drawn. When the tool has to kill the engine because of a hang, a lost connection or a failed
+  bridge, the kill is no failure of its own.
 - **An announced failure** excuses the first failure of the run that it fits, and nothing beside it. The
-  text after the colon must occur in what was seen of that failure: the mod and its message, the operation
-  that failed, the names of the pictures, the exit code. For a crash that includes the line of the log with
-  the last word of the process (`[FATAL]`, an unhandled exception, a fail-fast), and no other line. It is judged at
-  every command and becomes due only when the run is stopped: one that never came is then a breakage.
+  text after the colon must occur in what was seen of that failure: the mod and its message, the operation of
+  the contract that failed (`bridge-failed:FrameCapture`), the names of the pictures, the exit code. For a
+  crash that includes the line of the log with the last word of the process (`[FATAL]`, an unhandled exception, a
+  fail-fast), and no other line. It is judged at every command and becomes due only when the run is stopped: one
+  that never came is then a breakage.
 - **A stop can be interrupted** and called again. That it asked the engine to quit is saved before the
   request goes out, so the end is then still one that was asked for.
+- **Several commands can work on one run.** Before a command judges an end it reads `engine.json` again. An end
+  that a stop asked for, or a kill by `stop --force`, is no failure for the others: they answer WRONG USE and say
+  what the stop did. Of two stops at once one gives the verdict. Nobody writes `engine.json`, the last
+  picture or the verdict of a run that has been closed; a failure that a command saw too late is said by
+  that command, with a line `NOT WRITTEN:`.
 - **A file that cannot be written** changes no verdict. It is said below it, on a line `NOT WRITTEN:`.
 - A request answered with "pending" was not done and is sent again until a deadline; a request
   that was taken is waited for.
@@ -92,7 +104,7 @@ and `--wait` (seconds to wait for the engine).
 | ---- | ------- |
 | 0 | as intended |
 | 1 | breakage |
-| 2 | wrong use, or a file named by the caller that cannot be used; the run is as it was |
+| 2 | wrong use, a file named by the caller that cannot be used, or a run that another command is ending; this command changed nothing |
 | 3 | the announced failure, confirmed |
 
 ## Configuration and files

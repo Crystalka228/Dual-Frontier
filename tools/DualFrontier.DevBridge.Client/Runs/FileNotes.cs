@@ -22,13 +22,17 @@ public sealed class FileNotes
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            string note = $"{what}: {ex.Message}";
-            if (!_notes.Contains(note))
-            {
-                _notes.Add(note);
-            }
-
+            Add($"{what}: {ex.Message}");
             return false;
+        }
+    }
+
+    /// <summary>Notes something that was not written, once.</summary>
+    public void Add(string note)
+    {
+        if (!_notes.Contains(note))
+        {
+            _notes.Add(note);
         }
     }
 

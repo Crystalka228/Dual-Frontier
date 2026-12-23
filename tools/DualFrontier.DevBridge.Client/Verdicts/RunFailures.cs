@@ -30,10 +30,10 @@ public static class RunFailures
             {
                 Thread = result.Thread,
             },
-            BridgeOutcome.Broken => new RunFailure(
-                FailureCodes.BridgeFailed, "the bridge sent something the contract does not allow", where, result.Message),
-            BridgeOutcome.Refused when result.Status == DevBridgeStatus.FailProvider => new RunFailure(
-                FailureCodes.BridgeFailed, "the bridge failed inside the engine", where, result.Message),
+            BridgeOutcome.Broken =>
+                BridgeFailed("the bridge sent something the contract does not allow", result.Op, where, result.Message),
+            BridgeOutcome.Refused when result.Status == DevBridgeStatus.FailProvider =>
+                BridgeFailed("the bridge failed inside the engine", result.Op, where, result.Message),
             _ => null,
         };
 
@@ -145,6 +145,14 @@ public static class RunFailures
             || line.Contains("Unhandled exception", StringComparison.Ordinal)
             || line.StartsWith("Process terminated.", StringComparison.Ordinal)
             || line.StartsWith("terminate called", StringComparison.Ordinal);
+
+    // The evidence names the operation of the contract, because many of them fail with the same message, and
+    // not the call of the tool, because each begins with a HELLO.
+    private static RunFailure BridgeFailed(string what, DevBridgeOp? op, string where, string message)
+        => new(FailureCodes.BridgeFailed, what, where, message)
+        {
+            Evidence = op is null ? $"{what}: {message}" : $"{op}: {what}: {message}",
+        };
 
     private static RunFailure ConnectionLost(EngineLoss loss, string where)
         => new(
