@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.2
+version: 1.3.3
 first_authored: 2026-07-15
-last_modified: '2026-11-22'
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: 2027-Q3
 title: Entity Component System (authored rework; version-0 identity defect documented)
 supersedes:
 - DOC-A-ECS
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 1.3.1 -> 1.3.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the section 5 citation of F-59 names the file that holds the row, docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.3.2 -> 1.3.3. Section 1 names the composition and ownership of the world (EngineComposer, EngineSession); section 6 describes the seeding path that runs, ScenarioSeeder.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 ---
@@ -39,7 +39,7 @@ The entity/component storage model: `NativeWorld` as the single production backe
 
 ## §1 NativeWorld — the single production backend
 
-Dual Frontier uses classical ECS: an entity is an identifier, components are pure data, systems are logic. `NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs:28`) is the **sole production component-storage backend** after the К8.3+К8.4 cutover (A'.5 closure 2026-05-14) — the К-L11 single-source-of-truth invariant, analyzer-policed by DFK011 ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1). The prior managed `World` is retired and survives only as a test fixture (`tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs`). Production constructs the world via `Bootstrap.Run(useRegistry: true)` (`GameBootstrap.cs:76`) and hands it to `ParallelSystemScheduler` (`:192-199`); systems reach it through `SystemBase.NativeWorld` (§6).
+Dual Frontier uses classical ECS: an entity is an identifier, components are pure data, systems are logic. `NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs:28`) is the **sole production component-storage backend** after the К8.3+К8.4 cutover (A'.5 closure 2026-05-14) — the К-L11 single-source-of-truth invariant, analyzer-policed by DFK011 ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1). The prior managed `World` is retired and survives only as a test fixture (`tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs`). Production constructs the world via `Bootstrap.Run(useRegistry: true)` in `EngineComposer.CreateSession`, which hands it to `ParallelSystemScheduler`; `EngineSession` owns and disposes it; systems reach it through `SystemBase.NativeWorld` (§6).
 
 The surface systems use — signatures verified; the constraint is `unmanaged`, not `unmanaged, IComponent` (the `IComponent` marker sits on component types, not on this API):
 
@@ -145,7 +145,7 @@ Enforcement note: there is **no runtime permission check** relating this code to
 
 ## §6 Entity lifecycle
 
-**Creation.** `NativeWorld.CreateEntity()` (`:120`), or the production bulk path — `RandomPawnFactory`/`ItemFactory` create entities and attach components via `AddComponents` in one P/Invoke (`ItemFactory.cs:144-150`). Natively the id comes from the free list (recycled index, current version) or `next_index_++`; index 0 is never live, which is also why `EntityId.IsValid` is `Index > 0` (ID_B alignment, IDENTITY_AND_ABI_CONTRACT §2). While a versions view is held — a `SpanLease` holds one for its lifetime — a creation that would GROW the entity table is REFUSED, because the resize would invalidate the view's pointer; creating from the free list or into spare capacity is permitted. The refusal is an **exception**, not a silent `EntityId.Invalid`: a sentinel returned quietly would let a caller attach components to a nonexistent entity and lose the spawn without a word.
+**Creation.** `NativeWorld.CreateEntity`. Production seeding creates one entity per call and writes components in batches: `ScenarioSeeder` (the Scenario mod) calls `ISystemContext.CreateEntity` per entity and writes each component type through one `WriteScope<T>` batch (`ScenarioSeeder.Write`). `NativeWorld.AddComponents` attaches one component type to many entities in one call and has no caller in `src/` or `mods/`. Natively the id comes from the free list (recycled index, current version) or `next_index_++`; index 0 is never live, which is also why `EntityId.IsValid` is `Index > 0` (ID_B alignment, IDENTITY_AND_ABI_CONTRACT §2). While a versions view is held — a `SpanLease` holds one for its lifetime — a creation that would GROW the entity table is REFUSED, because the resize would invalidate the view's pointer; creating from the free list or into spare capacity is permitted. The refusal is an **exception**, not a silent `EntityId.Invalid`: a sentinel returned quietly would let a caller attach components to a nonexistent entity and lose the spawn without a word.
 
 **Destruction.** `DestroyEntity(id)` marks: the version increments immediately (`world.cpp:90`) — `IsAlive`/`TryGetComponent` fail from that moment — and the id joins a pending queue. Component removal and index recycling are deferred to `flush_destroyed` (`world.cpp:95-108`) via `FlushDestroyedEntities` (`NativeWorld.cs:148`); both are rejected while any span or batch is active (§4), and since ID_B also while any versions view is held — which a `SpanLease` now takes for its lifetime. **Between `DestroyEntity` and the flush the slot is TOMBSTONED**: its version-table entry goes negative, `IsAlive` rejects the slot outright, and an id a span reconstructs for the surviving row therefore fails closed. The flush lifts the tombstone to the destroyed entity's successor version immediately before the index becomes recyclable, so the pair a later recycle mints was never observable during the window — which is what keeps the ABA law (IDENTITY_AND_ABI_CONTRACT §1 note 1) true rather than merely intended. The predecessor tied removal to "the next scheduler phase boundary" — no such scheduler hook exists; flush runs when a caller invokes it.
 
@@ -205,6 +205,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §1 names `EngineComposer.CreateSession` and `EngineSession` for the world; §6 Creation describes `ScenarioSeeder` in place of the deleted factories. |
 | **1.3.2** | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the citation of F-59, a CLOSED row, names `docs/LEDGER_ARCHIVE.md` where it named ROADMAP. Pointer correction; no rule changes. |
 | **1.3.1** | 2026-08-22 | **PATCH — ID_B_ENTITY_VERSIONS, PR #51 review fixes.** §6 records the pending-destroy **tombstone** (negative version-table entry; `IsAlive` rejects the slot; the flush lifts it to the successor version before the index becomes recyclable) and that the create refusal is an exception, not a silent `EntityId.Invalid`. §5 gains the hazard the fix nearly created: reading TRUE versions is not automatically safe, because the component row outlives `DestroyEntity` and the naive reconstruction named the pair a recycle would mint — a fail-OPEN where fabrication had been fail-closed by accident. Recorded rather than quietly fixed, because the lesson generalises: making a value truthful widens what it reaches, and the new reach needs its own audit. |
 | **1.3.0** | 2026-08-22 | **MINOR — ID_B_ENTITY_VERSIONS C7.** §5 flips from *Known defect: fabricated entity versions* to **RESOLVED**: `SpanLease<T>.Versions` exposes the world's per-slot version table (native `df_world_acquire_versions`), all three pair-iterators reconstruct `new EntityId(idx, versions[idx])`, ~18 production sites migrated, DFK022 Error-enforcing, К-L22 seated. The fabrication history is retained rather than deleted — the two-stage mistake (`Version = 1`, then `Version = 0`) is the instructive part — and one surviving silent trap is documented in its place: `Versions` is ENTITY-INDEX-keyed while `Span`/`Indices` are dense-keyed. §4's canonical example gains the versions-view idiom; §6 records the create-under-view refusal and the `IsValid => Index > 0` alignment; §8's anti-pattern now points at the analyzer instead of an inventory. Closes F-59. EVT-2026-08-22-ID_B_ENTITY_VERSIONS. |

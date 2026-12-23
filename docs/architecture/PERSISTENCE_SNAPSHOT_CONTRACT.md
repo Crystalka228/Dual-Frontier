@@ -97,7 +97,7 @@ Normative-target composition of one snapshot. "Authority" names the fragment tha
 | Pending entity destructions | **Flushed pre-snapshot** | ECS line 100; §1 item 2 | The snapshot never contains a destroy-in-flight. |
 | Bus subscriptions (managed + native, incl. wake registrations) | **No** | MOD_OS §9.4 (inverse — the unload chain); EVENT_BUS §3 | Re-established by systems/mods during load-time registration, exactly as at boot/mod-load. |
 | Active mod set | **Yes (metadata)** | MOD_OS §9.8 (save-game implications) | `(modId, modVersion)` for every active mod. §4 governs mismatches. |
-| RNG streams | **Yes, once the RNG law lands** | [TIME_AND_CONSISTENCY_MODEL.md](./TIME_AND_CONSISTENCY_MODEL.md) | Today no RNG service exists — only scattered seeded `Random` instances (e.g. `GameBootstrap.cs:96`). Serialized RNG state is a precondition for the §6 reproducibility class. |
+| RNG streams | **Yes, once the RNG law lands** | [TIME_AND_CONSISTENCY_MODEL.md](./TIME_AND_CONSISTENCY_MODEL.md) | Today no RNG service exists — only scattered seeded `Random` instances (e.g. `ScenarioSeeder.SeedPawns`). Serialized RNG state is a precondition for the §6 reproducibility class. |
 | Config / map dimensions | **Yes** | FIELDS §12; `SaveMeta.cs` (MapWidth/MapHeight) | "Width / height mismatch between save and current registration is a load error — fields cannot resize across sessions." |
 | `ContractsVersion` + FHE fourth version field | **Yes (metadata)** | FHE D7 (lines 96–100, 161) | Persistence layer pins `ContractsVersion.Current`; FHE library version appended as fourth field, ignored when the library is absent. |
 

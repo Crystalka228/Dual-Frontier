@@ -91,9 +91,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Dual Frontier architecture (umbrella; authored rework)
@@ -101,8 +101,8 @@ documents:
   - DOC-A-ARCHITECTURE
   last_modified_commit: f5c5e97
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- MINOR, amended post-review. The Application layer row, the reference-inventory rows and the scheduling paragraph are re-measured after the boundary cut: GameBootstrap anchors move to EngineComposer, and the scheduling paragraph records that the managed graph is now built EMPTY and rebuilt by the mod pipeline while the native dual-registration loop is fed nothing. The first pass MISSED the section 2 Application row and left the four cut edges standing under the section 2 verification stamp; an independent review found it and it is corrected. This event does NOT certify that every anchor to the deleted composition root is re-homed corpus-wide -- see F-84.'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The Systems and mods rows, the scheduling and event-routing paragraphs, the AI and Persistence paragraphs and the fault sentence are re-measured, and section 2.1 states the grant rule and its test: one DomainEventBus, EngineComposer in place of the deleted composition root, AI referenced by the Scenario mod only.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 - register_id: DOC-A-A_PRIME_0_7_AMENDMENT_PLAN
@@ -283,17 +283,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.2
+  version: 1.3.3
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Entity Component System (authored rework; version-0 identity defect documented)
   supersedes:
   - DOC-A-ECS
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.3.1 -> 1.3.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the section 5 citation of F-59 names the file that holds the row, docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.3.2 -> 1.3.3. Section 1 names the composition and ownership of the world (EngineComposer, EngineSession); section 6 describes the seeding path that runs, ScenarioSeeder.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
@@ -359,16 +359,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.2.0
   first_authored: 2026-07-15
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Execution Authority Matrix — sole-authority map, cutover gates, deletion triggers (the A0 contract)
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'REV_0 2026-11-21 -- PATCH. The R13 self-contradiction is resolved: the row and its note already said settled while the section 2 reading rule, the section 2.2 scope list and the section 5 status table still listed R13 as vacant; all three now agree, and the status row names the strict manifest loader as the check it has. The R13 note records the one carried-over constant that changed meaning (itemFactorySeed, because colonist tiles are excluded from the item pool). Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. R13 (configuration constants) moves from ownerless to SETTLED: the scenario tunables are declared in game.manifest.json and reach the seeding mod as ScenarioConfig. The GameBootstrap anchors this pass OPENED are re-homed to EngineComposer; the claim that EVERY anchor corpus-wide was re-homed is WITHDRAWN as false -- an independent review measured anchors surviving in this file and elsewhere, and a false completeness certification is worse than the residue it certifies because it tells the next cascade the sweep is finished. Residue tracked at F-84. R2/GATE-S1/GATE-S4 re-read: the composer passes an EMPTY core set, so no production system reaches the native graph at all, and the interim rule that dual registration stays mandatory is marked FAILING rather than restated.'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.1.1 -> 1.2.0. R9 settled for the session root and the shutdown transaction (session state machine still open); R5/R6 re-read against the one managed DomainEventBus, open target the managed-to-native cutover (F-57); K-L21 for the Mod API law.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -538,15 +538,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.2
+  version: 1.2.3
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.2.1 -> 1.2.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the two citations of F-59 (sections 2 and 7) name the file that holds the row, docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. Section 0 examples in the past tense; the system-id allocation re-anchored to EngineComposer.CreateSession; the CI sentences corrected. No rule changes.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -947,18 +947,18 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
-  title: Performance (authored rework; current-substrate budgets, enforcement honesty — no CI, PerformanceGate fictional)
+  title: Performance (authored rework; current-substrate budgets, enforcement honesty — no performance gate in CI, PerformanceGate fictional)
   supersedes:
   - DOC-A-PERFORMANCE
   last_modified_commit: 6c696db
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION MC-1 (C5): candidate-banner class retired - banner to ratified-successor note (EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION carried), checklist line removed, Role to normative (ratified successor) where the candidate token was present, pending-amendment sentence to LOCKED form (ARCHITECTURE, CONTRACTS). Changelog status cells left as authored-session history per HALT-1 OD-2. PATCH 1.0.0 to 1.0.1.'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. Section 4 and the title: CI exists, and no job in it runs a benchmark or a performance gate.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-PERFORMANCE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; enforcement honesty stands (no CI; PerformanceGate fictional — AD-5 open obligation).
 - register_id: DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
@@ -1140,16 +1140,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.0
+  version: 1.0.1
   first_authored: 2026-07-15
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Time & Consistency Model — canonical time vocabulary, visibility table, determinism classes D0/D1/D2, RNG law (the A4 contract)
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION: Wave-R re-verification at 48983c4 (code anchors EXACT; R4-10 RNG census corrected to four fixed-seed sites) + HALT-1-ratified retargets TCM-1..TCM-4 at b38d95a; ratified AUTHORED → LOCKED v1.0.0 at Phase C (EVT-2026-07-17-DRAFTS_RATIFICATION, item [6]). §7.1/§7.5 resolved by the rework; §5.2 Option A/B decision owned here; RNG-service work order seeded in ROADMAP.'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. The four RNG sites and the world-seed source are re-measured; the scope of the RNG rule is unchanged.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1159,15 +1159,15 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 1.5.1
+  version: 1.5.2
   first_authored: 2026-07-18
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q4
   title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
   review_cadence: on-change
-  last_review_date: 2026-07-19
-  last_review_event: 'REV_0 2026-11-21 -- PATCH. Section 5 map: the DualFrontier.Systems stock is re-counted to 27 (classes deriving SystemBase); the earlier 29 counted every class under src/DualFrontier.Systems/, the two ManaLease helpers included; the boundary law section 3 carries the same figure. Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. W4 closes. BD-4 and BD-8 rows and the W4 narrative record what shipped, including the two things the wave had to CREATE rather than move (the boot-time mod-load path, which production never had, and the SDK surface vanilla needed) and the gate re-scoping from class level to assembly level.'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.5.1 -> 1.5.2. The section 2 baseline carries the date it was measured; the BD-6 measured context is corrected. BD-6 stays open.
   reviewer: Crystalka
 - register_id: DOC-A-VISUAL_ENGINE
   path: docs/architecture/historical/VISUAL_ENGINE.md
@@ -1229,17 +1229,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.6
+  version: 1.0.7
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
-  title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fenced open)
+  title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
   supersedes:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Two Launcher composition anchors re-homed from GameBootstrap to EngineComposer, with the note that the Launcher composes a session whose content arrives from the distribution manifest rather than from the composer itself.
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.6 -> 1.0.7. Section 3.2 says IModApi.Fields is null in production and names what the mods register, and the title says device-lost is fail-fast v1; section 3.3 says the lifetime document holds no per-handle rows for mod GPU resources.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE

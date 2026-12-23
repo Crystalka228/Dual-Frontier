@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.2
+version: 1.2.3
 first_authored: 2026-07-15
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 1.2.1 -> 1.2.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the two citations of F-59 (sections 2 and 7) name the file that holds the row, docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. Section 0 examples in the past tense; the system-id allocation re-anchored to EngineComposer.CreateSession; the CI sentences corrected. No rule changes.'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -37,11 +37,11 @@ Baseline for every "today" claim: working tree at HEAD `6f39903`, 2026-07-15; co
 
 ## 0. Why this document exists
 
-Identity rules are scattered across at least six documents and two languages, with live drift between them. Three verified examples:
+Identity rules are scattered across at least six documents and two languages, with live drift between them. Three examples motivated this document:
 
-- **The entire managed hot path fabricates entity versions.** Nine production systems (≈20 sites) plus `GameBootstrap.cs:241` and `src/DualFrontier.Persistence/Compression/EntityEncoder.cs:85` construct `new EntityId(indices[i], 0)`, and `SpanLease.Pairs` fabricates `Version = 1` (`src/DualFrontier.Core.Interop/SpanLease.cs:112`; sibling fabrication `WriteBatch.cs:221`) — while native `is_alive` demands `id.version == versions_[id.index]` (`native/DualFrontier.Core.Native/src/world.cpp:74-78`). The generation/ABA machinery exists natively and is never exercised from managed code. The pre-rework teaching texts *instructed* the defect; the successors now teach the corrected form and defer the fix here (§2) — the CODE defect persists.
-- **Identity drift inside one LOCKED document — resolved by the rework.** The predecessor VULKAN §3.4 sketched `uint32_t field_id` while its own shipped-shape subsection and the real ABI use string ids (`df_capi.h:454-523`); the VULKAN successor §4.3 (field ABI — string-id corrected) records the correction, FIELDS §6 agrees. Retired sketch: historical/VULKAN_SUBSTRATE.md.
-- **The C ABI has no protocol.** No version negotiation, no struct-layout/alignment law, no buffer-ownership rules, no error taxonomy (retryable vs fatal vs contract-violation), no thread-affinity declaration per entry point, no pointer validity windows. The only existing ABI law is the status-code + `catch (...)` convention (KERNEL_ARCHITECTURE §5 (C ABI conventions)) and the four-category managed rule (same §5) — real, but thin (session verdict A6: "CONFIRMED missing (thin)").
+- **The managed hot path fabricated entity versions.** Production systems, the former composition root and `EntityEncoder` constructed `new EntityId(index, 0)` and `SpanLease.Pairs` fabricated `Version = 1`, so managed code never exercised the native generation check; §2 records the resolution, the one waived site included.
+- **Identity drifted inside one LOCKED document.** The predecessor VULKAN §3.4 sketched `uint32_t field_id` while the shipped ABI used string ids, and the VULKAN successor §4.3 corrected the sketch.
+- **The C ABI had no protocol.** It had no version negotiation, no struct-layout law, no buffer-ownership rules, no error taxonomy, no thread-affinity declaration and no pointer validity windows; §3 and §4 hold that protocol and mark what is still proposed.
 
 An engine whose kernel is a foreign-function boundary lives or dies by exactly two contracts: *what a value means* (identity) and *how it crosses* (ABI). This document is both, in one place, because they constrain each other — every identity in §1 has a wire form, and every ABI rule in §3 exists to keep those wire forms honest.
 
@@ -60,7 +60,7 @@ One table, every identity the engine mints. Column definitions: **allocation** �
 | 7 | Subscription id | `uint64`: high 8 bits = tier, low 56 = per-tier sequence (EVENT_BUS §3 (subscription-id layout); К-L15.1, KERNEL_ARCHITECTURE Part 0) | native bus, per tier | per-tier `next_seq` counter | cross-tier collision structurally impossible (tier bits) | monotonic; never reused within a process | never persisted | none defined — propose 0, note 5 | until unsubscribe / per-mod bulk unsub / `df_bus_clear` |
 | 8 | InternedString handle | `struct (uint Id, uint Generation)` (`InternedString.cs:58-72`) | world string pool | native intern within mod-scoped windows (`df_capi.h:244-266`) | same content interns to same id (co-ownership recorded) | generation bumps on `clear_mod_scope`; stale `{id, gen}` resolves not-found (`df_capi.h:262-266`) | **serialize CONTENT, never ids** — LOCKED (`df_capi.h:267-271`) | `Id == 0` empty sentinel (`InternedString.cs:60-64`) | until owning mod scope cleared |
 | 9 | Capability token | string `<provider>.<verb>:<target>` (MOD_OS_ARCHITECTURE §2.3 (validation — the authoritative regex) / §3 (capability model); field grammar unified at FIELDS §8) | provider (`kernel` or `mod.<modId>`) | authored in manifest / emitted by `KernelCapabilityRegistry` | exact-match set; wildcards forbidden (MOD_OS_ARCHITECTURE §3) | n/a | the string | non-matching token rejected at parse | mod load session; revoked at unload step T4 (`mod_unload.h:12`) |
-| 10 | System id | `uint32` at ABI (`df_capi.h:593`); string `SystemId` in `SystemRegistration` (KERNEL_ARCHITECTURE §1.10) | kernel scheduler | **TODAY: array index from 0** (`GameBootstrap.cs:162-176`) | none — caller-supplied, unchecked | none | string form (`"vanilla.pawn.needs_system"`) is the stable name; the uint32 is per-run | **none — 0 is a live system today**, note 6 | until unregister / `df_scheduler_clear` |
+| 10 | System id | `uint32` at ABI (`df_capi.h:593`); string `SystemId` in `SystemRegistration` (KERNEL_ARCHITECTURE §1.10) | kernel scheduler | **TODAY: the loop index of the registration loop in `EngineComposer.CreateSession`, from 0; the core set is empty, so no production system gets an id** | none — caller-supplied, unchecked | none | string form (`"vanilla.pawn.needs_system"`) is the stable name; the uint32 is per-run | **none — 0 would name a live system**, note 6 | until unregister / `df_scheduler_clear` |
 | 11 | Wake id (Explicit wake type) | `uint32` (`df_capi.h:652`) | undeclared | caller-chosen | **ABSENT** — two systems can claim one wake id | none | never persisted | none defined | until unsubscribe |
 | 12 | Pipeline id | `uint32`, native-allocated monotonically from 1 (`df_capi.h:525-548,559-565`) | kernel compute registry | native returns id at registration | duplicate pipeline *name* rejected (`df_capi.h:539`) | none within a process | persist the pipeline name, never the id | 0 = failure/invalid | world lifetime (mod-unload cleanup is a placeholder, VULKAN §3.4.1) |
 
@@ -76,7 +76,7 @@ One table, every identity the engine mints. Column definitions: **allocation** �
 
 **Note 5 — Subscription id sentinel.** The bit layout leaves value 0 (tier 0, sequence 0) reachable in principle for the Fast tier's first subscription. Proposed: per-tier sequences start at 1, making the all-zero `uint64` a true never-issued sentinel. Cheap now, impossible after subscriptions are ever persisted or exposed to mods.
 
-**Note 6 — System id (proposal).** Align with the component-id convention: 0 reserved invalid, ids allocated sequentially from 1 by a registry keyed on the stable string `SystemId`/FQN (the ABI already transports the FQN at registration, `df_capi.h:593-595`). Today's allocation is the `coreSystems` array index starting at 0 (`GameBootstrap.cs:162-179`) — it uses the proposed sentinel value for a live system, and reordering a source-file array silently renumbers every system id the native graph, wake registry, policies, and trace events refer to.
+**Note 6 — System id (proposal).** Align with the component-id convention: 0 reserved invalid, ids allocated sequentially from 1 by a registry keyed on the stable string `SystemId`/FQN (the ABI already transports the FQN at registration, `df_capi.h:593-595`). The only allocation in the tree is the loop index in the registration loop of `EngineComposer.CreateSession`, starting at 0. The core set is empty, so no production system gets an id; the scheme would give the proposed sentinel value to the first system, and a reordered set would silently renumber every system id the native graph, wake registry, policies, and trace events refer to.
 
 ## 2. The version-0 resolution — SHIPPED (ID_B_ENTITY_VERSIONS, 2026-08-22)
 
@@ -142,7 +142,7 @@ Scope: every `extern "C"` entry point exported by `DualFrontier.Core.Native` (`d
 
 - New entry point `int32_t df_abi_version(void)` returning `(MAJOR << 16) | MINOR`. The managed bootstrap MUST call it before any other ABI call (before `df_engine_bootstrap`) and refuse to run on MAJOR mismatch — fail-fast with a user-facing diagnostic, mirroring the K-L19 hardware-gate precedent.
 - Evolution rules (semver-ish): **adding** an entry point bumps MINOR. **Changing** the signature or observable semantics of a shipped entry point is forbidden — ship a `_v2` sibling and deprecate the old one in the header comment. **Removing** an entry point, changing a struct layout, or renumbering an enum bumps MAJOR.
-- Why negotiation matters here specifically: the native binary is not committed and there is no CI (session verdict N13), so managed/native skew is a live deployment risk today. The existing P/Invoke marshalling pre-flight check (KERNEL_ARCHITECTURE §(methodology adjustments — P/Invoke pre-flight)) catches skew at review time; `df_abi_version` catches it at run time.
+- Why negotiation matters here specifically: the native binary is not committed and no CI job builds or tests it against the managed code (CODING_STANDARDS §9), so managed/native skew is a live deployment risk today. The existing P/Invoke marshalling pre-flight check (KERNEL_ARCHITECTURE §(methodology adjustments — P/Invoke pre-flight)) catches skew at review time; `df_abi_version` catches it at run time.
 
 ### 3.2 Type law (partially shipped, made explicit)
 
@@ -276,7 +276,7 @@ typedef int32_t df_status;
   - Round-trip: entity pack/unpack symmetry; save/load of the component-id map (§1 note 2, jointly with A7).
   - Collision: a harness registry forcing two FQNs onto one id asserts the hard failure of §1 note 3.
   - Negotiation: managed refusal on manufactured MAJOR mismatch.
-- **Selftest.** `df_native_selftest` (the custom `DF_CHECK` harness, verdict N13) gains an identity section: version monotonicity under recycle stress, span-window enforcement, status-space conformance of every new entry point. **PARTIALLY LANDED at ID_B**: five scenarios cover the versions view (`scenario_versions_view_round_trip`, `_refuses_mutation`, `_release_is_tolerant`, `_recycled_index_true_generation`) and the `is_valid` corner (`scenario_entity_id_is_valid_is_index_only`); 104 → 109 scenarios. Recycle STRESS and status-space conformance for the rest of the ABI remain owed. Selftest remains the only native-side gate until CI exists; closing that gap belongs to the session report's tooling track, not to this contract.
+- **Selftest.** `df_native_selftest` (the custom `DF_CHECK` harness, verdict N13) gains an identity section: version monotonicity under recycle stress, span-window enforcement, status-space conformance of every new entry point. **PARTIALLY LANDED at ID_B**: five scenarios cover the versions view (`scenario_versions_view_round_trip`, `_refuses_mutation`, `_release_is_tolerant`, `_recycled_index_true_generation`) and the `is_valid` corner (`scenario_entity_id_is_valid_is_index_only`); 104 → 109 scenarios. Recycle STRESS and status-space conformance for the rest of the ABI remain owed. Selftest remains the only native-side gate, and no CI job runs it; closing that gap belongs to the session report's tooling track, not to this contract.
 
 ## 7. Open questions and LOCKED-doc conflicts
 
@@ -285,7 +285,7 @@ typedef int32_t df_status;
 1. **VULKAN §3.4 C ABI sketch — RESOLVED by the rework.** The predecessor's `uint32_t field_id` sketch and caller-supplied `pipeline_id` contradicted the shipped string-id / native-allocated-id ABI (`df_capi.h:454-523,559-565`) and FIELDS' own stability rationale; the VULKAN successor §4.3 (field ABI — string-id corrected) records the correction and FIELDS §6 agrees (verdict N14, closed). Retired sketch: historical/VULKAN_SUBSTRATE.md.
 2. **Version-0 teaching texts — RESOLVED by the rework.** The pre-rework ECS canonical example and KERNEL §1.7 taught version-0 construction against ECS's own versioning law; the successors (ECS §4/§5, KERNEL §1.7) now carry the corrected non-fabricating form, removed the stale "Access is permitted" comment, and defer the identity fix to this contract's §2 (verdicts C10/N19, closed). The CODE defect (§2) is RESOLVED at ID_B (2026-08-22): the versions view shipped, the three pair-iterators and every production fabrication site were migrated, and DFK022 prevents new ones. Ledger row F-59 CLOSED (`docs/LEDGER_ARCHIVE.md`).
 3. **`EntityId.IsValid` vs native `is_alive`** — RESOLVED at ID_B: both sides now read `Index > 0` (§2; verdict N38). The Phase 0 sweep found zero production consumers of the `(0, v>0)` corner on either side.
-4. **`EntityEncoder` version loss** (`EntityEncoder.cs:85`): whether saves persist versions or re-derive them at load is the A7 contract's call ([PERSISTENCE_SNAPSHOT_CONTRACT](./PERSISTENCE_SNAPSHOT_CONTRACT.md)); the `DFK-WAIVER(DFK022)` on `EntityEncoder.DecodeRanges` stands until it decides, and names A7 as its retirement trigger.
+4. **`EntityEncoder` version loss** (`EntityEncoder`): whether saves persist versions or re-derive them at load is the A7 contract's call ([PERSISTENCE_SNAPSHOT_CONTRACT](./PERSISTENCE_SNAPSHOT_CONTRACT.md)); the `DFK-WAIVER(DFK022)` on `EntityEncoder.DecodeRanges` stands until it decides, and names A7 as its retirement trigger.
 5. **Capability token — one shape (PARTIALLY RESOLVED).** The field-grammar half is unified by the rework: FIELDS §8 (IModApi wiring) now carries the one shape `<provider>.field.<verb>:<field-id>`. The `layer.*`-verb half (MOD_OS §3 lists layer verbs the §2.3 authoritative regex cannot parse; bare infrastructure verbs without the `:<target>` tail) remains open. Proposed resolution unchanged: exactly one grammar — `<provider>.<verb>:<target>`, no bare-verb tokens — with `layer.*` folded into the manifest regex; MOD_OS §2.3/§3 amend together (verdict N20).
 6. **Status-space coexistence — ACCOMMODATED.** KERNEL_ARCHITECTURE §5 declares the `1/0` convention immutable, freezes it for shipped entry points, and forward-references this contract's §3–§4 for the new-surface regime. §4 does not overturn the immutability; the §5 expansion states both regimes side by side. This document takes no authority over re-opening the immutability wording.
 
@@ -306,3 +306,9 @@ typedef int32_t df_status;
 - [PERSISTENCE_SNAPSHOT_CONTRACT](./PERSISTENCE_SNAPSHOT_CONTRACT.md) (A7 draft) — save-side halves of §1 notes 2 and §7 item 4.
 - `ENGINE_LIFECYCLE_AND_TRANSACTIONS.md` — fault taxonomy consuming §4's code space.
 - [docs/reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md) — session report; verdict ids cited throughout (C10, N13, N14, N19, N20, N29, N38, N39, A5, A6, A8) resolve there.
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| **1.2.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The section 0 examples are stated in the past tense; the system-id allocation names `EngineComposer.CreateSession`; the CI sentences say what no CI job does. |
