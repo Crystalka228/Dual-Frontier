@@ -325,8 +325,7 @@ internal sealed class ModIntegrationPipeline
     /// </summary>
     private void LoadBatch(IReadOnlyList<string> modPaths, ApplyBatch batch)
     {
-        var sharedManifests = new List<ModManifest>();
-        var regularManifests = new List<ModManifest>();
+        var toLoad = new HashSet<string>(StringComparer.Ordinal);
         var manifestsById = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
         var pathByModId = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -376,15 +375,18 @@ internal sealed class ModIntegrationPipeline
             if (preloaded is not null)
                 batch.Mods.Add(preloaded);
             else
-                (manifest.Kind == ModKind.Shared ? sharedManifests : regularManifests).Add(manifest);
+                toLoad.Add(id);
         }
 
+        // The active mods are ordered too: a dependency that arrives after its dependent can close a
+        // cycle that neither batch shows alone.
+        Dictionary<string, ModManifest> known = WithActiveManifests(manifestsById);
         (IReadOnlyList<ModManifest> sortedShared, IReadOnlyList<ValidationError> sharedCycles) =
-            TopoSortSharedMods(sharedManifests, manifestsById);
+            TopoSortSharedMods(ManifestsOfKind(known, ModKind.Shared), known);
         (IReadOnlyList<ModManifest> sortedRegular, IReadOnlyList<ValidationError> regularCycles) =
-            TopoSortRegularMods(regularManifests, manifestsById);
-        AddCycleErrors(batch, sharedCycles);
-        AddCycleErrors(batch, regularCycles);
+            TopoSortRegularMods(ManifestsOfKind(known, ModKind.Regular), known);
+        AddCycleErrors(batch, sharedCycles, manifestsById);
+        AddCycleErrors(batch, regularCycles, manifestsById);
 
         (IReadOnlyList<ValidationError> missing, IReadOnlyList<ValidationWarning> missingOptional) =
             CheckDependencyPresence(manifestsById, CollectActiveIds());
@@ -392,9 +394,38 @@ internal sealed class ModIntegrationPipeline
         batch.Warnings.AddRange(missingOptional);
 
         foreach (ModManifest manifest in sortedShared)
-            LoadSharedMod(pathByModId[manifest.Id], manifest.Id, batch);
+        {
+            if (toLoad.Contains(manifest.Id))
+                LoadSharedMod(pathByModId[manifest.Id], manifest.Id, batch);
+        }
         foreach (ModManifest manifest in sortedRegular)
-            LoadRegularMod(pathByModId[manifest.Id], batch);
+        {
+            if (toLoad.Contains(manifest.Id))
+                LoadRegularMod(pathByModId[manifest.Id], batch);
+        }
+    }
+
+    /// <summary>The manifests of the batch, then those of the active mods it does not name.</summary>
+    private Dictionary<string, ModManifest> WithActiveManifests(Dictionary<string, ModManifest> batch)
+    {
+        var known = new Dictionary<string, ModManifest>(batch, StringComparer.Ordinal);
+        foreach (LoadedMod mod in _activeMods)
+            known.TryAdd(mod.ModId, mod.Manifest);
+        foreach (LoadedSharedMod mod in _activeShared)
+            known.TryAdd(mod.ModId, mod.Manifest);
+        return known;
+    }
+
+    private static List<ModManifest> ManifestsOfKind(
+        Dictionary<string, ModManifest> manifests, ModKind kind)
+    {
+        var result = new List<ModManifest>(manifests.Count);
+        foreach (ModManifest manifest in manifests.Values)
+        {
+            if (manifest.Kind == kind)
+                result.Add(manifest);
+        }
+        return result;
     }
 
     /// <summary>
@@ -467,10 +498,17 @@ internal sealed class ModIntegrationPipeline
         batch.LoadErrors.Add(new ValidationError(path, ValidationErrorKind.MissingDependency, message));
     }
 
-    private static void AddCycleErrors(ApplyBatch batch, IReadOnlyList<ValidationError> cycleErrors)
+    /// <summary>An active mod in a cycle is not refused: it is named in the errors of the others.</summary>
+    private static void AddCycleErrors(
+        ApplyBatch batch,
+        IReadOnlyList<ValidationError> cycleErrors,
+        Dictionary<string, ModManifest> manifestsOfBatch)
     {
         foreach (ValidationError error in cycleErrors)
         {
+            if (!manifestsOfBatch.ContainsKey(error.ModId))
+                continue;
+
             batch.LoadErrors.Add(error);
             batch.FailedPaths.Add(error.ModId);
         }
@@ -1010,8 +1048,8 @@ internal sealed class ModIntegrationPipeline
             (_, dep) => dep.Kind == ModKind.Shared);
 
     /// <summary>
-    /// Orders regular mods by their dependencies on each other. An edge to a shared mod or to a mod
-    /// outside the batch does not count: both are loaded before.
+    /// Orders regular mods by their dependencies on each other. An edge to a shared mod does not
+    /// count: it is loaded before.
     /// </summary>
     internal static (IReadOnlyList<ModManifest> Sorted, IReadOnlyList<ValidationError> CycleErrors)
         TopoSortRegularMods(
@@ -1075,8 +1113,8 @@ internal sealed class ModIntegrationPipeline
     /// </summary>
     /// <param name="manifestsToSort">The manifests to order.</param>
     /// <param name="allManifestsById">
-    /// Every manifest of the batch, so that <paramref name="shouldIncludeEdge"/> can see the target
-    /// of a dependency.
+    /// Every manifest a dependency can point at, so that <paramref name="shouldIncludeEdge"/> can see
+    /// its target.
     /// </param>
     /// <param name="shouldIncludeEdge">Whether a dependency (from, to) makes an edge.</param>
     /// <returns>
