@@ -22,7 +22,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.0
+  version: 1.2.1
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
@@ -46,7 +46,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.3
+  version: 1.2.4
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
   path: docs/architecture/EXECUTION_AUTHORITY_MATRIX.md
   category: A
@@ -112,7 +112,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.6.1
+  version: 1.7.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
@@ -184,7 +184,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.3.0
+  version: 3.3.1
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B

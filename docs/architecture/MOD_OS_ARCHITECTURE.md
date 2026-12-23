@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.6.1
+version: 1.7.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.6.0 -> 1.6.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'MOD_HANDLER_FAULT 2026-12-23 -- MINOR 1.6.1 -> 1.7.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -338,7 +338,7 @@ A refused call throws `InvalidOperationException`, which names the mod and the m
 
 - The event goes to the one managed `DomainEventBus`, keyed by the event type `T` (`RestrictedModApi.Publish`/`Subscribe`). There is no bus marker and no router, so a call that passes the gate always reaches the bus.
 - Both calls run the §3.6 capability gate first. The token is OWNER-NAMESPACED — `{OwnerOf(FQN) ?? "kernel"}.{verb}:{FQN}` — so a cross-owner event is declared as `mod.<provider>.publish:<FQN>`, and only an unregistered type still falls back to `kernel.*`. A miss throws `CapabilityViolationException`, except under the empty-capability leniency. Since W3 the first on-disk mod to DECLARE capabilities (`mods/DualFrontier.Mod.Weather`) has therefore left that leniency and is strictly gated; `WeatherCapabilityGateTests` proves an undeclared cross-owner publish is rejected through the real pipeline.
-- `Subscribe<T>` wraps the handler to capture the calling thread's `SystemExecutionContext` when one is current; around each invocation the wrapper puts that context in place of the publisher's and restores the publisher's afterwards (`RestrictedModApi.Subscribe`). A subscription made where no context is current, as inside `IMod.Initialize`, captures none (§9.5).
+- A handler belongs to the mod whose API subscribed it, whatever ran at that moment. A system of the mod gives it its own `SystemExecutionContext`; where none of its systems runs, as inside `IMod.Initialize` or while a system of another mod calls in, it gets the context the pipeline made for the mod (`ParallelSystemScheduler.ContextOfMod`). Around each invocation the wrapper puts that context in place of the publisher's and restores the publisher's afterwards (`RestrictedModApi.Subscribe`; pinned by `HandlerOwnerTests`).
 - Subscriptions are tracked per API instance in `_subscriptions` so `UnsubscribeAll` can release every wrapper on unload (`RestrictedModApi.cs`). Multiple subscriptions to the same `T` from one mod are permitted; each handler runs.
 - Delivery semantics (deferred vs immediate dispatch, tier behavior) are owned by [EVENT_BUS.md](./EVENT_BUS.md).
 
@@ -631,14 +631,14 @@ Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, th
 
 What happens when a mod faults:
 
-1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that captured a context when it subscribed. A core-origin fault is written to standard error with its stack, in every build and once for each context, and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
+1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that has a context; one that a mod subscribed through its API always has (§4.2). A core-origin fault is written to standard error with its stack, in every build and once for each context, and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
 2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` keeps the first message of each mod and counts the later ones (`GetFault`). The message names the system, what it was running, the exception type and the text; it is one line of bounded length. The first one is also written to standard error. The write runs on a thread of its own and the reporter waits for it at most 100 ms, so an output that nobody reads cannot hold a tick.
 3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler only and does not quarantine.
 4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded.
 
 **What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` has no consumer in `src/`, and `Health` only the development probe (`EngineProbe`) ([docs/LEDGER.md](../LEDGER.md) F-97).
 
-**Paths the containment does not cover.** An exception from `IMod.Initialize`, from a system's `Initialize` during the scheduler rebuild, or from a world seeder is caught by `Apply`, which refuses the batch (§8.3). A subscription made inside `IMod.Initialize` captures no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
+**Paths the containment does not cover.** An exception from `IMod.Initialize`, from a system's `Initialize` during the scheduler rebuild, or from a world seeder is caught by `Apply`, which refuses the batch (§8.3). A subscription made past the API of a mod where no system runs has no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
 
 **Resolved (was N-8 — the three-way timing conflict):** the report is queued and the quarantine committed at fault time; the unload chain runs at the next `Apply`. There is no `IMod.Unload` timeout or abort (the call is a swallowed try/catch with no time bound, `ModLoader.UnloadMod`), no `logs/mods/<mod-id>.log` writer, and no `ModDisabledEvent`.
 
@@ -799,6 +799,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.7.0** | 2026-12-23 | **MINOR -- MOD_HANDLER_FAULT.** §4.2 and §9.5: a handler belongs to the mod whose API subscribed it, so its fault is contained also when `IMod.Initialize` subscribed it. |
 | **1.6.1** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §9.5 names the one reader of `Health`. |
 | **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). The fault path (§9.5, with §8.5, §9.2, §9.4, §10.3 and §11) follows the code: a fault in a system or in an event handler quarantines the mod until it is unloaded, the first one is written to standard error, a core fault is written with its stack, and `UnloadAll` goes in reverse load order. One id names one mod (§1.5); the API accepts registrations while `IMod.Initialize` runs and nothing after the release (§4.1); Phase G judges shared mods too (§7); a replaced bridge holds no write, and one that cannot come back does not keep an unloaded mod running (§6, §9.4); component ids stay once the systems of a batch have begun to initialize (§8.3); and `FailedModIds` names the whole batch (§8.4). Line numbers into source files that moved are gone; files and members are named. Section 12 names the third cause of `ComponentRegistrationFailed`. Section 5.5: a cycle through an active mod is a cycle. |
 | **1.5.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Three pointers follow the split of ROADMAP: open and deferred work there, closed milestones in the ROADMAP history report. No rule changes. |

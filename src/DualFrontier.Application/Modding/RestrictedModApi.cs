@@ -33,6 +33,7 @@ internal sealed class RestrictedModApi : IModApi
     private readonly IGameServices _services;
     private readonly KernelCapabilityRegistry _kernelCapabilities;
     private readonly RestrictedFieldApi? _fieldsApi;
+    private readonly SystemExecutionContext? _ownContext;
     private readonly List<(IEventBus Bus, Action Unsubscribe)> _subscriptions = new();
 
     private readonly Dictionary<Type, IManagedStore> _managedStores = new();
@@ -56,6 +57,10 @@ internal sealed class RestrictedModApi : IModApi
     /// <param name="services">Holds the bus that events go to.</param>
     /// <param name="kernelCapabilities">Ledger that says which mod owns an event type.</param>
     /// <param name="fieldRegistry">Field storage; without it <see cref="Fields"/> is null.</param>
+    /// <param name="ownContext">
+    /// The context of handlers that no system of the mod subscribes. Without it such a handler has no
+    /// owner, and its fault counts as one of the engine; only a test leaves it out.
+    /// </param>
     internal RestrictedModApi(
         string modId,
         ModManifest manifest,
@@ -63,7 +68,8 @@ internal sealed class RestrictedModApi : IModApi
         IModContractStore contractStore,
         IGameServices services,
         KernelCapabilityRegistry kernelCapabilities,
-        FieldRegistry? fieldRegistry = null)
+        FieldRegistry? fieldRegistry = null,
+        SystemExecutionContext? ownContext = null)
     {
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
@@ -72,6 +78,7 @@ internal sealed class RestrictedModApi : IModApi
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _kernelCapabilities = kernelCapabilities ?? throw new ArgumentNullException(nameof(kernelCapabilities));
 
+        _ownContext = ownContext;
         _fieldsApi = fieldRegistry is null
             ? null
             : new RestrictedFieldApi(fieldRegistry, _modId, _manifest.Capabilities.Required);
@@ -219,12 +226,16 @@ internal sealed class RestrictedModApi : IModApi
 
         IEventBus bus = ManagedBus;
 
-        SystemExecutionContext? captured = SystemExecutionContext.Current;
+        // What runs now may be nothing at all, as in IMod.Initialize, or a system of another mod that
+        // called into this one. The handler is this mod's all the same, and so is its fault.
+        SystemExecutionContext? running = SystemExecutionContext.Current;
+        SystemExecutionContext? captured =
+            running is null || running.ModId != _modId ? _ownContext ?? running : running;
         Action<T> wrapped = captured is null
             ? handler
             : evt =>
             {
-                // The handler runs in the context it subscribed under, never in the publisher's:
+                // The handler runs in the context of its own mod, never in the publisher's:
                 // whatever reads Current during the delivery, a nested Subscribe or the fault
                 // routing, must see the subscribing mod. A synchronous delivery arrives with the
                 // publisher's context active, and PushContext refuses to nest, hence the swap.
@@ -245,8 +256,33 @@ internal sealed class RestrictedModApi : IModApi
                 }
             };
 
-        bus.Subscribe(wrapped);
+        SubscribeAs(captured, () => bus.Subscribe(wrapped));
         _subscriptions.Add((bus, () => bus.Unsubscribe(wrapped)));
+    }
+
+    /// <summary>The bus notes the context that is current when it takes a handler, so that one is set for the call.</summary>
+    private static void SubscribeAs(SystemExecutionContext? owner, Action subscribe)
+    {
+        SystemExecutionContext? running = SystemExecutionContext.Current;
+        if (ReferenceEquals(owner, running))
+        {
+            subscribe();
+            return;
+        }
+
+        if (running is not null)
+            SystemExecutionContext.PopContext();
+        SystemExecutionContext.PushContext(owner!);
+        try
+        {
+            subscribe();
+        }
+        finally
+        {
+            SystemExecutionContext.PopContext();
+            if (running is not null)
+                SystemExecutionContext.PushContext(running);
+        }
     }
 
     /// <inheritdoc />

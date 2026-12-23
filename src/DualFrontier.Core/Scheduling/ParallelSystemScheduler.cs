@@ -273,10 +273,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (body is null) throw new ArgumentNullException(nameof(body));
 
-        var ctx = new SystemExecutionContext(
-            name, origin, modId, this, _nativeWorld, _services, _managedStorageResolver);
-
-        SystemExecutionContext.PushContext(ctx);
+        SystemExecutionContext.PushContext(NewContext(name, origin, modId));
         try
         {
             body();
@@ -309,13 +306,16 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
             modId = meta.ModId;
         }
 
-        return new SystemExecutionContext(
-            systemType.FullName ?? systemType.Name,
-            origin,
-            modId,
-            this,
-            _nativeWorld,
-            _services,
-            _managedStorageResolver);
+        return NewContext(systemType.FullName ?? systemType.Name, origin, modId);
     }
+
+    /// <summary>
+    /// A context of a mod for its code that no system runs, such as a handler it subscribed while it was
+    /// initialized. A fault of that code quarantines the mod like one of its systems.
+    /// </summary>
+    internal SystemExecutionContext ContextOfMod(string name, string modId)
+        => NewContext(name, SystemOrigin.Mod, modId);
+
+    private SystemExecutionContext NewContext(string name, SystemOrigin origin, string? modId)
+        => new(name, origin, modId, this, _nativeWorld, _services, _managedStorageResolver);
 }
