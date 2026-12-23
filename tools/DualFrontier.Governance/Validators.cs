@@ -224,11 +224,19 @@ public static class Validators
 
     // --- Cross-document gates ---
 
-    /// <summary>G-UNIQUE -- register_id is unique across the corpus (Error).</summary>
-    public static IEnumerable<Finding> DuplicateIdFindings(IReadOnlyList<Frontmatter> docs)
+    // A supplement entry names its fields as a frontmatter block does, so the same accessors read it.
+    private static IReadOnlyList<Frontmatter> AsDocuments(IReadOnlyList<Dictionary<string, object?>>? entries) =>
+        (entries ?? Array.Empty<Dictionary<string, object?>>())
+            .Select(entry => new Frontmatter(entry, "docs/governance/REGISTER_SUPPLEMENT.yaml"))
+            .ToList();
+
+    /// <summary>G-UNIQUE -- register_id is unique across documents and supplement entries (Error).</summary>
+    public static IEnumerable<Finding> DuplicateIdFindings(
+        IReadOnlyList<Frontmatter> docs,
+        IReadOnlyList<Dictionary<string, object?>>? supplementDocs = null)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Frontmatter doc in docs)
+        foreach (Frontmatter doc in docs.Concat(AsDocuments(supplementDocs)))
         {
             if (doc.RegisterId is { } id && !seen.Add(id))
             {
@@ -239,26 +247,21 @@ public static class Validators
 
     /// <summary>
     /// G-XREF + G-TERMINAL (cross-ref half). Every supersedes / superseded_by /
-    /// deprecated_by names an enrolled id -- a document's or a supplement
-    /// entry's; a supersedes[T] requires T.superseded_by to RESOLVE (the
+    /// deprecated_by of a document or a supplement entry names an enrolled id;
+    /// a supersedes[T] requires T.superseded_by to RESOLVE (the
     /// authorizing-record semantic -- successor OR enrolled brief -- FRAMEWORK
-    /// 3.3.2), not to equal the asserting id.
+    /// 3.3.2), not to equal the asserting id. G-TERMINAL reads documents only
+    /// (FRAMEWORK 14.10).
     /// </summary>
     public static IEnumerable<Finding> CrossReferenceFindings(
         IReadOnlyList<Frontmatter> docs,
         IReadOnlyList<Dictionary<string, object?>>? supplementDocs = null)
     {
+        List<Frontmatter> enrolled = AsDocuments(supplementDocs).Concat(docs).ToList();
+
         // Each enrolled id with the superseded_by pointer it carries.
         var byId = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (Dictionary<string, object?> entry in supplementDocs ?? Array.Empty<Dictionary<string, object?>>())
-        {
-            if (entry.GetValueOrDefault("register_id")?.ToString() is { } id)
-            {
-                byId[id] = entry.GetValueOrDefault("superseded_by")?.ToString();
-            }
-        }
-
-        foreach (Frontmatter doc in docs)
+        foreach (Frontmatter doc in enrolled)
         {
             if (doc.RegisterId is { } id)
             {
@@ -266,7 +269,7 @@ public static class Validators
             }
         }
 
-        foreach (Frontmatter doc in docs)
+        foreach (Frontmatter doc in enrolled)
         {
             foreach (string target in doc.Supersedes)
             {
@@ -292,7 +295,10 @@ public static class Validators
             {
                 yield return Report(GateCatalog.Xref, doc, $"deprecated_by \"{deprecatedBy}\" which is not enrolled");
             }
+        }
 
+        foreach (Frontmatter doc in docs)
+        {
             if (doc.Lifecycle == "SUPERSEDED" && (doc.SupersededBy is not { } s || !byId.ContainsKey(s)))
             {
                 yield return Report(GateCatalog.Terminal, doc,
@@ -359,7 +365,7 @@ public static class Validators
             findings.AddRange(PerDocumentSemanticGates(doc));
         }
 
-        findings.AddRange(DuplicateIdFindings(docs));
+        findings.AddRange(DuplicateIdFindings(docs, supplementDocs));
         findings.AddRange(CrossReferenceFindings(docs, supplementDocs));
         findings.Add(RationaleRatio(docs));
         return findings;

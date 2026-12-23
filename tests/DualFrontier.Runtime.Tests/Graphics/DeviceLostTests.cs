@@ -6,10 +6,10 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Graphics;
 
 /// <summary>
-/// The device-loss route without a GPU: the classifier (<see cref="DeviceLost.ThrowIfLost"/>), the
-/// render-loop boundary (<see cref="DeviceLossBoundary.RunGuarded"/>) and what an idle wait does with
-/// each result. The boundary gets an injected recorder; its production default, which ends the
-/// process, is not run here.
+/// The device-loss route: the classifier (<see cref="DeviceLost.ThrowIfLost"/>), the render-loop
+/// boundary (<see cref="DeviceLossBoundary.RunGuarded"/>), what an idle wait does with each result
+/// and which of those rules each wait of <see cref="VulkanDevice"/> applies. The boundary gets an
+/// injected recorder; its production default, which ends the process, is not run here.
 /// </summary>
 public sealed class DeviceLostTests
 {
@@ -73,6 +73,23 @@ public sealed class DeviceLostTests
 
         quiesce.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
         teardown.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
+    }
+
+    // The static rules above say nothing of which one a wait applies, so the result of the
+    // driver's wait is put behind a real device.
+    [RequiresVulkanFact]
+    public void A_failed_wait_throws_from_WaitIdle_and_not_from_the_teardown_wait()
+    {
+        using var instance = new VulkanInstance(enableValidation: false);
+        using var device = new VulkanDevice(instance);
+        device.DeviceWaitIdle = _ => VkResult.VK_ERROR_OUT_OF_HOST_MEMORY;
+
+        Action quiesce = device.WaitIdle;
+        Action teardown = device.WaitIdleForTeardown;
+
+        quiesce.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*{VkResult.VK_ERROR_OUT_OF_HOST_MEMORY}*");
+        teardown.Should().NotThrow();
     }
 
     [Fact]

@@ -56,7 +56,7 @@ public static class RegisterSync
     public static int Validate(string repoRoot, bool armed, TextWriter output)
     {
         CorpusLoad load = LoadCorpus(repoRoot);
-        List<Finding> findings = CollectFindings(load, repoRoot, LoadSupplement(repoRoot));
+        List<Finding> findings = CollectFindings(load, repoRoot, LoadSupplement(repoRoot, load));
         return ReportAndExit(findings, armed, load, output, "validate", wrote: null);
     }
 
@@ -65,7 +65,7 @@ public static class RegisterSync
     {
         CorpusLoad load = LoadCorpus(repoRoot);
         var globals = GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot));
-        IReadOnlyList<Dictionary<string, object?>> supplement = LoadSupplement(repoRoot);
+        IReadOnlyList<Dictionary<string, object?>> supplement = LoadSupplement(repoRoot, load);
         List<Finding> findings = CollectFindings(load, repoRoot, supplement, globals);
 
         if (IsBlocking(findings, armed))
@@ -100,8 +100,12 @@ public static class RegisterSync
     private static readonly YamlDotNet.Serialization.IDeserializer SupplementDeserializer =
         new YamlDotNet.Serialization.DeserializerBuilder().IgnoreUnmatchedProperties().Build();
 
-    /// <summary>Loads the non-.md supplement's documents, or an empty list when absent.</summary>
-    private static IReadOnlyList<Dictionary<string, object?>> LoadSupplement(string repoRoot)
+    /// <summary>
+    /// Loads the non-.md supplement's documents, none when the file is absent. A file that yields no
+    /// <c>documents</c> list adds an Error to the walk findings: read as empty, it would let sync drop
+    /// every entry from the derived register (FRAMEWORK 14.5).
+    /// </summary>
+    private static IReadOnlyList<Dictionary<string, object?>> LoadSupplement(string repoRoot, CorpusLoad load)
     {
         string path = Path.Combine(RepoPaths.GovernanceDir(repoRoot), "REGISTER_SUPPLEMENT.yaml");
         if (!File.Exists(path))
@@ -109,8 +113,21 @@ public static class RegisterSync
             return Array.Empty<Dictionary<string, object?>>();
         }
 
-        var file = SupplementDeserializer.Deserialize<SupplementFile>(File.ReadAllText(path));
-        return file?.documents ?? new List<Dictionary<string, object?>>();
+        try
+        {
+            if (SupplementDeserializer.Deserialize<SupplementFile>(File.ReadAllText(path))?.documents is { } documents)
+            {
+                return documents;
+            }
+        }
+        catch (YamlDotNet.Core.YamlException)
+        {
+            // Reported below, as the absent list is.
+        }
+
+        load.WalkFindings.Add(new Finding(GateCatalog.Schema, Severity.Error,
+            "docs/governance/REGISTER_SUPPLEMENT.yaml", "no readable 'documents' list (FRAMEWORK 14.5)"));
+        return Array.Empty<Dictionary<string, object?>>();
     }
 
     private sealed class SupplementFile

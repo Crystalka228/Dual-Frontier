@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using DualFrontier.Runtime.Assets;
+using DualFrontier.Runtime.Diagnostic;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Sprite;
@@ -21,6 +22,7 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
     private const uint SubpassExternal = ~0u;
 
     private readonly VulkanInstance _instance;
+    private readonly ValidationLayer? _validation;
     private readonly VulkanDevice _device;
     private readonly MemoryAllocator _allocator;
     private readonly VulkanCommandPool _commandPool;
@@ -39,9 +41,10 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
     private readonly List<SpriteTexture> _textures = new();
     private IntPtr _readableRenderPass;
 
-    public OffscreenSpriteTarget()
+    public OffscreenSpriteTarget(bool enableValidation = false)
     {
-        _instance = new VulkanInstance(enableValidation: false);
+        _instance = new VulkanInstance(enableValidation);
+        _validation = enableValidation ? new ValidationLayer(_instance) : null;
         _device = new VulkanDevice(_instance);
         _allocator = new MemoryAllocator(_device);
         _commandPool = new VulkanCommandPool(_device, _device.GraphicsQueueFamilyIndex);
@@ -70,6 +73,12 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
             VkApi.vkGetInstanceProcAddr(_instance.Handle, "vkCmdCopyImageToBuffer");
         CreateReadableRenderPass();
     }
+
+    public VulkanDevice Device => _device;
+    public VulkanSpritePipeline Pipeline => _pipeline;
+
+    /// <summary>Null unless the target was built with validation.</summary>
+    public ValidationLog? Log => _validation?.Log;
 
     public SpriteRenderer CreateRenderer(int maxSpritesPerFrame)
         => new(_device, _allocator, _pipeline, swapchainImageCount: 1, maxSpritesPerFrame);
@@ -139,6 +148,7 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         _commandPool.Dispose();
         _allocator.Dispose();
         _device.Dispose();
+        _validation?.Dispose();
         _instance.Dispose();
     }
 

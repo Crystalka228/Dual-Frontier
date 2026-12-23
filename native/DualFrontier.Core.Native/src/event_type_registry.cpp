@@ -50,11 +50,12 @@ DF_API int32_t df_event_type_registry_register(
     auto& reg = registry();
     auto [it, inserted] = reg.try_emplace(type_id);
     if (!inserted) {
-        // The same name and metadata again succeeds, from any buffer: a
-        // reloaded mod passes its own copy. Anything else is refused and the
-        // first registration stands. Another name on the same id is a hash
-        // collision, and accepting it would file two events under one channel
-        // (IDENTITY_AND_ABI_CONTRACT section 1, note 3).
+        // The same name and metadata again succeeds, the name from any buffer.
+        // Anything else is refused and the first registration stands. Another
+        // name on the same id is a hash collision, and accepting it would file
+        // two events under one channel (IDENTITY_AND_ABI_CONTRACT section 1,
+        // note 3). A reloaded mod's Background event carries a new coalesce
+        // pointer and so is refused: no unload drops its entry.
         const auto& existing = it->second;
         if (existing.tier != tier ||
             existing.payload_size_bytes != payload_size_bytes ||

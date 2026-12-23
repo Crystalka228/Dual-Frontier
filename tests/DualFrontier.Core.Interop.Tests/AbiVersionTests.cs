@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using AwesomeAssertions;
 using Xunit;
 
@@ -67,6 +68,26 @@ public class AbiVersionTests
 
         run.Should().Throw<BootstrapFailedException>();
         calls.Should().Equal("version");
+    }
+
+    // No test can put a stale library behind Run, so what Run hands on is read from its
+    // compiled body: ldftn (FE 06) names each method a delegate is made of.
+    [Fact]
+    public void Run_takes_the_version_from_the_library()
+    {
+        MethodInfo run = typeof(Bootstrap).GetMethod(nameof(Bootstrap.Run))!;
+        byte[] il = run.GetMethodBody()!.GetILAsByteArray()!;
+
+        var bound = new List<string>();
+        for (int i = 0; i + 6 <= il.Length; i++)
+        {
+            if (il[i] == 0xFE && il[i + 1] == 0x06)
+            {
+                bound.Add(run.Module.ResolveMethod(BitConverter.ToInt32(il, i + 2))!.Name);
+            }
+        }
+
+        bound.Should().BeEquivalentTo("df_abi_version", "df_engine_bootstrap");
     }
 
     [Fact]

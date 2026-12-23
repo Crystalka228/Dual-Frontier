@@ -7,14 +7,16 @@ using BatchSprite = DualFrontier.Runtime.Sprite.Sprite;
 namespace DualFrontier.Runtime.Tests.Sprite;
 
 /// <summary>
-/// What the GPU draws from one sprite batch, read back as pixels. A wrong first index or vertex
-/// offset raises no error: the draw reads other vertices of the slot, so only the picture shows it.
+/// What the GPU draws from a sprite batch, read back as pixels. A wrong first index, index count or
+/// vertex offset raises no error: the draw reads other vertices of the slot, so only the picture
+/// shows it.
 /// </summary>
 public sealed class SpriteDrawPixelTests
 {
     private const uint Red = 0xFF0000FF;
     private const uint Green = 0xFF00FF00;
     private const uint Blue = 0xFFFF0000;
+    private const uint Black = 0xFF000000;
 
     private static readonly Vector2 OutsideTheTarget = new(10f, 10f);
 
@@ -66,6 +68,24 @@ public sealed class SpriteDrawPixelTests
             OffscreenSpriteTarget.PixelAt(pixels, MarkPosition(i, 0.5f)).Should().Be(
                 Green, $"sprite {greenMarks[i]} of the second group is drawn");
         }
+    }
+
+    // Within one batch later groups paint over a draw that covers too many quads. The vertices a
+    // former batch left in the slot are what such a draw shows, so the batch after it is read.
+    [RequiresVulkanFact]
+    public void A_batch_draws_nothing_the_batch_before_left_in_its_slot()
+    {
+        using var target = new OffscreenSpriteTarget();
+        using SpriteRenderer renderer = target.CreateRenderer(maxSpritesPerFrame: 100);
+        SpriteTexture red = target.CreateTexture(255, 0, 0);
+        Vector2 left = new(-0.5f, 0f);
+        Vector2 right = new(0.5f, 0f);
+        target.Draw(renderer, new[] { Mark(red, left), Mark(red, right) });
+
+        uint[] pixels = target.Draw(renderer, new[] { Mark(red, left) });
+
+        OffscreenSpriteTarget.PixelAt(pixels, left).Should().Be(Red, "the batch holds this sprite");
+        OffscreenSpriteTarget.PixelAt(pixels, right).Should().Be(Black, "the batch does not hold this one");
     }
 
     private static void AddGroup(

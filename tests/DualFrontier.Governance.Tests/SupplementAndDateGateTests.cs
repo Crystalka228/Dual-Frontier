@@ -5,9 +5,9 @@ using Xunit;
 namespace DualFrontier.Governance.Tests;
 
 /// <summary>
-/// The supplement's ids resolve a pointer, the supplement's paths exist, and the two
-/// document dates have the YYYY-MM-DD form (FRAMEWORK 14.3, 14.5). Each case runs
-/// <c>validate --armed</c> over a scratch corpus, so it proves the gate as it gates.
+/// The supplement is readable, its ids are unique and resolve a pointer, its own pointers
+/// and paths resolve, and the two document dates have the YYYY-MM-DD form (FRAMEWORK 14.3,
+/// 14.5). Each case runs the command over a scratch corpus, so it proves the gate as it gates.
 /// </summary>
 public sealed class SupplementAndDateGateTests
 {
@@ -90,19 +90,75 @@ public sealed class SupplementAndDateGateTests
         output.Should().Contain("[G-PATH] DOC-F-ARTIFACT");
     }
 
-    [Fact]
-    public void ASupplementPathOutsideTheRootIsReported()
+    // Both spellings name an existing file: the absolute one is refused as rooted,
+    // the relative one only because it resolves outside the root.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASupplementPathOutsideTheRootIsReported(bool climbs)
     {
         using var root = new TempRoot();
         using var elsewhere = new TempRoot();
         elsewhere.Write("Artifact.cs", "// artifact\n");
+        string directory = climbs ? Path.GetRelativePath(root.Path, elsewhere.Path) : elsewhere.Path;
         root.Write("docs/governance/REGISTER_SUPPLEMENT.yaml",
-            Supplement(Path.Combine(elsewhere.Path, "Artifact.cs")));
+            Supplement(Path.Combine(directory, "Artifact.cs")));
 
         var (exit, output) = Validate(root);
 
         exit.Should().Be(1, output);
         output.Should().Contain("[G-PATH] DOC-F-ARTIFACT");
+    }
+
+    [Fact]
+    public void ASupplementIdThatADocumentAlreadyUsesIsAnError()
+    {
+        using var root = new TempRoot();
+        root.Write(Artifact, "// artifact\n");
+        root.Write("docs/governance/REGISTER_SUPPLEMENT.yaml",
+            $"documents:\n- register_id: DOC-D-A\n  path: {Artifact}\n");
+        root.Write("docs/A.md", Markdown("DOC-D-A"));
+
+        var (exit, output) = Validate(root);
+
+        exit.Should().Be(1, output);
+        output.Should().Contain("ERROR  [G-UNIQUE] DOC-D-A");
+    }
+
+    [Theory]
+    [InlineData("superseded_by: DOC-Z-NOWHERE")]
+    [InlineData("deprecated_by: DOC-Z-NOWHERE")]
+    [InlineData("supersedes: [DOC-Z-NOWHERE]")]
+    public void APointerOfASupplementEntryAtAnUnknownIdIsReported(string pointer)
+    {
+        using var root = new TempRoot();
+        root.Write(Artifact, "// artifact\n");
+        root.Write("docs/governance/REGISTER_SUPPLEMENT.yaml", Supplement(Artifact, pointer));
+
+        var (exit, output) = Validate(root);
+
+        exit.Should().Be(1, output);
+        output.Should().Contain("[G-XREF] DOC-F-ARTIFACT").And.Contain("DOC-Z-NOWHERE");
+    }
+
+    // A sync that read such a file as empty would drop every entry from the derived
+    // register, so the finding blocks an unarmed run too.
+    [Theory]
+    [InlineData("document:\n- register_id: DOC-F-ARTIFACT\n")]
+    [InlineData("documents:\n")]
+    [InlineData("")]
+    [InlineData("documents: none\n")]
+    public void ASupplementWithoutAReadableDocumentsListBlocksSync(string content)
+    {
+        using var root = new TempRoot();
+        root.Write("docs/governance/REGISTER_SUPPLEMENT.yaml", content);
+        var output = new StringWriter();
+
+        int exit = RegisterSync.Sync(root.Path, armed: false, registerVersion: "1.0", output);
+
+        exit.Should().Be(1, output.ToString());
+        output.ToString().Should().Contain("ERROR  [G-SCHEMA] docs/governance/REGISTER_SUPPLEMENT.yaml");
+        File.Exists(RepoPaths.RegisterPath(root.Path)).Should().BeFalse();
     }
 
     [Theory]

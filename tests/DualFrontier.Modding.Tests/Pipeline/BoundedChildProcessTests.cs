@@ -24,6 +24,18 @@ public sealed class BoundedChildProcessTests
     }
 
     [UnixFact]
+    public async Task AChildThatOutlivesTheExitLimitIsReportedNotAwaited()
+    {
+        ProcessStartInfo info = new() { FileName = "/bin/sleep" };
+        info.ArgumentList.Add("15");
+
+        Func<Task> run = () => BoundedChildProcess.RunAsync(
+            info, exitLimit: TimeSpan.FromSeconds(1), flushLimit: TimeSpan.FromSeconds(1));
+
+        await run.Should().ThrowAsync<TimeoutException>().WithMessage("*did not exit*");
+    }
+
+    [UnixFact]
     public async Task AChildsExitCodeAndBothStreamsAreReturned()
     {
         ProcessStartInfo info = new() { FileName = "/bin/sh" };
@@ -39,12 +51,12 @@ public sealed class BoundedChildProcessTests
     }
 }
 
-/// <summary>A test that needs <c>/bin/sh</c>; skipped on Windows.</summary>
+/// <summary>A test that runs Unix programs from <c>/bin</c>; skipped on Windows.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 internal sealed class UnixFactAttribute : FactAttribute
 {
     public UnixFactAttribute()
     {
-        if (OperatingSystem.IsWindows()) Skip = "needs /bin/sh";
+        if (OperatingSystem.IsWindows()) Skip = "needs the Unix programs in /bin";
     }
 }

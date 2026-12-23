@@ -19,6 +19,9 @@ public sealed class VulkanDevice : IDisposable
     private IntPtr _asyncComputeQueue;
     private bool _disposed;
 
+    // The driver's wait behind both idle waits; a test substitutes its result.
+    internal Func<IntPtr, VkResult> DeviceWaitIdle { get; set; } = VkApi.vkDeviceWaitIdle;
+
     public IntPtr Handle => _device;
     public IntPtr PhysicalDevice => _physicalDevice;
     public IntPtr GraphicsQueue => _graphicsQueue;
@@ -285,7 +288,7 @@ public sealed class VulkanDevice : IDisposable
     {
         if (_device != IntPtr.Zero)
         {
-            ThrowUnlessIdle(VkApi.vkDeviceWaitIdle(_device));
+            ThrowUnlessIdle(DeviceWaitIdle(_device));
         }
     }
 
@@ -299,7 +302,7 @@ public sealed class VulkanDevice : IDisposable
     {
         if (_device != IntPtr.Zero)
         {
-            ReportUnlessIdle(VkApi.vkDeviceWaitIdle(_device), Console.Error);
+            ReportUnlessIdle(DeviceWaitIdle(_device), Console.Error);
         }
     }
 

@@ -77,11 +77,15 @@ public sealed class DistributionAssemblyProbeTests : IDisposable
     [InlineData("nested/DualFrontier.Components")]
     public void AnAssemblyNameCarryingAPathSeparatorIsRefused(string hostile)
     {
-        // The file exists, so only the separator check can refuse the name.
-        string outside = Path.Combine(_root, "DualFrontier.Components.dll");
-        File.WriteAllBytes(outside, Array.Empty<byte>());
+        // The file sits where the name resolves, so only the separator check can
+        // refuse it.
+        string root = Path.Combine(_root, "distribution");
+        string file = Path.Combine(root, hostile + ".dll");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, Array.Empty<byte>());
 
-        string? found = DistributionAssemblyProbe.PathFor(_root, new AssemblyName(hostile));
+        string? found = DistributionAssemblyProbe.PathFor(root, new AssemblyName(hostile));
 
         found.Should().BeNull();
     }

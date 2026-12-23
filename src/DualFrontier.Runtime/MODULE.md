@@ -42,8 +42,9 @@ and field compute. The Launcher is its production user.
 - A relative asset root is looked for under the working directory, then up from the binary, and
   must hold `shaders/`.
 - The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest.
-- All sprites of a frame go into one batch, of any number of textures; overflowing its capacity
-  throws. Sprites of different textures are not drawn in submission order.
+- All sprites of a frame go into one batch, of up to 64 textures over the renderer's life; one
+  more, or more sprites than its capacity, throws. Sprites of different textures are not drawn in
+  submission order.
 - One frame in flight. A vertex slot refuses a new batch until the batch in it is submitted;
   that the GPU has finished reading it is the caller's frame fence to know, not the guard's.
 - A recreated swapchain needs its framebuffers and per-image semaphores rebuilt before the next

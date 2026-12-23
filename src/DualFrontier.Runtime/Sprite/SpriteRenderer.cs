@@ -5,11 +5,10 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Sprite;
 
 /// <summary>
-/// Draws one batch of sprites per frame: <see cref="BeginFrame"/>, any number of
-/// <see cref="Submit"/>, <see cref="EndFrame(VulkanCommandBuffer, Camera2D)"/>. Sprites are grouped
-/// by texture, so sprites of different textures are not drawn in the order they were submitted. All
-/// sprites of a frame belong in one batch; <see cref="VertexBufferRing"/> says when the next batch may
-/// begin.
+/// Draws one batch of sprites per frame: <see cref="BeginFrame"/>, <see cref="Submit"/> for each
+/// sprite, <see cref="EndFrame(VulkanCommandBuffer, Camera2D)"/>. Sprites are grouped by texture, so
+/// sprites of different textures are not drawn in the order they were submitted. All sprites of a
+/// frame belong in one batch; <see cref="VertexBufferRing"/> says when the next batch may begin.
 /// </summary>
 public sealed class SpriteRenderer : IDisposable
 {
@@ -68,9 +67,19 @@ public sealed class SpriteRenderer : IDisposable
         _maxSpritesPerFrame = maxSpritesPerFrame;
 
         _vertexRing = new VertexBufferRing(device, allocator, swapchainImageCount, maxSpritesPerFrame);
-        _indexBuffer = new SpriteIndexBuffer(
-            device, allocator, Math.Min(maxSpritesPerFrame, SpriteIndexBuffer.MaxUint16Quads));
-        CreateDescriptorPool();
+        // A failed construction hands the caller nothing to dispose.
+        try
+        {
+            _indexBuffer = new SpriteIndexBuffer(
+                device, allocator, Math.Min(maxSpritesPerFrame, SpriteIndexBuffer.MaxUint16Quads));
+            CreateDescriptorPool();
+        }
+        catch
+        {
+            _indexBuffer?.Dispose();
+            _vertexRing.Dispose();
+            throw;
+        }
     }
 
     private unsafe void CreateDescriptorPool()

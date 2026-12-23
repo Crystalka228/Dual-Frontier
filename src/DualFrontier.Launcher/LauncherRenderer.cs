@@ -186,14 +186,12 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
     {
         if (_disposed) return;
 
-        if (_initialized)
-        {
-            _runtime.VulkanDevice.WaitIdleForTeardown();
-            _renderFinished?.Dispose();
-            _frameFence?.Dispose();
-            _imageAvailable?.Dispose();
-            _commandBuffer?.Dispose();
-        }
+        // Not gated on _initialized: an Initialize that threw part way leaves objects to release.
+        _runtime.VulkanDevice.WaitIdleForTeardown();
+        _renderFinished?.Dispose();
+        _frameFence?.Dispose();
+        _imageAvailable?.Dispose();
+        _commandBuffer?.Dispose();
         _disposed = true;
     }
 

@@ -76,9 +76,10 @@ public sealed class ExampleModReferenceRatchetTests
     private static HashSet<string> References(string msbuildFile) =>
         XDocument.Load(msbuildFile).Descendants()
             .Where(e => e.Name.LocalName is "ProjectReference" or "Reference")
-            .Select(e => (string?)e.Attribute("Include"))
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Select(v => v!.Replace('\\', '/'))
+            // One Include may carry a semicolon-separated list of items.
+            .SelectMany(e => ((string?)e.Attribute("Include") ?? "").Split(
+                ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(v => v.Replace('\\', '/'))
             .Select(v => v.EndsWith(".csproj", StringComparison.Ordinal)
                 ? Path.GetFileNameWithoutExtension(v)
                 : v.Split(',')[0])
