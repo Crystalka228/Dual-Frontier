@@ -3272,6 +3272,21 @@ documents:
   reviewer: Crystalka
   risks_referenced:
   - RISK-009
+- register_id: DOC-D-LEDGER_1_BRIEF
+  path: tools/briefs/LEDGER_1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: Draft
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 
+  title: 'LEDGER_1 -- the piled-up findings are paid: every live ledger row that can honestly be closed is closed, by a change with a test, by proof that the code already did it, or as an accepted fact'
+  authored_by: Claude Opus (architect session)
+  basis: operator instruction of 2026-12-22 to take on the ledger and close what has piled up; triage reports L1 to L4 of 2026-12-22 (/mnt/Work/Temporal/ledger1-run/recon/); architect rulings (/mnt/Work/Temporal/ledger1-run/RULINGS.md)
 - register_id: DOC-D-LINUX_PRESENT_1_BRIEF
   path: tools/briefs/LINUX_PRESENT_1_BRIEF.md
   project: Dual Frontier
