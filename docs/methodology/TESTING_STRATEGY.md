@@ -585,9 +585,9 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks.
+**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1, and its entry of that number stands in 2.4.5 now. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks.
 
-**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2: the pin of `deferred`. Section 2: the suite is a required check.
+**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2 pins: `deferred` 62/41 -> 63/41. Section 2: the suite is a required check.
 
 **v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 
@@ -596,8 +596,6 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 **v2.4.2 -- 2026-12-23 -- LOST_BATCH (PATCH).** Section 4.2 pins: `deferred` 63/41 -> 61/40.
 
 **v2.4.1 -- 2026-12-23 -- DEVBRIDGE_1 (PATCH).** Section 2.1 lists the three test projects of the development bridge. Section 1.3: the suite workflow tests the bridge too.
-
-**v2.4.1 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 4.2 pins: `deferred` 62/41 -> 63/41.
 
 **v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 
