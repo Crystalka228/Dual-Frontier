@@ -3276,11 +3276,11 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.0
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: 'LEDGER_1 -- the piled-up findings are paid: every live ledger row that can honestly be closed is closed, by a change with a test, by proof that the code already did it, or as an accepted fact'
@@ -16268,3 +16268,142 @@ audit_trail:
     - F-95
     - F-101
     - F-103
+- id: EVT-2026-12-23-LEDGER_1
+  date: 2026-12-23
+  event: LEDGER_1 executed -- the first code cascade after CORPUS_REVISION_1. Of 57 live findings 41 are closed, seven say what is left of them, nine stay with a named step or the operator, and one is new. Apply is one transaction; an id names one mod; a contained fault is seen, kept and ends with its mod; the shutdown has one deadline and says how it ended; a frame holds many textures; draws come from the world seed; the native library says its ABI version; comments, containers of types and mod references are held by tests; CI builds the solution and runs the suite.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-C-ROADMAP
+  - DOC-H-TRANSLATION_GLOSSARY
+  - DOC-A-ANALYZER_RULES_V2
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS_V2
+  - DOC-A-ECS_V2
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-FIELDS_V2
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PERFORMANCE_V2
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-SCHEDULER_ARCHITECTURE
+  - DOC-A-THREADING_V2
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-METHODOLOGY
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-NATIVE-CORE
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-SYSTEMS
+  - DOC-D-LEDGER_1_BRIEF
+  commits:
+    range: 91f63cc..(the closure commit carries this entry)
+    key_commits:
+    - 78943f0
+    - b72a4e1
+    - 1e5815c
+    - d008a5a
+    - a153f1e
+    - 53311ca
+    - 0becfc7
+    - 9412974
+    - 423f299
+    - f67e7fc
+    - 4ad2c4a
+    - a28e9fe
+    - ab1eadc
+    - 547772c
+    - 7b78dc8
+    - 7963e25
+    - 484ec8c
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: take on the ledger and close what has piled up. The merge was delegated the same night ("the ledger too, merge it on your own"), on the standing conditions of CODING_STANDARDS 8.4. The brief left the technical choices of the triage to the architect, because each is undone by a small change; rulings H-1 to H-19 are in the run home.
+
+
+    LEDGER. 41 closed and relocated: 30 by a change with a test or a text, three that the code had already paid or that were false when written, eight accepted with the reason and with what reopens them. Rewritten: F-42, F-43, F-57, F-91, F-97, F-98, F-100. Minted: F-104. F-11, the merged branches, waits for the operator.
+
+
+    FOUND ON THE WAY. An active shared mod could lose its capability tokens to a regular mod of the same id; neither a version constraint on a shared mod nor its API version was checked; a second texture in a frame was not drawn; three Vulkan objects leaked on a failed construction; colonists stood still for the first 255 ticks, because their draws did not depend on the tick.
+
+
+    REVIEW. Lens A 18 findings (two P1), lens B 14, a lens over the repairs 13, a lens of the record against the tree 14; all accepted and repaired, but for one line in an EXECUTED document.
+
+
+    GATES. Over the last code commit: build 0 warnings, 0 errors; ten test projects, 1760 total = 1755 passed + 0 failed + 5 skipped (the load probes, opt-in); native selftest ALL PASSED; SmokeTest PASS with no validation message; the Launcher on a virtual display ended by its timeout with a clean log, and the frames of second 2 and second 8 differ where colonists walk. BenchmarkDotNet 0.15.8, owed since the tool update, runs: two suites completed. Their figures are no baseline, because another session loaded the machine.
+
+
+    FRICTION, short form. (1) The architect wrote the closing text of two rows before their tests existed and named tests that were never made; the record lens found it. (2) A landing script went on after a failed step and committed without two edits; the local commit was amended. (3) Line numbers in living documents went stale under eight landings and cost a pass of their own over 18 documents. (4) A lens over the repairs found what both first lenses had passed: the same blind spot, a judgement that looks at regular mods only, in a third place. (5) Another session kept the load above 200 for hours; nothing failed for it, since no test holds a tight limit of wall time. Measured: repairs of lens A 1730 s, the two ratchets 2173 s, the lens over the repairs 2160 s, the record lens 302 s.
+  cross_references:
+    ledger_rows:
+    - F-4
+    - F-11
+    - F-20
+    - F-22
+    - F-28
+    - F-30
+    - F-31
+    - F-32
+    - F-35
+    - F-37
+    - F-38
+    - F-41
+    - F-42
+    - F-43
+    - F-44
+    - F-45
+    - F-47
+    - F-48
+    - F-52
+    - F-53
+    - F-57
+    - F-62
+    - F-63
+    - F-64
+    - F-65
+    - F-66
+    - F-67
+    - F-68
+    - F-69
+    - F-71
+    - F-73
+    - F-74
+    - F-75
+    - F-76
+    - F-78
+    - F-79
+    - F-80
+    - F-82
+    - F-83
+    - F-86
+    - F-87
+    - F-91
+    - F-92
+    - F-94
+    - F-95
+    - F-97
+    - F-98
+    - F-99
+    - F-100
+    - F-102
+    - F-104

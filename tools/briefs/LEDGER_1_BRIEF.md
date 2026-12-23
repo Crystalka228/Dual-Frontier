@@ -3,11 +3,11 @@ register_id: DOC-D-LEDGER_1_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-22'
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: en
 next_review_due: null
 title: 'LEDGER_1 -- the piled-up findings are paid: every live ledger row that can honestly be closed is closed, by a change with a test, by proof that the code already did it, or as an accepted fact'
