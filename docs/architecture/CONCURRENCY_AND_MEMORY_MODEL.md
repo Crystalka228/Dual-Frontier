@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.2
+version: 1.2.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'LOST_BATCH 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -216,7 +216,7 @@ Lock-free primitives sit **outside** the order and may be touched at any level: 
 
 ### 6.1 What the shutdown path guarantees
 
-`Program.Main` leaves the frame loop when the window closes or a frame throws, calls `EngineSession.Dispose` and then `LauncherRenderer.Shutdown`; the `using` declarations release the atlas texture and the runtime after that; after a thrown frame both are left to the process. `EngineSession.Dispose` is the shutdown transaction (К-L20); its release order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps). For threads it guarantees:
+`Program.Main` leaves the frame loop when the window closes or a frame throws, calls `EngineSession.Dispose` and then `LauncherRenderer.Shutdown`; `Main` releases the atlas texture and the runtime after that; after a thrown frame both are left to the process. `EngineSession.Dispose` is the shutdown transaction (К-L20); its release order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps). For threads it guarantees:
 
 - **A checked fence.** `GameLoop.TryStop` cancels the loop and joins T2 within `EngineSession.DefaultFenceDeadline` (5 s). The pipeline-quiescence wait that follows gets what is left of the same deadline. The pipeline gate passes vacuously while no production code initialises the pipeline slots.
 - **No posted work is lost.** `TryStop` first closes the queue and answers everything that waits as refused, then cancels. What is posted later is refused at once. The senders react on other threads, so the fence does not wait for them.
@@ -225,7 +225,7 @@ Lock-free primitives sit **outside** the order and may be touched at any level: 
 
 It does not guarantee the following:
 
-- An order for an exception before the main loop (ledger F-98).
+- An order for a defect before the main loop. A refused start has one (ENGINE_LIFECYCLE_AND_TRANSACTIONS §2.6).
 - Deterministic destruction of a world whose composition threw before the root-mod load. Such a world is left to the finalizer, which calls the unchecked `df_world_destroy` and reports nothing (a leak report is a target).
 - Thread affinity of native calls: nothing checks it (ledger F-43).
 
@@ -286,6 +286,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.3 | 2026-12-23 | **PATCH -- DIST_1.** §6: `Main` releases the runtime by name; a refused start has an order. |
 | 1.2.2 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused by a span of its own component only, whole, and never in silence. |
 | 1.2.1 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §7 says that a handler of a mod always has a context. |
 | 1.2.0 | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** The Vulkan row names the frame capture. Posted work (§1.1, §4 edge 13), two owners of the pause (§2.2, edge 12), the refusal at the shutdown (§6). §1 T8, §2.4 and §5.1: the threads and the lock of the development bridge. |

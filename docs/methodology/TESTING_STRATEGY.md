@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.2
+version: 2.4.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.1 -> 2.4.2 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.2 -> 2.4.3 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -102,7 +102,7 @@ The `tests/Fixture.*` projects feed the Modding suite. All are members of `DualF
 - the named fixtures: `Fixture.SharedEvents`, `Fixture.PublisherMod`, `Fixture.SubscriberMod`, `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative`;
 - the `Fixture.RegularMod_*` family (pulled when `DualFrontier.Modding.Tests` builds): `BadApiVersion`, `CyclicA`, `CyclicB`, `DependedOn`, `DependsOnAnother`, `DependsOnBadApi`, `DepsBadVersion`, `MissingOptional`, `MissingRequired`, `ReplacesCombat`, `ReplacesCombat_Alt`, `ReplacesProtected`, `ReplacesUnknown`.
 
-The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.csproj` references fixtures with `<ReferenceOutputAssembly>false</ReferenceOutputAssembly>`, so fixture binaries are built and copied for the suite to load through real `AssemblyLoadContext` machinery while their types stay out of the test assembly's compile-time graph. This is what makes the isolation tests honest — the test project cannot accidentally hold compile-time references to what the ALC boundary is supposed to block.
+The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.csproj` references the fixtures and the mods with `<ReferenceOutputAssembly>false</ReferenceOutputAssembly>`, so their binaries are built and copied for the suite to load through real `AssemblyLoadContext` machinery while their types stay out of the test assembly's compile-time graph. This is what makes the isolation tests honest — the test project cannot accidentally hold compile-time references to what the ALC boundary is supposed to block.
 
 ### §2.4 — Mod projects
 
@@ -572,6 +572,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures.
 
 **v2.4.2 -- 2026-12-23 -- LOST_BATCH (PATCH).** Section 4.2 pins: `deferred` 63/41 -> 61/40.
 

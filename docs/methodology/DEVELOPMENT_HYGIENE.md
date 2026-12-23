@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.3.1
+version: 3.3.2
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 3.3.0 -> 3.3.1 2026-12-23 (MOD_HANDLER_FAULT). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.3.1 -> 3.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -132,7 +132,7 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests
 
 **10 mods projects**: `DualFrontier.Mod.Example`, the seven `DualFrontier.Mod.Vanilla.*` mods (`Combat`, `Core`, `Inventory`, `Magic`, `Pawn`, `Scenario`, `World`), `DualFrontier.Mod.Weather` and `DualFrontier.Mod.Weather.Contracts`.
 
-**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
+**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The mods, the fixtures except `Fixture.VanillaMod_HotReloadOverride` and the manifest tool are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3), so that project can be built alone. **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
 
 ## §3 — Build commands (verified invocations only)
 
@@ -198,6 +198,10 @@ native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
 ```
 dotnet build src/DualFrontier.Launcher/DualFrontier.Launcher.csproj -c Release
 ```
+
+A mod, or the mod tests, builds alone on a clean checkout too. A mod says with `RuntimeMod` that it is loaded at run
+time, and `mods/Directory.Build.targets` copies it to the test fixtures and to the Launcher output after its own
+build, so the Launcher built alone has no mods and says so when it is started.
 
 **Launcher dev smoke** (needs a reachable X display, section 6):
 
@@ -306,6 +310,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.

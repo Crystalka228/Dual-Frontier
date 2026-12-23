@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.3
+version: 1.2.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- MINOR 1.1.3 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -155,7 +155,7 @@ World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/En
 
 **What is guaranteed.** No teardown step runs before the fence passes. The transaction destroys the native world only through `NativeWorld.DisposeChecked`, on the thread that passed the fence. The session is disposed before the renderer and the runtime, so the world is gone before the GPU, also when an exception left the main loop. That exception is written to standard error before the transaction and rethrown after it. A completed transaction ends with one line on standard error: the dropped events, the unloaded mods and the warnings; each warning has a line of its own.
 
-**What is not guaranteed.** A failing step inside a mod's unload chain becomes a warning (§2.2), but a teardown step that throws outside it is not caught: the remaining steps do not run, and a second `Dispose` does not retry. An exception before the main loop has no ruled order. The exit code does not reflect what was dropped or warned about (ledger F-98). The terminal state `Terminated` is a §3.2 target.
+**What is not guaranteed.** A failing step inside a mod's unload chain becomes a warning (§2.2), but a teardown step that throws outside it is not caught: the remaining steps do not run, and a second `Dispose` does not retry. A start that this computer or this folder does not allow (`CannotStartException`) is written to standard error in one line; then the session, the renderer, the atlas and the runtime are released in this order, as far as they exist, and the exit code is 1 (`Program.TryStart`). Any other exception before the main loop is a defect: nothing is released and the process ends with it. The exit code does not reflect what was dropped or warned about (ledger F-98). The terminal state `Terminated` is a §3.2 target.
 
 **Abnormal exit (abort) — owned here (D10).** A missed fence is a class-1 fault (§4): the transaction records structured diagnostics and fails fast via `Environment.FailFast` WITHOUT any native teardown, and the refused world destroy takes the same route. This is deliberate — dismantling native state under a possibly-live simulation thread is worse than leaking on abort, so the world/bus/scheduler are left for process reclamation. The exit is abnormal (WER / the event log), distinct from a clean return from `Main`; the abort diagnostics never route through `Console.WriteLine`. CONCURRENCY_AND_MEMORY_MODEL §6.2 carries the bounded-join-abort rule and cross-references this paragraph.
 
@@ -201,7 +201,7 @@ Rules: the desired axis never waits for the reclamation axis ("removed from the 
 
 | Transition | Trigger | Notes |
 |---|---|---|
-| `Boot → Running` | bootstrap + `Loop.Start()` succeed | boot failure = fail-fast with diagnostic (К-L19 posture) |
+| `Boot → Running` | bootstrap + `Loop.Start()` succeed | a computer or folder that cannot run the game = one line and exit code 1 (§2.6); a defect = fail-fast with diagnostic |
 | `Running → Paused` | user/menu via К-L18 helper | *acknowledged*: `PauseAsync` + `WaitForQuiescenceAsync(timeout)`; a set flag alone is `PauseRequested`, not `Paused` |
 | `Paused → Running` | `ResumeAsync` | resume stage of any enclosing transition |
 | `Running/Paused → ShuttingDown` | window close / quit / fatal fault escalation | one-way; refuses new transitions |
@@ -295,6 +295,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-23 | **MINOR -- DIST_1.** §2.6 and §3.2: a start that cannot succeed has an order, a line and an exit code. |
 | 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. §2.6: the development bridge closes first. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. §2.1, §2.3 and §5 follow `Apply` as one transaction: the graph is installed after every system has initialized, and the commit is the entry into the active set. §2, §2.3, §2.6, §4, §4.1, §5 and §6 follow the fault path and the shutdown as built: a handler fault quarantines like a system fault, the unload ends the quarantine, the fence shares one deadline, an exception out of the main loop takes the ruled order, and shutdown reports on standard error. §1.1 and §2.1 quote MOD_OS_ARCHITECTURE §8.3 as it stands and call a batch all or nothing. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |

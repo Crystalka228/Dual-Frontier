@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.4
+version: 1.1.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: f5c5e97
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'IMPROVEMENT_1 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 ---
@@ -77,7 +77,7 @@ ledgered, because a stale row under a verification stamp is a false certificatio
 | Crypto.Future | nothing (reserved surface) |
 | Mods | Contracts **only**, and the shared mods a mod depends on; `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100; mechanism below) |
 
-**The mods row is a convention, not an enforced boundary.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; only the Example mod is held to it by a test (`ExampleModReferenceRatchetTests`); for the rest it is a convention the project files follow (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
+**The mods row is held by a test, not by the compiler or the loader.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; `ExampleModReferenceRatchetTests` reads the project file of every mod and holds each to it, with the references of Scenario as its one listed departure (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
 
 Every edge runs downward or laterally within a layer — never upward, never circular — sharper than "strictly downward." Two shapes beyond simple downward: lateral edges inside one layer (Events/AI/Persistence → Components, Domain; Core → Core.Interop, Infrastructure) and a layer-skip (`Runtime`, Presentation, references `Core.Interop`, Infrastructure, directly). The standing carve-out is Presentation → Domain: never direct; render-relevant domain events cross the `PresentationBridge` queue, dispatched render-side per frame (`RenderCommandDispatcher`).
 
@@ -151,6 +151,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.5** | 2026-12-23 | **PATCH -- DIST_1.** §2: a test holds the references of every mod, not only of the Example mod. |
 | **1.1.4** | 2026-12-23 | **PATCH -- IMPROVEMENT_1.** §2.1: the grant from Core to Systems is in use and goes in W5. |
 | **1.1.3** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2 lists the assembly of the bridge. §1 gives the bridge its place in the layers. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The event routing line counts the `IGameServices` getters that remain. The thread list says the same of the native pools as SCHEDULER_ARCHITECTURE §2.5. The §5 fault sentence covers event handlers and ends the skip at the unload. Line numbers into source files that moved are gone; files and members are named. |

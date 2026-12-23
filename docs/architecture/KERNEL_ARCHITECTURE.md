@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.6
+version: 1.4.7
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.4.5 -> 1.4.6. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.4.6 -> 1.4.7. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -429,7 +429,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 
 **Falsifiability**: hardware-tier expansion becoming empirically necessary; Vulkan 1.3 proving insufficient; the fail-fast condition bypassed (silent graphics-queue fallback).
 
-**Implementation artifacts**: `src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs:23` (`VerifyVulkanApiVersion`, fail-fast `HardwareCapabilityException`); `Graphics/VulkanDevice.cs` (async compute queue family selection); `VulkanInstance.cs:26-40`; `Runtime.cs` (`Runtime.Create` integration). Correction: the predecessor evidence record listed native `vulkan_device.cpp` / `hardware_capability_check.cpp` — device selection and capability checking are **managed** P/Invoke per the substrate L2 commitment; no device-ownership or rendering code exists in `native/`. The kernel does host the V1 compute-dispatch substrate (`compute_dispatch.cpp`, `compute_pipeline.{h,cpp}`, direct vk* calls; `CMakeLists.txt:12,99` links `Vulkan::Vulkan`) against an externally attached device (`VulkanAttachment`). Empirical baseline: AMD RX 7600S. Detail defers to [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md).
+**Implementation artifacts**: `src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs` (`ShortfallOf`, the one definition of the tier; fail-fast `HardwareCapabilityException`); `Graphics/VulkanDevice.cs` (choice of the device and of its queue families); `Graphics/VulkanInstance.cs` (`VerifyLoaderVersion`); `Runtime.cs` (`Runtime.Create` integration). Correction: the predecessor evidence record listed native `vulkan_device.cpp` / `hardware_capability_check.cpp` — device selection and capability checking are **managed** P/Invoke per the substrate L2 commitment; no device-ownership or rendering code exists in `native/`. The kernel does host the V1 compute-dispatch substrate (`compute_dispatch.cpp`, `compute_pipeline.{h,cpp}`, direct vk* calls; `CMakeLists.txt:12,99` links `Vulkan::Vulkan`) against an externally attached device (`VulkanAttachment`). Empirical baseline: AMD RX 7600S. Detail defers to [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md).
 
 **DF rule**: **DFK019_A** — Warning, enforcing (static Vulkan API surface discipline). **DFK019.B** (hardware-tier runtime check) — DEFERRED to the hardware tier expansion cascade (audience-driven).
 
@@ -501,7 +501,7 @@ Analyzer census (ANALYZER_RULES §1.1): **18 detecting rules** — the 17 at Rel
 
 ## §1 — Bootstrap flow (two-phase, per К-L5)
 
-**Phase N — native bootstrap (one-shot, atomic).** `DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true)` (`src/DualFrontier.Core.Interop/Bootstrap.cs`) first reads `df_abi_version` and refuses a library of another MAJOR, or one without the entry point ([IDENTITY_AND_ABI_CONTRACT.md](./IDENTITY_AND_ABI_CONTRACT.md) §3.1). It then calls `df_engine_bootstrap`: the native side builds the declarative startup task graph (`bootstrap_graph.cpp`), Kahn-sorts it and executes it on a short-lived thread pool (`thread_pool.cpp`); no pool outlives the call. Single-entry atomic: a fully initialized world handle returns, or the native side rolls back completely and returns null → `BootstrapFailedException`. `useRegistry: true` (production default) constructs the `ComponentTypeRegistry` against the returned handle (§3).
+**Phase N — native bootstrap (one-shot, atomic).** `DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true)` (`src/DualFrontier.Core.Interop/Bootstrap.cs`) first reads `df_abi_version` and refuses a library that is missing, of another MAJOR, or without the entry point ([IDENTITY_AND_ABI_CONTRACT.md](./IDENTITY_AND_ABI_CONTRACT.md) §3.1). It then calls `df_engine_bootstrap`: the native side builds the declarative startup task graph (`bootstrap_graph.cpp`), Kahn-sorts it and executes it on a short-lived thread pool (`thread_pool.cpp`); no pool outlives the call. Single-entry atomic: a fully initialized world handle returns, or the native side rolls back completely and returns null → `BootstrapFailedException`. `useRegistry: true` (production default) constructs the `ComponentTypeRegistry` against the returned handle (§3).
 
 **Phase M — managed composition.** Production entry point: `EngineComposer.CreateSession(PresentationBridge bridge, DistributionManifest manifest, string distributionRoot, ShutdownTransactionHooks? shutdownHooks = null)` (`src/DualFrontier.Application/Loop/EngineComposer.cs`). The mods root is derived from the distribution root rather than passed as a string, so no code path has to know the process working directory. Sequence:
 
@@ -512,7 +512,7 @@ Analyzer census (ANALYZER_RULES §1.1): **18 detecting rules** — the 17 at Rel
 5. **Dual scheduler registration**: the managed `DependencyGraph` is built empty and rebuilt with the real set by `ModIntegrationPipeline.Apply`; the native registration loop iterates the empty core set, so `SystemGraphInterop` receives NOTHING and `ComputeStaticGraph()` runs over nothing. Before W4 it held ten systems with empty access sets. That is a regression in К-L12's direction of travel and is ledgered as **F-70**, not sanctioned here.
 6. Mod stack (`ModLoader`/`ModFaultHandler`/`SystemMetadataBuilder`); `ParallelSystemScheduler`; `ModIntegrationPipeline` + `DefaultModDiscoverer` + `ModMenuController`.
 7. `ManagedBusBridge`, `GameLoop`, the menu pause hooks and `EngineSession`; the scheduler's `OnModQuarantined` is wired to `EngineSession.ReportDegraded`.
-8. **Boot-time mod load** (`LoadRootMods`): the manifest's root mod ids are resolved through the discoverer and applied ONCE. A missing or refusing root mod is fatal, and the session is disposed before the throw escapes. `CreateSession` returns the `EngineSession`.
+8. **Boot-time mod load** (`LoadRootMods`): the manifest's root mod ids are resolved through the discoverer; then the composer reads the references of the root mods from their metadata and refuses the start when an assembly is missing (`DistributionAssemblies`); then the mods are applied ONCE. A missing or refusing root mod is fatal, and the session is disposed before the throw escapes: a `CannotStartException` for files that are missing or do not fit, an `InvalidOperationException` when code of a mod threw. `CreateSession` returns the `EngineSession`.
 
 Mod (re)load happens post-bootstrap through `ModIntegrationPipeline.Apply` under the К-L18 quiescence protocol ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)); the native bootstrap graph is startup-only and never rebuilds.
 
@@ -663,6 +663,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.7 | 2026-12-23 | **PATCH -- DIST_1.** Phase N and phase M step 8 say what refuses a start and with which exception; the anchors of K-L19 name members. |
 | 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. §4 lists the assembly of the bridge. |
 | 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. К-L17 gains a current-wiring note: the emitted layer descriptors carry the owner's name, and no production code composes a layer. The requirement entry of the superseded К-L6 is gone. §1 Phase N names the ABI version check; §1, §5 and §6 drop the pool modes and a count of exports. The К-L15 wiring note counts the `IGameServices` getters that remain. Line numbers into source files that moved are gone; files and members are named. |
 | 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
