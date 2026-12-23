@@ -99,19 +99,16 @@ public sealed class MemoryAllocator : IDisposable
 
     /// <summary>
     /// The address of a region for the CPU. The first call maps the whole block, which then stays mapped until
-    /// the allocator is disposed. A write is seen by every submission made after it.
+    /// the allocator is disposed. A write is seen by every submission made after it, because memory that would need a
+    /// flush for that is refused: nobody here flushes.
     /// </summary>
     /// <exception cref="InvalidOperationException">The memory is not host visible and host coherent, or the driver
     /// refuses.</exception>
     public IntPtr Map(in MemoryAllocation allocation)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        const VkMemoryPropertyFlags Needed =
-            VkMemoryPropertyFlags.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
-            | VkMemoryPropertyFlags.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-
         MemoryBlock block = _blocks[allocation.MemoryTypeIndex];
-        if ((block.Properties & Needed) != Needed)
+        if (!CanBeMapped(block.Properties))
         {
             throw new InvalidOperationException(
                 $"Memory of the type {allocation.MemoryTypeIndex} ({block.Properties}) cannot be mapped; ask for " +
@@ -129,6 +126,15 @@ public sealed class MemoryAllocator : IDisposable
             _blocks[allocation.MemoryTypeIndex] = block;
         }
         return block.Mapped + (nint)allocation.Offset;
+    }
+
+    /// <summary>Whether <see cref="Map"/> takes memory of these properties.</summary>
+    internal static bool CanBeMapped(VkMemoryPropertyFlags properties)
+    {
+        const VkMemoryPropertyFlags Needed =
+            VkMemoryPropertyFlags.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+            | VkMemoryPropertyFlags.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        return (properties & Needed) == Needed;
     }
 
     /// <summary>

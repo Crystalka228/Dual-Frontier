@@ -108,7 +108,7 @@ public sealed class MenuTextsTests
         wrong.Should().BeEmpty();
     }
 
-    /// <summary>All four parts of the plan at once, with two digits each.</summary>
+    /// <summary>All four parts of the plan at once, with two digits each, and what stands above it after a refusal.</summary>
     [Fact]
     public void ThePlanInNumbers_FitsTheFooter()
     {
@@ -120,6 +120,9 @@ public sealed class MenuTextsTests
                 width += ScreenHarness.Fonts.Measure(texts.Counted(text, 55), MenuStyle.Footer);
 
             width.Should().BeLessThan(MenuLayout.FooterTextWidth);
+            (ScreenHarness.Fonts.Measure(texts[MenuText.RefusedInPart], MenuStyle.Footer) + 18f
+                + ScreenHarness.Fonts.Measure(texts.Counted(MenuText.AlreadyOffCount, 55), MenuStyle.Footer))
+                .Should().BeLessThan(MenuLayout.FooterTextWidth);
         }
     }
 
@@ -155,9 +158,10 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Summary, 200f, 1, [99], MenuText.Found, MenuText.Running, MenuText.Broken, MenuText.Unusable);
         Add(MenuStyle.Pill, 160f, 1, [], MenuText.GamePaused);
         Add(MenuStyle.DetailsId, 400f, 1, [9_999_999_999], MenuText.Tick);
-        Add(MenuStyle.Summary, 400f, 1, [], MenuText.BackToGame, MenuText.PleaseWait);
+        Add(MenuStyle.Summary, 400f, 1, [], MenuText.BackToGame, MenuText.PleaseWait, MenuText.KeyKeep);
         Add(MenuStyle.HintKey, 60f, 1, [], MenuText.KeySpace);
-        Add(MenuStyle.Hint, 200f, 1, [], MenuText.KeyChoose, MenuText.KeySwitch, MenuText.KeyApply, MenuText.KeyTab, MenuText.KeyClose);
+        Add(MenuStyle.Hint, 200f, 1, [], MenuText.KeyChoose, MenuText.KeySwitch, MenuText.KeyApply, MenuText.KeyTab, MenuText.KeyClose,
+            MenuText.KeyTurnOffTogether);
         Add(MenuStyle.Column, MenuLayout.VersionWidth, 1, [], MenuText.ColumnMod, MenuText.ColumnVersion);
         Add(MenuStyle.Column, MenuLayout.StateWidth, 1, [], MenuText.ColumnState);
         Add(MenuStyle.Group, MenuLayout.NameWidth, 1, [], MenuText.PartsOfTheGame);
@@ -173,7 +177,8 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Button, MenuLayout.Primary.Width - 24f, 1, [], MenuText.Apply, MenuText.TurnOffTogether, MenuText.TryAgain);
         Add(MenuStyle.Footer, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.NothingChanges, MenuText.On, MenuText.Off, MenuText.OffBroken, MenuText.Reload, MenuText.OnCount, MenuText.OffCount,
-            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.Refused);
+            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.Refused,
+            MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount);
         Add(MenuStyle.FooterSecond, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.HowToAdd, MenuText.OnTogether, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf);
         // It stands in the footer too, which is wider.
@@ -200,7 +205,9 @@ public sealed class MenuTextsTests
             MenuText.GoesOnWithout, MenuText.OthersMayFail, MenuText.StartAnew, MenuText.RefusedVersion, MenuText.RefusedFile,
             MenuText.RefusedThrew, MenuText.RefusedConflict, MenuText.RefusedConflictWithGame, MenuText.RefusedCycle, MenuText.RefusedData,
             MenuText.RefusedMod, MenuText.NoteOptional, MenuText.NoteTypes, MenuText.NoteUnload, MenuText.NoteMemory,
-            MenuText.CannotBeReadAdvice, MenuText.SeveralTimesAdvice);
+            MenuText.CannotBeReadAdvice, MenuText.SeveralTimesAdvice, MenuText.OnAfterRestart, MenuText.NeedsAbsentMods,
+            MenuText.RefusedForAnother);
+        Add(MenuStyle.Sentence, Box, 1, [55], MenuText.AndMore);
         Add(MenuStyle.Sentence, Card, 3, [2, $"{Name}, {Name}"],
             MenuText.DoneOn, MenuText.DoneOff, MenuText.DoneOffBroken, MenuText.DoneReload);
         Add(MenuStyle.Sentence, 180f, 1, [55], MenuText.HasStopped, MenuText.ModsHaveStopped);

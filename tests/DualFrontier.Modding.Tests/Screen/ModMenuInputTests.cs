@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
 using DualFrontier.Launcher.ModMenu;
 using DualFrontier.Modding.Tests.Menu;
 using DualFrontier.Runtime.Input;
 using DualFrontier.Runtime.Ui;
+using DualFrontier.Tests.Shared;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Screen;
@@ -251,6 +253,87 @@ public sealed class ModMenuInputTests
         screen.Picture.Plan.Should().ContainSingle();
     }
 
+    /// <summary>
+    /// The second half of a double click, or of a key pressed twice, finds other buttons than the first. It must not drop
+    /// the choice of the player or apply it.
+    /// </summary>
+    [Theory]
+    [InlineData(Key.Escape, Key.Escape)]
+    [InlineData(Key.Escape, Key.F10)]
+    [InlineData(Key.Escape, Key.Enter)]
+    [InlineData(Key.Escape, null)]
+    [InlineData(null, null)]
+    [InlineData(null, Key.Escape)]
+    public void RightAfterAQuestion_NothingIsPressed(Key? answer, Key? second)
+    {
+        using ScreenHarness screen = Scenes.All["question-about-others"](Language.English);
+        Act(answer);
+        screen.Picture.Phase.Should().Be(MenuPhase.Choosing, "the question is answered");
+
+        Act(second);
+        screen.Frame(0.2f);
+        Act(second);
+        screen.Screen.IsOpen.Should().BeTrue();
+        screen.Mods.Controller.State.Should().Be(ModMenuState.Editing);
+        screen.Picture.Plan.Should().ContainSingle("the choice is still there");
+
+        screen.Frame(0.2f);
+        Act(second);
+        (screen.Screen.IsOpen && screen.Mods.Controller.State == ModMenuState.Editing).Should().BeFalse("now it does something");
+        screen.FinishCommit();
+
+        // Without a key it is a click on the left button.
+        void Act(Key? key)
+        {
+            if (key is { } pressed)
+                screen.Press(pressed);
+            else
+                screen.Click(MenuLayout.Secondary);
+        }
+    }
+
+    [Fact]
+    public void TheAnswerToTurnThemOffTogether_GivenTwice_DoesNotApplyIt()
+    {
+        foreach (bool withTheMouse in new[] { true, false })
+        {
+            MenuHarness mods = Scenes.Game();
+            mods.Start(
+                Scenes.Manifest("tests.base", "Base"),
+                Scenes.Manifest("tests.user", "User", needs: ModDependency.Required("tests.base")));
+            using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods));
+            screen.GoTo("tests.base").Press(Key.Space).Picture.Phase.Should().Be(MenuPhase.Asking);
+            for (int i = 0; i < 2; i++)
+            {
+                if (withTheMouse)
+                    screen.Click(MenuLayout.Primary);
+                else
+                    screen.Press(Key.Enter);
+            }
+
+            screen.Mods.Controller.State.Should().Be(ModMenuState.Editing);
+            screen.Picture.Plan.Should().ContainSingle().Which.Text.Should().Be("Will turn off: Base and User");
+        }
+    }
+
+    /// <summary>The button goes down on one label and comes up under another, however long that takes.</summary>
+    [Fact]
+    public void AClick_DoesNotOutliveTheQuestionItBeganIn_NorBeginOne()
+    {
+        UiRect button = MenuLayout.Secondary;
+        (float x, float y) = (button.Left + 5f, button.Top + 5f);
+        using ScreenHarness screen = Scenes.All["question-about-others"](Language.English);
+
+        screen.Move(x, y).Button(true, x, y).Press(Key.Escape).Frame(1f).Button(false, x, y);
+        screen.Screen.IsOpen.Should().BeTrue("it went down on Keep");
+
+        screen.Button(true, x, y).Press(Key.Space).Picture.Phase.Should().Be(MenuPhase.Asking);
+        screen.Button(false, x, y).Picture.Phase.Should().Be(MenuPhase.Asking, "it went down on Cancel");
+
+        screen.Press(Key.Escape).Button(true, x, y).Frame(1f).Button(false, x, y);
+        screen.Screen.IsOpen.Should().BeTrue("it went down before the buttons worked again");
+    }
+
     /// <summary>Everything a hand can do, while a commit runs: it goes on to its end, and the menu stays to show it.</summary>
     [Fact]
     public void DuringACommit_NothingClosesTheMenu_AndNothingSwitches()
@@ -271,6 +354,28 @@ public sealed class ModMenuInputTests
         screen.FinishCommit();
         screen.Screen.IsOpen.Should().BeFalse();
         screen.Mods.Engine.ActiveIds().Should().Contain(Scenes.Weather).And.NotContain(Scenes.Broken);
+    }
+
+    /// <summary>A switch that takes no click has the colours of one, whatever the reason is.</summary>
+    [Fact]
+    public void ASwitchThatDoesNotWork_LooksDead_AndDuringACommitAllOfThemDo()
+    {
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(Scenes.Game()));
+        IsAlive(screen, Scenes.Broken).Should().BeTrue();
+        IsAlive(screen, Scenes.Weather).Should().BeTrue();
+        IsAlive(screen, Scenes.World).Should().BeFalse();
+
+        using ScreenHarness changing = Scenes.All["commit"](Language.English);
+        foreach (string mod in new[] { Scenes.Broken, Scenes.Weather, Scenes.World })
+            IsAlive(changing, mod).Should().BeFalse();
+        changing.FinishCommit();
+
+        static bool IsAlive(ScreenHarness screen, string mod)
+        {
+            UiRect area = screen.GoTo(mod).SwitchOf(mod);
+            Drawn border = screen.Draw().All.Single(drawn => drawn.Kind == "border" && drawn.Area == area);
+            return border.Colour != MenuStyle.Line;
+        }
     }
 
     /// <summary>A key or a click in every state: none may throw, whatever stands in the list.</summary>

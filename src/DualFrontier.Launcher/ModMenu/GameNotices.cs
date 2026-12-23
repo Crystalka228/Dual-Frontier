@@ -7,7 +7,7 @@ namespace DualFrontier.Launcher.ModMenu;
 
 /// <summary>
 /// What stands over the running game while the mod menu is closed, in the upper right corner of the window: for
-/// some seconds what a commit has done, and, until the menu is opened, that a mod is at fault. Mostly it is
+/// some seconds what the commits have done, and, until the menu has shown it, that a mod is at fault. Mostly it is
 /// nothing, and then nothing is drawn.
 /// </summary>
 internal sealed class GameNotices : IUiView
@@ -17,6 +17,8 @@ internal sealed class GameNotices : IUiView
 
     /// <summary>The same for one with a remark, which takes longer to read.</summary>
     internal const double RemarkStays = 14d;
+
+    private const long NotLooked = -1;
 
     private const float Width = 372f;
     private const float FromTheEdge = 24f;
@@ -30,7 +32,7 @@ internal sealed class GameNotices : IUiView
     private readonly MenuEngine _engine;
     private readonly MenuTexts _texts;
 
-    // The faults the player has seen in the menu: the mod and the tick, because a mod can come back and fault again.
+    // The faults the menu has shown: the mod and the tick, because a mod can come back and fault again.
     private readonly HashSet<(string ModId, long Tick)> _seen = new();
 
     private IReadOnlyList<ChangeClause> _done = [];
@@ -95,7 +97,7 @@ internal sealed class GameNotices : IUiView
         LookForFaults();
     }
 
-    /// <summary>Shows for some seconds what a commit has done.</summary>
+    /// <summary>Shows for some seconds what the commits of a session have done.</summary>
     public void Tell(IReadOnlyList<ChangeClause> done, IReadOnlyList<string> remarks, double now)
     {
         _done = done;
@@ -104,16 +106,28 @@ internal sealed class GameNotices : IUiView
         ComeIn(now);
     }
 
-    /// <summary>The menu is open, so the player sees what is at fault, and what was done is no news any more.</summary>
-    public void Acknowledge()
+    /// <summary>The menu was opened, and what was done before is no news any more.</summary>
+    public void DropTheResult()
     {
         _done = [];
         _remarks = [];
-        foreach (ModFault fault in _engine.ReadFaults())
-            _seen.Add((fault.First.ModId, fault.FirstTick));
-        _stopped = null;
-        _stoppedCount = 0;
         Revision++;
+    }
+
+    /// <summary>
+    /// The list was drawn, so the player has seen which of its mods are at fault. The press of the key that opens the
+    /// menu does not say so: the list comes when the tick in progress has ended, and it may never come.
+    /// </summary>
+    public void HaveBeenSeen(MenuList list)
+    {
+        for (int i = 0; i < list.Items.Count; i++)
+        {
+            if (list.Items[i] is not { IsBroken: true, Mod.Fault: { } fault } || !_seen.Add((fault.First.ModId, fault.FirstTick)))
+                continue;
+
+            // The next look counts anew.
+            _faultRevision = NotLooked;
+        }
     }
 
     /// <inheritdoc/>

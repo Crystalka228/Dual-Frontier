@@ -11,33 +11,20 @@ namespace DualFrontier.Launcher.ModMenu;
 /// </summary>
 internal sealed class ModMenuPainter
 {
-    private const float RowLineStep = 20f;
-    private const float BoxPadding = 12f;
-    private const float BoxBar = 4f;
-    private const float BoxGap = 12f;
-    private const float FactStep = 25f;
-    private const float FactLineStep = 18f;
-    private const float FactLabelWidth = 112f;
-    private const int FactLines = 2;
-    private const int SentenceLines = 4;
-    private const int MostVerbatimLines = 8;
-    private const int LeastVerbatimLines = 4;
+    private const float LineStep = 20f;
     private const float VerbatimStep = 18f;
+    private const int AdviceLines = 4;
+    private const int MostVerbatimLines = 8;
 
     // Between two texts of the footer in one line.
     private const float Gap = 18f;
-
-    // The longest list of reasons and remarks that is still read; what is beyond it stays in the log.
-    private const int MostBoxes = 8;
 
     private static readonly UiCut PanelCut = new(20f, 20f);
     private static readonly UiCut ButtonCut = new(9f, 9f);
 
     private readonly MenuTexts _texts;
+    private readonly DetailsPainter _details = new();
     private readonly FadedCanvas _faded = new();
-
-    // The lines of foreign text each box of the details gets. Kept, so that a drawing takes no memory.
-    private readonly int[] _verbatimLines = new int[MostBoxes];
 
     public ModMenuPainter(MenuTexts texts) => _texts = texts;
 
@@ -55,7 +42,7 @@ internal sealed class ModMenuPainter
         {
             DrawList(canvas, picture, now);
             if (picture.Details is { } details)
-                DrawDetails(canvas, details);
+                _details.Draw(canvas, details);
         }
         else
         {
@@ -77,7 +64,8 @@ internal sealed class ModMenuPainter
             canvas.Text(wait, left, 33f, MenuStyle.Summary, MenuStyle.Middle);
             return;
         }
-        string back = _texts[MenuText.BackToGame];
+        bool isAsking = picture.Phase == MenuPhase.Asking;
+        string back = _texts[isAsking ? MenuText.KeyKeep : MenuText.BackToGame];
         float x = MenuLayout.Panel.Right - canvas.Fonts.Measure(back, MenuStyle.Summary);
         canvas.Text(back, x, 33f, MenuStyle.Summary, MenuStyle.Middle);
         canvas.Text("Esc", x - 26f, 33f, MenuStyle.HintKey, MenuStyle.Accent);
@@ -85,10 +73,13 @@ internal sealed class ModMenuPainter
         if (picture.List.Items.Count == 0)
             return;
         float pen = MenuLayout.Panel.Left;
-        pen = DrawHint(canvas, pen, "↑ ↓", MenuText.KeyChoose);
-        pen = DrawHint(canvas, pen, _texts[MenuText.KeySpace], MenuText.KeySwitch);
+        if (!isAsking)
+        {
+            pen = DrawHint(canvas, pen, "↑ ↓", MenuText.KeyChoose);
+            pen = DrawHint(canvas, pen, _texts[MenuText.KeySpace], MenuText.KeySwitch);
+        }
         pen = DrawHint(canvas, pen, "Tab", MenuText.KeyTab);
-        pen = DrawHint(canvas, pen, "Enter", MenuText.KeyApply);
+        pen = DrawHint(canvas, pen, "Enter", isAsking ? MenuText.KeyTurnOffTogether : MenuText.KeyApply);
         DrawHint(canvas, pen, "F10", MenuText.KeyClose);
     }
 
@@ -267,127 +258,13 @@ internal sealed class ModMenuPainter
         if (advice is not { } text)
             return;
         baseline += 32f;
-        baseline += RowLineStep * canvas.WrappedText(
-            _texts[text], left, baseline, RowLineStep, Width, SentenceLines, MenuStyle.Sentence, MenuStyle.Body);
+        baseline += LineStep * canvas.WrappedText(
+            _texts[text], left, baseline, LineStep, Width, AdviceLines, MenuStyle.Sentence, MenuStyle.Body);
         if (picture.Failure is { } failure)
         {
             canvas.WrappedText(
                 failure, left, baseline + 12f, VerbatimStep, Width, MostVerbatimLines, MenuStyle.Verbatim, MenuStyle.Middle);
         }
-    }
-
-    private void DrawDetails(IUiCanvas canvas, MenuDetails details)
-    {
-        UiRect area = MenuLayout.Details;
-        float y = area.Top;
-        y += 25f * canvas.WrappedText(
-            details.Name, area.Left, y + 18f, 25f, area.Width, maxLines: 2, MenuStyle.DetailsName, MenuStyle.High);
-        if (details.Id.Length > 0)
-        {
-            canvas.Text(details.Id, area.Left, y + 11f, MenuStyle.DetailsId, MenuStyle.Low, area.Width);
-            y += 18f;
-        }
-        y += BoxGap;
-
-        int boxes = Math.Min(details.Boxes.Count, MostBoxes);
-        ShareTheRoom(canvas, details, boxes, area.Bottom - y);
-        for (int i = 0; i < boxes; i++)
-        {
-            float height = HeightOf(canvas, details.Boxes[i], _verbatimLines[i]);
-            if (y + height > area.Bottom)
-                return;
-            DrawBox(canvas, details.Boxes[i], new UiRect(area.Left, y, area.Width, height), _verbatimLines[i]);
-            y += height + BoxGap;
-        }
-        for (int n = 0; n < details.Facts.Count; n++)
-        {
-            DetailsFact fact = details.Facts[n];
-            float height = HeightOf(canvas, fact);
-            if (y + height > area.Bottom + 4f)
-                return;
-            canvas.Text(fact.Label, area.Left, y + 15f, MenuStyle.Fact, MenuStyle.Low, FactLabelWidth - 8f);
-            canvas.WrappedText(
-                fact.Value, area.Left + FactLabelWidth, y + 15f, FactLineStep, area.Width - FactLabelWidth, FactLines, MenuStyle.Fact,
-                MenuStyle.Body);
-            y += height;
-        }
-    }
-
-    /// <summary>
-    /// The words of the menu have their room, and what the facts leave goes to the texts of others. The longest of
-    /// them gives way first. Of each some lines stay all the same, and then the last facts have no room.
-    /// </summary>
-    private void ShareTheRoom(IUiCanvas canvas, MenuDetails details, int boxes, float room)
-    {
-        for (int i = 0; i < boxes; i++)
-        {
-            DetailsBox box = details.Boxes[i];
-            _verbatimLines[i] = box.Verbatim is { Length: > 0 } text
-                ? Math.Min(MostVerbatimLines, canvas.Fonts.CountLines(text, MenuStyle.Verbatim, WidthInABox))
-                : 0;
-            room -= HeightOf(canvas, box, _verbatimLines[i]) + BoxGap;
-        }
-        for (int n = 0; n < details.Facts.Count; n++)
-            room -= HeightOf(canvas, details.Facts[n]);
-
-        while (room < 0f)
-        {
-            int longest = 0;
-            for (int i = 1; i < boxes; i++)
-            {
-                if (_verbatimLines[i] > _verbatimLines[longest])
-                    longest = i;
-            }
-            if (boxes == 0 || _verbatimLines[longest] <= LeastVerbatimLines)
-                return;
-            _verbatimLines[longest]--;
-            room += VerbatimStep;
-        }
-    }
-
-    private static float WidthInABox => MenuLayout.Details.Width - BoxBar - 14f - BoxPadding;
-
-    private static float HeightOf(IUiCanvas canvas, DetailsFact fact)
-        => FactStep + FactLineStep * (Math.Min(
-            FactLines, canvas.Fonts.CountLines(fact.Value, MenuStyle.Fact, MenuLayout.Details.Width - FactLabelWidth)) - 1);
-
-    private static float HeightOf(IUiCanvas canvas, DetailsBox box, int verbatimLines)
-    {
-        float height = 2f * BoxPadding + 18f;
-        for (int n = 0; n < box.Sentences.Count; n++)
-            height += 4f + RowLineStep * Math.Min(SentenceLines, canvas.Fonts.CountLines(box.Sentences[n], MenuStyle.Sentence, WidthInABox));
-        if (verbatimLines > 0)
-            height += 10f + VerbatimStep * verbatimLines;
-        if (box.VerbatimKind is not null)
-            height += VerbatimStep;
-        return height;
-    }
-
-    private static void DrawBox(IUiCanvas canvas, DetailsBox box, in UiRect area, int verbatimLines)
-    {
-        UiColour colour = MenuStyle.Of(box.Tone);
-        canvas.Fill(area, MenuStyle.GroundOf(box.Tone));
-        canvas.Fill(new UiRect(area.Left, area.Top, BoxBar, area.Height), colour);
-
-        float left = area.Left + BoxBar + 14f;
-        float y = area.Top + BoxPadding;
-        canvas.Text(box.Title, left, y + 13f, MenuStyle.BoxTitle, colour, WidthInABox);
-        y += 18f;
-        for (int n = 0; n < box.Sentences.Count; n++)
-        {
-            string sentence = box.Sentences[n];
-            y += 4f;
-            y += RowLineStep * canvas.WrappedText(
-                sentence, left, y + 15f, RowLineStep, WidthInABox, SentenceLines, MenuStyle.Sentence, MenuStyle.High);
-        }
-        if (verbatimLines > 0)
-        {
-            y += 10f;
-            y += VerbatimStep * canvas.WrappedText(
-                box.Verbatim, left, y + 13f, VerbatimStep, WidthInABox, verbatimLines, MenuStyle.Verbatim, MenuStyle.Middle);
-        }
-        if (box.VerbatimKind is { } kind)
-            canvas.Text(kind, left, y + 13f, MenuStyle.VerbatimKind, MenuStyle.Low, WidthInABox);
     }
 
     private static void DrawFooter(IUiCanvas canvas, MenuPicture picture)
@@ -398,25 +275,35 @@ internal sealed class ModMenuPainter
             canvas.Fill(new UiRect(footer.Left + 1f, footer.Top - 1f, (footer.Width - 2f) * picture.Progress, 3f), MenuStyle.Accent);
 
         string? secondLine = picture.FooterSecond ?? picture.FooterNote;
-        bool isAlone = secondLine is null;
-        float first = isAlone ? OnMiddle(canvas, MenuLayout.Primary.Top + 21f, MenuStyle.Footer) : MenuLayout.Primary.Top + 16f;
+        bool isRefused = picture.Refusal.Count > 0;
+        float first = (isRefused, secondLine) switch
+        {
+            (true, _) => MenuLayout.Primary.Top + 6f,
+            (false, null) => OnMiddle(canvas, MenuLayout.Primary.Top + 21f, MenuStyle.Footer),
+            _ => MenuLayout.Primary.Top + 16f,
+        };
+        if (isRefused)
+        {
+            DrawClauses(canvas, picture.Refusal, first);
+            first += LineStep;
+        }
         if (picture.FooterLine is { } line)
         {
             canvas.Text(line, MenuLayout.NameLeft, first, MenuStyle.Footer, MenuStyle.Of(picture.FooterTone), MenuLayout.FooterTextWidth);
         }
         else
         {
-            DrawPlan(canvas, picture.Plan, first);
+            DrawClauses(canvas, picture.Plan, first);
         }
         if (secondLine is { } second)
         {
             float pen = canvas.Text(
-                second, MenuLayout.NameLeft, first + 20f, MenuStyle.FooterSecond, MenuStyle.Middle, MenuLayout.FooterTextWidth);
+                second, MenuLayout.NameLeft, first + LineStep, MenuStyle.FooterSecond, MenuStyle.Middle, MenuLayout.FooterTextWidth);
             float room = MenuLayout.NameLeft + MenuLayout.FooterTextWidth - pen - Gap;
             if (picture.FooterSecond is not null && picture.FooterNote is { } note
                 && canvas.Fonts.Measure(note, MenuStyle.FooterSecond) <= room)
             {
-                canvas.Text(note, pen + Gap, first + 20f, MenuStyle.FooterSecond, MenuStyle.Low, room);
+                canvas.Text(note, pen + Gap, first + LineStep, MenuStyle.FooterSecond, MenuStyle.Low, room);
             }
         }
 
@@ -425,18 +312,18 @@ internal sealed class ModMenuPainter
     }
 
     // With the names of the mods where they fit, and with their number otherwise.
-    private static void DrawPlan(IUiCanvas canvas, IReadOnlyList<ChangeClause> plan, float baseline)
+    private static void DrawClauses(IUiCanvas canvas, IReadOnlyList<ChangeClause> clauses, float baseline)
     {
         float width = -Gap;
-        for (int n = 0; n < plan.Count; n++)
-            width += Gap + canvas.Fonts.Measure(plan[n].Text, MenuStyle.Footer);
+        for (int n = 0; n < clauses.Count; n++)
+            width += Gap + canvas.Fonts.Measure(clauses[n].Text, MenuStyle.Footer);
         bool isShort = width > MenuLayout.FooterTextWidth;
 
         float pen = MenuLayout.NameLeft;
         float right = pen + MenuLayout.FooterTextWidth;
-        for (int n = 0; n < plan.Count; n++)
+        for (int n = 0; n < clauses.Count; n++)
         {
-            ChangeClause clause = plan[n];
+            ChangeClause clause = clauses[n];
             string text = isShort ? clause.Short : clause.Text;
             pen = Gap + canvas.Text(text, pen, baseline, MenuStyle.Footer, MenuStyle.Of(clause.Tone), right - pen);
         }

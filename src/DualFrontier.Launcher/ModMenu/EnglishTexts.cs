@@ -23,6 +23,8 @@ internal static class EnglishTexts
         [MenuText.KeyApply] = "apply",
         [MenuText.KeyTab] = "to the buttons",
         [MenuText.KeyClose] = "close",
+        [MenuText.KeyKeep] = "keep",
+        [MenuText.KeyTurnOffTogether] = "turn off together",
 
         // The list.
         [MenuText.ColumnMod] = "Mod",
@@ -56,14 +58,14 @@ internal static class EnglishTexts
 
         // The footer: what Apply will do, with the names or, when they are too long, with their number.
         [MenuText.NothingChanges] = "Nothing will change",
-        [MenuText.HowToAdd] = "To add a mod, put its folder into the folder mods beside the game.",
+        [MenuText.HowToAdd] = "To add a mod, put its folder into the folder mods beside the game and open this window again.",
         [MenuText.On] = "Will turn on: {1}|Will turn on: {1}",
         [MenuText.Off] = "Will turn off: {1}|Will turn off: {1}",
         [MenuText.OffBroken] = "At fault, will turn off: {1}|At fault, will turn off: {1}",
         [MenuText.Reload] = "Will restart: {1}|Will restart: {1}",
         [MenuText.OnCount] = "On: {0} mod|On: {0} mods",
         [MenuText.OffCount] = "Off: {0} mod|Off: {0} mods",
-        [MenuText.OffBrokenCount] = "Off at fault: {0} mod|Off at fault: {0} mods",
+        [MenuText.OffBrokenCount] = "Off because of a fault: {0} mod|Off because of a fault: {0} mods",
         [MenuText.ReloadCount] = "Restart: {0} mod|Restart: {0} mods",
         [MenuText.OnTogether] = "{1} needs {2}, so it turns on too.|{1} needs {2}, so they turn on too.",
         [MenuText.SeeTheReason] = "This mod cannot be switched. The reason is on the right.",
@@ -72,6 +74,9 @@ internal static class EnglishTexts
         [MenuText.TurnOffAll] = "Turn them off together?",
         [MenuText.ChoiceLasts] = "The choice lasts until the game is closed.",
         [MenuText.Refused] = "The changes were not accepted",
+        [MenuText.RefusedInPart] = "Not all changes were accepted",
+        [MenuText.AlreadyOff] = "Already turned off: {1}|Already turned off: {1}",
+        [MenuText.AlreadyOffCount] = "Already turned off: {0} mod|Already turned off: {0} mods",
         [MenuText.RefusedAdvice] = "Turn off the refused mods and apply again, or press Esc to go back to the game.",
 
         // The steps of a commit, with the name of the mod.
@@ -105,12 +110,15 @@ internal static class EnglishTexts
         // Why a mod cannot be switched, and what the player can do.
         [MenuText.WhyNotOn] = "Why it cannot be turned on",
         [MenuText.WhyNotOff] = "Why it cannot be turned off",
+        [MenuText.AndMore] = "and {0} more",
         [MenuText.PartOfTheGame] = "This is a part of the game and cannot be turned off.",
-        [MenuText.SharedBase] = "Other mods build on it, so it stays until the game ends. After a restart it is off.",
-        [MenuText.NeedsRestart] = "This mod cannot be changed while the game runs. Restart the game.",
-        [MenuText.BackAfterRestart] = "After its fault this mod comes back only at a restart of the game.",
-        [MenuText.LeavesAtFault] = "It is at fault and turns off with the next change of the mods.",
+        [MenuText.SharedBase] = "It is a library for other mods and, once loaded, stays until the game is closed. After a restart it is off.",
+        [MenuText.NeedsRestart] = "It cannot be turned off while the game runs. After a restart of the game it is off.",
+        [MenuText.BackAfterRestart] = "After its fault it runs again only when the game is restarted.",
+        [MenuText.OnAfterRestart] = "After its fault it cannot run again until the game is restarted. Then turn it on here.",
+        [MenuText.LeavesAtFault] = "It is at fault, and Apply turns it off.",
         [MenuText.NeedsAbsentMod] = "It needs the mod {0}, which is not there. Put it into the folder mods and open this window again.",
+        [MenuText.NeedsAbsentMods] = "It needs mods that are not there. Put them into the folder mods and open this window again: {0}.",
         [MenuText.NeedsLockedMod] = "It needs the mod {0}, which cannot be turned on. Look there for the reason.",
         [MenuText.NeedsOtherVersion] = "It needs the mod {0} in version {1}, and here it is {2}. Get the version that fits.",
         [MenuText.ForOtherEngine] = "It is made for another version of the game. Get the version of the mod that fits.",
@@ -121,7 +129,7 @@ internal static class EnglishTexts
         [MenuText.LibraryThatRuns] = "Its description is wrong: it is a library and wants to run by itself. Tell its author.",
         [MenuText.NeededByLocked] = "The mod {0} needs it, and that one cannot be turned off while the game runs.",
         [MenuText.IsRepeated] = "This mod is in the folder mods several times. Keep one folder and delete the others.",
-        [MenuText.IsGone] = "Its folder is no longer there, so it could not be turned on again. Put the folder back.",
+        [MenuText.IsGone] = "Its folder is no longer there, so it could not be turned on again. Put the folder back and open this window again.",
 
         // The fault of a mod.
         [MenuText.StoppedAt] = "Mod stopped at tick {0}",
@@ -136,7 +144,8 @@ internal static class EnglishTexts
 
         // Why a mod was refused, and what the player can do.
         [MenuText.NotTurnedOn] = "The mod was not turned on",
-        [MenuText.RefusedVersion] = "It was made for another version. Get the version of the mod that fits.",
+        [MenuText.RefusedForAnother] = "The reason is the mod {0}.",
+        [MenuText.RefusedVersion] = "The versions do not fit together. Get a version of the mod that fits.",
         [MenuText.RefusedFile] = "A file of it is missing or damaged. Install the mod anew.",
         [MenuText.RefusedThrew] = "It broke while it was starting. Tell its author.",
         [MenuText.RefusedConflict] = "It changes the same things as the mod {0}. Keep only one of the two on.",

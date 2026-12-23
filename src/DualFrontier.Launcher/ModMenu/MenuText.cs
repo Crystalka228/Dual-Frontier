@@ -22,6 +22,8 @@ internal enum MenuText
     KeyApply,
     KeyTab,
     KeyClose,
+    KeyKeep,
+    KeyTurnOffTogether,
 
     // The list.
     ColumnMod,
@@ -71,6 +73,9 @@ internal enum MenuText
     TurnOffAll,
     ChoiceLasts,
     Refused,
+    RefusedInPart,
+    AlreadyOff,
+    AlreadyOffCount,
     RefusedAdvice,
 
     // The steps of a commit, with the name of the mod.
@@ -104,12 +109,15 @@ internal enum MenuText
     // Why a mod cannot be switched, and what the player can do.
     WhyNotOn,
     WhyNotOff,
+    AndMore,
     PartOfTheGame,
     SharedBase,
     NeedsRestart,
     BackAfterRestart,
+    OnAfterRestart,
     LeavesAtFault,
     NeedsAbsentMod,
+    NeedsAbsentMods,
     NeedsLockedMod,
     NeedsOtherVersion,
     ForOtherEngine,
@@ -135,6 +143,7 @@ internal enum MenuText
 
     // Why a mod was refused, and what the player can do.
     NotTurnedOn,
+    RefusedForAnother,
     RefusedVersion,
     RefusedFile,
     RefusedThrew,

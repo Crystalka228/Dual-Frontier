@@ -20,30 +20,18 @@ internal sealed class ModWords
         _texts = texts;
     }
 
-    /// <summary>The error of a refused commit that names the mod; null when none does.</summary>
-    public static ValidationError? ErrorOf(CommitResult? refusal, string modId)
-    {
-        foreach (ValidationError error in refusal?.Errors ?? [])
-        {
-            if (error.ModId == modId)
-                return error;
-        }
-        return null;
-    }
-
     /// <summary>Everything about a row.</summary>
     /// <param name="item">The row.</param>
-    /// <param name="refusal">The last commit when it was refused; null otherwise.</param>
     /// <param name="warnings">What the start and the commits have warned about, oldest first.</param>
-    public MenuDetails DetailsOf(MenuItem item, CommitResult? refusal, IReadOnlyList<ValidationWarning> warnings)
+    public MenuDetails DetailsOf(MenuItem item, IReadOnlyList<ValidationWarning> warnings)
     {
         if (item.Problem is { } problem)
             return DetailsOf(item, problem);
 
         EditableModInfo mod = item.Mod!;
         var boxes = new List<DetailsBox>();
-        if (item.IsRefused)
-            boxes.Add(RefusalOf(ErrorOf(refusal, mod.ModId)!));
+        if (item.Refusal is { } refusal)
+            boxes.Add(RefusalOf(mod, refusal));
         if (mod.Fault is { } fault)
             boxes.Add(FaultOf(item, mod, fault));
         if (!mod.Switch.IsPossible)
@@ -64,13 +52,13 @@ internal sealed class ModWords
             case SwitchObstacleKind.SharedBase:
                 return _texts[mod.IsRoot ? MenuText.PartOfTheGame : MenuText.SharedBase];
             case SwitchObstacleKind.NeedsRestart:
+                // The start brings back what the game consists of, and nothing that the player has switched on.
                 bool runs = mod is { IsCurrentlyActive: true, Fault: null };
-                return _texts[runs ? MenuText.NeedsRestart : MenuText.BackAfterRestart];
+                return _texts[runs ? MenuText.NeedsRestart : mod.IsRoot ? MenuText.BackAfterRestart : MenuText.OnAfterRestart];
             case SwitchObstacleKind.AtFault:
                 return _texts[MenuText.LeavesAtFault];
             case SwitchObstacleKind.NeedsMod:
-                bool isThere = _list.IndexOf(obstacle.OtherModId) >= 0 || IsRepeated(obstacle.OtherModId);
-                return _texts.With(isThere ? MenuText.NeedsLockedMod : MenuText.NeedsAbsentMod, other);
+                return _texts.With(IsAbsent(obstacle.OtherModId) ? MenuText.NeedsAbsentMod : MenuText.NeedsLockedMod, other);
             case SwitchObstacleKind.NeedsOtherVersion:
                 return _texts.With(MenuText.NeedsOtherVersion, other, VersionIn(obstacle.Version!), VersionOf(obstacle.OtherModId!));
             case SwitchObstacleKind.NeededByMod:
@@ -172,13 +160,19 @@ internal sealed class ModWords
         DetailsBox box = problem.RepeatedId is null
             ? new DetailsBox(Tone.Bad, _texts[MenuText.CannotBeRead], [_texts[MenuText.CannotBeReadAdvice]], problem.Reason)
             : new DetailsBox(Tone.Bad, _texts[MenuText.SeveralTimes], [_texts[MenuText.SeveralTimesAdvice]]);
+        box = box with { Weight = DetailsWeight.Reasons };
         var fact = new DetailsFact(
             _texts[problem.Paths.Count == 1 ? MenuText.Folder : MenuText.Folders], _texts.List(MenuList.FoldersOf(problem)));
         return new MenuDetails(item.Name, "", [box], [fact]);
     }
 
-    private DetailsBox RefusalOf(ValidationError error)
-        => new(Tone.Bad, _texts[MenuText.NotTurnedOn], [SentenceOf(error)], error.Message);
+    private DetailsBox RefusalOf(EditableModInfo mod, ValidationError error)
+    {
+        IReadOnlyList<string> sentences = error.ModId == mod.ModId
+            ? [SentenceOf(error)]
+            : [_texts.With(MenuText.RefusedForAnother, _list.NameOf(error.ModId)), SentenceOf(error)];
+        return new DetailsBox(Tone.Bad, _texts[MenuText.NotTurnedOn], sentences, error.Message);
+    }
 
     private DetailsBox FaultOf(MenuItem item, EditableModInfo mod, ModFault fault)
     {
@@ -208,17 +202,46 @@ internal sealed class ModWords
 
     private DetailsBox ReasonsOf(EditableModInfo mod)
     {
+        List<string> absent = AbsentIn(mod.Switch.Obstacles);
         var sentences = new List<string>();
+        bool namesTheAbsent = false;
         foreach (SwitchObstacle obstacle in mod.Switch.Obstacles)
         {
-            // Who builds on a shared mod stands among the facts, and the first sentence says that they do.
+            if (absent.Count > 1 && obstacle is { Kind: SwitchObstacleKind.NeedsMod, OtherModId: { } id } && absent.Contains(id))
+            {
+                if (!namesTheAbsent)
+                    sentences.Add(_texts.With(MenuText.NeedsAbsentMods, _texts.List(absent)));
+                namesTheAbsent = true;
+                continue;
+            }
+
+            // Who builds on a shared mod stands among the facts, and the first sentence says what it is for.
             if (obstacle.Kind == SwitchObstacleKind.NeededByMod
                 && mod.Switch.Obstacles[0].Kind == SwitchObstacleKind.SharedBase)
                 continue;
             sentences.Add(SentenceOf(obstacle, mod));
         }
+        var more = new string[sentences.Count - 1];
+        for (int i = 0; i < more.Length; i++)
+            more[i] = _texts.With(MenuText.AndMore, i + 1);
         return new DetailsBox(
-            Tone.Accent, _texts[mod.IsPendingActive ? MenuText.WhyNotOff : MenuText.WhyNotOn], sentences);
+            Tone.Accent, _texts[mod.IsPendingActive ? MenuText.WhyNotOff : MenuText.WhyNotOn], sentences)
+        {
+            Weight = DetailsWeight.Reasons,
+            More = more,
+        };
+    }
+
+    // They share one sentence: what the player does about one of them he does about all.
+    private List<string> AbsentIn(IReadOnlyList<SwitchObstacle> obstacles)
+    {
+        var absent = new List<string>();
+        foreach (SwitchObstacle obstacle in obstacles)
+        {
+            if (obstacle is { Kind: SwitchObstacleKind.NeedsMod, OtherModId: { } id } && IsAbsent(id) && !absent.Contains(id))
+                absent.Add(id);
+        }
+        return absent;
     }
 
     private DetailsBox? RemarksOn(EditableModInfo mod, IReadOnlyList<ValidationWarning> warnings)
@@ -236,7 +259,7 @@ internal sealed class ModWords
         }
         return sentences.Count == 0 && verbatim is null
             ? null
-            : new DetailsBox(Tone.Warning, _texts[MenuText.Notes], sentences, verbatim);
+            : new DetailsBox(Tone.Warning, _texts[MenuText.Notes], sentences, verbatim) { Weight = DetailsWeight.Remarks };
     }
 
     private List<DetailsFact> FactsOf(EditableModInfo mod)
@@ -266,7 +289,7 @@ internal sealed class ModWords
         foreach (ModDependency needed in manifest.Dependencies)
         {
             string name = _list.NameOf(needed.ModId);
-            if (_list.IndexOf(needed.ModId) < 0 && !IsRepeated(needed.ModId))
+            if (IsAbsent(needed.ModId))
                 name = _texts.With(MenuText.Absent, name);
             names.Add(needed.IsOptional ? _texts.With(MenuText.Optional, name) : name);
         }
@@ -297,6 +320,9 @@ internal sealed class ModWords
         int row = _list.IndexOf(modId);
         return row >= 0 ? _list.Items[row].Version : "?";
     }
+
+    // A mod whose id the disk holds more than once has no row of its own and is there all the same.
+    private bool IsAbsent(string? modId) => _list.IndexOf(modId) < 0 && !IsRepeated(modId);
 
     private bool IsRepeated(string? modId)
     {

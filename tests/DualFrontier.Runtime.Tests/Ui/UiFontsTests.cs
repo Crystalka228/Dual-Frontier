@@ -41,6 +41,27 @@ public sealed class UiFontsTests
         Fonts.Measure("\uD83D", Text).Should().Be(Fonts.Measure("中", Text), "half of a pair is no reason to fail");
     }
 
+    /// <summary>A name in a script the faces lack, or with an emoji of several characters, keeps its shape.</summary>
+    [Theory]
+    [InlineData("中文中文", "中")]
+    [InlineData("Beds \U0001F6CF\uFE0F\U0001F468\u200D\U0001F469\u200D\U0001F467 and more", "Beds 中 and more")]
+    [InlineData("\u05D0\u05D1 \u05D3\u05D4", "中 中")]
+    [InlineData("a中\uD83Db", "a中b")]
+    [InlineData("中\t中", "中 中")]
+    public void What_a_face_lacks_in_a_row_is_one_box(string text, string looksLike)
+    {
+        Fonts.Measure(text, Text).Should().Be(Fonts.Measure(looksLike, Text));
+
+        // Wherever the text is cut or broken, no part of a row is left over as a box of its own.
+        for (float width = 0f; width < 160f; width += 1f)
+        {
+            int fits = Fonts.Fit(text, Text, width);
+            Fonts.Measure(text.AsSpan(0, fits), Text).Should().Be(
+                Fonts.Measure(looksLike.AsSpan(0, Fonts.Fit(looksLike, Text, width)), Text));
+            Fonts.CountLines(text, Text, width).Should().Be(Fonts.CountLines(looksLike, Text, width));
+        }
+    }
+
     [Fact]
     public void A_face_knows_which_characters_it_has()
     {

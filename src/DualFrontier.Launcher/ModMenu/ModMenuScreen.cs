@@ -25,6 +25,10 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     // A notch of the wheel.
     private const float WheelStep = 2f * MenuLayout.RowHeight;
 
+    // A question changes what the buttons mean, and the second half of a double click must not press what stands
+    // there when it has gone. Longer than a hand needs for it, shorter than a player needs to read the new labels.
+    private const double ButtonsRest = 0.3d;
+
     private readonly MenuEngine _engine;
     private readonly ModMenuController _mods;
     private readonly MenuTexts _texts;
@@ -37,6 +41,9 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     // What the start and the commits have warned about, for the details of the mods.
     private readonly List<ValidationWarning> _warnings;
 
+    // The commits since the menu was opened: a refused one has done something all the same.
+    private readonly List<CommitResult> _commits = new();
+
     private double _now;
     private double _movesUntil;
     private ulong _revision;
@@ -46,6 +53,9 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
 
     // The mod that others need and that the player wants to turn off.
     private string? _asked;
+
+    // Until then neither the buttons nor the keys that stand for them do anything.
+    private double _buttonsWorkFrom;
 
     // What the last action has to say, until the next one.
     private string? _remark;
@@ -118,7 +128,11 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     }
 
     /// <inheritdoc/>
-    public void Draw(IUiCanvas canvas) => _painter.Draw(canvas, _picture, _now);
+    public void Draw(IUiCanvas canvas)
+    {
+        _painter.Draw(canvas, _picture, _now);
+        _notices.HaveBeenSeen(_picture.List);
+    }
 
     /// <inheritdoc/>
     public void Take(IInputEvent input)
@@ -169,12 +183,14 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         _pointer = null;
         _picksARow = true;
         _speaksOfRefusal = false;
+        _commits.Clear();
+        _buttonsWorkFrom = 0d;
         _picture.Hovered = default;
         _picture.Pressed = default;
         _picture.Focus = MenuFocus.List;
         _picture.Entry.Go(EntryStart, 1f, _now);
         Moves();
-        _notices.Acknowledge();
+        _notices.DropTheResult();
         Begin();
     }
 
@@ -187,13 +203,16 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         Follow();
     }
 
-    // A commit goes on to its end, and what it does would be out of sight.
+    // A commit goes on to its end, and what it does would be out of sight. What a refused one has unloaded stays so.
     private void Leave()
     {
         if (_mods.State == ModMenuState.Committing)
             return;
+        IReadOnlyList<ChangeClause> done = ChangeWords.Done(_commits, _picture.List, _texts);
         _mods.Cancel();
         Close();
+        if (done.Count > 0)
+            _notices.Tell(done, [], _now);
     }
 
     private void Close()
@@ -236,10 +255,10 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             return;
         switch (key.Key)
         {
-            case Key.F10:
+            case Key.F10 when ButtonsWork:
                 Leave();
                 break;
-            case Key.Escape:
+            case Key.Escape when ButtonsWork:
                 if (_asked is not null)
                     Answer(yes: false);
                 else
@@ -310,7 +329,9 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         MenuTarget target = _picture.Hovered;
         if (pressed)
         {
-            SetPressed(target);
+            // It could end when the buttons work again, so it does not begin.
+            bool isTooEarly = target.Part is (MenuPart.Primary or MenuPart.Secondary) && !ButtonsWork;
+            SetPressed(isTooEarly ? default : target);
             return;
         }
 
@@ -390,9 +411,11 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         _revision++;
     }
 
+    private bool ButtonsWork => _now >= _buttonsWorkFrom;
+
     private void PressSecondary()
     {
-        if (!_picture.SecondaryWorks)
+        if (!_picture.SecondaryWorks || !ButtonsWork)
             return;
         if (_asked is not null)
             Answer(yes: false);
@@ -402,7 +425,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
 
     private void PressPrimary()
     {
-        if (!_picture.PrimaryWorks)
+        if (!_picture.PrimaryWorks || !ButtonsWork)
             return;
         if (_picture.Phase == MenuPhase.DiskFailure)
             Begin();
@@ -437,6 +460,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         {
             _asked = mod.ModId;
             _picture.Focus = MenuFocus.List;
+            SetPressed(default);
             Refresh();
         }
         else if (result == ToggleResult.NeedsOthers)
@@ -457,13 +481,23 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
 
     private void Answer(bool yes)
     {
-        string modId = _asked!;
-        _asked = null;
-        if (yes)
+        string? modId = _asked;
+        EndTheQuestion();
+        if (yes && modId is not null)
             _mods.Toggle(modId, withOthers: true);
         if (_picture.Focus == MenuFocus.Primary)
             _picture.Focus = MenuFocus.List;
         Changed(null);
+    }
+
+    // A click that began on a button of the question ends with it.
+    private void EndTheQuestion()
+    {
+        if (_asked is null)
+            return;
+        _asked = null;
+        _buttonsWorkFrom = _now + ButtonsRest;
+        SetPressed(default);
     }
 
     private void Changed(string? remark)
@@ -483,7 +517,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         MenuList list = _picture.List;
         if (row == _picture.Selected)
             return;
-        _asked = null;
+        EndTheQuestion();
         _remark = null;
         _picture.Selected = row;
         _selectedKey = list.Items[row].Key;
@@ -529,6 +563,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         foreach (ValidationWarning warning in result.Warnings)
             Log(EngineLogLevel.Warning, $"{warning.ModId}: {warning.Message}");
         _warnings.AddRange(result.Warnings);
+        _commits.Add(result);
 
         if (!result.Success)
         {
@@ -541,7 +576,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         var remarks = new List<string>();
         foreach (ValidationWarning warning in result.Warnings)
             remarks.Add($"{_picture.List.NameOf(warning.ModId)}. {words.SentenceOf(warning) ?? warning.Message}");
-        IReadOnlyList<ChangeClause> done = ChangeWords.Done(result, _picture.List, _texts);
+        IReadOnlyList<ChangeClause> done = ChangeWords.Done(_commits, _picture.List, _texts);
         Close();
         _notices.Tell(done, remarks, _now);
         return true;
@@ -566,8 +601,8 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         _picture.Summary = _picture.List.Items.Count > 0 ? SummaryOf(_picture.List) : "";
         _picture.Details = _picture.Selected < 0
             ? null
-            : new ModWords(_picture.List, _texts).DetailsOf(_picture.List.Items[_picture.Selected], refusal, _warnings);
-        SetFooter();
+            : new ModWords(_picture.List, _texts).DetailsOf(_picture.List.Items[_picture.Selected], _warnings);
+        SetFooter(refusal);
         Point();
     }
 
@@ -660,9 +695,10 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         return summary;
     }
 
-    private void SetFooter()
+    private void SetFooter(CommitResult? refusal)
     {
         MenuPicture picture = _picture;
+        picture.Refusal = [];
         picture.Plan = [];
         picture.FooterLine = null;
         picture.FooterSecond = null;
@@ -679,7 +715,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
                 picture.PrimaryWorks = true;
                 break;
             case MenuPhase.Choosing:
-                SetPlan();
+                SetPlan(refusal);
                 break;
             case MenuPhase.Asking:
                 SetQuestion();
@@ -694,28 +730,25 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             picture.Focus = MenuFocus.List;
     }
 
-    private void SetPlan()
+    private void SetPlan(CommitResult? refusal)
     {
         _picture.Plan = ChangeWords.Planned(_picture.List, _texts);
         _picture.PrimaryWorks = _picture.Plan.Count > 0;
+        _picture.FooterSecond = _remark;
+        if (_speaksOfRefusal && refusal is not null)
+        {
+            _picture.Refusal = ChangeWords.Refused(refusal, _picture.List, _texts);
+            _picture.FooterSecond ??= ChangeWords.AdviceAfter(refusal, _picture.List, _texts);
+        }
         if (_picture.PrimaryWorks)
         {
             _picture.SecondaryLabel = _texts[MenuText.Cancel];
             _picture.FooterNote = _texts[MenuText.ChoiceLasts];
+            return;
         }
-        _picture.FooterSecond = _remark;
-        if (_speaksOfRefusal)
-        {
-            _picture.Plan = [];
-            _picture.FooterLine = _texts[MenuText.Refused];
-            _picture.FooterTone = Tone.Bad;
-            _picture.FooterSecond ??= _texts[MenuText.RefusedAdvice];
-        }
-        else if (!_picture.PrimaryWorks)
-        {
-            _picture.FooterLine = _texts[MenuText.NothingChanges];
-            _picture.FooterSecond ??= _picture.List.Items.Count > 0 ? _texts[MenuText.HowToAdd] : null;
-        }
+        _picture.FooterLine = _texts[MenuText.NothingChanges];
+        if (_picture.Refusal.Count == 0 && _picture.List.Items.Count > 0)
+            _picture.FooterSecond ??= _texts[MenuText.HowToAdd];
     }
 
     private void SetQuestion()

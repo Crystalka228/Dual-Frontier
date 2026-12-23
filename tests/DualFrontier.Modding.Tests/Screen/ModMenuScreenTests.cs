@@ -110,15 +110,49 @@ public sealed class ModMenuScreenTests
         screen.Read().Should().Contain("Weather needs Weather Contracts.").And.Contain("Turn them off together?")
             .And.Contain("Keep").And.Contain("Turn off together");
 
-        screen.Press(Key.Escape).Screen.IsOpen.Should().BeTrue("it answers the question");
+        screen.Press(Key.Escape).Frame(1f).Screen.IsOpen.Should().BeTrue("it answers the question");
         screen.Picture.Plan.Should().ContainSingle("nothing has changed");
         screen.Press(Key.Space).Press(Key.Down).Picture.Phase.Should().Be(MenuPhase.Choosing, "who goes on has said no");
         screen.Picture.Plan.Should().ContainSingle();
 
-        screen.GoTo(Scenes.Contracts).Press(Key.Space).Click(MenuLayout.Secondary).Picture.Plan.Should().ContainSingle();
+        screen.Frame(1f).GoTo(Scenes.Contracts).Press(Key.Space).Click(MenuLayout.Secondary).Picture.Plan.Should().ContainSingle();
+        screen.Frame(1f);
         screen.Press(Key.Space).Press(Key.Enter);
         screen.Picture.Plan.Should().BeEmpty();
         screen.Mods.Controller.State.Should().Be(ModMenuState.Editing, "Enter has answered and not applied");
+    }
+
+    /// <summary>The keys around the panel say what they do, and in a question that is something else.</summary>
+    [Fact]
+    public void TheKeysAroundThePanel_SayWhatTheyDoNow()
+    {
+        using ScreenHarness screen = Scenes.All["question-about-others"](Language.English);
+        screen.Draw().Texts.Should().Contain(["keep", "turn off together"])
+            .And.NotContain(["back to the game", "apply", "switch on or off", "choose"]);
+
+        screen.Press(Key.Escape);
+
+        screen.Draw().Texts.Should().Contain(["back to the game", "apply", "switch on or off", "choose"])
+            .And.NotContain(["keep", "turn off together"]);
+    }
+
+    /// <summary>Whoever closes the menu ends what it was about: what he finds later is what is so.</summary>
+    [Fact]
+    public void AQuestionARemarkAndARefusal_EndWithTheMenu()
+    {
+        using ScreenHarness asked = Scenes.All["question-about-others"](Language.English);
+        Reopened(asked).Picture.Phase.Should().Be(MenuPhase.Choosing);
+        asked.Read().Should().NotContain("Turn them off together?").And.Contain("Nothing will change");
+
+        using ScreenHarness told = Scenes.All["obstacles"](Language.English);
+        told.Picture.FooterSecond.Should().Be(English[MenuText.SeeTheReason]);
+        Reopened(told).Picture.FooterSecond.Should().NotBe(English[MenuText.SeeTheReason]);
+
+        using ScreenHarness refused = Scenes.All["refused"](Language.English);
+        Reopened(refused).Picture.Refusal.Should().BeEmpty();
+        refused.Read().Should().NotContain("not accepted").And.NotContain("refused").And.NotContain("The mod was not turned on");
+
+        static ScreenHarness Reopened(ScreenHarness screen) => Scenes.Open(screen.Press(Key.F10));
     }
 
     [Fact]
@@ -213,7 +247,7 @@ public sealed class ModMenuScreenTests
         fault.First.System.Should().Be("Fixture.FaultyMod.PumpSystem");
         controller.BeginEditing();
         MenuList list = MenuList.Of(controller.GetEditableState(), [], refusal: null, English);
-        new ModWords(list, English).DetailsOf(list.Items[0], refusal: null, []).Boxes[0].Sentences[0]
+        new ModWords(list, English).DetailsOf(list.Items[0], []).Boxes[0].Sentences[0]
             .Should().Be("System PumpSystem broke during its regular work.");
     }
 
@@ -260,6 +294,146 @@ public sealed class ModMenuScreenTests
         screen.Read().Should().NotContain("refused").And.NotContain("not accepted").And.Contain("Nothing will change");
         screen.Press(Key.Escape).Screen.IsOpen.Should().BeFalse();
         screen.Mods.Engine.Pipeline.IsRunning.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A refusal undoes no unload. The player reads what is off already, what Apply would do now, and what he can do,
+    /// and he reads the first of these once more over the game.
+    /// </summary>
+    [Fact]
+    public void ARefusedCommit_ThatHasTurnedModsOff_SaysSo_InTheFooterAndWhenThePlayerLeaves()
+    {
+        using ScreenHarness screen = Scenes.All["refused-after-an-unload"](Language.English);
+        screen.Mods.Engine.ActiveIds().Should().NotContain(Scenes.Broken);
+        screen.Draw().Texts.Should().Contain(
+        [
+            "Not all changes were accepted", "Already turned off: Example Mod", "Will turn on: Better Beds",
+            English[MenuText.RefusedAdvice],
+        ]).And.NotContain(English[MenuText.Refused]);
+
+        screen.Press(Key.Escape).Frame();
+
+        screen.Screen.IsOpen.Should().BeFalse();
+        screen.Read().Should().StartWith("Turned off: Example Mod");
+        screen.Frame((float)GameNotices.ResultStays).Screen.View.Should().BeNull();
+        Scenes.Open(screen).Press(Key.Escape).Frame().Screen.View.Should().BeNull("this time nothing has happened");
+    }
+
+    [Fact]
+    public void ARefusedCommit_ThatHasDoneNothing_LeavesNoNotice()
+    {
+        using ScreenHarness screen = Scenes.All["refused"](Language.English);
+        screen.Draw().Texts.Should().Contain([English[MenuText.Refused], "Will turn on: Better Beds"]);
+
+        screen.Press(Key.Escape).Frame().Screen.View.Should().BeNull();
+    }
+
+    /// <summary>The menu closes after the commit that went well, so its notice speaks for the refused ones too.</summary>
+    [Theory]
+    [InlineData(false, "Turned off: Example Mod")]
+    [InlineData(true, "Restarted: Example Mod")]
+    public void WhatARefusedCommitHasDone_StandsInTheResultOfTheNextOne(bool comesBack, string expected)
+    {
+        using ScreenHarness screen = Scenes.All["refused-after-an-unload"](Language.English);
+        screen.GoTo("tests.bad").Press(Key.Space).GoTo(Scenes.Weather).Press(Key.Space);
+        if (comesBack)
+        {
+            screen.Mods.PutCode(Scenes.Manifest(Scenes.Broken, "Example Mod"));
+            screen.GoTo(Scenes.Broken).Press(Key.Space);
+        }
+
+        screen.Press(Key.Enter).FinishCommit();
+
+        screen.Screen.IsOpen.Should().BeFalse(screen.Log);
+        screen.Screen.Notices.Done.Select(clause => clause.Text)
+            .Should().BeEquivalentTo(["Turned on: Weather and Weather Contracts", expected]);
+    }
+
+    /// <summary>
+    /// The pipeline can find the fault with a mod that runs already. The player can turn off only what he has just
+    /// turned on, so that is where he finds the reason.
+    /// </summary>
+    [Fact]
+    public void AnErrorOfAModThatIsNoPartOfTheChange_StandsAtTheModsThatNeedIt()
+    {
+        MenuHarness mods = Scenes.Game();
+        mods.Put(Scenes.Manifest("tests.user", "User", needs: ModDependency.Required(Scenes.Broken)));
+        mods.Put(Scenes.Manifest("tests.user.of.user", "User of User", needs: ModDependency.Required("tests.user")));
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods));
+        screen.GoTo("tests.user.of.user").Press(Key.Space).GoTo(Scenes.Weather).Press(Key.Space);
+
+        MenuList list = Refused(new ValidationError(Scenes.Broken, ValidationErrorKind.IncompatibleVersion, "words of the pipeline"));
+
+        list.Items.Where(item => item.IsRefused).Select(item => item.Key).Should().Equal("tests.user", "tests.user.of.user");
+        DetailsBox box = new ModWords(list, English).DetailsOf(list.Items[list.IndexOf("tests.user")], []).Boxes[0];
+        box.Title.Should().Be("The mod was not turned on");
+        box.Sentences.Should().Equal(
+            "The reason is the mod Example Mod.", "The versions do not fit together. Get a version of the mod that fits.");
+        box.Verbatim.Should().Be("words of the pipeline");
+
+        // Who has an error of his own keeps it.
+        list = Refused(
+            new ValidationError(Scenes.Broken, ValidationErrorKind.IncompatibleVersion, "of another"),
+            new ValidationError("tests.user", ValidationErrorKind.MissingDependency, "of its own"));
+        list.Items[list.IndexOf("tests.user")].Refusal!.Message.Should().Be("of its own");
+
+        // The other side of a conflict is named at the mod that comes, and no third one is to blame.
+        list = Refused(
+            new ValidationError(Scenes.Weather, ValidationErrorKind.WriteWriteConflict, "one side", Scenes.World),
+            new ValidationError(Scenes.World, ValidationErrorKind.WriteWriteConflict, "other side", Scenes.Weather));
+        list.Items.Where(item => item.IsRefused).Select(item => item.Key).Should().Equal(Scenes.Weather);
+
+        // Nobody needs the mod, and all that has come is under suspicion.
+        list = Refused(new ValidationError(Scenes.World, ValidationErrorKind.CyclicDependency, "no order"));
+        list.Items.Count(item => item.IsRefused).Should().Be(4);
+
+        MenuList Refused(params ValidationError[] errors) => MenuList.Of(
+            screen.Mods.Controller.GetEditableState(), [], new CommitResult(false, errors, [], [], []), English);
+    }
+
+    /// <summary>To turn off the refused mods is no advice when there are none.</summary>
+    [Fact]
+    public void WithoutARefusedModInTheList_TheFooterGivesTheReason()
+    {
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(Scenes.Game()));
+        var refusal = new CommitResult(
+            false, [new ValidationError(Scenes.World, ValidationErrorKind.CyclicDependency, "no order")], [], [], []);
+        MenuList list = MenuList.Of(screen.Mods.Controller.GetEditableState(), [], refusal, English);
+
+        ChangeWords.AdviceAfter(refusal, list, English).Should().StartWith("Vanilla World. These mods need each other in a circle");
+        ChangeWords.AdviceAfter(refusal with { Errors = [] }, list, English).Should().BeNull();
+    }
+
+    /// <summary>A start brings back what the game consists of, and what the player had switched on stays off.</summary>
+    [Fact]
+    public void AModThatOnlyARestartBringsBack_SaysHow()
+    {
+        using ScreenHarness screen = Scenes.All["locked-at-fault"](Language.English);
+        ReasonsOf(screen).Should().Equal(
+            "It is at fault, and Apply turns it off.",
+            "After its fault it cannot run again until the game is restarted. Then turn it on here.");
+
+        screen.Mods.Fault(Scenes.World);
+        Scenes.Open(screen.Press(Key.F10)).GoTo(Scenes.World);
+
+        ReasonsOf(screen).Should().Equal(
+            "It is at fault, and Apply turns it off.", "After its fault it runs again only when the game is restarted.");
+
+        static IReadOnlyList<string> ReasonsOf(ScreenHarness screen)
+            => screen.Picture.Details!.Boxes.Single(box => box.Weight == DetailsWeight.Reasons).Sentences;
+    }
+
+    /// <summary>The disk holds the mod twice, so it is there, and what the player has to do is something else.</summary>
+    [Fact]
+    public void ANeededMod_WhoseIdStandsTwice_IsNotCalledAbsent()
+    {
+        MenuHarness mods = Scenes.Game();
+        mods.PutRepeated("tests.twice", "mods/a", "mods/b");
+        mods.PutManifest(Scenes.Manifest("tests.needy", "Needy", needs: ModDependency.Required("tests.twice")));
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods)).GoTo("tests.needy");
+
+        screen.Read().Should().Contain("It needs the mod tests.twice, which cannot be turned on. Look there for the reason.")
+            .And.NotContain("not there");
     }
 
     /// <summary>The pipeline names what it cannot load by its path, and the player looks for the mod.</summary>
@@ -420,7 +594,7 @@ public sealed class ModMenuScreenTests
         weather.Tick(20);
 
         Do(Key.F10, Key.Down);
-        Read().Should().Contain("library for other mods").And.Contain("Other mods build on it").And.Contain("Why it cannot be turned off");
+        Read().Should().Contain("library for other mods").And.Contain("It is a library for other mods and, once loaded, stays").And.Contain("Why it cannot be turned off");
         Do(Key.Home, Key.Space, Key.Enter);
         weather.Pipeline.GetActiveMods().Should().BeEmpty();
         Read().Should().Contain("Turned off: Weather");

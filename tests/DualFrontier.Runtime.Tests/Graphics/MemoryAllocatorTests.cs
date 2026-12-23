@@ -1,4 +1,5 @@
 using DualFrontier.Runtime.Graphics;
+using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
 using Xunit;
@@ -85,6 +86,21 @@ public sealed class MemoryAllocatorTests : IDisposable
         second.ToArray().Should().OnlyContain(value => value == 2);
         other.Map().Should().Be(one.Map() + (nint)(other.Allocation.Offset - one.Allocation.Offset));
     }
+
+    /// <summary>
+    /// Memory that needs a flush would show the card what was there before, and on many computers never: hosts without
+    /// such a memory type are common, so the rule is held here and not by a buffer.
+    /// </summary>
+    [Theory]
+    [InlineData(VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent, true)]
+    [InlineData(
+        VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent | VkMemoryPropertyFlagsPublic.DeviceLocal,
+        true)]
+    [InlineData(VkMemoryPropertyFlagsPublic.HostVisible, false)]
+    [InlineData(VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCached, false)]
+    [InlineData(VkMemoryPropertyFlagsPublic.DeviceLocal, false)]
+    public void Only_memory_that_needs_no_flush_is_mapped(VkMemoryPropertyFlagsPublic properties, bool expected)
+        => MemoryAllocator.CanBeMapped((VkMemoryPropertyFlags)(uint)properties).Should().Be(expected);
 
     [RequiresVulkanFact]
     public void A_block_stays_mapped_over_a_reset()

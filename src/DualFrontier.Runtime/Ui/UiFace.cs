@@ -16,7 +16,7 @@ internal sealed class UiFace
     /// <summary>No glyph, as before the first letter of a line.</summary>
     public const int None = -1;
 
-    /// <summary>The empty box that stands for a character the face does not have.</summary>
+    /// <summary>The empty box that stands for the characters in a row that the face does not have.</summary>
     public const int Box = 0;
 
     private readonly UiGlyph[] _glyphs;
@@ -50,23 +50,24 @@ internal sealed class UiFace
     public int IndexOf(char character) => character < _glyphOf.Length ? _glyphOf[character] : Box;
 
     /// <summary>
-    /// The glyph of the character at <paramref name="at"/>, which moves behind it. A surrogate pair is one
-    /// character, and white space the face does not have is a space: text of others holds tabs and line ends.
+    /// The glyph of the character at <paramref name="at"/>, which moves behind it. White space the face does not
+    /// have is a space: text of others holds tabs and line ends. All other characters in a row that it does not have
+    /// are one box together, so that a name with a word in another script or with an emoji, which is often several
+    /// characters, can still be read.
     /// </summary>
     public int Next(ReadOnlySpan<char> text, ref int at)
     {
         char character = text[at++];
-        int glyph = IndexOf(character);
-        if (glyph != Box)
+        if (!IsMissing(character))
         {
-            return glyph;
+            int glyph = IndexOf(character);
+            return glyph != Box ? glyph : IndexOf(' ');
         }
-        if (char.IsHighSurrogate(character) && at < text.Length && char.IsLowSurrogate(text[at]))
+        while (at < text.Length && IsMissing(text[at]))
         {
             at++;
-            return Box;
         }
-        return char.IsWhiteSpace(character) ? IndexOf(' ') : Box;
+        return Box;
     }
 
     public float KerningOf(int left, int right)
@@ -111,6 +112,8 @@ internal sealed class UiFace
         }
         return new UiFace(glyphs, glyphOf, leftClass, rightClass, kerning, rightClasses, sharedHeight, capitalHeight);
     }
+
+    private bool IsMissing(char character) => IndexOf(character) == Box && !char.IsWhiteSpace(character);
 
     private static UiGlyph ReadGlyph(BinaryReader reader, float texelsPerEm, int atlasWidth, int atlasHeight)
     {

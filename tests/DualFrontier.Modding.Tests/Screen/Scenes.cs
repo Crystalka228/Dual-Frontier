@@ -49,11 +49,15 @@ internal static class Scenes
             ["question-about-others"] = Question,
             ["commit"] = Commit,
             ["refused"] = Refused,
+            ["refused-after-an-unload"] = RefusedAfterAnUnload,
+            ["left-after-a-refusal"] = language => RefusedAfterAnUnload(language).Press(Key.Escape).Frame(),
             ["many-mods"] = language => Many(language).Press(Key.End),
             ["broken-folders"] = BrokenFolders,
             ["buttons-have-the-focus"] = language =>
                 Open(new ScreenHarness(Game(), language)).GoTo(Weather).Press(Key.Space).Press(Key.Tab),
             ["obstacles"] = Obstacles,
+            ["many-absent-mods"] = ManyAbsentMods,
+            ["locked-at-fault"] = LockedAtFault,
             ["result-of-a-commit"] = language =>
                 Open(new ScreenHarness(Game(), language)).GoTo(Weather).Press(Key.Space).Press(Key.Enter).FinishCommit(),
             ["result-with-a-remark"] = ResultWithARemark,
@@ -156,6 +160,39 @@ internal static class Scenes
             Manifest("tests.bad", "Better Beds"),
             _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'"));
         return Open(new ScreenHarness(mods, language)).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+    }
+
+    // One mod leaves before the other breaks while it starts.
+    private static ScreenHarness RefusedAfterAnUnload(Language language)
+    {
+        MenuHarness mods = Game();
+        mods.Put(
+            Manifest("tests.bad", "Better Beds"),
+            _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'"));
+        return Open(new ScreenHarness(mods, language))
+            .GoTo(Broken).Press(Key.Space).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+    }
+
+    private static ScreenHarness ManyAbsentMods(Language language)
+    {
+        MenuHarness mods = Game();
+        mods.PutManifest(Manifest(
+            "tests.needy", "Big Collection",
+            needs: [.. Enumerable.Range(1, 6).Select(i => ModDependency.Required("author.library.number" + i))]));
+        return Open(new ScreenHarness(mods, language)).GoTo("tests.needy").Press(Key.Space);
+    }
+
+    private static ScreenHarness LockedAtFault(Language language)
+    {
+        const string Locked = "tests.locked";
+        MenuHarness mods = Game();
+        mods.Start(
+            Manifest(Locked, "Beds and Chairs", hotReload: false),
+            Manifest("tests.user", "A Mod for More Beds", needs: ModDependency.Required(Locked)));
+        mods.Engine.Faults.ReportFault(new ModFaultReport(
+            Locked, "Some.Beds.BedSystem", ModActivity.EventHandler, "Some.Events.PawnSleepsEvent", "System.InvalidOperationException",
+            LongText));
+        return Open(new ScreenHarness(mods, language)).GoTo(Locked);
     }
 
     internal static ScreenHarness Many(Language language)

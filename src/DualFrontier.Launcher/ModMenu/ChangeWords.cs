@@ -40,25 +40,71 @@ internal static class ChangeWords
     }
 
     /// <summary>
-    /// What a commit that went well has done. <paramref name="before"/> is the list as it was when the commit
-    /// began: the result names no shared mod that came in, and the list does.
+    /// What has become of a refused commit: whether anything of it was done, and which mods are off by it. A
+    /// refusal undoes no unload.
     /// </summary>
-    public static IReadOnlyList<ChangeClause> Done(CommitResult result, MenuList before, MenuTexts texts)
+    public static IReadOnlyList<ChangeClause> Refused(CommitResult result, MenuList list, MenuTexts texts)
     {
-        var on = new List<string>(result.NewlyActiveModIds);
-        foreach (MenuItem item in before.Items)
+        bool isUndone = result.NewlyInactiveModIds.Count == 0;
+        string what = texts[isUndone ? MenuText.Refused : MenuText.RefusedInPart];
+        var clauses = new List<ChangeClause> { new(Tone.Bad, what, what) };
+        Add(clauses, Tone.Warning, list.NamesOf(result.NewlyInactiveModIds), MenuText.AlreadyOff, MenuText.AlreadyOffCount, texts);
+        return clauses;
+    }
+
+    /// <summary>
+    /// What the player can do after a refused commit: turn off the mods that were refused. When no mod of the list is
+    /// one, there is nothing to undo, and it is the reason itself, for which only the footer has a place then; null when
+    /// nobody has given one.
+    /// </summary>
+    public static string? AdviceAfter(CommitResult refusal, MenuList list, MenuTexts texts)
+    {
+        foreach (MenuItem item in list.Items)
         {
-            if (item.Mod is { Change: ModChange.PutIn, Manifest.Kind: Contracts.Modding.ModKind.Shared } mod)
-                on.Add(mod.ModId);
+            if (item.IsRefused)
+                return texts[MenuText.RefusedAdvice];
         }
+        if (refusal.Errors.Count == 0)
+            return null;
+        ValidationError error = refusal.Errors[0];
+        return $"{list.NameOf(error.ModId)}. {new ModWords(list, texts).SentenceOf(error)}";
+    }
+
+    /// <summary>
+    /// What the commits of one session have done together, the refused ones among them; empty when that is nothing. A mod
+    /// that one has turned off and a later one has brought back was restarted.
+    /// </summary>
+    /// <param name="results">In the order in which they were made; only the last can have gone well.</param>
+    /// <param name="before">
+    /// The list as it was when the last one began: a result names no shared mod that came in, and the list does.
+    /// </param>
+    /// <param name="texts">The language.</param>
+    public static IReadOnlyList<ChangeClause> Done(IReadOnlyList<CommitResult> results, MenuList before, MenuTexts texts)
+    {
+        var on = new List<string>();
+        var anew = new List<string>();
         var off = new List<string>();
         var offBroken = new List<string>();
-        foreach (string modId in result.NewlyInactiveModIds)
-            (Holds(result.UnloadedAtFault, modId) ? offBroken : off).Add(modId);
+        foreach (CommitResult result in results)
+        {
+            foreach (string modId in result.NewlyInactiveModIds)
+                (Holds(result.UnloadedAtFault, modId) ? offBroken : off).Add(modId);
+            foreach (string modId in result.NewlyActiveModIds)
+                (off.Remove(modId) || offBroken.Remove(modId) ? anew : on).Add(modId);
+            anew.AddRange(result.ReloadedModIds);
+        }
+        if (results.Count > 0 && results[^1].Success)
+        {
+            foreach (MenuItem item in before.Items)
+            {
+                if (item.Mod is { Change: ModChange.PutIn, Manifest.Kind: Contracts.Modding.ModKind.Shared } mod)
+                    on.Add(mod.ModId);
+            }
+        }
 
         var clauses = new List<ChangeClause>();
         Add(clauses, Tone.Good, before.NamesOf(on), MenuText.DoneOn, MenuText.OnCount, texts);
-        Add(clauses, Tone.Good, before.NamesOf(result.ReloadedModIds), MenuText.DoneReload, MenuText.ReloadCount, texts);
+        Add(clauses, Tone.Good, before.NamesOf(anew), MenuText.DoneReload, MenuText.ReloadCount, texts);
         Add(clauses, Tone.Plain, before.NamesOf(off), MenuText.DoneOff, MenuText.OffCount, texts);
         Add(clauses, Tone.Bad, before.NamesOf(offBroken), MenuText.DoneOffBroken, MenuText.OffBrokenCount, texts);
         return clauses;

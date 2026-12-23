@@ -34,8 +34,13 @@ internal sealed class MenuItem
     /// <summary>Whether the distribution names it.</summary>
     public bool IsPartOfTheGame => Mod is { IsRoot: true };
 
-    /// <summary>Whether the last commit wanted the mod and was refused for it.</summary>
-    public bool IsRefused { get; init; }
+    /// <summary>
+    /// Why the last commit, which was to bring the mod in, was refused; null when it was not, or for another mod of it.
+    /// The error can name a mod that this one needs.
+    /// </summary>
+    public ValidationError? Refusal { get; init; }
+
+    public bool IsRefused => Refusal is not null;
 
     /// <summary>Whether it is loaded and at fault.</summary>
     public bool IsBroken => Mod is { IsCurrentlyActive: true, Fault.IsCounted: true };

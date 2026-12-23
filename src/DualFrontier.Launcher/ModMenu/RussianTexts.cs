@@ -23,6 +23,8 @@ internal static class RussianTexts
         [MenuText.KeyApply] = "применить",
         [MenuText.KeyTab] = "к кнопкам",
         [MenuText.KeyClose] = "закрыть",
+        [MenuText.KeyKeep] = "оставить",
+        [MenuText.KeyTurnOffTogether] = "выключить вместе",
 
         // The list.
         [MenuText.ColumnMod] = "Мод",
@@ -56,14 +58,14 @@ internal static class RussianTexts
 
         // The footer: what Apply will do, with the names or, when they are too long, with their number.
         [MenuText.NothingChanges] = "Ничего не изменится",
-        [MenuText.HowToAdd] = "Чтобы добавить мод, положите его папку в папку mods рядом с игрой.",
+        [MenuText.HowToAdd] = "Чтобы добавить мод, положите его папку в папку mods рядом с игрой и откройте это окно снова.",
         [MenuText.On] = "Включится: {1}|Включатся: {1}|Включатся: {1}",
         [MenuText.Off] = "Выключится: {1}|Выключатся: {1}|Выключатся: {1}",
         [MenuText.OffBroken] = "Выключится из-за ошибки: {1}|Выключатся из-за ошибки: {1}|Выключатся из-за ошибки: {1}",
         [MenuText.Reload] = "Перезапустится: {1}|Перезапустятся: {1}|Перезапустятся: {1}",
         [MenuText.OnCount] = "Включить: {0} мод|Включить: {0} мода|Включить: {0} модов",
         [MenuText.OffCount] = "Выключить: {0} мод|Выключить: {0} мода|Выключить: {0} модов",
-        [MenuText.OffBrokenCount] = "С ошибкой: {0} мод|С ошибкой: {0} мода|С ошибкой: {0} модов",
+        [MenuText.OffBrokenCount] = "Выключить из-за ошибки: {0} мод|Выключить из-за ошибки: {0} мода|Выключить из-за ошибки: {0} модов",
         [MenuText.ReloadCount] = "Перезапустить: {0} мод|Перезапустить: {0} мода|Перезапустить: {0} модов",
         [MenuText.OnTogether] = "Вместе с модом {1} включится {2}: он ему нужен.|Вместе с модом {1} включатся {2}: они ему нужны.|Вместе с модом {1} включатся {2}: они ему нужны.",
         [MenuText.SeeTheReason] = "Этот мод нельзя переключить. Причина справа.",
@@ -72,6 +74,9 @@ internal static class RussianTexts
         [MenuText.TurnOffAll] = "Выключить их вместе?",
         [MenuText.ChoiceLasts] = "Выбор действует до закрытия игры.",
         [MenuText.Refused] = "Изменения не приняты",
+        [MenuText.RefusedInPart] = "Приняты не все изменения",
+        [MenuText.AlreadyOff] = "Уже выключен: {1}|Уже выключены: {1}|Уже выключены: {1}",
+        [MenuText.AlreadyOffCount] = "Уже выключен {0} мод|Уже выключены {0} мода|Уже выключено {0} модов",
         [MenuText.RefusedAdvice] = "Выключите моды с отказом и примените снова или нажмите Esc, чтобы вернуться в игру.",
 
         // The steps of a commit, with the name of the mod.
@@ -105,12 +110,15 @@ internal static class RussianTexts
         // Why a mod cannot be switched, and what the player can do.
         [MenuText.WhyNotOn] = "Почему его нельзя включить",
         [MenuText.WhyNotOff] = "Почему его нельзя выключить",
+        [MenuText.AndMore] = "и ещё {0}",
         [MenuText.PartOfTheGame] = "Это часть игры, её нельзя выключить.",
-        [MenuText.SharedBase] = "На нём держатся другие моды, поэтому он остаётся до конца игры. После перезапуска он будет выключен.",
-        [MenuText.NeedsRestart] = "Этот мод нельзя менять, пока игра идёт. Перезапустите игру.",
-        [MenuText.BackAfterRestart] = "После ошибки этот мод вернётся только при перезапуске игры.",
-        [MenuText.LeavesAtFault] = "Он сломался и выключится при следующем изменении модов.",
+        [MenuText.SharedBase] = "Это библиотека для других модов: загруженная, она остаётся до закрытия игры. После перезапуска она будет выключена.",
+        [MenuText.NeedsRestart] = "Его нельзя выключить, пока игра идёт. После перезапуска игры он будет выключен.",
+        [MenuText.BackAfterRestart] = "После ошибки он снова заработает, только когда вы перезапустите игру.",
+        [MenuText.OnAfterRestart] = "После ошибки его нельзя запустить, пока вы не перезапустите игру. Потом включите его здесь снова.",
+        [MenuText.LeavesAtFault] = "Он сломался, и «Применить» его выключит.",
         [MenuText.NeedsAbsentMod] = "Ему нужен мод {0}, а его нет. Положите его в папку mods и откройте это окно снова.",
+        [MenuText.NeedsAbsentMods] = "Ему нужны моды, которых нет. Положите их в папку mods и откройте это окно снова: {0}.",
         [MenuText.NeedsLockedMod] = "Ему нужен мод {0}, а его нельзя включить. Причина указана у того мода.",
         [MenuText.NeedsOtherVersion] = "Ему нужен мод {0} версии {1}, а здесь {2}. Поставьте подходящую версию.",
         [MenuText.ForOtherEngine] = "Он сделан для другой версии игры. Поставьте подходящую версию мода.",
@@ -121,7 +129,7 @@ internal static class RussianTexts
         [MenuText.LibraryThatRuns] = "Его описание неверно: это библиотека, а она хочет работать сама. Сообщите автору мода.",
         [MenuText.NeededByLocked] = "Он нужен моду {0}, а тот нельзя выключить, пока игра идёт.",
         [MenuText.IsRepeated] = "Этот мод лежит в папке mods несколько раз. Оставьте одну папку, а остальные удалите.",
-        [MenuText.IsGone] = "Его папки больше нет, поэтому включить его снова не получится. Верните папку на место.",
+        [MenuText.IsGone] = "Его папки больше нет, поэтому включить его снова не получится. Верните папку на место и откройте это окно снова.",
 
         // The fault of a mod.
         [MenuText.StoppedAt] = "Мод остановлен на тике {0}",
@@ -136,7 +144,8 @@ internal static class RussianTexts
 
         // Why a mod was refused, and what the player can do.
         [MenuText.NotTurnedOn] = "Мод не включён",
-        [MenuText.RefusedVersion] = "Он сделан для другой версии. Найдите подходящую версию мода.",
+        [MenuText.RefusedForAnother] = "Причина в моде {0}.",
+        [MenuText.RefusedVersion] = "Версии не подходят друг к другу. Найдите подходящую версию мода.",
         [MenuText.RefusedFile] = "Не хватает его файла, или файл повреждён. Поставьте мод заново.",
         [MenuText.RefusedThrew] = "Он сломался при запуске. Сообщите об этом его автору.",
         [MenuText.RefusedConflict] = "Он меняет то же, что и мод {0}. Оставьте включённым только один из них.",

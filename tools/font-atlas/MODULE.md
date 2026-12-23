@@ -50,7 +50,8 @@ differently or pack the file in other bytes: then `--check` fails, and `--previe
   larger than the size in the atlas loses sharp corners.
 - The title faces have capitals only, and small letters lead to them: the small Cyrillic de of Tektur reads as a
   Latin g. A character that a font does not have comes from Plex Mono, as the arrows of Exo 2 do.
-- The first glyph of every face is an empty box, for a character no face has.
+- The first glyph of every face is an empty box, for a character no face has; all such characters in a row are one
+  box.
 - Kerning is kept by classes: letters whose rows are the same share one, which loses nothing.
 
 ## Fonts

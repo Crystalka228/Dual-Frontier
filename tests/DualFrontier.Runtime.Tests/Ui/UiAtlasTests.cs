@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using AwesomeAssertions;
 using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Ui;
@@ -91,6 +92,63 @@ public sealed class UiAtlasTests : IDisposable
         Action read = () => UiAtlas.Load(Write(bytes));
 
         read.Should().Throw<CannotStartException>(what).WithMessage("*damaged*");
+    }
+
+    /// <summary>
+    /// A file that is whole and holds a number that points outside: read as it is, it would show other glyphs or end the
+    /// game when the letter is first drawn. The places are those of the first face.
+    /// </summary>
+    [Theory]
+    [InlineData("the cell of a glyph")]
+    [InlineData("the glyph of a character")]
+    [InlineData("the left class of a glyph")]
+    [InlineData("the right class of a glyph")]
+    public void A_number_that_points_outside_is_refused(string which)
+    {
+        const int Header = 16, FaceHeader = 20, Glyph = 16, Character = 4;
+        byte[] bytes = File.ReadAllBytes(UiFiles.Atlas);
+        using var unpacked = new MemoryStream();
+        using (var packed = new ZLibStream(new MemoryStream(bytes[Header..]), CompressionMode.Decompress))
+        {
+            packed.CopyTo(unpacked);
+        }
+        byte[] body = unpacked.ToArray();
+        int glyphs = BitConverter.ToUInt16(body, 12);
+        int behindTheGlyphs = FaceHeader + (glyphs * Glyph);
+        int classes = behindTheGlyphs + (BitConverter.ToUInt16(body, 14) * Character);
+
+        // An unchanged body is read, so what is refused below is the number.
+        UiAtlas.Load(Write([.. bytes[..Header], .. Packed(body)])).Texels.Should().NotBeEmpty();
+        switch (which)
+        {
+            case "the cell of a glyph":
+                BitConverter.TryWriteBytes(body.AsSpan(FaceHeader + (5 * Glyph)), (ushort)4096).Should().BeTrue();
+                break;
+            case "the glyph of a character":
+                BitConverter.TryWriteBytes(body.AsSpan(behindTheGlyphs + 2), (ushort)glyphs).Should().BeTrue();
+                break;
+            case "the left class of a glyph":
+                body[classes + 5] = body[16];
+                break;
+            default:
+                body[classes + glyphs + 5] = body[18];
+                break;
+        }
+
+        Action read = () => UiAtlas.Load(Write([.. bytes[..Header], .. Packed(body)]));
+
+        read.Should().Throw<CannotStartException>().WithMessage("*damaged*")
+            .WithInnerException<InvalidDataException>().WithMessage("*points outside*");
+
+        static byte[] Packed(byte[] body)
+        {
+            using var packed = new MemoryStream();
+            using (var packer = new ZLibStream(packed, CompressionLevel.Fastest))
+            {
+                packer.Write(body);
+            }
+            return packed.ToArray();
+        }
     }
 
     [Fact]

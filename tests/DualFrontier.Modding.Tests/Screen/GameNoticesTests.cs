@@ -1,5 +1,6 @@
 using System;
 using AwesomeAssertions;
+using DualFrontier.Application.Modding;
 using DualFrontier.Launcher.ModMenu;
 using DualFrontier.Modding.Tests.Menu;
 using DualFrontier.Runtime.Input;
@@ -33,7 +34,46 @@ public sealed class GameNoticesTests
         ulong before = screen.Screen.View!.Revision;
         screen.Frame().Screen.View!.Revision.Should().Be(before, "the count of a fault is not in it");
 
-        screen.Press(Key.F10).Frame().Press(Key.Escape).Frame().Screen.View.Should().BeNull();
+        screen.Press(Key.F10).Frame().Draw();
+        screen.Press(Key.Escape).Frame().Screen.View.Should().BeNull();
+    }
+
+    /// <summary>The list comes when the tick in progress has ended, and whoever closes the menu before has seen nothing.</summary>
+    [Fact]
+    public void AFault_IsSeenWhenTheListIsDrawn_AndNotWhenTheKeyIsPressed()
+    {
+        var hold = new Hold { IsStill = true };
+        var mods = new MenuHarness(hold);
+        mods.Start(Scenes.Manifest(Scenes.Broken, "Example Mod"));
+        using var screen = new ScreenHarness(Scenes.WithAFault(mods, "deliberate fault"));
+        hold.IsStill = false;
+
+        screen.Frame().Press(Key.F10).Frame().Draw().Texts.Should().NotContain("Example Mod");
+        screen.Press(Key.Escape).Frame().Draw().Texts.Should().Contain("Example Mod", "the menu had no list yet");
+
+        hold.IsStill = true;
+        screen.Press(Key.F10).Press(Key.Escape).Frame().Draw().Texts.Should().Contain("Example Mod", "no frame came between");
+
+        screen.Press(Key.F10).Frame().Draw().Texts.Should().Contain("Example Mod");
+        screen.Press(Key.Escape).Frame().Screen.View.Should().BeNull();
+    }
+
+    /// <summary>The last tick can break a mod while the menu waits for it. The list shows it.</summary>
+    [Fact]
+    public void AFaultOfTheTickInProgress_IsSeenInTheListThatFollowsIt()
+    {
+        var hold = new Hold { IsStill = true };
+        var mods = new MenuHarness(hold);
+        mods.Start(Scenes.Manifest(Scenes.Broken, "Example Mod"));
+        using var screen = new ScreenHarness(mods);
+        hold.IsStill = false;
+        screen.Frame().Press(Key.F10).Frame().Draw();
+        Scenes.WithAFault(mods, "in the tick in progress");
+        hold.IsStill = true;
+
+        screen.Frame().Read().Should().Contain("in the tick in progress");
+
+        screen.Press(Key.Escape).Frame().Screen.View.Should().BeNull();
     }
 
     [Fact]
@@ -41,7 +81,8 @@ public sealed class GameNoticesTests
     {
         MenuHarness mods = Scenes.WithAFault(Scenes.Game(), "deliberate fault");
         using var screen = new ScreenHarness(mods);
-        screen.Frame().Press(Key.F10).Press(Key.Escape).Frame();
+        screen.Frame().Press(Key.F10).Draw();
+        screen.Press(Key.Escape).Frame();
 
         mods.Fault(Scenes.World);
         screen.Frame().Read().Should().Contain("Vanilla World").And.NotContain("Example Mod");
@@ -84,5 +125,18 @@ public sealed class GameNoticesTests
 
         shown[0].Should().EndWith("…");
         shown[1..].Should().Equal("остановлен", "F10", "почему");
+    }
+
+    private sealed class Hold : ISimulationHold
+    {
+        public bool IsStill { get; set; }
+
+        public void Take()
+        {
+        }
+
+        public void Release()
+        {
+        }
     }
 }

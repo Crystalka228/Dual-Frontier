@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Launcher.ModMenu;
 
@@ -35,10 +36,11 @@ internal sealed class MenuList
         CommitResult? refusal,
         MenuTexts texts)
     {
+        Dictionary<string, ValidationError> refusals = RefusalsOf(mods, refusal);
         var ofThePlayer = new List<MenuItem>();
         var ofTheGame = new List<MenuItem>();
         foreach (EditableModInfo mod in mods)
-            (mod.IsRoot ? ofTheGame : ofThePlayer).Add(ItemOf(mod, refusal, texts));
+            (mod.IsRoot ? ofTheGame : ofThePlayer).Add(ItemOf(mod, refusals.GetValueOrDefault(mod.ModId), texts));
         ofThePlayer.Sort(MenuItem.ByName);
         ofTheGame.Sort(MenuItem.ByName);
 
@@ -88,11 +90,67 @@ internal sealed class MenuList
     public static string NameIn(string modId, string manifestName)
         => string.IsNullOrWhiteSpace(manifestName) ? modId : manifestName.ReplaceLineEndings(" ").Trim();
 
-    private static MenuItem ItemOf(EditableModInfo mod, CommitResult? refusal, MenuTexts texts)
+    /// <summary>
+    /// The errors of a refused commit, each at a mod that the commit was to bring in, because that is what the player can
+    /// take back. An error can name another mod, which runs already: then it stands at those that need that mod,
+    /// and when none does and nothing else is said, at all of them.
+    /// </summary>
+    private static Dictionary<string, ValidationError> RefusalsOf(IReadOnlyList<EditableModInfo> mods, CommitResult? refusal)
     {
-        bool isRefused = mod.IsPendingActive && mod.Change != ModChange.None && ModWords.ErrorOf(refusal, mod.ModId) is not null;
+        var refusals = new Dictionary<string, ValidationError>(StringComparer.Ordinal);
+        if (refusal is null)
+            return refusals;
+
+        var manifests = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
+        var coming = new List<string>();
+        foreach (EditableModInfo mod in mods)
+        {
+            manifests[mod.ModId] = mod.Manifest;
+            if (mod.IsPendingActive && mod.Change != ModChange.None)
+                coming.Add(mod.ModId);
+        }
+
+        var elsewhere = new List<ValidationError>();
+        foreach (ValidationError error in refusal.Errors)
+        {
+            if (coming.Contains(error.ModId))
+                refusals.TryAdd(error.ModId, error);
+            else
+                elsewhere.Add(error);
+        }
+        foreach (ValidationError error in elsewhere)
+        {
+            foreach (string modId in coming)
+            {
+                if (Needs(modId, error.ModId, manifests, new HashSet<string>(StringComparer.Ordinal)))
+                    refusals.TryAdd(modId, error);
+            }
+        }
+        if (refusals.Count == 0 && elsewhere.Count > 0)
+        {
+            foreach (string modId in coming)
+                refusals.Add(modId, elsewhere[0]);
+        }
+        return refusals;
+    }
+
+    private static bool Needs(
+        string modId, string otherId, Dictionary<string, ModManifest> manifests, HashSet<string> asked)
+    {
+        if (!asked.Add(modId) || !manifests.TryGetValue(modId, out ModManifest? manifest))
+            return false;
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (needed.ModId == otherId || Needs(needed.ModId, otherId, manifests, asked))
+                return true;
+        }
+        return false;
+    }
+
+    private static MenuItem ItemOf(EditableModInfo mod, ValidationError? refusal, MenuTexts texts)
+    {
         bool isBroken = mod is { IsCurrentlyActive: true, Fault.IsCounted: true };
-        (MenuText state, Tone tone) = (isRefused, isBroken, mod.IsCurrentlyActive) switch
+        (MenuText state, Tone tone) = (refusal is not null, isBroken, mod.IsCurrentlyActive) switch
         {
             (true, _, _) => (MenuText.StateRefused, Tone.Bad),
             (_, true, _) => (MenuText.StateBroken, Tone.Bad),
@@ -117,7 +175,7 @@ internal sealed class MenuList
             Tag = tag is { } text ? texts[text] : null,
             TagTone = tagTone,
             Mod = mod,
-            IsRefused = isRefused,
+            Refusal = refusal,
         };
     }
 

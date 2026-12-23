@@ -37,7 +37,7 @@ done, and the mark that a mod has stopped.
 | `ModMenuScreen` | keys, mouse and time; makes a `MenuPicture` out of the controller |
 | `MenuPicture`, `MenuList`, `MenuDetails` | what is to be seen, as texts and numbers |
 | `MenuLayout` | where it lies; the painter and the mouse ask the same numbers |
-| `ModMenuPainter`, `MenuStyle` | how it looks |
+| `ModMenuPainter`, `DetailsPainter`, `MenuStyle` | how it looks |
 | `ModWords`, `ChangeWords` | reasons, faults and changes in sentences |
 | `MenuTexts`, `EnglishTexts`, `RussianTexts` | every text of the engine, one table for each language |
 | `GameNotices` | what stands over the game while the menu is closed |
@@ -47,7 +47,10 @@ done, and the mark that a mod has stopped.
 - **A text is added in both tables**, and gets its place in `MenuTextsTests`, which measures it with the fonts of the
   game. A text with a number has its forms behind each other: one and many in English; those of 1, 2 and 5 in Russian.
 - **What an exception, a validator or the disk says is not translated.** It stands below the words of the menu, in a
-  quieter colour, and gives way when there is no room. The whole of it is in the log.
+  quieter colour. The whole of it is in the log.
+- **The reason beside a switch that cannot be used is never missing**, because the list points to it. When the details
+  have no room, the text of others gets shorter first, then the facts go, then the remarks, and then the reasons but
+  for the weightiest, which end with how many more there are. `DetailsPainter.ShareTheRoom` holds the order.
 - **The language** is that of the system: Russian for a system in Russian, Ukrainian or Belarusian, English
   otherwise. The variable `DUALFRONTIER_LANGUAGE` of the environment (`ru` or `en`) goes before it.
 - The picture is made anew when `ModMenuController.Revision` or something the player did has changed it, and in every
@@ -55,7 +58,12 @@ done, and the mark that a mod has stopped.
   lists by number, because an enumerator of an interface lies on the heap.
 - A transition delays nothing. `Transition.Seconds` is the length of all of them, and 0 turns them off.
 - A commit that went well closes the menu and lets the game go on, so its result stands over the game for some seconds.
-  A refused one leaves the menu open at the first mod that was refused.
+  A refused one leaves the menu open at the first mod that was refused. It undoes no unload, so the footer names what
+  is off already, above what Apply would do now, and the notice says it again when the player leaves.
+- An error of the pipeline can name a mod that is no part of the change. It stands at the mods that the commit was to
+  bring in and that need that one: they are what the player can turn off again.
+- When a question has gone, the buttons and the keys that press them rest for a moment (`ButtonsRest`): the second half
+  of a double click must not press what stands there next.
 - Nothing keeps a choice over a restart. The menu says so beside Apply, where the words of the last switch leave it
   room, and always in the result.
 - The controller can reload a running mod, and the menu offers it nowhere: it serves authors and not players. A mod at
@@ -64,8 +72,9 @@ done, and the mark that a mod has stopped.
   light: `MenuStyle.Dim` is 0.92 where a browser has 0.78.
 - Enter, Space, Tab, Esc and F10 act once for each press, also when the key is held. During a commit nothing but the
   selection moves.
-- The mark of a fault goes when the menu is opened. The faults the player has seen are known by mod and tick, because
-  a mod can come back and fault again.
+- The mark of a fault goes when a list with the fault in it was drawn, and not with the press of F10: the list comes
+  when the tick in progress has ended. The faults the player has seen are known by mod and tick, because a mod can
+  come back and fault again.
 - A closed menu hears of no pointer and no size of the window. It asks for the size when it needs it, and points at
   nothing until the pointer moves.
 

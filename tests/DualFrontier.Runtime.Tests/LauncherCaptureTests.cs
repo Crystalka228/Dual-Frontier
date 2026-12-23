@@ -5,6 +5,7 @@ using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Bridge.Commands;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Launcher;
+using DualFrontier.Runtime.Diagnostic;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Xcb;
 using DualFrontier.Runtime.Sprite;
@@ -196,22 +197,27 @@ public sealed class LauncherCaptureTests
     }
 
     [RequiresVulkanValidationFact]
-    public void The_validation_layer_has_nothing_to_say_about_a_screen_and_a_resize()
+    public void The_validation_layer_has_nothing_to_say_about_a_screen_a_resize_and_the_end_of_the_runtime()
     {
-        using var scene = new Scene(capture: true, validate: true);
-        scene.ShowPawnAtCentre();
-        scene.Take();
+        ValidationLog log;
+        using (var scene = new Scene(capture: true, validate: true))
+        {
+            log = scene.Runtime.ValidationLayer!.Log;
+            scene.ShowPawnAtCentre();
+            scene.Take();
 
-        scene.Renderer.Screen = new CornerView();
-        scene.Take();
-        scene.Renderer.RenderFrame(0);
-        scene.Resize(1024, 768);
-        scene.DrawUntilTheWindowIs(1024, 768);
-        scene.Take();
-        scene.Renderer.Screen = null;
-        scene.Take();
+            scene.Renderer.Screen = new CornerView();
+            scene.Take();
+            scene.Renderer.RenderFrame(0);
+            scene.Resize(1024, 768);
+            scene.DrawUntilTheWindowIs(1024, 768);
+            scene.Take();
+            scene.Renderer.Screen = null;
+            scene.Take();
+        }
 
-        scene.Runtime.ValidationLayer!.Log.Snapshot().Should().BeEmpty();
+        // The layer names what is still alive when the device goes, so this holds that the screen's part is released.
+        log.Snapshot().Should().BeEmpty();
     }
 
     [RequiresVulkanValidationFact]

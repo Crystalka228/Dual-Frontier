@@ -58,7 +58,13 @@ internal sealed class MenuPicture
 
     public MenuDetails? Details { get; set; }
 
-    /// <summary>What Apply will do. It goes before <see cref="FooterLine"/> where both are there.</summary>
+    /// <summary>
+    /// What became of the last commit when it was refused, until the player does something about it. It stands above
+    /// all else in the footer. Empty otherwise.
+    /// </summary>
+    public IReadOnlyList<ChangeClause> Refusal { get; set; } = [];
+
+    /// <summary>What Apply will do. <see cref="FooterLine"/> goes before it where both are there.</summary>
     public IReadOnlyList<ChangeClause> Plan { get; set; } = [];
 
     /// <summary>The first line of the footer when it is not the plan.</summary>

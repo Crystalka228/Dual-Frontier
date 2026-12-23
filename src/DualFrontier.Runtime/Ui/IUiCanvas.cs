@@ -26,7 +26,7 @@ public interface IUiCanvas
 
     /// <summary>
     /// One line of text. When it is wider than <paramref name="maxWidth"/> it is cut and ends in an ellipsis.
-    /// A character no face has is an empty box.
+    /// The characters in a row that the face does not have are one empty box.
     /// </summary>
     /// <returns>Where the pen stands after the last letter.</returns>
     float Text(

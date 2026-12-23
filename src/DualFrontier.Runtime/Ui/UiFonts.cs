@@ -34,7 +34,7 @@ public sealed class UiFonts
         return pen;
     }
 
-    /// <summary>Whether the atlas has the character in the face. One it lacks is drawn as an empty box.</summary>
+    /// <summary>Whether the atlas has the character in the face. What it lacks is drawn as an empty box.</summary>
     public bool Has(char character, UiFont font) => Of(font).IndexOf(character) != UiFace.Box;
 
     /// <summary>The height of the capitals. Text stands in the middle of a box with its baseline half of it below.</summary>
