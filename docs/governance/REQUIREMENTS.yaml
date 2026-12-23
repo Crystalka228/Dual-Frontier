@@ -2,16 +2,16 @@
 # governance tool and merged into the derived REGISTER.yaml archive.
 requirements:
 - id: REQ-K-L1
-  title: 'Native language: C++20'
+  title: 'Native language: C++23'
   source_document: DOC-A-KERNEL
   source_section: Part 0, K-L1
   requirement_text: >
-    Native kernel implementation language fixed as C++20.
+    Native kernel implementation language fixed as C++23.
 
     No legacy C or C++17 fallback paths.
   verified_by:
   - file: native/DualFrontier.Core.Native/CMakeLists.txt
-    test_method: set(CMAKE_CXX_STANDARD 20)
+    test_method: set(CMAKE_CXX_STANDARD 23)
     verification_type: build_configuration
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: all scenarios compile-and-run
@@ -51,10 +51,6 @@ requirements:
   - file: src/DualFrontier.Contracts/Modding/IModApi.cs
     test_method: RegisterManagedComponent<T>
     verification_type: code_inspection
-  - file: tests/DualFrontier.Modding.Tests/ManagedStorageTests.cs
-    test_method: '*'
-    verification_type: behavioral
-    verification_pending: tests author at K8.4 execution
   verification_status: PARTIAL
   verification_date: 2026-05-10
   verification_milestone: K-L3.1 bridge formalization
@@ -109,9 +105,6 @@ requirements:
   - file: src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs
     test_method: Apply/UnloadMod
     verification_type: code_inspection
-  - file: tests/DualFrontier.Modding.Tests/ModLifecycleTests.cs
-    test_method: '*'
-    verification_type: behavioral
   verification_status: VERIFIED
   verification_date: 2026-05-09
   verification_milestone: K6 closure
@@ -145,18 +138,12 @@ requirements:
 
     dependency graph; no managed thread-pool overhead on hot path.
   verified_by:
-  - file: native/DualFrontier.Core.Native/src/scheduler.cpp
-    test_method: implementation
-    verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/test/selftest.cpp
-    test_method: scenario_parallel_execution
-    verification_type: native_equivalence
   - file: docs/reports/PERFORMANCE_REPORT_K7.md
     test_method: scheduler benchmarks
     verification_type: empirical_evidence
-  verification_status: VERIFIED
+  verification_status: PARTIAL
   verification_date: 2026-05-08
-  verification_milestone: K3 closure
+  verification_milestone: 'K3 closure; PARTIAL since REV_5A: no evidence shows that production systems are scheduled natively (F-70)'
 - id: REQ-K-L9
   title: Performance threshold met (V3 dominates V2 by 4-32× across metrics)
   source_document: DOC-A-KERNEL
@@ -204,9 +191,6 @@ requirements:
 
     ManagedWorld retained as test fixture only.
   verified_by:
-  - file: tests/DualFrontier.Core.Interop.Tests/NativeWorldTests.cs
-    test_method: NativeWorld_CRUD_FullRoundTrip
-    verification_type: behavioral
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: scenario_basic_crud
     verification_type: native_equivalence
@@ -285,12 +269,9 @@ requirements:
   - file: tests/DualFrontier.Core.Tests/Scheduler/BatchedCallbackTests.cs
     test_method: all 4 BatchedCallbackTests
     verification_type: behavioral
-  - file: src/DualFrontier.Application/Loop/GameBootstrap.cs
-    test_method: Core systems registered с native scheduler at startup
-    verification_type: code_inspection
-  verification_status: VERIFIED
+  verification_status: PARTIAL
   verification_date: 2026-05-18
-  verification_milestone: K10.1 closure
+  verification_milestone: 'K10.1 closure; PARTIAL since REV_5A: the native substrate evidence holds, production scheduling is not native (F-70)'
 - id: REQ-K-L13
   title: On-demand system activation — 5 wake types
   source_document: DOC-A-KERNEL
@@ -337,7 +318,7 @@ requirements:
 
     exclusion of architectural items, not inclusion.
   verified_by:
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: Part 2 §2.3 K-L14 verbatim text + rationale
     verification_type: spec_inspection
   - file: docs/architecture/KERNEL_ARCHITECTURE.md
@@ -369,7 +350,7 @@ requirements:
 
     synchronous callback (fast tier).
   verified_by:
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: Part 2 §2.4 K-L15 verbatim text
     verification_type: spec_inspection
   - file: docs/architecture/KERNEL_ARCHITECTURE.md
@@ -394,7 +375,7 @@ requirements:
     test_method: К10.2 bus scenarios — fast publish/subscribe roundtrip, normal batched drain, background coalesce, per-mod bulk unsubscribe, save-integrated round-trip
     verification_type: native_test
   - file: tests/DualFrontier.Core.Tests/Bus/ManagedBusBridgeTests.cs
-    test_method: Managed bus facade tier-aware dispatch verification (6 scenarios)
+    test_method: Managed bus facade tier-aware dispatch verification (12 tests)
     verification_type: managed_test
   - file: tests/DualFrontier.Modding.Tests/Capability/SubscriberContractTests.cs
     test_method: Per-tier subscriber contract enforcement + tier-prefixed token parsing (13 scenarios)
@@ -513,10 +494,10 @@ requirements:
     test_method: S3 throughput probe pre vs post bus refactor — +45% empirical at 16 producers × 3 tiers / 5M events.
     verification_type: empirical_evidence
   - file: native/DualFrontier.Core.Native/src/bus_native_internal.h
-    test_method: state isolation inspection — 3 separate TierState structs (FastTierState/NormalTierState/BackgroundTierState) each с own mutex + next_seq + subscribers + pending where applicable; BusNative::fast()/normal()/background() accessors replace prior BusNative::instance() singleton.
+    test_method: state isolation inspection — 3 separate TierState structs (FastTierState/NormalTierState/BackgroundTierState) each с own mutex + next_seq + subscribers + pending where applicable; BusNative::fast()/normal()/background() accessors replace prior BusNative::instance() singleton; encode_id() uses (TierTag << 56) | (seq & ID_MASK).
     verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/src/bus_native.cpp
-    test_method: runtime isolation inspection — encode_id() uses (TierTag << 56) | (seq & ID_MASK); df_bus_unsubscribe dispatches by decode_tier(); df_bus_clear acquires lf/ln/lb in fixed fast→normal→background order; per-tier publish/subscribe acquires only the tier mutex.
+  - file: native/DualFrontier.Core.Native/src/bus_common.cpp
+    test_method: runtime isolation inspection — df_bus_unsubscribe dispatches by decode_tier(); df_bus_clear acquires lf/ln/lb in fixed fast→normal→background order; per-tier publish/subscribe (bus_fast.cpp, bus_normal.cpp, bus_background.cpp) acquires only the tier mutex.
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/src/background_queue.cpp
     test_method: cross-tier consumer inspection — background_queue.cpp uses BusNative::background() directly (not BusNative::instance()), acquires only tier.mutex; df_background_queue_dispatch_idle_slot drains via Background tier accessor.
@@ -704,7 +685,7 @@ requirements:
     test_method: 6 pipeline_slot scenarios (init/depth, state machine, D=2 cycling, get_slot offsets, is_quiescent, backpressure) + 4 phase_compute scenarios + 3 drain/refill scenarios + 1 wake fire scenario — total 14 К10.3 v2 native scenarios
     verification_type: native_test
   - file: tests/DualFrontier.Core.Interop.Tests/PipelineSlotInteropTests.cs
-    test_method: 7 managed-side roundtrip tests (struct layout 40 bytes, init/depth, out-of-range rejection, state transitions, get_slot offsets, ReadSlotTail K-L7.1, is_quiescent K-L18 precondition)
+    test_method: 7 managed-side roundtrip tests (struct layout 40 bytes, init/depth, out-of-range rejection, state transitions, GetSlot offsets, ReadSlotTail K-L7.1, IsQuiescent K-L18 precondition)
     verification_type: managed_test
   verification_status: VERIFIED
   verification_date: 2026-05-20
@@ -757,7 +738,7 @@ requirements:
     test_method: §4.0 Display composition (К-L17) three-layer model + composition order + capability tokens + S-LOCK-11 boundary; §5.5 Mode C visibility latency через К-L17
     verification_type: spec_inspection
   - file: docs/architecture/MOD_OS_ARCHITECTURE.md
-    test_method: §3.2 К-L17 display composition layer capability verbs (kernel.layer.intent + kernel.layer.combat_feedback) + [Layer] attribute pattern + granular per FQN per tier
+    test_method: §3.2 К-L17 layer tokens are not capability verbs and are not declarable in a manifest; the registry emits <owner>.layer.intent and <owner>.layer.combat_feedback descriptors for [Layer]-annotated classes
     verification_type: spec_inspection
   - file: src/DualFrontier.Contracts/Display/LayerType.cs
     test_method: Enum LayerType { SimState=0, Intent=1, CombatFeedback=2, Static=3 } lives в Contracts so mod assemblies can reference
@@ -780,8 +761,8 @@ requirements:
   - file: src/DualFrontier.Application/Display/CombatFeedbackLayer.cs
     test_method: LayerType.CombatFeedback slot с thread-safe EnqueueFeedback Fast tier sink + drain-on-render snapshot semantics; ≤17ms event-к-visible contract
     verification_type: code_inspection
-  - file: src/DualFrontier.Application/Modding/KernelCapabilityRegistry.cs
-    test_method: Scans for [Layer] attribute; emits kernel.layer.intent:{FQN} or kernel.layer.combat_feedback:{FQN}; SimState/Static emit no layer token
+  - file: src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs
+    test_method: Scans for [Layer] attribute; emits <owner>.layer.intent:{FQN} or <owner>.layer.combat_feedback:{FQN}; SimState/Static emit no layer token
     verification_type: code_inspection
   - file: tests/DualFrontier.Application.Tests/Display/CompositionFrameworkTests.cs
     test_method: '12 tests: layer registration (duplicate FQN, empty FQN, unregister callback), composition order (primary by type, secondary by composition order, tertiary by FQN), RenderFrame order, SimStateLayer no-op + delegate'
@@ -854,7 +835,7 @@ requirements:
     test_method: Part 0 K-L18 row (К10.3 v2 load-bearing amendment, v2.3 final)
     verification_type: spec_inspection
   - file: docs/architecture/MOD_OS_ARCHITECTURE.md
-    test_method: §9.5 ALC unload chain extended 8-step → 9-step (Step 3.5 К-L18 precondition + Step 3.6 V resource cleanup); §9.5.1 failure semantics с Step 3.6 + К-L18 rejection note; §9.7 Hot reload К-L18 compliance subsection; §11.2 new ValidationErrorKinds (QuiescentStatePreconditionViolated, PipelineQuiescenceTimeout, LayerCapabilityMismatch, VulkanModResourceCleanupFailed)
+    test_method: §9.4 unload chain (Step 3.5 К-L18 precondition + Step 3.6 V resource cleanup + per-step failure semantics); §9.6 К-L18 quiescence; §12 ValidationErrorKind reserved names with no enum member (QuiescentStatePreconditionViolated, PipelineQuiescenceTimeout, LayerCapabilityMismatch, VulkanModResourceCleanupFailed)
     verification_type: spec_inspection
   - file: docs/architecture/VULKAN_SUBSTRATE.md
     test_method: §3.4.1 df_vulkan_unload_mod_resources C ABI primitive placeholder (struct shape + signature + К10.3 v2 placeholder behavior + V-cycle/К-extensions reservation)
@@ -866,13 +847,13 @@ requirements:
     test_method: Header comment updated к document К10.3 v2 Item 41 pipeline quiescence extension + Item 42 UI hookup forward reference
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Loop/SimulationStateController.cs
-    test_method: PauseAsync/ResumeAsync wire к ModUnloadInterop.SetSimPaused + notification delegate; IsPipelineQuiescent treats pre-init as quiescent (matches native); WaitForQuiescenceAsync polls until true or timeout с cancellation support; PipelineQuiescenceTimeoutException runtime-path counterpart к §11.2 PipelineQuiescenceTimeout
+    test_method: PauseAsync/ResumeAsync wire к ModUnloadInterop.SetSimPaused + notification delegate; IsPipelineQuiescent treats pre-init as quiescent (matches native); WaitForQuiescenceAsync polls until true or timeout с cancellation support; PipelineQuiescenceTimeoutException runtime-path counterpart к §12 PipelineQuiescenceTimeout
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Bridge/VResourceCleanup.cs
     test_method: Step 3.6 placeholder managed wrapper; UnloadModResources returns Result.Success=true + zero counts; full native impl reserved для V-cycle / К-extensions
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs
-    test_method: Step 3.6 added к UnloadModInternal chain после Step 3.5; invokes _vResourceCleanup.UnloadModResources(modId); failures surface as ValidationWarning entries per §9.5.1 best-effort
+    test_method: Step 3.6 added к the UnloadMod chain (RunUnloadSteps1Through6AndCaptureAlc) после Step 3.5; invokes _vResourceCleanup.UnloadModResources(modId); failures surface as ValidationWarning entries per §9.4 best-effort
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: '4 К-L18 integration scenarios: unload fails on Dispatched slot, fails on FenceCompleted slot, succeeds after ReadableAsTail transition, succeeds when pipeline uninitialized'
@@ -915,7 +896,7 @@ requirements:
   - file: src/DualFrontier.Runtime/Native/Win32/Win32Api.cs
     test_method: '14 P/Invoke functions: RegisterClassEx [DllImport], UnregisterClass + CreateWindowEx + DestroyWindow + ShowWindow + GetModuleHandle + message pump (Peek/Translate/Dispatch/DefWindow/PostQuit) + LoadCursor + LoadIcon + GetLastError'
     verification_type: code_inspection
-  - file: src/DualFrontier.Runtime/Window/Window.cs
+  - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     test_method: Lifecycle InitializeWin32 + WindowProcedure dispatch (WM_CLOSE/WM_DESTROY) + Show/Hide/PumpMessages + idempotent Dispose с GCHandle.Free
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.Tests/Window/WindowOptionsTests.cs
@@ -962,7 +943,7 @@ requirements:
   - file: docs/architecture/VULKAN_SUBSTRATE.md
     test_method: §0 L1+L2 + §1.1 V0 + §11 validation discipline verbatim
     verification_type: spec_inspection
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: К-L19 hardware tier verbatim — Vulkan 1.3 minimum + async compute queue family commitment
     verification_type: spec_inspection
   - file: src/DualFrontier.Runtime/Native/Vulkan/VkApi.cs
@@ -975,7 +956,7 @@ requirements:
     test_method: VkApplicationInfo 48 bytes + VkInstanceCreateInfo 64 bytes + UTF-8 roundtrip + VK_API_VERSION_1_3 == 0x403000 (4 scenarios)
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.SmokeTest/Program.cs
-    test_method: V0.A smoke test — vkCreateInstance succeeds на AMD Radeon RX 7600S; API version 0x403000 reported
+    test_method: V0.A smoke test — instance created through Runtime.Create на AMD Radeon RX 7600S; API version 0x403000 reported
     verification_type: smoke_test
   verification_status: VERIFIED
   verification_date: 2026-05-18
@@ -1550,7 +1531,7 @@ requirements:
   source_document: DOC-D-V0_C_1
   source_section: S-LOCK-10; V0.C.1 brief Commit 14
   requirement_text: >
-    Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
+    Win32Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
 
     (a) WM_KEYDOWN/WM_SYSKEYDOWN → VirtualKeyMapper.Map(vk) → KeyPressedEvent (if not Unknown).
 
@@ -1570,7 +1551,7 @@ requirements:
 
     LEFT/UP/RIGHT/DOWN/DELETE/F1-F12, WHEEL_DELTA.
   verified_by:
-  - file: src/DualFrontier.Runtime/Window/Window.cs
+  - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Native/Win32/Win32Constants.cs
     verification_type: code_inspection

@@ -32,9 +32,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.2
+  version: 1.1.3
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Analyzer rules (authored rework; single family authority as shipped — retires the DF_TS program, resolves schism N-13)
@@ -44,8 +44,8 @@ documents:
   - DOC-A-MAX_ENG_REFACTOR_TRACK_B
   last_modified_commit: edb267a
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'REV_2 2026-11-22 -- PATCH 1.1.1 -> 1.1.2. The build-breaking claims (section 1, section 3) and the DF999 ban are scoped to the src/ projects, the only ones the analyzer is wired into; the section 3 waiver-census sentence states the live pin (3). The special_case_rationale key is renamed provenance_note (REV_2 schema 2.1: the value is provenance, not an exemption).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.1.2 -> 1.1.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law and its deferred analyzer family carry their current numbers, K-L21 and DFK021. No rule, severity or shipped ID changes.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -479,7 +479,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.1.9
+  version: 2.1.10
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it; section 14.8 names the governance workflow; sections 3.3.1 and 3.4 name the path of a cascade brief. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.1.9 -> 2.1.10 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 4.3 states the K-L range the requirement entries hold. No schema change. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -672,16 +672,16 @@ documents:
   tier: 1
   lifecycle: AUTHORED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-06-12
-  last_modified: 2026-06-12
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-05-23
   title: DualFrontier К-Series Formal Closure Report
   last_modified_commit: 3fc90c5
   review_cadence: on-change+annual
-  last_review_date: 2026-05-23
-  last_review_event: "A'.8 К-series formal closure (Commit 1) — K_CLOSURE_REPORT.md authored Tier 1 AUTHORED Category A per Q-N-8-4 LOCKED amendment к Meta-Q1 Session 1 LOCKED commitment (initial lifecycle AUTHORED; LOCKED transition deferred к downstream review). 12 sections per Q-N-8-8 LOCKED (S-LOCK-3): exec summary + К-L14 thesis canonical text §1.2 (Q-N-8-2 verbatim per hybrid Q2 (c) policy) + К-Lxx 21 invariants enumeration + К-L14 evidence baseline 9 verifications с #7 honest soft-halt annotation (Q-N-8-3 LOCKED) + cascades closure summaries (включая А'.7.x К-extensions cascade #0 + А'.7.5 К-extensions cascade #1 detailed) + V substrate progress (RT cores V-series scope, NOT FO, per Q-N-8-6 LOCKED) + Lessons promotion individual decisions (12 FORMALIZE с #14 + #27 PROMOTED + 9 DEFER + 1 SUNSET per Q-N-8-5 LOCKED) + Roslyn analyzer rule specifications (18 active с DF015.1 NEW + 4 reserved) + Phase A' sequencing closure (14 cascades А'.0 through А'.8) + forward sequencing (Godot K-extensions #2 post-closure → V2 amendment → V2 → A'.9 → Mod API lock → Phase B per Q-N-8-6 LOCKED) + hypothesis tracking forward (К-L14 falsifiability criteria 1-4 active, 5 deferred, 6 Provisional Q-N-8-7 NEW) + cross-reference integrity verification (Q7.3/7.4 LOCKED hybrid frozen-core + amendment-addenda) + closure metrics + governance state. ~2296 lines. К-closure event boundary anchored here (per Q-N-8-4 amendment к Q8 LOCKED Session 1 — lifecycle anchor adjusted LOCKED → AUTHORED, semantic preserved)."
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): one dated note under the title marks the report as the record of the A-prime.8 closure and points at KERNEL_ARCHITECTURE Part 0. The body is unchanged.'
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L14
@@ -703,14 +703,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-02
-  last_modified: 2026-07-02
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2026-Q3
   title: К-extensions Cascade Ledger — Dual Frontier
   last_modified_commit: 59c1802
   review_cadence: on-change+quarterly
-  last_review_date: 2026-05-24
-  last_review_event: "A'.9.0 Reconnaissance / К-extensions cascade #4 β1+β2 (bundled per brief Q-J-8 squashing allowance) — §3.5 К-extensions cascade #4 entry added (A'.9.0 Reconnaissance, dual designation, execution branch main per Crystalka ratification, comprehensive 7-domain reconnaissance via multi-agent dispatch, Phase 0 anomalies — pre-existing ANALYZER_RULES.md + A_PRIME_9_ROSLYN_ANALYZER_BRIEF.md AUTHORED-SKELETONs, Lessons surfaced including #N14 third application + #N13 second application + observational reconnaissance evidence type formalized, К-L14 verification #13 first observational reconnaissance evidence). §4 forward roadmap updated (К-extensions cascade #5 = A'.9.1 Analyzer Infrastructure first analyzer implementation cascade; cascade #6+ A'.9.2/A'.9.3; V-extension + К-L20 LOCK cascade enumeration). Sister artifact к K_CLOSURE_REPORT.md (closure event boundary preserved) + K_L14_EVIDENCE_DASHBOARD.md (metrics — verification #13) + PHASE_A_PRIME_SEQUENCING.md (chronology — A'.9.0 entry). Prior context: К-extensions cascade #2 authored ε4 — initial AUTHORED entry с retroactive cascades #0 (А'.7.x) + #1 (А'.7.5) + #2 (Godot Full Deprecation); cascade #3 δ4 — §3.4 cascade #3 entry."
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the two forward items name the Mod API law K-L21 and its analyzer family DFK021.'
   reviewer: Crystalka
   provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensions cascade narratives post-А'.8 closure event boundary. Created К-extensions cascade #2 ε4 per Q-G-11 LOCKED (d) — separate companion document over inline expansion of closure report. Sister к K_L14_EVIDENCE_DASHBOARD.md (metrics) + PHASE_A_PRIME_SEQUENCING.md (chronology)."
 - register_id: DOC-A-K_L14_EVIDENCE_DASHBOARD
@@ -722,14 +722,14 @@ documents:
   owner: Crystalka
   version: 0.2.0
   first_authored: 2026-07-02
-  last_modified: 2026-07-02
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: К-L14 Evidence Dashboard
   last_modified_commit: 5c34946
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-07-02
-  last_review_event: "A'.9.1 Phase δ C3 (5c34946) — verification #14 appended (single, arc-wide per the brief §3 ratified decision 5): first analyzer-implementation evidence, Type 6 tooling addition (NEW category extending the #13 five-type taxonomy). All five phase ranges with real hashes; Status CLEAN (zero soft-halts arc-wide); К-L LOCK transitions none (21 final); performance metric honestly expectation-carried (+1-3s build, not separately instrumented); Q-L-1 gate 23 → CONTINUE → 15 genuine violations in 2 clusters; 2 census-pinned DFK-WAIVERs; criteria 1-6 all NOT-falsified (criterion 5 deferred); five lesson dispositions (#N17/#N18/#N19/#N20 FORMALIZED + #N14 PROMOTED); cumulative 13 verifications (12 clean + 1 honest soft-halt #7) — К-L14 thesis не-falsified. §5 forward table realized (#14 candidate row → realized list; arc brief §3.3 reservations #15/#16/#17 superseded — Skeleton revision); §6 Live gate satisfied (four post-closure entries #11-#14 vs 3+ required) → lifecycle AUTHORED-SKELETON → Live (0.2.0) at this REGISTER cascade. Prior context: A'.9.0 Reconnaissance / К-extensions cascade #4 β1+β2 — verification #13 entry appended (first observational reconnaissance evidence — 5th evidence type NEW category per S-LOCK-6 framing; substrate completely untouched per S-LOCK-1 zero-production-code; degenerate pass criteria — К-L14 thesis не tested interventionally but empirical baseline established for A'.9.1; 8-criterion pass table populated). 5th evidence type taxonomy codified (Removal cascade #2 #11 + Reorganization cascade #1 #9 + Clean-additive cascade #3 #12 + Behavioral cascade #0 #8 + Observational cascade #4 #13 NEW). §5 forward expected verifications table updated (realized #11/#12/#13 appended к §2.5; forward candidates renumbered: #14 A'.9.1 Analyzer Infrastructure + #15+ A'.9.2/A'.9.3 + #16+ V-extension + #17+ К-L20 LOCK + #18+ Phase B). Lessons surfaced: #N14 third application (HIGH promotion now — 3 cumulative applications), #N13 second application explicit, observational reconnaissance evidence type formalized. Falsifiability criteria 1-6 status post-#13 documented (all NOT falsified; zero soft-halts cascade #4). Cumulative post-#13: 12 verifications в active log (11 clean + 1 honest soft-halt #7); К-L14 thesis remains не-falsified. Prior context: К-extensions cascade #3 δ4 — verification #12 (first clean additive evidence)."
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the Mod API candidate row names the law K-L21 and its analyzer family DFK021.'
   reviewer: Crystalka
   provenance_note: "Category A + Tier 2 Live: forward-evolving dashboard appended per cascade closure. The original AUTHORED-SKELETON override (populated к Tier 2 Live при 3+ post-closure verifications) resolved at A'.9.1 Phase δ (2026-07-02) — §6 gate satisfied at verification #14 (four post-closure entries #11/#12/#13/#14; schema stable since #11); promoted to Live. Tier 2 Live → Tier 1 LOCKED remains gated on К-L14 thesis credibility maturity (post-Phase B+; criterion 5 deferred status resolved)."
 - register_id: DOC-A-K_L3_1_AMENDMENT_PLAN
@@ -989,14 +989,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-06-12
-  last_modified: 2026-06-12
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Phase A' sequencing — K-L3.1 to M-series begins
   last_modified_commit: f2e6df2
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-05-24
-  last_review_event: "A'.9.0 Reconnaissance / К-extensions cascade #4 β1+β2 (bundled per brief Q-J-8 squashing allowance) — A'.9.0 RECONNAISSANCE entry added with full cascade narrative (designation, execution branch main per Crystalka ratification, scope, 7 reconnaissance domains covered, Phase 0 anomalies surfaced — pre-existing ANALYZER_RULES.md + A_PRIME_9_ROSLYN_ANALYZER_BRIEF.md AUTHORED-SKELETONs, Lessons surfaced including #N14 third application HIGH promotion now + #N13 second application + observational reconnaissance evidence type formalized, К-L14 verification #13 first observational reconnaissance evidence, 8 atomic commits enumeration). Phase A'.9 milestone block expanded к multi-cascade decomposition (A'.9.0 reconnaissance + A'.9.1 analyzer infrastructure + A'.9.2 severity promotion + A'.9.3+ DC###/DL### rules + M3.4 deferred per report §10 prerequisite 7). Phase post-A'.9 К-L20 Mod API lock cascade entry added (forward sequencing с DF020 family activation reference). Prior context: A'.8 К-series formal closure (Commit 4) — А'.8 entry expanded recording Q-N deliberation Session 2 Day 2 outcomes (10/10 Q-N LOCKED)."
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the forward phase after A-prime.9 names the Mod API law K-L21 and its analyzer family DFK021.'
   reviewer: Crystalka
   provenance_note: 'Category A + Tier 2 + Live override: document is mutable per phase closure, subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA — not LOCKED architecture per Pass 2 §1.3'
 - register_id: DOC-A-PROJECT_AXIOMS
@@ -1006,7 +1006,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-05-25
   last_modified: 2026-12-22
   content_language: en
@@ -1016,7 +1016,7 @@ documents:
   meta_role: register_framing
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law is cited by its number K-L21. No axiom text changes beyond the number. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-RESOURCE_MODELS
   path: docs/architecture/historical/RESOURCE_MODELS.md
@@ -1082,17 +1082,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.0.3
   first_authored: 2026-05-12
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-11-22
   title: Document Control Register — Synthesis Rationale
   is_meta_entry: true
   meta_role: register_provenance
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-11-22 (REV_2): the section 6 pointer into the retired FRAMEWORK section 8 meta-entry rules is re-pointed to FRAMEWORK section 14.1 and section 7; a rejected-element rationale that named the retired validation script now names the governance tool. No schema change.'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 2.1.2 states the K-L range the requirement entries hold. No schema change.'
   reviewer: Crystalka
 - register_id: DOC-A-THREADING
   path: docs/architecture/historical/THREADING.md
@@ -1496,8 +1496,8 @@ documents:
   next_review_due: 2026-Q3
   title: Native Migration — Progress Tracker
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-05-12
-  last_review_event: A'.4.5 closure entry + canonical closure protocol cross-ref to METHODOLOGY §12.7
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the scope list names the current K-L range and the next-milestone row names the Mod API law K-L21.'
   reviewer: Crystalka
 - register_id: DOC-C-ROADMAP
   path: docs/ROADMAP.md
@@ -1508,15 +1508,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q4
   title: Roadmap
   supersedes:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-08-31
-  last_review_event: "W4_COMPOSITION_ROOT closure write-back (2026-08-31) -- the engine stops referencing the game: GameBootstrap dissolves into EngineComposer, the vanilla.scenario mod owns component registration, seeding and the ten gameplay systems, game.manifest.json ships with a strict typed loader, and the four engine-to-game ProjectReference edges are cut (ratchet 4 -> 0); W4 row and its post-hoc record in the Vanilla-separation track, new ledger rows F-70..F-89. EVT-2026-08-31-W4_COMPOSITION_ROOT. This stamp was advanced post hoc on 2026-11-21. Prior context: LINUX_PRESENT_1 closure write-back (2026-08-26) — the Launcher opens, renders and shuts down on the permanent Linux environment, and the LIVE LAUNCHER SMOKE owed since W3/PR #51 is PAID (15 runs, 15 PASS / 0 FAIL; window confirmed by the X server on every run and visually by the operator). FOUR measured blockers removed in firing order: the hard-coded vulkan-1.dll library name now resolves per platform via VulkanLibraryResolver registered from a VkApi static constructor (a [ModuleInitializer] is CA2255 in a class library, and the DFK-WAIVER law covers DFK/DFL only, so a static cctor supplies the same guarantee without setting a CA-suppression precedent); the instance surface extension is selected per platform (VK_KHR_win32_surface <-> VK_KHR_xcb_surface, still asserted not negotiated, symmetric with the Windows arm); the windowing seam was re-contracted so surface creation lives BEHIND the window (IWindow.Handle retired, CreateVulkanSurface added, Window -> Win32Window, PlatformWindow factory, resize decode extracted pure and its tests ungated); and the Launcher csproj gained the Linux .so copy arm the 8 test projects got at e30375c. XCB backend shipped over XWayland — 29 P/Invokes under Runtime.Native.Xcb (18 libxcb + 1 libc free + 6 libxkbcommon + 4 libxkbcommon-x11), core libxcb only because libxcb-icccm and libxcb-keysyms are absent on the host, plus a NEW XkbKeysymMapper leaving VirtualKeyMapper untouched. The 111 WindowsOnly skips are GONE: two capability-probing gates replaced them along a measured 80 loader-only / 28 display split — NOT the 71/40 the recon prose claimed, whose own per-file rows sum to 80 and 31; and all 14 loader-only fixtures were found building a real Window they never used, which was removed so the gate is true of the code rather than merely green on a box with a display. A THIRD gate was forced into view by the host (RequiresVulkanValidationFact — this box ships no VK_LAYER_KHRONOS_validation, only Mesa/Intel layers). Suite 1194/0/116 -> 1371/0/6; the 6 skips are 5 F-10 plus that one validation test, each named. F-51 CLOSED — its fence was lifted by operator ruling after the cascade HALTED on it at H8; the ring guard was scoped to acquire order rather than to a recording, and BOTH index-repeat routes (swapchain recreate AND MAILBOX present) are now covered, with the F02 guard itself left live one level down. F-32 CX-02 untouched. New rows F-66 (Wayland-native backend), F-67 (headless/offscreen path), F-68 (WindowOptions.Resizable dead but test-pinned). VULKAN_SUBSTRATE 1.0.4 -> 1.0.5 PATCH: L2/L3 counts re-measured (Win32 15 -> 14 by design; Xcb 29 new), L7 Windows-only superseded in part, OQ-V14 narrowed rather than closed. PR #53 Codex review round, architect-triaged 2026-08-26: four findings FIXED on the branch before merge — the XCB suite was gated on the platform-neutral display gate and would have run and failed on every Windows runner (P1, cascade-introduced), the display gate accepted WAYLAND_DISPLAY as evidence of an X display when xcb_connect reads DISPLAY, the Vulkan gate skipped on NativeLibrary.TryLoad when its own documentation promised loader-plus-GPU, and XcbWindow narrowed WindowOptions dimensions into 16-bit X11 fields unchecked (65536 wrapped to 0). Both gates now PROBE rather than infer, and the XCB suite has its own RequiresXcbFact. A fifth was fixed under ruling: X11 key identity was resolved through the ACTIVE modifier state, so Shift+1 and Shift+Tab folded to Key.Unknown while the Win32 arm reported them — now resolved at shift level 0 of the effective layout, pinned layout-agnostically and proved by deliberate break (keycode 10: Digit1 unshifted, Unknown shifted). The sixth is ledgered as F-69 rather than fixed, by ruling: the F-51 reset narrows the ring guard for a pattern no caller uses, and the real invariant is submission-keyed, which is F-32's territory. Suite 1371 -> 1374 / 0 / 6 (+4 gate/dimension pins, +1 key-identity pin; the two new pins from the F-51 round are already in the 1371). EVT-2026-08-26-LINUX_PRESENT_1. Prior context: F60A_TICK_PATH closure write-back (2026-08-26) — F-60 CLOSED, the identity family is complete. The tick-path ALC root was TickScheduler._tickRateCache, a session-lived ConcurrentDictionary<Type,int> populated by GetOrAdd(system.GetType(), ...) on the first ShouldRun call with zero evictions (Reset() had no production caller). The tick rate now resolves at LOAD time into the scheduler instance-keyed SystemMetadata table, which is swapped at every load boundary, and the lazy cache is deleted. Falsification honoured: the pinned leak test flipped to BeEmpty and passes, the 0-tick control is byte-unchanged and still passes, and a new 1-tick pin covers the exact bisection datum no test pinned before — the Weather gate fell from 42.290 s with four full 10 s step-7 spins to 0.432 s. Bus-side siblings fixed in the same cascade (DomainEventBus mode cache static -> instance; handler Type keys evicted with their last subscriber). New ledger rows F-62 (BusFacade caches, K10.4 precondition), F-63 (IntentBatcher dead code), F-64 (NativeComponentTypeRegistry._byId write-only static), F-65 (tick-path Type-retention analyzer candidate, Planned — the tests are the lock until a rule exists). Riders: the test csproj native-copy wiring gained its Linux arm across all 8 native-dependent projects and DEVELOPMENT_HYGIENE 2.2.0 records the canonical Linux native build, so the suite is runnable on the permanent Linux environment; BRIEF_TEMPLATE closure guidance aligned to CODING_STANDARDS 8.4 v3.0.0. Forward queue per the ratified program order: LINUX_PRESENT_1 next. EVT-2026-08-26-F60A_TICK_PATH. Prior context: ID_B_ENTITY_VERSIONS closure write-back (2026-08-22) — F-59 CLOSED: the version-0 resolution shipped as the IAC §2 versions view (df_world_acquire_versions / df_world_release_versions, exports 207 → 209), all three pair-iterators reconstruct true generations, ~18 engine fabrication sites migrated, EntityId.IsValid aligned both sides, DFK022 Error-enforcing and К-L22 seated AUTHORED. The identity family (ID-A + ID-B) is complete; its only remaining open item is F-60 half (a), the tick-path ALC root, whose charter is the family's successor. F-58 keeps its core — a mod still cannot RECLAIM its world state — with its EQ-b identity/versions half recorded as settled. EVT-2026-08-22-ID_B_ENTITY_VERSIONS. Prior context: STACK_UPDATE closure write-back (2026-07-17) — Update-block stack re-sync sentence appended (net10.0 / C# 14 / SDK 10.0.204 global.json pin / test triad 2.9.3+3.1.5+18.8.1 / AwesomeAssertions 9.4.0 / К-L1 C++23 with the MSVC preview caveat; ENGINEERING QUEUE unblocked, EQ-a next) + Findings ledger rows F-44 (stable /std:c++23 migration), F-45 (xunit v3 own cascade), F-46 (Roslyn/BDN/YamlDotNet hygiene bundle + §4.3 mirror-count nit), F-47 (LINQ convention documentary-not-enforced, SpatialGrid.cs:3), F-48 (M74 nodeReuse test-infra hang class, session finding). F-48 carries the setup-session finding instead of the brief's reserved AA-escape slot — Phase G landed without escape. EVT-2026-07-17-STACK_UPDATE. Prior context: Standing-Law cascade C6+C8 (4a67a22 + 5ebc24b) — Analyzer track + Findings ledger sections received; DD-2 spec/roadmap separation increment 1."
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the deferred analyzer family of the Mod API law carries its current numbers, K-L21 and DFK021.'
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -6751,16 +6751,16 @@ documents:
   reviewer: Crystalka
 requirements:
 - id: REQ-K-L1
-  title: 'Native language: C++20'
+  title: 'Native language: C++23'
   source_document: DOC-A-KERNEL
   source_section: Part 0, K-L1
   requirement_text: >
-    Native kernel implementation language fixed as C++20.
+    Native kernel implementation language fixed as C++23.
 
     No legacy C or C++17 fallback paths.
   verified_by:
   - file: native/DualFrontier.Core.Native/CMakeLists.txt
-    test_method: set(CMAKE_CXX_STANDARD 20)
+    test_method: set(CMAKE_CXX_STANDARD 23)
     verification_type: build_configuration
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: all scenarios compile-and-run
@@ -6800,10 +6800,6 @@ requirements:
   - file: src/DualFrontier.Contracts/Modding/IModApi.cs
     test_method: RegisterManagedComponent<T>
     verification_type: code_inspection
-  - file: tests/DualFrontier.Modding.Tests/ManagedStorageTests.cs
-    test_method: '*'
-    verification_type: behavioral
-    verification_pending: tests author at K8.4 execution
   verification_status: PARTIAL
   verification_date: 2026-05-10
   verification_milestone: K-L3.1 bridge formalization
@@ -6858,9 +6854,6 @@ requirements:
   - file: src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs
     test_method: Apply/UnloadMod
     verification_type: code_inspection
-  - file: tests/DualFrontier.Modding.Tests/ModLifecycleTests.cs
-    test_method: '*'
-    verification_type: behavioral
   verification_status: VERIFIED
   verification_date: 2026-05-09
   verification_milestone: K6 closure
@@ -6894,18 +6887,12 @@ requirements:
 
     dependency graph; no managed thread-pool overhead on hot path.
   verified_by:
-  - file: native/DualFrontier.Core.Native/src/scheduler.cpp
-    test_method: implementation
-    verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/test/selftest.cpp
-    test_method: scenario_parallel_execution
-    verification_type: native_equivalence
   - file: docs/reports/PERFORMANCE_REPORT_K7.md
     test_method: scheduler benchmarks
     verification_type: empirical_evidence
-  verification_status: VERIFIED
+  verification_status: PARTIAL
   verification_date: 2026-05-08
-  verification_milestone: K3 closure
+  verification_milestone: 'K3 closure; PARTIAL since REV_5A: no evidence shows that production systems are scheduled natively (F-70)'
 - id: REQ-K-L9
   title: Performance threshold met (V3 dominates V2 by 4-32× across metrics)
   source_document: DOC-A-KERNEL
@@ -6953,9 +6940,6 @@ requirements:
 
     ManagedWorld retained as test fixture only.
   verified_by:
-  - file: tests/DualFrontier.Core.Interop.Tests/NativeWorldTests.cs
-    test_method: NativeWorld_CRUD_FullRoundTrip
-    verification_type: behavioral
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: scenario_basic_crud
     verification_type: native_equivalence
@@ -7034,12 +7018,9 @@ requirements:
   - file: tests/DualFrontier.Core.Tests/Scheduler/BatchedCallbackTests.cs
     test_method: all 4 BatchedCallbackTests
     verification_type: behavioral
-  - file: src/DualFrontier.Application/Loop/GameBootstrap.cs
-    test_method: Core systems registered с native scheduler at startup
-    verification_type: code_inspection
-  verification_status: VERIFIED
+  verification_status: PARTIAL
   verification_date: 2026-05-18
-  verification_milestone: K10.1 closure
+  verification_milestone: 'K10.1 closure; PARTIAL since REV_5A: the native substrate evidence holds, production scheduling is not native (F-70)'
 - id: REQ-K-L13
   title: On-demand system activation — 5 wake types
   source_document: DOC-A-KERNEL
@@ -7086,7 +7067,7 @@ requirements:
 
     exclusion of architectural items, not inclusion.
   verified_by:
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: Part 2 §2.3 K-L14 verbatim text + rationale
     verification_type: spec_inspection
   - file: docs/architecture/KERNEL_ARCHITECTURE.md
@@ -7118,7 +7099,7 @@ requirements:
 
     synchronous callback (fast tier).
   verified_by:
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: Part 2 §2.4 K-L15 verbatim text
     verification_type: spec_inspection
   - file: docs/architecture/KERNEL_ARCHITECTURE.md
@@ -7143,7 +7124,7 @@ requirements:
     test_method: К10.2 bus scenarios — fast publish/subscribe roundtrip, normal batched drain, background coalesce, per-mod bulk unsubscribe, save-integrated round-trip
     verification_type: native_test
   - file: tests/DualFrontier.Core.Tests/Bus/ManagedBusBridgeTests.cs
-    test_method: Managed bus facade tier-aware dispatch verification (6 scenarios)
+    test_method: Managed bus facade tier-aware dispatch verification (12 tests)
     verification_type: managed_test
   - file: tests/DualFrontier.Modding.Tests/Capability/SubscriberContractTests.cs
     test_method: Per-tier subscriber contract enforcement + tier-prefixed token parsing (13 scenarios)
@@ -7262,10 +7243,10 @@ requirements:
     test_method: S3 throughput probe pre vs post bus refactor — +45% empirical at 16 producers × 3 tiers / 5M events.
     verification_type: empirical_evidence
   - file: native/DualFrontier.Core.Native/src/bus_native_internal.h
-    test_method: state isolation inspection — 3 separate TierState structs (FastTierState/NormalTierState/BackgroundTierState) each с own mutex + next_seq + subscribers + pending where applicable; BusNative::fast()/normal()/background() accessors replace prior BusNative::instance() singleton.
+    test_method: state isolation inspection — 3 separate TierState structs (FastTierState/NormalTierState/BackgroundTierState) each с own mutex + next_seq + subscribers + pending where applicable; BusNative::fast()/normal()/background() accessors replace prior BusNative::instance() singleton; encode_id() uses (TierTag << 56) | (seq & ID_MASK).
     verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/src/bus_native.cpp
-    test_method: runtime isolation inspection — encode_id() uses (TierTag << 56) | (seq & ID_MASK); df_bus_unsubscribe dispatches by decode_tier(); df_bus_clear acquires lf/ln/lb in fixed fast→normal→background order; per-tier publish/subscribe acquires only the tier mutex.
+  - file: native/DualFrontier.Core.Native/src/bus_common.cpp
+    test_method: runtime isolation inspection — df_bus_unsubscribe dispatches by decode_tier(); df_bus_clear acquires lf/ln/lb in fixed fast→normal→background order; per-tier publish/subscribe (bus_fast.cpp, bus_normal.cpp, bus_background.cpp) acquires only the tier mutex.
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/src/background_queue.cpp
     test_method: cross-tier consumer inspection — background_queue.cpp uses BusNative::background() directly (not BusNative::instance()), acquires only tier.mutex; df_background_queue_dispatch_idle_slot drains via Background tier accessor.
@@ -7453,7 +7434,7 @@ requirements:
     test_method: 6 pipeline_slot scenarios (init/depth, state machine, D=2 cycling, get_slot offsets, is_quiescent, backpressure) + 4 phase_compute scenarios + 3 drain/refill scenarios + 1 wake fire scenario — total 14 К10.3 v2 native scenarios
     verification_type: native_test
   - file: tests/DualFrontier.Core.Interop.Tests/PipelineSlotInteropTests.cs
-    test_method: 7 managed-side roundtrip tests (struct layout 40 bytes, init/depth, out-of-range rejection, state transitions, get_slot offsets, ReadSlotTail K-L7.1, is_quiescent K-L18 precondition)
+    test_method: 7 managed-side roundtrip tests (struct layout 40 bytes, init/depth, out-of-range rejection, state transitions, GetSlot offsets, ReadSlotTail K-L7.1, IsQuiescent K-L18 precondition)
     verification_type: managed_test
   verification_status: VERIFIED
   verification_date: 2026-05-20
@@ -7506,7 +7487,7 @@ requirements:
     test_method: §4.0 Display composition (К-L17) three-layer model + composition order + capability tokens + S-LOCK-11 boundary; §5.5 Mode C visibility latency через К-L17
     verification_type: spec_inspection
   - file: docs/architecture/MOD_OS_ARCHITECTURE.md
-    test_method: §3.2 К-L17 display composition layer capability verbs (kernel.layer.intent + kernel.layer.combat_feedback) + [Layer] attribute pattern + granular per FQN per tier
+    test_method: §3.2 К-L17 layer tokens are not capability verbs and are not declarable in a manifest; the registry emits <owner>.layer.intent and <owner>.layer.combat_feedback descriptors for [Layer]-annotated classes
     verification_type: spec_inspection
   - file: src/DualFrontier.Contracts/Display/LayerType.cs
     test_method: Enum LayerType { SimState=0, Intent=1, CombatFeedback=2, Static=3 } lives в Contracts so mod assemblies can reference
@@ -7529,8 +7510,8 @@ requirements:
   - file: src/DualFrontier.Application/Display/CombatFeedbackLayer.cs
     test_method: LayerType.CombatFeedback slot с thread-safe EnqueueFeedback Fast tier sink + drain-on-render snapshot semantics; ≤17ms event-к-visible contract
     verification_type: code_inspection
-  - file: src/DualFrontier.Application/Modding/KernelCapabilityRegistry.cs
-    test_method: Scans for [Layer] attribute; emits kernel.layer.intent:{FQN} or kernel.layer.combat_feedback:{FQN}; SimState/Static emit no layer token
+  - file: src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs
+    test_method: Scans for [Layer] attribute; emits <owner>.layer.intent:{FQN} or <owner>.layer.combat_feedback:{FQN}; SimState/Static emit no layer token
     verification_type: code_inspection
   - file: tests/DualFrontier.Application.Tests/Display/CompositionFrameworkTests.cs
     test_method: '12 tests: layer registration (duplicate FQN, empty FQN, unregister callback), composition order (primary by type, secondary by composition order, tertiary by FQN), RenderFrame order, SimStateLayer no-op + delegate'
@@ -7603,7 +7584,7 @@ requirements:
     test_method: Part 0 K-L18 row (К10.3 v2 load-bearing amendment, v2.3 final)
     verification_type: spec_inspection
   - file: docs/architecture/MOD_OS_ARCHITECTURE.md
-    test_method: §9.5 ALC unload chain extended 8-step → 9-step (Step 3.5 К-L18 precondition + Step 3.6 V resource cleanup); §9.5.1 failure semantics с Step 3.6 + К-L18 rejection note; §9.7 Hot reload К-L18 compliance subsection; §11.2 new ValidationErrorKinds (QuiescentStatePreconditionViolated, PipelineQuiescenceTimeout, LayerCapabilityMismatch, VulkanModResourceCleanupFailed)
+    test_method: §9.4 unload chain (Step 3.5 К-L18 precondition + Step 3.6 V resource cleanup + per-step failure semantics); §9.6 К-L18 quiescence; §12 ValidationErrorKind reserved names with no enum member (QuiescentStatePreconditionViolated, PipelineQuiescenceTimeout, LayerCapabilityMismatch, VulkanModResourceCleanupFailed)
     verification_type: spec_inspection
   - file: docs/architecture/VULKAN_SUBSTRATE.md
     test_method: §3.4.1 df_vulkan_unload_mod_resources C ABI primitive placeholder (struct shape + signature + К10.3 v2 placeholder behavior + V-cycle/К-extensions reservation)
@@ -7615,13 +7596,13 @@ requirements:
     test_method: Header comment updated к document К10.3 v2 Item 41 pipeline quiescence extension + Item 42 UI hookup forward reference
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Loop/SimulationStateController.cs
-    test_method: PauseAsync/ResumeAsync wire к ModUnloadInterop.SetSimPaused + notification delegate; IsPipelineQuiescent treats pre-init as quiescent (matches native); WaitForQuiescenceAsync polls until true or timeout с cancellation support; PipelineQuiescenceTimeoutException runtime-path counterpart к §11.2 PipelineQuiescenceTimeout
+    test_method: PauseAsync/ResumeAsync wire к ModUnloadInterop.SetSimPaused + notification delegate; IsPipelineQuiescent treats pre-init as quiescent (matches native); WaitForQuiescenceAsync polls until true or timeout с cancellation support; PipelineQuiescenceTimeoutException runtime-path counterpart к §12 PipelineQuiescenceTimeout
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Bridge/VResourceCleanup.cs
     test_method: Step 3.6 placeholder managed wrapper; UnloadModResources returns Result.Success=true + zero counts; full native impl reserved для V-cycle / К-extensions
     verification_type: code_inspection
   - file: src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs
-    test_method: Step 3.6 added к UnloadModInternal chain после Step 3.5; invokes _vResourceCleanup.UnloadModResources(modId); failures surface as ValidationWarning entries per §9.5.1 best-effort
+    test_method: Step 3.6 added к the UnloadMod chain (RunUnloadSteps1Through6AndCaptureAlc) после Step 3.5; invokes _vResourceCleanup.UnloadModResources(modId); failures surface as ValidationWarning entries per §9.4 best-effort
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
     test_method: '4 К-L18 integration scenarios: unload fails on Dispatched slot, fails on FenceCompleted slot, succeeds after ReadableAsTail transition, succeeds when pipeline uninitialized'
@@ -7664,7 +7645,7 @@ requirements:
   - file: src/DualFrontier.Runtime/Native/Win32/Win32Api.cs
     test_method: '14 P/Invoke functions: RegisterClassEx [DllImport], UnregisterClass + CreateWindowEx + DestroyWindow + ShowWindow + GetModuleHandle + message pump (Peek/Translate/Dispatch/DefWindow/PostQuit) + LoadCursor + LoadIcon + GetLastError'
     verification_type: code_inspection
-  - file: src/DualFrontier.Runtime/Window/Window.cs
+  - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     test_method: Lifecycle InitializeWin32 + WindowProcedure dispatch (WM_CLOSE/WM_DESTROY) + Show/Hide/PumpMessages + idempotent Dispose с GCHandle.Free
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.Tests/Window/WindowOptionsTests.cs
@@ -7711,7 +7692,7 @@ requirements:
   - file: docs/architecture/VULKAN_SUBSTRATE.md
     test_method: §0 L1+L2 + §1.1 V0 + §11 validation discipline verbatim
     verification_type: spec_inspection
-  - file: docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md
+  - file: docs/architecture/historical/KERNEL_FULL_NATIVE_SCHEDULER.md
     test_method: К-L19 hardware tier verbatim — Vulkan 1.3 minimum + async compute queue family commitment
     verification_type: spec_inspection
   - file: src/DualFrontier.Runtime/Native/Vulkan/VkApi.cs
@@ -7724,7 +7705,7 @@ requirements:
     test_method: VkApplicationInfo 48 bytes + VkInstanceCreateInfo 64 bytes + UTF-8 roundtrip + VK_API_VERSION_1_3 == 0x403000 (4 scenarios)
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.SmokeTest/Program.cs
-    test_method: V0.A smoke test — vkCreateInstance succeeds на AMD Radeon RX 7600S; API version 0x403000 reported
+    test_method: V0.A smoke test — instance created through Runtime.Create на AMD Radeon RX 7600S; API version 0x403000 reported
     verification_type: smoke_test
   verification_status: VERIFIED
   verification_date: 2026-05-18
@@ -8299,7 +8280,7 @@ requirements:
   source_document: DOC-D-V0_C_1
   source_section: S-LOCK-10; V0.C.1 brief Commit 14
   requirement_text: >
-    Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
+    Win32Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
 
     (a) WM_KEYDOWN/WM_SYSKEYDOWN → VirtualKeyMapper.Map(vk) → KeyPressedEvent (if not Unknown).
 
@@ -8319,7 +8300,7 @@ requirements:
 
     LEFT/UP/RIGHT/DOWN/DELETE/F1-F12, WHEEL_DELTA.
   verified_by:
-  - file: src/DualFrontier.Runtime/Window/Window.cs
+  - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Native/Win32/Win32Constants.cs
     verification_type: code_inspection

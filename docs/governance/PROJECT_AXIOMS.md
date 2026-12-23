@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.1
+version: 1.0.2
 first_authored: 2026-05-25
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ is_meta_entry: true
 meta_role: register_framing
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law is cited by its number K-L21. No axiom text changes beyond the number. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -70,7 +70,7 @@ None of these are roadmap items. The decade-horizon planning context (per PA-003
 
 **Brief A'.9.1 anchors**:
 - **Q-L-15**: Code-fix providers PERMANENTLY DROPPED. Code-fix providers serve human IDE workflow (click-to-fix in Visual Studio / Rider light-bulb). AI agents read diagnostic text directly and apply edits via Edit tool — code-fix providers are dead weight для AI-agent-first profile. Diagnostic message quality elevated к compensate (rich text guiding the agent к the edit).
-- **Q-L-13**: PublicApiAnalyzers entirely DEFERRED audience-driven. Community ecosystem absent (PA-001 anchor). All candidate assemblies are either internal-only OR Mod API surface volatile pre-К-L20 LOCK.
+- **Q-L-13**: PublicApiAnalyzers entirely DEFERRED audience-driven. Community ecosystem absent (PA-001 anchor). All candidate assemblies are either internal-only OR Mod API surface volatile pre-К-L21 LOCK.
 - **Lesson #N17 Provisional** (audience-driven tooling deferral): formal codification of «tooling serving a specific consumer audience ships only when that audience materializes» — PA-001 is the «current audience profile» specification.
 
 ---
@@ -87,7 +87,7 @@ Verbatim Crystalka direction 2026-05-24: «Ни каких костылей, с�
 
 **Verification** (Phase 0 §2.3 codebase reality check):
 - Brief A'.9.1 §0.2 Crystalka direction verbatim
-- [A_PRIME_9_0_AMENDMENTS_LOG.md §3.2](../architecture/A_PRIME_9_0_AMENDMENTS_LOG.md): «honest scoping» rationale для 5-rule deferral к К-L20 LOCK cascade (Mod-OS-coupled rules deferred rather than pre-emptively shipped against moving target)
+- [A_PRIME_9_0_AMENDMENTS_LOG.md §3.2](../architecture/A_PRIME_9_0_AMENDMENTS_LOG.md): «honest scoping» rationale для 5-rule deferral к К-L21 LOCK cascade (Mod-OS-coupled rules deferred rather than pre-emptively shipped against moving target)
 - [METHODOLOGY.md](../methodology/METHODOLOGY.md) Lessons #N12 sub-pattern A + B (defensive throws + silent stubs both ARE acceptable architectural patterns when marked + justified — the kostyl is the *unmarked* shortcut)
 
 ### §2.3 — Detection patterns
@@ -95,7 +95,7 @@ Verbatim Crystalka direction 2026-05-24: «Ни каких костылей, с�
 A kostyl violates PA-002 when:
 1. It works around a problem instead of solving the root cause
 2. It leaves rotting artifacts (TODO/FIXME without activation triggers, defensive throws without [ReservedStub] markers, silent stubs без architectural justification)
-3. It pre-emptively enforces architecture against a moving target (e.g., pre-emptive Mod API analyzer rules pre-К-L20 LOCK)
+3. It pre-emptively enforces architecture against a moving target (e.g., pre-emptive Mod API analyzer rules pre-К-L21 LOCK)
 4. It generates lying tests (Lesson #25 refined — tests that pass but assert nothing meaningful)
 
 Accepted complexity (NOT kostyl) when:
@@ -108,7 +108,7 @@ Accepted complexity (NOT kostyl) when:
 
 **Brief A'.9.1 anchors**:
 - **Q-L-9**: DFK010 PERMANENTLY DROPPED. К-L10 governs decision attribution at the document/methodology layer, not the code layer. A Roslyn rule pretending к enforce methodology-layer reasoning would be a kostyl — code-layer marker masquerading doc-layer semantics. Alternative enforcement: FRAMEWORK + METHODOLOGY documentation discipline only.
-- **Q-L-11**: DFC001 DEFERRED к К-L20 LOCK cascade. Bridge surface is Mod-API-coupled; pre-К-L20 LOCK enforcement against a moving target = kostyl pattern. К-L20 LOCK cascade activates the entire deferred set atomically.
+- **Q-L-11**: DFC001 DEFERRED к К-L21 LOCK cascade. Bridge surface is Mod-API-coupled; pre-К-L21 LOCK enforcement against a moving target = kostyl pattern. К-L21 LOCK cascade activates the entire deferred set atomically.
 - **Q-L-13**: PublicApiAnalyzers DEFERRED audience-driven. Community ecosystem absent — pre-emptive enforcement of public-API stability against an undefined audience would be kostyl.
 - **Commit 1 ProjectReference drop**: Brief §6.1 specified an analyzer→Contracts ProjectReference; framework compatibility prevented it. The kostyl path would have been overriding framework checks. The PA-002-compliant path was к drop the ProjectReference entirely (Roslyn analyzers detect attributes by symbol name via SemanticModel — no compile-time CLR reference needed).
 

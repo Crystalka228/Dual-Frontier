@@ -7,14 +7,14 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-06-12
-last_modified: 2026-06-12
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3
 title: Phase A' sequencing — K-L3.1 to M-series begins
 last_modified_commit: f2e6df2
 review_cadence: on-closure+quarterly
-last_review_date: 2026-05-24
-last_review_event: "A'.9.0 Reconnaissance / К-extensions cascade #4 β1+β2 (bundled per brief Q-J-8 squashing allowance) — A'.9.0 RECONNAISSANCE entry added with full cascade narrative (designation, execution branch main per Crystalka ratification, scope, 7 reconnaissance domains covered, Phase 0 anomalies surfaced — pre-existing ANALYZER_RULES.md + A_PRIME_9_ROSLYN_ANALYZER_BRIEF.md AUTHORED-SKELETONs, Lessons surfaced including #N14 third application HIGH promotion now + #N13 second application + observational reconnaissance evidence type formalized, К-L14 verification #13 first observational reconnaissance evidence, 8 atomic commits enumeration). Phase A'.9 milestone block expanded к multi-cascade decomposition (A'.9.0 reconnaissance + A'.9.1 analyzer infrastructure + A'.9.2 severity promotion + A'.9.3+ DC###/DL### rules + M3.4 deferred per report §10 prerequisite 7). Phase post-A'.9 К-L20 Mod API lock cascade entry added (forward sequencing с DF020 family activation reference). Prior context: A'.8 К-series formal closure (Commit 4) — А'.8 entry expanded recording Q-N deliberation Session 2 Day 2 outcomes (10/10 Q-N LOCKED)."
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the forward phase after A-prime.9 names the Mod API law K-L21 and its analyzer family DFK021.'
 reviewer: Crystalka
 provenance_note: 'Category A + Tier 2 + Live override: document is mutable per phase closure, subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA — not LOCKED architecture per Pass 2 §1.3'
 ---
@@ -419,13 +419,13 @@ K-L3.1 architectural decision session **also** belongs to Phase A' (it precedes 
   │   Track B activation candidate per ROADMAP «Maximum Engineering Refactor» §96-114.
   │   Executor: Opus (architectural deliberation, rule spec) + Cloud Code (Roslyn impl).
   │
-  ├─ Phase post-A'.9 — К-L20 Mod API lock cascade
+  ├─ Phase post-A'.9 — К-L21 Mod API lock cascade
   │   Designation: TBD per K_CLOSURE §9.5 Q1-Q8 deliberation
-  │   Scope: К-L20 canonical text LOCKED + DFK020 family activation (20 sub-rules per
+  │   Scope: К-L21 canonical text LOCKED + DFK021 family activation (20 sub-rules per
   │   A'.9.0 report §6.2) + Mod API surface freeze per A'.9 closure baseline snapshot
   │   Forward analyzer enforcement: analyzer enables Mod API enforcement automation per
-  │   memory + Domain 4 precursor relationships (DFK003.1→DFK020.3, DFK009→DFK020.{1,2,8,9},
-  │   DFK012→DFK020.8, DFK015→DFK020.{9,10,11}, DFK018→K-L18+K-L20, M3.4→DFK020.{10,11,16}).
+  │   memory + Domain 4 precursor relationships (DFK003.1→DFK021.3, DFK009→DFK021.{1,2,8,9},
+  │   DFK012→DFK021.8, DFK015→DFK021.{9,10,11}, DFK018→K-L18+K-L21, M3.4→DFK021.{10,11,16}).
   │
   └─ [M8.4 begins — Phase B]
       Vanilla.World migration. First M-milestone runs under analyzer protection.

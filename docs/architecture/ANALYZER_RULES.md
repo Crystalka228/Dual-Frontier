@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Analyzer rules (authored rework; single family authority as shipped — retires the DF_TS program, resolves schism N-13)
@@ -17,8 +17,8 @@ supersedes:
 - DOC-A-MAX_ENG_REFACTOR_TRACK_B
 last_modified_commit: edb267a
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'REV_2 2026-11-22 -- PATCH 1.1.1 -> 1.1.2. The build-breaking claims (section 1, section 3) and the DF999 ban are scoped to the src/ projects, the only ones the analyzer is wired into; the section 3 waiver-census sentence states the live pin (3). The special_case_rationale key is renamed provenance_note (REV_2 schema 2.1: the value is provenance, not an exemption).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.1.2 -> 1.1.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law and its deferred analyzer family carry their current numbers, K-L21 and DFK021. No rule, severity or shipped ID changes.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -122,12 +122,12 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 
 - **`DFK###`** — К-Lxx invariant rules (architectural / native-boundary). Numbered 1:1 with the К-L# each encodes (`DFK001` ↔ К-L1, `DFK002` ↔ К-L2, …). Sub-invariants and split variants carry an **underscore** suffix: `DFK003_1` (К-L3.1), `DFK007_1` (К-L7.1), `DFK015_1` (К-L15.1), `DFK019_A` (К-L19's static-surface half of the Q-L-8 split).
 - **`DFL###`** — Lesson-derived rules (discipline). Numbered by METHODOLOGY Lesson number: the `DFL025_A`/`DFL025_B` pair encodes Lesson #25's refined 3rd extension.
-- **`DFC###`** — reserved. No `DFC###` stub exists at Release 1.0; reserved for cascade-specific drift-detection rules, scheduled for the К-L20 LOCK cascade (§4) per Q-L-11.
+- **`DFC###`** — reserved. No `DFC###` stub exists at Release 1.0; reserved for cascade-specific drift-detection rules, scheduled for the К-L21 LOCK cascade (§4) per Q-L-11.
 - **`DF999`** — the one rule outside the three-tier scheme: analyzer self-policing (bans solution-wide suppression), Q-L-18 default.
 
 **Underscore, not dot or hyphen.** Descriptor ID strings, file names, and class names all use the underscore form for sub-rules and variants — this is a *corrected* convention, not the original one. A dotted or hyphenated diagnostic ID is **rejected by Roslyn `ReportDiagnostic` as an invalid identifier** — a Phase β empirical finding, adjudicated by Crystalka 2026-07-01. Dotted/hyphenated forms from before that date (`DFK003.1`, `DFL025-A`) that still surface in older evidence documents (K_CLOSURE_REPORT.md §7, the Phase-β briefs) are the superseded spelling of the *same* rules, not different rules — a pragma naming the old form would suppress nothing. `DFL025-C` (§4) is a shell-level `dotnet test --filter` category, never a Roslyn descriptor ID; the hyphen there is unaffected by the adjudication.
 
-**Categories** — three in use, one reserved: `DualFrontier.Architecture` (9 rules) · `DualFrontier.NativeBoundary` (5 rules) · `DualFrontier.Discipline` (3 rules) · `DualFrontier.ModSurface` — reserved, no shipped rule carries it, scheduled for the К-L20 LOCK cascade alongside the `DFC###` namespace.
+**Categories** — three in use, one reserved: `DualFrontier.Architecture` (9 rules) · `DualFrontier.NativeBoundary` (5 rules) · `DualFrontier.Discipline` (3 rules) · `DualFrontier.ModSurface` — reserved, no shipped rule carries it, scheduled for the К-L21 LOCK cascade alongside the `DFC###` namespace.
 
 ---
 
@@ -159,18 +159,18 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 | DFK008 | К-L8 process invariant (storage-path discipline) | Outside Roslyn scope — a code-pattern rule can't enforce a process invariant | Git pre-commit hook (designated, not built) |
 | DFK010 | К-L10 decision rule | **PERMANENTLY DROPPED** — Q-L-9 + PA-002 axiom ("без костылей"): К-L10 governs decision attribution at the document/methodology layer, not the code layer; a code-layer marker masquerading as doc-layer reasoning is exactly the kostyl pattern PA-002 forbids | none; FRAMEWORK + METHODOLOGY documentation discipline only |
 | DFK014 | К-L14 meta-invariant | Outside Roslyn scope — "architectural integrity" isn't a syntax-tree pattern | [K_L14_EVIDENCE_DASHBOARD.md](./K_L14_EVIDENCE_DASHBOARD.md) cumulative evidence tracking |
-| DFK009 | К-L9 Vanilla=mods | Deferred | К-L20 LOCK cascade — the IModApi surface is volatile pre-LOCK |
-| DFK012 | К-L12 native scheduler sovereignty | Deferred | К-L20 LOCK cascade — the managed-facade boundary (К-L9 "facade preserves Vanilla=mods") is undefined pre-LOCK |
-| DFK015 | К-L15 bus capability declaration | Deferred | К-L20 LOCK cascade — capability-token vocabulary ties to the mod-API surface |
-| DFK018 | К-L18 mod-unload quiescence | Deferred | К-L20 LOCK cascade — the unload sequence (К10.3 v2 §9.5) is still refining |
-| DFK020 family | К-L20 (~20 candidate sub-rules) | Deferred | К-L20 LOCK cascade — the invariant this family enforces has no canonical text yet |
-| DFC001.A / DFC001.B | Bridge `IRenderCommand` marker purity / record purity | Deferred | К-L20 LOCK cascade (Q-L-11) — Bridge surface is Mod-API-coupled |
+| DFK009 | К-L9 Vanilla=mods | Deferred | К-L21 LOCK cascade — the IModApi surface is volatile pre-LOCK |
+| DFK012 | К-L12 native scheduler sovereignty | Deferred | К-L21 LOCK cascade — the managed-facade boundary (К-L9 "facade preserves Vanilla=mods") is undefined pre-LOCK |
+| DFK015 | К-L15 bus capability declaration | Deferred | К-L21 LOCK cascade — capability-token vocabulary ties to the mod-API surface |
+| DFK018 | К-L18 mod-unload quiescence | Deferred | К-L21 LOCK cascade — the unload sequence (К10.3 v2 §9.5) is still refining |
+| DFK021 family | К-L21 (~20 candidate sub-rules) | Deferred | К-L21 LOCK cascade — the invariant this family enforces has no canonical text yet |
+| DFC001.A / DFC001.B | Bridge `IRenderCommand` marker purity / record purity | Deferred | К-L21 LOCK cascade (Q-L-11) — Bridge surface is Mod-API-coupled |
 | DFK019_B | К-L19 hardware-tier runtime capability check | Deferred | Hardware tier expansion cascade — audience-driven (Lesson #N17 Provisional); a single tier (T1, high-end Vulkan 1.3) is the current substrate baseline |
 | DFL025-C | Lesson #25 shell-level filter (`dotnet test --filter "Category!=ReservedStub"`) | Not a Roslyn analyzer — scope exclusion, not a deferral | Closure-protocol tooling, out of this document's scope entirely |
 
-The К-L20 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L20 LOCK cascade authors it. Full rationale and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track».
+The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L21 LOCK cascade authors it. Full rationale and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track».
 
-*See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is registered as a further К-L20-cascade-scoped DEFERRED candidate, distinct from the 13 rows above (it was never one of the 30 declared IDs; it is new to this document).*
+*See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is registered as a further К-L21-cascade-scoped DEFERRED candidate, distinct from the 13 rows above (it was never one of the 30 declared IDs; it is new to this document).*
 
 ---
 
@@ -178,7 +178,7 @@ The К-L20 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reach
 
 Session finding N-13: two disjoint analyzer programs coexisted in the corpus, neither citing the other. The Draft family — `ARCHITECTURE_TYPE_SYSTEM.md` + `MAXIMUM_ENGINEERING_REFACTOR_TRACK_B_ACTIVATION.md` — legislated a composite pilot (`SystemAccessCompletenessAnalyzer` + `ModCapabilitiesHonestyAnalyzer`, diagnostic prefix `DF_TS_`) under `Error`-only severity with no warning tier (`TS-D-4`), an absolute suppression ban (`TS-D-5`), and CI dry-mode-until-repair-pass-closure gating — anchored throughout on `SystemExecutionContext`'s DEBUG runtime guard ("the DEBUG runtime guard remains in place — it is not redundant," ARCHITECTURE_TYPE_SYSTEM.md §2.4). That guard was deleted at the K8.3+K8.4 cutover, A'.5 closure, **2026-05-14** (`SystemExecutionContext.cs:24-31`; `SystemAccessAttribute.cs:11-13`; `ISOLATION.md:25` — "deleted in K8.3+K8.4 cutover (A'.5 closure 2026-05-14)"). Both Draft documents' v0.1.1 patch, dated a full month later (2026-06-12), added a reclassification banner but asserted "specification content unchanged" — the patch never noticed its own anchor was gone. No `DF_TS_*` diagnostic and neither analyzer class was ever built anywhere in the tree. The shipped DFK/DFL/DF999 regime (§§1–4) — a Warning tier, cited waivers, no CI at all — supersedes the family wholesale; this document is that supersession, not a reconciliation of the two.
 
-One idea survives the retirement: a `[SystemAccess]`-completeness check — verifying that a `[SystemAccess(reads, writes, bus)]` declaration matches the `GetComponent`/`SetComponent`/`Query` call sites actually present in a system body. It is re-registered here as a **DEFERRED candidate**: no rule ID assigned (it was never one of the 30 IDs counted in §4), scoped to the К-L20 LOCK cascade alongside `[ModCapabilities]` honesty — both are the same shape (declaration vs. call-site) and share that cascade's gate. Re-registering it here replaces three now-dangling references to "the future A'.9 Roslyn analyzer" that this document's retirement makes stale on sight: `historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md:233` ("the future A'.9 Roslyn analyzer to catch undeclared accesses"), `historical/CONTRACTS.md:69` ("the dependency graph + future A'.9 Roslyn analyzer verify that publication targets only that bus" — its successor CONTRACTS.md §6 already replaced the pointer with verified enforcement reality), and `SystemExecutionContext.cs:29` itself, in the shipped source's own doc comment — the one genuinely live in-code carrier. None of those three sites names a program that exists; this section is where that program's one salvageable idea now lives, named as Planned, not implied as already scheduled.
+One idea survives the retirement: a `[SystemAccess]`-completeness check — verifying that a `[SystemAccess(reads, writes, bus)]` declaration matches the `GetComponent`/`SetComponent`/`Query` call sites actually present in a system body. It is re-registered here as a **DEFERRED candidate**: no rule ID assigned (it was never one of the 30 IDs counted in §4), scoped to the К-L21 LOCK cascade alongside `[ModCapabilities]` honesty — both are the same shape (declaration vs. call-site) and share that cascade's gate. Re-registering it here replaces three now-dangling references to "the future A'.9 Roslyn analyzer" that this document's retirement makes stale on sight: `historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md:233` ("the future A'.9 Roslyn analyzer to catch undeclared accesses"), `historical/CONTRACTS.md:69` ("the dependency graph + future A'.9 Roslyn analyzer verify that publication targets only that bus" — its successor CONTRACTS.md §6 already replaced the pointer with verified enforcement reality), and `SystemExecutionContext.cs:29` itself, in the shipped source's own doc comment — the one genuinely live in-code carrier. None of those three sites names a program that exists; this section is where that program's one salvageable idea now lives, named as Planned, not implied as already scheduled.
 
 ---
 
@@ -216,6 +216,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 2, 4 and 5 name the Mod API law К-L21 and its reserved analyzer family DFK021, as KERNEL_ARCHITECTURE Part 0 does; К-L20 is the shutdown-quiescence law. No rule, severity or shipped ID changes. |
 | 1.1.2 | 2026-11-22 | **PATCH -- REV_2.** The build-breaking claims are scoped to where the analyzer runs: section 1 and section 3 now say 17 of the 18 rules break the build in the `src/` projects (the analyzer is wired by `src/Directory.Build.props` only, section 1.2), and the section 3 `GlobalSuppressions.cs` bullet says `DF999` enforces the ban at `Warning` in `src/` while outside `src/` the ban is held by review. The section 3 waiver-census bullet states the live pin, 3, instead of 2 (it contradicted section 1.4). Frontmatter: the `special_case_rationale` key is renamed `provenance_note` (the text is provenance for the LOCKED enrollment, not an exemption from any gate). No rule, severity or ID changes. |
 | 1.1.1 | 2026-08-31 | **PATCH -- W4_COMPOSITION_ROOT.** The `DFK005` registry row drops the `GameBootstrap` carve-out the rule no longer carries: the composition root that held it is deleted, and its successor (`EngineComposer`) is deliberately unsuffixed so it needs no exemption. No severity or ID change. |
 | 1.1.0 | 2026-08-22 | **MINOR — ID_B_ENTITY_VERSIONS C7.** `DFK022` (К-L22 entity identity honesty) joins the shipped surface, Error-enforcing from the moment it lands: it flags an integer literal in the `Version` position of `new EntityId(...)`, detected by parameter NAME so a named out-of-order argument cannot evade it, with `DualFrontier.Core.Interop` internals and `Test` namespaces exempt and `EntityId.Invalid`/`default` unreachable by construction. §1 census 17 → 18 rules (NativeBoundary 5 → 6; build-breaking 16 → 17); §1.1 registry row added; §1.3 test tree 20 → 21 files (`DFK022EntityIdentityTests`, 9 cases); §1.4 waiver pin **2 → 3** — the third waiver is DFK022 on `EntityEncoder.DecodeRanges`, which decodes persisted index ranges with no world to ask, retiring when the A7 persistence contract decides how generations cross the save boundary; §3 severity tally restated and the ship-enforcing-immediately rationale recorded. Release-tracked in `AnalyzerReleases.Unshipped.md` pending the next release roll. EVT-2026-08-22-ID_B_ENTITY_VERSIONS. |

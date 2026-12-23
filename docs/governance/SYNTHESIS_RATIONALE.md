@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.0.3
 first_authored: 2026-05-12
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-11-22
 title: Document Control Register — Synthesis Rationale
 is_meta_entry: true
 meta_role: register_provenance
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-11-22 (REV_2): the section 6 pointer into the retired FRAMEWORK section 8 meta-entry rules is re-pointed to FRAMEWORK section 14.1 and section 7; a rejected-element rationale that named the retired validation script now names the governance tool. No schema change.'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 2.1.2 states the K-L range the requirement entries hold. No schema change.'
 reviewer: Crystalka
 ---
 
@@ -108,7 +108,7 @@ reviewer: Crystalka
 #### 2.1.2 Requirement-to-test traceability matrix → FRAMEWORK §4.3
 
 - **DO-178C definition**: bidirectional traceability from requirements (high-level) → low-level requirements → source code → tests, ensuring every requirement has verifying test and every test verifies a requirement
-- **Project adaptation**: K-L1..K-L11 (and future M-Lxx, G-Lxx) are formal requirements; tests verifying each are explicit cross-reference in register §3
+- **Project adaptation**: K-L1..K-L19 with their sub-invariants (and future M-Lxx, G-Lxx) are formal requirements; tests verifying each are explicit cross-reference in register §3
 - **Why selected**: **highest-value DO-178C concept for project**. Currently «K-L11 single NativeWorld → which tests verify this?» is scattered across KERNEL_ARCHITECTURE Part 2 + test file names + PERFORMANCE_REPORT_K7. Register consolidates into single query
 - **Adaptation rationale**: DO-178C requires bidirectional traceability with formal verification certificate. Project supports bidirectional via cross-references but primary direction is agent-query («what verifies K-L7?»). Verification types extended beyond aerospace «behavioral/structural» to: behavioral / native_equivalence / empirical_evidence / code_inspection / spec_inspection / build_evidence / build_configuration / tooling_evidence — matching project's diverse verification artifact types
 

@@ -12,8 +12,8 @@ content_language: mixed
 next_review_due: 2026-Q3
 title: Native Migration — Progress Tracker
 review_cadence: on-closure+quarterly
-last_review_date: 2026-05-12
-last_review_event: A'.4.5 closure entry + canonical closure protocol cross-ref to METHODOLOGY §12.7
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the scope list names the current K-L range and the next-milestone row names the Mod API law K-L21.'
 reviewer: Crystalka
 ---
 
@@ -39,7 +39,7 @@ reviewer: Crystalka
 - Open questions, которые проявились в ходе работы
 
 **Что НЕ фиксируется здесь** (см. соответствующие документы):
-- Архитектурные решения K-L1..K-L10, L1..L10 — `KERNEL_ARCHITECTURE.md` Part 0, `VULKAN_SUBSTRATE.md` Part 0
+- Архитектурные решения K-L1..K-L22, L1..L10 — `KERNEL_ARCHITECTURE.md` Part 0, `VULKAN_SUBSTRATE.md` Part 0
 - Детальные milestone briefs — `tools/briefs/`
 - Discovery findings от experimental branch — `CPP_KERNEL_BRANCH_REPORT.md`
 - Methodology adjustments — `METHODOLOGY.md`
@@ -52,7 +52,7 @@ reviewer: Crystalka
 |---|---|
 | **Active phase** | None — the A'.9.1 Analyzer Infrastructure arc CLOSED at Phase δ (2026-07-02, per `tools/briefs/PHASE_DELTA_BRIEF.md`). Forward milestone state is authoritative in `docs/ROADMAP.md`. |
 | **Last completed milestone** | **A'.9.1 Analyzer Infrastructure arc / К-extensions cascade #5** (A_PRIME_9_1_ANALYZER_INFRASTRUCTURE_BRIEF + phase sub-briefs) — 2026-07-02 — 17 Roslyn rules shipped and enforcing at Release 1.0 severities (11 Error + 5 Warning build-breaking + DFL025_B IDE-only); METHODOLOGY 1.14.0 (four FORMALIZE + #N14 promotion + F-7 registry note); К-L14 Evidence #14 (dashboard Live); KERNEL 2.6.2; K_EXTENSIONS_LEDGER §3.6; register 2.21. Previous: **Standing-Law Cascade** (STANDING_LAW_CASCADE_BRIEF) — 2026-06-11 — methodology layer = standing law; CODING_STANDARDS/TESTING_STRATEGY/DEVELOPMENT_HYGIENE 2.0.0 + RESERVED_SURFACE_MUTABILITY 1.0 + METHODOLOGY 1.13.0 + ANALYZER_RULES 0.2.0 + ROADMAP Analyzer track + F-ledger; register 2.16; commits `d90b522..b38929e`. Intervening cascades (Architecture Truth → Godot Eradication between these two; earlier: А'.8 K-closure → К-ext #2/#3 → A'.9.0/A'.9.1 → DD-1/DD-2) are recorded in the chronicle above. Previous (pre-А'.8 chain preserved): **Cleanup cascade** (CLEANUP_CASCADE_BRIEF) — 2026-05-16 — 16-commit atomic cascade closing 18 of 19 audit findings (DRIFT-001..018, except DRIFT-019 historical residue no-action) on branch `claude/cleanup-cascade`. Previous: **Composite namespace ratification** — 2026-05-16 — Q-G-1 LOCK unified RUNTIME + GPU_COMPUTE into VULKAN_SUBSTRATE.md v1.0; Q-G-2 LOCK reduced G-series → V0/V1/V2; 6 atomic commits per Q-target on `claude/composite-ns-ratification` (commits f3b3d68..ca9483d on main post-merge). Previous: **A'.5 K8.3+K8.4 combined** — 2026-05-14 — single atomic storage cutover (NativeWorld sole production backend; managed `World` retired to `ManagedTestWorld`; Power subsystem deleted; coreSystems 12→10; IModApi v3 strict; 4 commits 24e5f56→fc8ecb6). Previous: A'.4.5 (Document Control Register) — 2026-05-12. Previous: A'.4 (K9 field storage) — 2026-05-11. Previous: A'.1.K (K-L3.1 amendment) + A'.1.M (A'.0.7 amendment) — 2026-05-10. |
-| **Next milestone** | Forward milestone state is authoritative in `docs/ROADMAP.md` (this tracker chronicles, it does not recommend). Per ROADMAP post-A'.9.1: the standing queue is the К-L20 LOCK cascade family, the register-tooling cascade (F-2/F-13), F-10 isolation, and the audience-gated hardware-tier expansion (Lesson #N17); the V2 amendment authoring remains an open native-track item; K8.5 (mod ecosystem migration prep) remains pending and was NOT absorbed into A'.5. |
+| **Next milestone** | Forward milestone state is authoritative in `docs/ROADMAP.md` (this tracker chronicles, it does not recommend). Per ROADMAP post-A'.9.1: the standing queue is the К-L21 LOCK cascade family, the register-tooling cascade (F-2/F-13), F-10 isolation, and the audience-gated hardware-tier expansion (Lesson #N17); the V2 amendment authoring remains an open native-track item; K8.5 (mod ecosystem migration prep) remains pending and was NOT absorbed into A'.5. |
 | **Sequencing strategy** | β6 — kernel-first sequential (decided 2026-05-07 per K2 closure); K8.3+K8.4 combined into atomic single-commit storage cutover per Lesson #8 (storage backend is binary, not divisible into N steps with valid intermediates) per A'.5 closure 2026-05-14. |
 | **Combined estimate** | *Historical planning figures (recorded pre-А'.8; А'.7.x/А'.7.5/А'.8/A'.9.0/A'.9.1-α all since closed — see chronicle).* A'.6 K8.5 1-2 weeks hobby pace; A'.7 analyzer 2-3 weeks hobby pace; A'.8 K-closure report 1 week hobby pace. |
 | **Tests passing** | **1082 / 1082 fast Debug sweep** (Category!=Stress&Category!=Extreme) held green through the A'.9.1 β/γ gates (2026-07-01); analyzer suite 54/54 re-verified at the Phase δ C6 gate (2026-07-02). The Phase δ full unfiltered Debug baseline sweep (incl. stress/extreme) is recorded in `docs/reports/A_PRIME_9_1_ARC_CLOSURE_REPORT.md`: Core.Tests aborted in the stress chunk by the known F-10 testhost crash (TESTING_STRATEGY §2.6; 4 stress/extreme-family failures, pre-existing class), all other suites green. Historical: 1034/1036 at the 2026-06-11 survey; 620 at A'.5 closure (2026-05-14, `fc8ecb6`); 936 → 1022 at К10.3 v2 (2026-05-20). |
