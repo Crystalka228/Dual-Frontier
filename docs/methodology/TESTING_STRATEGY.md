@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.1
+version: 2.4.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.5 -> 2.4.6 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -286,10 +286,11 @@ assert shape, not behavior.
 Current state (2026-07-02): realized. CensusMetaTests (tests/DualFrontier.Analyzers.Tests/CensusMetaTests.cs,
 landed at A'.9.1 Phase beta) asserts the §4 census pins -- reserved-surface (§4.1), the five marker
 families (§4.2), and the DFK-WAIVER count (§4.3) -- from inside the compiled suite at every run; the
-registered rg expressions remain the closure-audit cross-check (§7). Two ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
+registered rg expressions remain the closure-audit cross-check (§7). Other ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
 the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
 holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
-unloaded mod's load context alive; a new one is made weak or is listed with its reason. The fixture-deployment guard
+unloaded mod's load context alive; a new one is made weak or is listed with its reason. `ConsoleMetaTests` lets nothing in `src/` but the engine log
+name the console, and lists the exceptions. The fixture-deployment guard
 (FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) takes the fixtures from the references of the test project, asserts that no fixture project is missing there, and that each one is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
 (§2.3). (Supersedes the dated "NONE exist" record -- the pre-beta survey state, closed as F-28(a).)
@@ -583,6 +584,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1.
 
 **v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2: the pin of `deferred`. Section 2: the suite is a required check.
 

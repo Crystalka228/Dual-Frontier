@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.2
+version: 1.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -605,7 +605,7 @@ The production frame loop (`LauncherRenderer`) keeps one frame in flight: one **
 
 ### 5.4 Device-wide waitIdle census
 
-`vkDeviceWaitIdle` is deliberately rare. Every **production** call site, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation (`LauncherRenderer.RecreateSwapchain`), renderer shutdown (`LauncherRenderer.Shutdown`) and runtime disposal (`Runtime.Dispose`). Recreation uses `WaitIdle`, which throws on any failure, so nothing is replaced under a busy device. The other two use `WaitIdleForTeardown`, which writes a failure to standard error and lets the release go on: teardown has no old state to keep (ENGINE_LIFECYCLE_AND_TRANSACTIONS §1.1, corollary 2). Device loss throws from both. The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
+`vkDeviceWaitIdle` is deliberately rare. Every **production** call site, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation (`LauncherRenderer.RecreateSwapchain`), renderer shutdown (`LauncherRenderer.Shutdown`) and runtime disposal (`Runtime.Dispose`). Recreation uses `WaitIdle`, which throws on any failure, so nothing is replaced under a busy device. The other two use `WaitIdleForTeardown`, which hands a failure to the log of the host (`RuntimeOptions.Log`; standard error without one) and lets the release go on: teardown has no old state to keep (ENGINE_LIFECYCLE_AND_TRANSACTIONS §1.1, corollary 2). Device loss throws from both. The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
 
 ### 5.5 Why relaxed read visibility is acceptable (carried rationale)
 
@@ -750,6 +750,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
+| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. |
 | 2026-12-23 | GRAPH_A (v1.2.1 -> v1.2.2 PATCH): the anchor of `FieldRegistry.Register` names the member. |
 | 2026-12-23 | DIST_1 (v1.2.0 -> v1.2.1 PATCH): section 0.1, the two startup gates read the loader and the device and refuse with a sentence, and hardware of the tier is chosen first; section 1.4, what the mods targets do; the asset root is found from the manifest upwards. |
 | 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |

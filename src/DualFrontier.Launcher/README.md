@@ -45,6 +45,9 @@ presentation bridge.
   directory is. A distribution has both side by side. One that lacks its assets still finds those of a
   repository around it, so try a distribution outside the repository.
 
+- Every line goes through the engine log ([Core](../DualFrontier.Core/README.md)). It puts lines out on a thread
+  of its own, so who writes one before a step that can end the process flushes the log first.
+
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,
 `DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`, `StartRefusalTests`,
@@ -67,5 +70,5 @@ title: DualFrontier.Launcher — Production Launch Entry Point
 review_cadence: phase-led
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'DEVBRIDGE_1 2026-12-23: the command line and the development bridge.'
+last_review_event: 'UI_1 2026-12-23: the engine log.'
 ---

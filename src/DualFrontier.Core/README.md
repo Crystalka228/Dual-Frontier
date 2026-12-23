@@ -3,8 +3,8 @@
 ## Purpose
 
 The managed half of the running engine: the system scheduler with its dependency graph, the
-per-thread execution context, the domain event bus, the seeded random service and the
-capability ledger.
+per-thread execution context, the domain event bus, the seeded random service, the
+capability ledger and the engine log.
 Application composes it; game systems derive from `SystemBase`. Entity storage is not here, it is
 `NativeWorld` in Core.Interop.
 
@@ -43,12 +43,15 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 - A fault in a mod system, in `Update` or in an event handler, quarantines the mod until it is
   unloaded. A core fault is written to standard error and rethrown
   ([CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
+- `Diagnostics/EngineLog` is the only way to the console in `src/`; `ConsoleMetaTests` holds that and names
+  the exceptions. A write never waits and never throws, inside a tick too. Whoever writes what may be the last
+  word of the process calls `Flush`. The last 1000 entries stay readable.
 - The capability ledger starts empty: the engine owns no component or event type.
 - `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 
 ## Tests
 
-`tests/DualFrontier.Core.Tests`, under `Bus`, `Randomness` and `Scheduling`. Mod fault routing and the ledger
+`tests/DualFrontier.Core.Tests`, under `Bus`, `Diagnostics`, `Randomness` and `Scheduling`. Mod fault routing and the ledger
 are pinned in `tests/DualFrontier.Modding.Tests`.
 
 ---
@@ -60,12 +63,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: DualFrontier.Core module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: the engine log.'
 ---

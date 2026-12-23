@@ -14,8 +14,8 @@ title: DualFrontier.Runtime — module doc
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-last_review_date: '2026-12-22'
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+last_review_date: '2026-12-23'
+last_review_event: 'UI_1 2026-12-23: the log of the host.'
 ---
 
 # DualFrontier.Runtime
@@ -69,8 +69,8 @@ and field compute. The Launcher is its production user.
 - A recreated swapchain needs its framebuffers and per-image semaphores rebuilt before the next
   frame (`RecreateFramebuffersForSwapchain`, `PerImageSemaphores.Resize`). A render pass over the
   old framebuffers crashes in the driver.
-- `VulkanDevice.WaitIdle` throws when the device did not become idle; `WaitIdleForTeardown` reports
-  it on standard error and lets the release go on. Device loss throws from both.
+- `VulkanDevice.WaitIdle` throws when the device did not become idle; `WaitIdleForTeardown` hands
+  it to `RuntimeOptions.Log`, or to standard error without one, and lets the release go on. Device loss throws from both.
 - `ValidationLog` is written from driver threads and is thread-safe.
 - Input events queue without bound until someone drains them.
 

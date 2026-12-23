@@ -95,7 +95,7 @@ internal static class EngineComposer
         SystemGraphInterop.ComputeStaticGraph();
 
         var modLoader = new ModLoader();
-        var faultHandler = new ModFaultHandler();
+        var faultHandler = new ModFaultHandler(shutdownHooks?.Log);
         modLoader.SetFaultHandler(faultHandler);
 
         IReadOnlyDictionary<SystemBase, SystemMetadata> initialMetadata =

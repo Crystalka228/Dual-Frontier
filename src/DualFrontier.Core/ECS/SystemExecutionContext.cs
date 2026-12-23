@@ -1,8 +1,9 @@
 using System;
 using System.Threading;
 using DualFrontier.Contracts.Core;
-using DualFrontier.Core.Bus;
 using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Modding;
 
@@ -114,14 +115,11 @@ public sealed class SystemExecutionContext
         if (Interlocked.Exchange(ref _coreFaultWritten, 1) != 0)
             return;
 
-        try
-        {
-            Console.Error.WriteLine($"[FAULT][core] system '{_systemName}' in {during}: {ex}");
-        }
-        catch (Exception)
-        {
-            // A broken standard error must not replace the fault that the caller rethrows.
-        }
+        EngineLog.Shared.WriteWithStack(
+            EngineLogLevel.Error, "core", $"system '{_systemName}' in {during}", ex, "[FAULT][core]");
+
+        // The rethrow can end the process.
+        EngineLog.Shared.Flush();
     }
 
     /// <summary>

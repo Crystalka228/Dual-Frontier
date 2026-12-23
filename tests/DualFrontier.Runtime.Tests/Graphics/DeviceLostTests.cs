@@ -56,7 +56,7 @@ public sealed class DeviceLostTests
         var log = new StringWriter();
 
         Action quiesce = () => VulkanDevice.ThrowUnlessIdle(result);
-        Action teardown = () => VulkanDevice.ReportUnlessIdle(result, log);
+        Action teardown = () => VulkanDevice.ReportUnlessIdle(result, log.WriteLine);
 
         quiesce.Should().Throw<InvalidOperationException>().WithMessage($"*{result}*");
         teardown.Should().NotThrow();
@@ -69,7 +69,7 @@ public sealed class DeviceLostTests
         var log = new StringWriter();
 
         Action quiesce = () => VulkanDevice.ThrowUnlessIdle(VkResult.VK_ERROR_DEVICE_LOST);
-        Action teardown = () => VulkanDevice.ReportUnlessIdle(VkResult.VK_ERROR_DEVICE_LOST, log);
+        Action teardown = () => VulkanDevice.ReportUnlessIdle(VkResult.VK_ERROR_DEVICE_LOST, log.WriteLine);
 
         quiesce.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
         teardown.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
@@ -98,7 +98,7 @@ public sealed class DeviceLostTests
         var log = new StringWriter();
 
         VulkanDevice.ThrowUnlessIdle(VkResult.VK_SUCCESS);
-        VulkanDevice.ReportUnlessIdle(VkResult.VK_SUCCESS, log);
+        VulkanDevice.ReportUnlessIdle(VkResult.VK_SUCCESS, log.WriteLine);
 
         log.ToString().Should().BeEmpty();
     }

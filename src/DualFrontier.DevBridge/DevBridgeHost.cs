@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using DualFrontier.Application.Loop;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.DevBridge;
 
@@ -609,14 +610,8 @@ internal sealed class DevBridgeHost
 
     private static void Report(string what, Exception ex)
     {
-        try
-        {
-            Console.Error.WriteLine($"[DEVBRIDGE] {what}: {ex.GetType().Name}: {ex.Message}");
-        }
-        catch (Exception)
-        {
-            // There is no better place to report a broken log to.
-        }
+        EngineLog.Shared.Write(
+            EngineLogLevel.Error, "devbridge", $"{what}: {ex.GetType().Name}: {ex.Message}", mark: "[DEVBRIDGE]");
     }
 
     private delegate DevBridgeStatus ProviderCall(

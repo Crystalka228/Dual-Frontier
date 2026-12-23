@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using DualFrontier.Application.Bus;
 using DualFrontier.Application.Modding;
 using DualFrontier.Application.Scheduler;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
 
@@ -87,8 +87,8 @@ internal sealed class ShutdownTransactionHooks
     /// <summary>Replaces the checked destruction of the world.</summary>
     public Func<WorldTeardownResult>? WorldTeardownOverride { get; init; }
 
-    /// <summary>Replaces standard error as the place of the shutdown log.</summary>
-    public TextWriter? Log { get; init; }
+    /// <summary>Replaces the log of the process.</summary>
+    public EngineLog? Log { get; init; }
 }
 
 /// <summary>
@@ -120,6 +120,7 @@ internal sealed class EngineSession : IDisposable
     private readonly ModFaultHandler _faultHandler;
     private readonly ShutdownTransactionHooks? _hooks;
     private readonly SimulationStateController _quiescence;
+    private readonly EngineLog _log;
 
     private readonly object _healthLock = new();
     private readonly List<DegradedReason> _degradedReasons = new();
@@ -147,6 +148,7 @@ internal sealed class EngineSession : IDisposable
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         _faultHandler = faultHandler ?? throw new ArgumentNullException(nameof(faultHandler));
         _hooks = hooks;
+        _log = hooks?.Log ?? EngineLog.Shared;
         _quiescence = new SimulationStateController(
             onPausedChanged: null,
             isPipelineQuiescentOverride: hooks?.PipelineQuiescentOverride);
@@ -253,7 +255,7 @@ internal sealed class EngineSession : IDisposable
     }
 
     /// <summary>
-    /// Runs the shutdown transaction. What it dropped and what warned goes to standard error, with
+    /// Runs the shutdown transaction. What it dropped and what warned goes to the log, with
     /// one closing line that is written only when every step has run. A second call does nothing.
     /// </summary>
     public void Dispose()
@@ -288,7 +290,7 @@ internal sealed class EngineSession : IDisposable
         int unloadedMods = _pipeline.GetActiveMods().Count;
         IReadOnlyList<ValidationWarning> warnings = _pipeline.UnloadAll();
         foreach (ValidationWarning warning in warnings)
-            WriteLog($"[SHUTDOWN][WARNING][{warning.ModId}] {warning.Message}");
+            WriteLog(EngineLogLevel.Warning, $"[SHUTDOWN][WARNING][{warning.ModId}]", warning.Message);
         Step(ShutdownStep.ModsUnloaded);
 
         // S5.
@@ -313,8 +315,10 @@ internal sealed class EngineSession : IDisposable
         }
         Step(ShutdownStep.WorldDisposed);
 
-        WriteLog($"[SHUTDOWN] session closed: {droppedEvents} deferred event(s) dropped, " +
-                 $"{unloadedMods} mod(s) unloaded, {warnings.Count} warning(s).");
+        WriteLog(
+            EngineLogLevel.Info, "[SHUTDOWN]",
+            $"session closed: {droppedEvents} deferred event(s) dropped, " +
+            $"{unloadedMods} mod(s) unloaded, {warnings.Count} warning(s).");
     }
 
     /// <summary>
@@ -343,20 +347,15 @@ internal sealed class EngineSession : IDisposable
         }
 
         // It writes the message to standard error and ends the process without another step.
+        _log.FlushBeforeTheEnd();
         Environment.FailFast(report.Describe());
     }
 
-    /// <summary>Writes one line. A log that fails must not leave the later steps unrun.</summary>
-    private void WriteLog(string line)
+    /// <summary>Writes one line and lets it get out, because each next step can end the process.</summary>
+    private void WriteLog(EngineLogLevel level, string mark, string text)
     {
-        try
-        {
-            (_hooks?.Log ?? Console.Error).WriteLine(line.ReplaceLineEndings(" "));
-        }
-        catch (Exception)
-        {
-            // There is no better place to report a broken log to.
-        }
+        _log.Write(level, "shutdown", text, mark);
+        _log.Flush();
     }
 
     private void Step(ShutdownStep step) => _hooks?.OnStep?.Invoke(step);

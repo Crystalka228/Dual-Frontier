@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using DualFrontier.Application.Loop;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge;
 using DualFrontier.Runtime.Graphics;
@@ -44,7 +45,9 @@ internal sealed class LauncherDevBridge : IBridgeScreen
         if (!DevBridgeOptions.TryParse(args, out DevBridgeOptions? options, out string? refusal)
             || (options is not null && (refusal = BridgeSocket.Refusal(options.SocketPath)) is not null))
         {
-            Console.Error.WriteLine($"[DEVBRIDGE] the engine does not start: {refusal}");
+            EngineLog.Shared.Write(
+                EngineLogLevel.Error, "devbridge", $"the engine does not start: {refusal}", mark: "[DEVBRIDGE]");
+            EngineLog.Shared.Flush();
             return false;
         }
         if (options is not null)

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Threading;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.ECS;
 
 namespace DualFrontier.Application.Modding;
@@ -13,7 +12,7 @@ internal sealed record ModFault(string FirstMessage, long Count);
 
 /// <summary>
 /// Remembers which mods faulted, for the next <see cref="ModIntegrationPipeline.Apply"/> to unload
-/// them (MOD_OS_ARCHITECTURE section 9.5, the fault path), and says so on standard error. It does
+/// them (MOD_OS_ARCHITECTURE section 9.5, the fault path), and says so in the log. It does
 /// not unload anything itself: a fault arrives inside a tick, and the graph cannot change there.
 ///
 /// <para>
@@ -32,14 +31,12 @@ internal sealed class ModFaultHandler : IModFaultSink
     /// <summary>The part of a message that is kept. The text comes from a mod and has no bound of its own.</summary>
     internal const int MaxMessageLength = 1000;
 
-    private static readonly TimeSpan WriteWait = TimeSpan.FromMilliseconds(100);
-
     private readonly object _lock = new();
     private readonly Dictionary<string, ModFault> _faults = new(StringComparer.Ordinal);
-    private readonly TextWriter? _log;
+    private readonly EngineLog _log;
 
-    /// <param name="log">Receives the first fault of each mod; null means standard error.</param>
-    public ModFaultHandler(TextWriter? log = null) => _log = log;
+    /// <param name="log">Receives the first fault of each mod; null means the log of the process.</param>
+    public ModFaultHandler(EngineLog? log = null) => _log = log ?? EngineLog.Shared;
 
     /// <summary>Records a fault, and writes it when it is the first one of the mod.</summary>
     public void ReportFault(string modId, string message)
@@ -55,13 +52,19 @@ internal sealed class ModFaultHandler : IModFaultSink
                 return;
             }
 
-            firstMessage = ToOneLine(message);
+            firstMessage = EngineLog.OneLine(message, MaxMessageLength);
             _faults.Add(modId, new ModFault(firstMessage, Count: 1));
         }
 
         // Outside the lock, so that the fault of another mod does not wait for this write.
-        Write($"[FAULT][{modId}] {firstMessage} -- contained: the game goes on without the systems " +
-              "of this mod, and its later faults are only counted.");
+        _log.Write(
+            EngineLogLevel.Error, modId,
+            $"{firstMessage} -- contained: the game goes on without the systems " +
+            "of this mod, and its later faults are only counted.",
+            mark: $"[FAULT][{modId}]");
+
+        // What broke the mod can end the process next, in native code too.
+        _log.Flush();
     }
 
     /// <summary>The fault of a mod, or null when it has none since it was loaded.</summary>
@@ -96,38 +99,5 @@ internal sealed class ModFaultHandler : IModFaultSink
         {
             _faults.Remove(modId);
         }
-    }
-
-    private static string ToOneLine(string? message)
-    {
-        string text = message ?? string.Empty;
-        if (text.Length > MaxMessageLength)
-            text = text.Substring(0, MaxMessageLength) + "...";
-        return text.ReplaceLineEndings(" ");
-    }
-
-    /// <summary>
-    /// Writes on a thread of its own and waits for it only briefly. Standard error can be a pipe
-    /// that nobody reads, and a write to it would then hold the tick for as long as that lasts.
-    /// </summary>
-    private void Write(string line)
-    {
-        var writer = new Thread(() =>
-        {
-            try
-            {
-                (_log ?? Console.Error).WriteLine(line);
-            }
-            catch (Exception)
-            {
-                // An exception that leaves a thread ends the process, and this one only reports.
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "ModFaultLog",
-        };
-        writer.Start();
-        writer.Join(WriteWait);
     }
 }

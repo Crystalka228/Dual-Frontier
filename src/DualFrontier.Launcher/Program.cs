@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using DualFrontier.Application.Loop;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Input;
@@ -113,20 +114,17 @@ internal static class Program
     /// <param name="from">Where to look for the source tree instead of the directory of the program.</param>
     internal static bool WriteRefusal(CannotStartException refusal, string? from = null)
     {
-        try
+        EngineLog.Shared.Write(
+            EngineLogLevel.Error, "start", refusal.Message, mark: CannotStartException.Marker);
+        if (refusal.DeveloperHint is not null
+            && ProgramDirectory.FindUpwards("DualFrontier.sln", File.Exists, out _, from) is not null)
         {
-            Console.Error.WriteLine($"{CannotStartException.Marker} {refusal.Message}");
-            if (refusal.DeveloperHint is not null
-                && ProgramDirectory.FindUpwards("DualFrontier.sln", File.Exists, out _, from) is not null)
-            {
-                Console.Error.WriteLine($"For a developer: {refusal.DeveloperHint}");
-            }
+            EngineLog.Shared.Write(
+                EngineLogLevel.Error, "start", refusal.DeveloperHint, mark: "For a developer:");
         }
-        catch (Exception)
-        {
-            // The exit code still says it, and a broken standard error must not keep the rest from being
-            // released.
-        }
+
+        // The release that follows can hang or end the process.
+        EngineLog.Shared.Flush();
         return true;
     }
 
@@ -164,14 +162,9 @@ internal static class Program
 
     private static void WriteFailure(Exception failure)
     {
-        try
-        {
-            Console.Error.WriteLine($"[FATAL] the main loop failed; the session is released first: {failure}");
-        }
-        catch (Exception)
-        {
-            // A broken standard error must not keep the session from being released.
-        }
+        EngineLog.Shared.WriteWithStack(
+            EngineLogLevel.Error, "launcher", "the main loop failed; the session is released first", failure, "[FATAL]");
+        EngineLog.Shared.Flush();
     }
 
     /// <summary>
@@ -189,7 +182,7 @@ internal static class Program
 #endif
         session.Loop.Start();
 
-        var deviceLoss = new DeviceLossBoundary();
+        var deviceLoss = new DeviceLossBoundary(beforeTheEnd: () => EngineLog.Shared.FlushBeforeTheEnd());
         long frameIndex = 0;
         var clock = new FrameClock();
         while (runtime.Window.IsOpen)

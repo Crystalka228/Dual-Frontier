@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.0
+version: 1.4.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -48,7 +48,7 @@ Every thread the production process runs today, verified against code:
 | T4 | **Native bootstrap pools** — one of at most 4 threads, one of `hardware_concurrency()` | native bootstrap graph | Startup tasks only; both are gone when `df_engine_bootstrap` returns, so no such thread is in play while the engine runs |
 | T5 | **GC / finalizer threads** | CLR | Two backstops: the destroy of a `NativeWorld` that no code disposed (`~NativeWorld`), and the flush of a leaked `WriteBatch<T>` (`~WriteBatch`), which writes to the live world outside any phase. The production teardown runs on T1 (`EngineSession.Dispose`) |
 | T6 | Transient `Task` pool threads | `SimulationStateController` | `PauseAsync` / `WaitForQuiescenceAsync` / `ResumeAsync` (K-L18 helpers) — lifecycle-only, never per-tick; no production caller today (MOD_OS_ARCHITECTURE §9.6 (quiescence)) |
-| T7 | Transient `ModFaultLog` threads | `ModFaultHandler` | One for the first fault of a mod: writes the line to standard error. The faulting thread waits for it at most 100 ms; it touches no engine state |
+| T7 | "EngineLog" | `EngineLog` | One while there is something to write; it ends after ten idle seconds. A second one runs only while a stream is stuck. It puts out every line of the engine and of the mods and touches no engine state. Who writes a line that can be a last word waits for it at most 100 ms, and at most two seconds before the end of the process |
 | T8 | "DevBridgeAccept", "DevBridgeRead", "DevBridgeReplies" | `DevBridgeHost` | Only in a build with the development bridge and with its flag. They move messages between the socket and two queues. The reader answers the operations of any thread from `EngineProbe` and the log; none of them touches the world |
 
 Anchors: T1 — `src/DualFrontier.Launcher/Program.cs` (main loop), VULKAN_SUBSTRATE §(render-thread merge) ("a single render thread merged with the OS message pump — in production this is the `DualFrontier.Launcher` main thread"). T2 — `src/DualFrontier.Application/Loop/GameLoop.cs` (thread creation, `Name = "SimulationLoop"`, `IsBackground = true`), `TargetTps = 30`, the fixed-step inner loop. T3 — `src/DualFrontier.Core/Scheduling/ParallelSystemScheduler.cs` (MaxDoP), per-phase ForEach; THREADING §3 (phase barrier). T4 — `native/DualFrontier.Core.Native/src/thread_pool.cpp`; THREADING §2 (native pool). T5 — `~NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs`). T6 — `src/DualFrontier.Application/Loop/SimulationStateController.cs`.
@@ -117,6 +117,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | `ModRegistry`, `ModSubScheduler`, recorded mod subscriptions | T1: menu path and shutdown | Read by scheduler/buses during play; mutation while un-paused is a violation (same rule as `Rebuild`) |
 | `ManagedBusBridge` (GCHandles, reverse-P/Invoke callback registrations) | T1 at construction (`EngineComposer.CreateSession`); `EngineSession` owns it and `GameLoop` borrows it | `DrainBackgroundBatch` called from T2 (`GameLoop.RunTick`); `Shutdown` (`df_bus_clear`, then the `GCHandle`s are freed) called from T1 by `EngineSession.Dispose` after the fence |
 | `DevBridgeHost` queues and connection | -- | One lock. T2 and T1 begin a request and leave its reply under it; neither writes to the socket |
+| `EngineLog` | -- | Any thread writes and reads. One lock; the write to a stream runs outside it, so no writer waits for a reader of the console |
 | `ModFaultHandler`, `ModQuarantine` | — (written on the thread of the fault, cleared on T1 at an unload) | The handler has one lock. The quarantine is copy on write behind a volatile field, so the phase workers read it before each mod system without a lock |
 
 ## §3 Resource × operation matrix
@@ -201,6 +202,7 @@ A thread holding a level-*n* lock may acquire only locks of level > *n*. Never t
 |---|---|---|---|
 | 1 (leaf, managed) | `DomainEventBus` subscriber-list locks (`lock (list)`) | `DomainEventBus.cs` | **Leaf**: nothing may be acquired under them; no user code may run under them |
 | 1 (leaf, managed) | `SimulationRequests` queue lock | `SimulationRequests.cs` | **Leaf**; no work item and no answer runs under it |
+| 1 (leaf, managed) | `EngineLog` gate | `EngineLog.cs` | **Leaf**. Nothing is put out and no code of a caller runs under it |
 | 1 (leaf, managed) | `DevBridgeHost` gate, `LogLines` lock | `DevBridgeHost.cs`, `LogLines.cs` | **Leaf**. No provider, no socket call and no console write runs under them |
 | 1 (leaf, managed) | `ModFaultHandler`, `ModQuarantine` (writers) and `EngineSession` health locks | `ModFaultHandler.cs`, `ModQuarantine.cs`, `EngineSession.cs` | **Leaf**, never nested; callbacks and the log write run outside |
 | 2 (native) | Tier mutexes, fixed order **fast → normal → background** when multiple are needed | К-L15.1 (KERNEL_ARCHITECTURE.md Part 0); `df_bus_clear` per EVENT_BUS §3 (К-L15.1 lock order) | Single-tier operations take only their own mutex |
@@ -249,7 +251,7 @@ It does not guarantee the following:
 
 - **Native → managed (exists, keep).** No C++ exception crosses the DLL boundary: every `extern "C"` returns a status code or sentinel and swallows via `catch (...)` (KERNEL_ARCHITECTURE §5 (C ABI conventions) — "immutable"; `capi.cpp` throughout, including the targeted `catch (const std::logic_error&)` at `capi.cpp`).
 - **Managed → native (normative, symmetric).** No managed exception may unwind through a reverse-P/Invoke frame: every `[UnmanagedCallersOnly]` entry point (`ManagedSystemDispatcher.OnBatch`, bus drain callbacks) must catch-all and convert to status before returning to native. UB otherwise.
-- **Subscriber fault isolation MUST be symmetric across delivery modes, and is.** Law: each subscriber is isolated in both modes, and a mod-origin fault routes to the `IModFaultSink` in both. `DomainEventBus.DeliverSync` and `InvokeDeferred` both catch per subscriber and route through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported to the `IModFaultSink` and delivery continues, and the mod is quarantined as for a fault in `Update`; a core-origin fault, or one from a subscription without a context, is rethrown. A handler that a mod subscribed through its API is never without one (MOD_OS_ARCHITECTURE §4.2). Core-origin fault policy is the recorded decision **D2** (ratified 2026-07-18; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`): catch, record with full context (origin, system/subscriber identity, exception) on the existing logging surface — no new sink abstraction — then **rethrow**; fail-fast preserved. A half-executed core handler leaves undefined sim state, so masking it is forbidden. The record is a line on standard error with the stack, in every build and once for each context, and the managed bus keeps no counters (EVENT_BUS §7 (observability)).
+- **Subscriber fault isolation MUST be symmetric across delivery modes, and is.** Law: each subscriber is isolated in both modes, and a mod-origin fault routes to the `IModFaultSink` in both. `DomainEventBus.DeliverSync` and `InvokeDeferred` both catch per subscriber and route through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported to the `IModFaultSink` and delivery continues, and the mod is quarantined as for a fault in `Update`; a core-origin fault, or one from a subscription without a context, is rethrown. A handler that a mod subscribed through its API is never without one (MOD_OS_ARCHITECTURE §4.2). Core-origin fault policy is the recorded decision **D2** (ratified 2026-07-18; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`): catch, record with full context (origin, system/subscriber identity, exception) on the existing logging surface — no new sink abstraction — then **rethrow**; fail-fast preserved. A half-executed core handler leaves undefined sim state, so masking it is forbidden. The record is a line of the engine log on standard error and a second one with the stack, in every build and once for each context, and the managed bus keeps no counters (EVENT_BUS §7 (observability)).
 - **System faults cross at the scheduler under the same policy.** `ParallelSystemScheduler.ExecutePhase` catches around each `Update` and routes through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported and the mod is quarantined (ENGINE_LIFECYCLE_AND_TRANSACTIONS §2.3 (mod fault handling)) while the phase and its flush complete; a core-origin fault is recorded and rethrown.
 - **Native-side subscriber callbacks** are user code on publisher/kernel threads: batched-callback adapters isolate per batch and report status; the Fast tier's ≤1 ms budget stays advisory-monitored (`FastTierContractMonitor`, EVENT_BUS §3/§7) until a fault-handler consumer lands.
 
@@ -292,6 +294,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.0 | 2026-12-23 | **MINOR -- UI_1.** §1 T7, §2.4 and §5.1: one engine log, with one thread and a leaf lock, puts out every line. §7: the record of a core fault is two lines of it. |
 | 1.3.0 | 2026-12-23 | **MINOR -- GRAPH_B.** §3.1, §4, §5.1, §8: strings, and the tables of maps, sets and composites, may be used from any thread; the elements of one object belong to the component that holds it. §8 counts no rules. |
 | 1.2.4 | 2026-12-23 | **PATCH -- GRAPH_A.** The snapshot item drops a line anchor that named no file. |
 | 1.2.3 | 2026-12-23 | **PATCH -- DIST_1.** §6: `Main` releases the runtime by name; a refused start has an order. |

@@ -83,6 +83,7 @@ public sealed class Runtime : IDisposable
             }
 
             runtime.VulkanDevice = new VulkanDevice(runtime.VulkanInstance);
+            runtime.VulkanDevice.Log = options.Log ?? runtime.VulkanDevice.Log;
 
             // К-L19: refuse the device before anything is built on it.
             HardwareCapabilityCheck.Verify(runtime.VulkanDevice);

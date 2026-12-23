@@ -7,6 +7,7 @@ using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Modding;
@@ -34,6 +35,7 @@ internal sealed class RestrictedModApi : IModApi
     private readonly KernelCapabilityRegistry _kernelCapabilities;
     private readonly RestrictedFieldApi? _fieldsApi;
     private readonly SystemExecutionContext? _ownContext;
+    private readonly EngineLog _log;
     private readonly List<(IEventBus Bus, Action Unsubscribe)> _subscriptions = new();
 
     private readonly Dictionary<Type, IManagedStore> _managedStores = new();
@@ -61,6 +63,7 @@ internal sealed class RestrictedModApi : IModApi
     /// The context of handlers that no system of the mod subscribes. Without it such a handler has no
     /// owner, and its fault counts as one of the engine; only a test leaves it out.
     /// </param>
+    /// <param name="log">Receives what the mod logs; null means the log of the process.</param>
     internal RestrictedModApi(
         string modId,
         ModManifest manifest,
@@ -69,7 +72,8 @@ internal sealed class RestrictedModApi : IModApi
         IGameServices services,
         KernelCapabilityRegistry kernelCapabilities,
         FieldRegistry? fieldRegistry = null,
-        SystemExecutionContext? ownContext = null)
+        SystemExecutionContext? ownContext = null,
+        EngineLog? log = null)
     {
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
@@ -79,6 +83,7 @@ internal sealed class RestrictedModApi : IModApi
         _kernelCapabilities = kernelCapabilities ?? throw new ArgumentNullException(nameof(kernelCapabilities));
 
         _ownContext = ownContext;
+        _log = log ?? EngineLog.Shared;
         _fieldsApi = fieldRegistry is null
             ? null
             : new RestrictedFieldApi(fieldRegistry, _modId, _manifest.Capabilities.Required);
@@ -308,7 +313,15 @@ internal sealed class RestrictedModApi : IModApi
 
     /// <inheritdoc />
     public void Log(ModLogLevel level, string message)
-        => Console.WriteLine($"[{level.ToString().ToUpperInvariant()}][{_modId}] {message}");
+        => _log.Write(LevelOf(level), _modId, message, stream: EngineLogStream.Output);
+
+    private static EngineLogLevel LevelOf(ModLogLevel level) => level switch
+    {
+        ModLogLevel.Debug => EngineLogLevel.Debug,
+        ModLogLevel.Warning => EngineLogLevel.Warning,
+        ModLogLevel.Error => EngineLogLevel.Error,
+        _ => EngineLogLevel.Info,
+    };
 
     /// <inheritdoc />
     public IModFieldApi? Fields => _fieldsApi;
@@ -340,11 +353,13 @@ internal sealed class RestrictedModApi : IModApi
 
         if (_manifest.Capabilities.IsEmpty)
         {
-            Console.WriteLine(
-                $"[WARNING][{_modId}] {verb} of '{eventType.FullName}' is allowed without a " +
+            _log.Write(
+                EngineLogLevel.Warning, _modId,
+                $"{verb} of '{eventType.FullName}' is allowed without a " +
                 "capability, because the manifest declares no capabilities at all " +
                 "(MOD_OS_ARCHITECTURE section 3.6, hybrid enforcement). Once it declares one, it " +
-                "must declare this one too.");
+                "must declare this one too.",
+                stream: EngineLogStream.Output);
             return;
         }
 
