@@ -60,7 +60,16 @@ internal sealed class FakeLaunch : IDisposable
         return await EngineProcess.StartAsync(options);
     }
 
-    public void Exit(int code) => File.WriteAllText(_directory.File("exit"), code + "\n");
+    /// <summary>
+    /// Ends the engine. The file is moved into place whole: two commands may ask at once, and a second write
+    /// would empty the file while the script reads it.
+    /// </summary>
+    public void Exit(int code)
+    {
+        string partial = _directory.File($"exit.{Guid.NewGuid():N}");
+        File.WriteAllText(partial, code + "\n");
+        File.Move(partial, _directory.File("exit"), overwrite: true);
+    }
 
     /// <summary>The processes of a run still alive, of the display and the engine.</summary>
     public static List<int> Alive(params ProcessIdentity?[] processes)
