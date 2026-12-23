@@ -192,7 +192,7 @@ Per the Phase β §8 ratification (2026-07-01; recorded in the KERNEL_ARCHITECTU
 
 The predecessor's per-rule template — one entry per shipped rule, giving the К-L/Lesson invariant reference, category, shipped severity, status, a 3–5 sentence detection narrative, diagnostic message text, example violation patterns, a suppression-policy citation to §3 (never a restatement), and positive/negative test cases — remains the intended shape for detail beyond §1.1's registry table.
 
-> **FENCED (target / planned — not current truth):** per-rule population against this template has not started. Carried forward honestly from the predecessor's "§10 — empty at v0.4.0" note: nothing above should be read as implying per-rule detail pages exist. Nothing schedules it yet; until it lands, §1.1's registry table is the single populated, current-truth surface for what each rule does.
+> **FENCED (target / planned — not current truth):** per-rule population against this template has not started. Carried forward honestly from the predecessor's "§10 — empty at v0.4.0" note: nothing above should be read as implying per-rule detail pages exist. [ROADMAP.md](../ROADMAP.md) «Analyzer track» lists it as a candidate and nothing schedules it yet; until it lands, §1.1's registry table is the single populated, current-truth surface for what each rule does.
 
 ---
 
@@ -217,7 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 no longer says that ROADMAP schedules the per-rule detail pages. No rule, severity or shipped ID changes. |
+| 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 says that ROADMAP lists the per-rule detail pages as a candidate, not as scheduled work. No rule, severity or shipped ID changes. |
 | 1.1.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 2, 4 and 5 name the Mod API law К-L21 and its reserved analyzer family DFK021, as KERNEL_ARCHITECTURE Part 0 does; К-L20 is the shutdown-quiescence law. No rule, severity or shipped ID changes. |
 | 1.1.2 | 2026-11-22 | **PATCH -- REV_2.** The build-breaking claims are scoped to where the analyzer runs: section 1 and section 3 now say 17 of the 18 rules break the build in the `src/` projects (the analyzer is wired by `src/Directory.Build.props` only, section 1.2), and the section 3 `GlobalSuppressions.cs` bullet says `DF999` enforces the ban at `Warning` in `src/` while outside `src/` the ban is held by review. The section 3 waiver-census bullet states the live pin, 3, instead of 2 (it contradicted section 1.4). Frontmatter: the `special_case_rationale` key is renamed `provenance_note` (the text is provenance for the LOCKED enrollment, not an exemption from any gate). No rule, severity or ID changes. |
 | 1.1.1 | 2026-08-31 | **PATCH -- W4_COMPOSITION_ROOT.** The `DFK005` registry row drops the `GameBootstrap` carve-out the rule no longer carries: the composition root that held it is deleted, and its successor (`EngineComposer`) is deliberately unsuffixed so it needs no exemption. No severity or ID change. |

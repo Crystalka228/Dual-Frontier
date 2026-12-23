@@ -5,7 +5,7 @@ category: H
 tier: 2
 lifecycle: EXECUTED
 owner: Crystalka
-version: Live
+version: '1.0'
 first_authored: 2026-04-26
 last_modified: 2026-12-22
 content_language: mixed

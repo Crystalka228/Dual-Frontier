@@ -31,9 +31,10 @@ What comes next is in [docs/ROADMAP.md](/docs/ROADMAP.md).
 
 ## Build and run
 
-The development host is Linux. You need the .NET SDK 10.0.4xx ([global.json](/global.json) pins
-10.0.405 and rolls forward), a C++23 compiler, CMake, Ninja and the Vulkan headers and loader.
-The window needs an X display (XWayland works), `libxcb` and `libxkbcommon`.
+The development host is Linux. You need the .NET SDK 10.0.405 or a later 10.0 SDK
+([global.json](/global.json)), a C++23 compiler, CMake, Ninja and the Vulkan headers and loader.
+The window needs an X display (XWayland works), `libxcb`, `libxkbcommon` and
+`libxkbcommon-x11`.
 
 ```sh
 cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -101,8 +102,8 @@ properties that make the workload non-trivial:
   rejects write conflicts and cycles; the systems of one phase run in parallel.
   Nothing checks a system body against its declaration: the runtime guard was
   deleted on 2026-05-14, and the analyzer check that would replace it is
-  deferred ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)). The
-  analyzer rules that do ship break the build.
+  deferred ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)). All but one of the
+  analyzer rules that do ship break the build of the `src/` projects.
 - Capability-based mod isolation: each mod loads into its own
   `AssemblyLoadContext` and is meant to compile against
   `DualFrontier.Contracts` only. The loader does not enforce that, and one mod

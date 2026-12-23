@@ -6,13 +6,13 @@ tier: 2
 lifecycle: DEPRECATED
 deprecated_by: DOC-C-ROADMAP
 owner: Crystalka
-version: Live
-first_authored: 2026-07-02
+version: '1.0'
+first_authored: 2026-05-07
 last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 'null'
 title: Native Migration — Progress Tracker
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 last_review_date: 2026-12-22
 last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: retired; the plan of what is next is docs/ROADMAP.md.'
 reviewer: Crystalka

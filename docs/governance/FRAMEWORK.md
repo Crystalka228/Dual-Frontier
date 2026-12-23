@@ -129,7 +129,7 @@ Three-axis classification is **not** fully orthogonal -- strong correlations exi
 
 | Code | Name | Location | Examples |
 |---|---|---|---|
-| **A** | Architecture spec | `docs/architecture/` | KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, RUNTIME_ARCHITECTURE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, ISOLATION, THREADING, MODDING, FIELDS, GPU_COMPUTE |
+| **A** | Architecture spec | `docs/architecture/` | KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, VULKAN_SUBSTRATE, SCHEDULER_ARCHITECTURE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, THREADING, MODDING, FIELDS |
 | **B** | Methodology | `docs/methodology/` | METHODOLOGY, DEVELOPMENT_SYSTEM, CODING_STANDARDS, DEVELOPMENT_HYGIENE, MAXIMUM_ENGINEERING_REFACTOR, PIPELINE_METRICS, TESTING_STRATEGY |
 | **C** | Live tracker | `docs/` root | ROADMAP, LEDGER, LEDGER_ARCHIVE, IDEAS_RESERVOIR (post-A'.4.5 as index) |
 | **D** | Brief | `tools/briefs/` | K0..K9, G0..G9, K_L3_1, A'.0.5/A'.0.7/A'.4.5 briefs |
@@ -164,7 +164,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.1 Tier 1 — Architectural authority
 
-- **Documents**: LOCKED specs (KERNEL/MOD_OS/RUNTIME/MIGRATION_PLAN/GPU_COMPUTE/FIELDS/CONTRACTS/ISOLATION/THREADING/ECS/EVENT_BUS/ARCHITECTURE/MODDING/MOD_PIPELINE) + methodology corpus (METHODOLOGY/DEVELOPMENT_SYSTEM/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
+- **Documents**: LOCKED specs (the category A, tier 1 documents of CURRENT_AUTHORITY_SURFACE.yaml, among them KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, VULKAN_SUBSTRATE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, THREADING, MODDING, FIELDS) + methodology corpus (METHODOLOGY/DEVELOPMENT_SYSTEM/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
 - **Change authority**: Crystalka via deliberation milestone + amendment plan + landing milestone (precedent: K-L3.1, A'.0.7, A'.4.5)
 - **Review cadence**: `on-change+annual` — review on every change + annual full review (calendar Q1)
 - **Approval gate**: explicit Crystalka lock in deliberation brief
@@ -219,7 +219,7 @@ Why Tier 5 needed: ideas cannot fit Tier 1 (not authority), Tier 2 (not state), 
 | **Draft** | Authored but not finalized; revisable freely | Full mutation |
 | **Live** | Actively maintained; mutable on every relevant milestone | Full mutation per closure |
 | **LOCKED** | Change authority via formal amendment milestone only | Restricted mutation |
-| **EXECUTED** | Brief that has been run; historical immutable | Only «Lessons learned» appendable |
+| **EXECUTED** | A brief that has been run, or a finished record; historical immutable | Only «Lessons learned» appendable |
 | **AUTHORED** | Brief authored, awaits execution; revisable via patch brief | Patch-brief mutation pattern |
 | **AUTHORED-SKELETON** | Skeleton brief authored — title + scope + sub-milestones + reads + halt + Q-N seeded + closure protocol stub. Awaits full brief authoring at proper milestone timing | Patch-brief mutation pattern; full brief authoring promotes к AUTHORED |
 | **DEPRECATED** | Superseded by successor; retained for historical context | Read-only with cross-reference |
@@ -253,7 +253,7 @@ AUTHORED → SUPERSEDED              (brief replaced by amendment; example: K8.2
 
 AUTHORED-SKELETON → AUTHORED       (full brief authoring complete; promotion)
 AUTHORED-SKELETON → DEPRECATED     (skeleton abandoned without promotion)
-AUTHORED-SKELETON → SUPERSEDED     (skeleton replaced by new skeleton; rare)
+AUTHORED-SKELETON → SUPERSEDED     (skeleton replaced by the brief that did its work, or by a new skeleton)
 
 EXECUTED → DEPRECATED              (historical brief no longer reflects authoritative state)
 EXECUTED → (no further transitions; immutable contract)
@@ -610,7 +610,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
 | 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
 | 2.2.0 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) | MINOR -- section 3.2.4 gives the module document its form: which directories have one, what it holds, and that it never lists files, types, examples or tasks. No schema or gate change. |
-| 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; two examples of 3.4.2 name documents that still hold their combination; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables. No gate change. |
+| 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; two examples of 3.4.2 name documents that still hold their combination; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables and 14.9. 3.3 and 3.3.1 word EXECUTED and the superseding of a skeleton as they are used; 14.10 lists the unchecked date form; 3.1 and 3.2.1 name documents in force. No gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 
@@ -717,7 +717,7 @@ Closure steps. Before a closure commit the executing session edits each changed 
 
 ### 14.9 Transition status -- complete
 
-The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive without gate-checking its entries (14.10); `REGISTER_RENDER.md` is historical (DEPRECATED; its generator is retired).
+The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive without gate-checking its entries (14.10); `REGISTER_RENDER.md` was the rendered derivative of the 1.x regime; it was removed on 2026-12-22 and its history is in git.
 
 ### 14.10 Clauses this framework states that the tool does not run
 
@@ -732,3 +732,4 @@ Where this framework and the tool differ in substance, the tool's behavior is wh
 7. Meta-entry rules -- the path constraint, schema-version coupling and cadence constraint of 8.2.
 8. Supplement checks -- G-PATH does not check that the paths in `REGISTER_SUPPLEMENT.yaml` exist, and no gate reads its entries.
 9. Rationale placement -- a `special_case_rationale` on a combination that 3.4.1 does not forbid is not rejected: G-CATLIFE honours it as an exemption (a no-op there) and G-RATIO counts it.
+10. Date form -- `first_authored` and `last_modified` are checked for presence, not for the YYYY-MM-DD form (14.3).

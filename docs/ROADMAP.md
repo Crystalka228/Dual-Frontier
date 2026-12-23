@@ -24,6 +24,7 @@ reviewer: Crystalka
 This file says what will be done, why it waits, and where the detail lives. It holds nothing else.
 
 - Findings are in [LEDGER](/docs/LEDGER.md). A row is named here by its id; its text is not copied.
+  An open row that is not named here has no step yet.
 - The detail of the vanilla waves is in the
   [separation plan](/docs/architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md).
 - Finished work, and every section this file used to carry, is in
@@ -36,15 +37,15 @@ This file says what will be done, why it waits, and where the detail lives. It h
 |---|---|---|
 | 1 | First reading of the improvement loop ([DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 10) | nothing |
 | 2 | DIST_1 | step 1, and the operator's answer to its opening question |
-| 3 | UI_1 | DIST_1, and the operator's answer to its opening question |
+| 3 | UI_1 | DIST_1, and the operator's answer to its opening question; it brings the input bridge with it |
 | 4 | W5 | UI_1, and the operator's answers to its three questions |
-| 5 | W6 | W5 |
-| 6 | W7 | W5, and ratification of the persistence contract |
+| 5 | W6 | W5, and the K-L17 layer framework |
+| 6 | W7 | W5, the RNG service (F-42), and ratification of the persistence contract |
 | 7 | W8 | W6 and W7 |
 
-Beside this line, with no schedule: the engine work under
-[Native foundation tracks](#native-foundation-tracks). Dynamic map expansion was named part of the
-scope to ship; no wave holds it and it has no design yet.
+Beside this line stands the engine work under
+[Native foundation tracks](#native-foundation-tracks); only what a step above names is scheduled.
+Dynamic map expansion was named part of the scope to ship; no wave holds it and it has no design yet.
 
 ## DIST_1
 
@@ -66,7 +67,7 @@ The mod menu as one vertical slice. It opens with a question to the operator: it
 - The apply boundary as one transactional design: F-82, F-83, F-87.
 - A contained mod fault becomes visible: F-97. The message and a log line need no UI and can land
   earlier.
-- What V0 left open: text and UI primitives, a debug overlay, pause on focus loss, and input
+- What V0 left open: text and UI primitives, a debug overlay with a frame timer, pause on focus loss, and input
   forwarding (see the input bridge below).
 
 ## Vanilla-separation track (W0-W8)
@@ -104,7 +105,9 @@ Rows the wave owns or must check: F-78, F-79, F-86, F-91, F-100, F-102, F-103.
   [PERSISTENCE_SNAPSHOT_CONTRACT](/docs/architecture/PERSISTENCE_SNAPSHOT_CONTRACT.md).
 - The missing-mod policy of [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 9.8 gets its first consumer.
-- Save and load of the native background queue and of the pipeline slot state.
+- Save and load of the native background queue and of field state in its canonical CPU form
+  (contract sections 2 and 6). Whether slot metadata is saved is open: VULKAN_SUBSTRATE section 7.1
+  says yes, the contract says no.
 - A mod cannot reclaim its world state at unload: F-58.
 
 ### W8 -- reuse proof
@@ -113,11 +116,11 @@ A foreign distribution runs on unchanged engine binaries. The last transitional 
 
 ## Native foundation tracks
 
-The engine work. None of it is scheduled.
+The engine work. Only what a step above names is scheduled.
 
 ### K-series and engine work
 
-K0 to K10.3 are closed ([history](/docs/reports/ROADMAP_HISTORY_REPORT.md)).
+K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REPORT.md)).
 
 - World mutation under parallel dispatch and the empty native graph, designed together with
   GATE-S1: F-61, F-70.
@@ -129,11 +132,16 @@ K0 to K10.3 are closed ([history](/docs/reports/ROADMAP_HISTORY_REPORT.md)).
   here).
 - A subscriber registry for `[WakeOnSlotTransition]`
   ([THREADING](/docs/architecture/THREADING.md) section 2).
-- EQ-d, wiring and comments: F-35, F-36, F-38; an owner for the bounded-queue law
+- EQ-d, wiring and comments: F-35, F-38; an owner for the bounded-queue law
   ([CONCURRENCY_AND_MEMORY_MODEL](/docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 9).
 - Input bridge: drained input events reach the simulation
   ([TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 7).
   UI_1 needs it.
+- One code owner for the five identity registries: EXECUTION_AUTHORITY_MATRIX row R11, after the
+  section 1 amendments of
+  [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
+- The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
+  step here holds it, so whether it precedes W5 is a question for the operator.
 - A seeded RNG service: F-42. ABI version negotiation: F-43.
 - Shutdown that can be observed: F-98.
 - K8.5, preparation of the mod ecosystem for migration.
@@ -146,7 +154,7 @@ Design authority: [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md). V0
 ([history](/docs/reports/ROADMAP_HISTORY_REPORT.md)).
 
 - V2, the wave primitive (section 4.4). Its amendment comes before its code.
-- V close: several fields live together.
+- V close, after V2: several fields live together in one world, on the CPU and the GPU.
 - The layer framework of K-L17 reaches the Launcher path (section 2.6); W6 builds on it.
 - The mod-facing compute surface: `ComputePipelines` returns null, and no production
   `FieldRegistry` is wired into the pipeline. The release of a mod's GPU resources at unload comes
@@ -176,10 +184,12 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
-- F-47, F-65, F-94.
+- F-47, F-65, F-94, and with F-47 a rule against `async` in systems
+  ([CODING_STANDARDS](/docs/methodology/CODING_STANDARDS.md) section 2.7).
 - The native reentry detector extended to the scheduling-policy and event-type registries
   ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
-- M3.4, an analyzer for `[ModCapabilities]` honesty. It waits for the first external mod author.
+- M3.4, an analyzer for `[ModCapabilities]` honesty, with the K-L21 family (ANALYZER_RULES
+  section 5).
 - M3.5, `[FieldAccessible]` in the capability registry and a consistency rule for the two
   component storage paths.
 - Per-rule detail pages (ANALYZER_RULES section 7).
@@ -194,7 +204,9 @@ for it.
 ## Hardware tier expansion cascade
 
 DFK019_B, a runtime capability check, and, if needed, a runtime customization API for the DFK016
-pipeline depth. It waits for an audience on more than one hardware tier.
+pipeline depth. It waits for an audience on more than one hardware tier. The same
+decision covers a lower tier floor and a CPU execution path for fields (VULKAN_SUBSTRATE sections
+0.1 and 6.1).
 
 ## Backlog
 
@@ -206,6 +218,7 @@ Debts that are open in the code, each with the step that pays it.
 - The launcher draws no colonist detail and no tick label; the reporter sends only the top skills.
   UI_1.
 - No item is drawn. W6.
+- Colonists are drawn as generated tiles, not sprites. W6.
 - There is no render command for a projectile or a spell, and no alert, build or inspector UI. W6.
 
 ## Maximum engineering refactor
@@ -217,7 +230,7 @@ realized), and a replication kit for the methodology (track C, which needs a sta
 
 ## Pending amendments
 
-These documents carry their own queue of amendments, in the section that names it:
+These documents carry their own queue of amendments, in the text before their first section:
 
 - [CONCURRENCY_AND_MEMORY_MODEL](/docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md)
 - [ENGINE_LIFECYCLE_AND_TRANSACTIONS](/docs/architecture/ENGINE_LIFECYCLE_AND_TRANSACTIONS.md)

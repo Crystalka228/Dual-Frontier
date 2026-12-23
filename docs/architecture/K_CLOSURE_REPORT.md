@@ -6,7 +6,7 @@ tier: 1
 lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0.2
-first_authored: 2026-06-12
+first_authored: 2026-05-23
 last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 'null'

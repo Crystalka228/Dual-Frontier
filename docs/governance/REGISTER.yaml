@@ -368,7 +368,7 @@ documents:
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1. The amendment queue is recorded in this document, and the two citations of the finished EQ-b entry point at the ROADMAP history report; P3 of section 4 names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1. The amendment queue is recorded in this document, and the two citations of EQ-b name where the shipped part is recorded; P3 of section 4 names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -673,7 +673,7 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0.2
-  first_authored: 2026-06-12
+  first_authored: 2026-05-23
   last_modified: 2026-12-22
   content_language: mixed
   next_review_due: "null"
@@ -870,7 +870,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.5.0
+  version: 1.5.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -882,7 +882,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 1.4.3 -> 1.5.0 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the fault path is stated as the scheduler and the bus route it -- detection and quarantine are present truth, nothing surfaces a fault (F-97) -- and event routing, the shutdown use of UnloadAll and the K-L21 numbering match the code. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.5.0 -> 1.5.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): closed milestones are cited in the ROADMAP history report, open ones in ROADMAP. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -987,8 +987,8 @@ documents:
   lifecycle: DEPRECATED
   deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
-  version: Live
-  first_authored: 2026-06-12
+  version: 1.0
+  first_authored: 2026-05-10
   last_modified: 2026-12-22
   content_language: en
   next_review_due: "null"
@@ -1092,7 +1092,7 @@ documents:
   meta_role: register_provenance
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7 no longer links the rendered register, which is removed. No schema change.'
+  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7 no longer links the rendered register, which is removed, and calls the register derived. No schema change.'
   reviewer: Crystalka
 - register_id: DOC-A-THREADING
   path: docs/architecture/historical/THREADING.md
@@ -1466,7 +1466,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; the legend names the home of the phase history, F-4 is brought up to date.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; the header names the home of the phase history; F-36 closed, F-4, F-95 and F-101 brought up to date.'
   last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1483,7 +1483,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; no row changed.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; F-36 received.'
   last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
@@ -1494,13 +1494,13 @@ documents:
   lifecycle: DEPRECATED
   deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
-  version: Live
-  first_authored: 2026-07-02
+  version: 1.0
+  first_authored: 2026-05-07
   last_modified: 2026-12-22
   content_language: mixed
   next_review_due: "null"
   title: Native Migration — Progress Tracker
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   last_review_date: 2026-12-22
   last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: retired; the plan of what is next is docs/ROADMAP.md.'
   reviewer: Crystalka
@@ -4245,7 +4245,7 @@ documents:
   tier: 3
   lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-05-07
   last_modified: 2026-12-22
   content_language: en
@@ -4298,7 +4298,7 @@ documents:
   tier: 3
   lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-06-02
   last_modified: 2026-12-22
   content_language: en
@@ -4895,7 +4895,7 @@ documents:
   tier: 3
   lifecycle: DEPRECATED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-04-24
   last_modified: 2026-12-22
   content_language: en
@@ -4913,7 +4913,7 @@ documents:
   tier: 3
   lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-04-26
   last_modified: 2026-12-22
   content_language: en
@@ -4990,7 +4990,7 @@ documents:
   tier: 3
   lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-05-09
   last_modified: 2026-12-22
   content_language: en
@@ -5877,7 +5877,7 @@ documents:
   tier: 2
   lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-04-26
   last_modified: 2026-12-22
   content_language: mixed

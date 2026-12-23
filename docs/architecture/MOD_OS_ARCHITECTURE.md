@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.5.0
+version: 1.5.1
 first_authored: 2026-07-15
 last_modified: '2026-12-22'
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 1.4.3 -> 1.5.0 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the fault path is stated as the scheduler and the bus route it -- detection and quarantine are present truth, nothing surfaces a fault (F-97) -- and event routing, the shutdown use of UnloadAll and the K-L21 numbering match the code. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 1.5.0 -> 1.5.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): closed milestones are cited in the ROADMAP history report, open ones in ROADMAP. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -61,7 +61,7 @@ The design treats Dual Frontier as a small operating system and each mod as a pr
 | Capability model | Manifest `capabilities` + load-time and runtime checks | `KernelCapabilityRegistry`, `[ModAccessible]`, `ContractValidator` Phases C+D, `CapabilityViolationException` |
 | Package-manager dependency resolution | Manifest `dependencies` with SemVer constraints | `VersionConstraint`, `ContractValidator` Phases A+G, topological load order |
 
-Migration state (which milestones are closed, pending, or deferred) is tracked in [docs/ROADMAP.md](../ROADMAP.md), not here.
+What is open or deferred is in [docs/ROADMAP.md](../ROADMAP.md); the closed milestones are in [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md).
 
 ---
 
@@ -263,7 +263,7 @@ A mod's `capabilities.required` must be a superset of every registered system's 
 
 > **✓ LOCKED (D-2).** Hybrid enforcement: the per-system `[ModCapabilities(…)]` attribute is cross-checked against the manifest at load time (cheap, no Roslyn dependency); a separate static-analysis pass verifying the attribute is honest against actual `Publish`/`Subscribe` call sites runs in CI before mod publication.
 >
-> **FENCED (target / planned — not current truth):** the CI-side Roslyn honesty scan (D-2 completion, historically "M3.4") does not exist on disk; no load-time static analysis of call sites exists either. Runtime `CapabilityViolationException` already catches dishonest attributes, so the scan is developer-experience tooling, not a safety boundary. Tracked in [docs/ROADMAP.md](../ROADMAP.md) §Analyzer track / Mod-OS rows.
+> **FENCED (target / planned — not current truth):** the CI-side Roslyn honesty scan (D-2 completion, historically "M3.4") does not exist on disk; no load-time static analysis of call sites exists either. Runtime `CapabilityViolationException` already catches dishonest attributes, so the scan is developer-experience tooling, not a safety boundary. Tracked in [docs/ROADMAP.md](../ROADMAP.md) §Analyzer track.
 
 ---
 
@@ -738,7 +738,7 @@ The realized suites (`tests/DualFrontier.Modding.Tests/`): capability registry e
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | cites | Layer map; mods live above Domain through `IModApi`. |
 | EXECUTION_AUTHORITY_MATRIX.md | cites | Cutover gates for the native-bus authority switch referenced in §9.6. |
 | PERSISTENCE_SNAPSHOT_CONTRACT.md (AUTHORED draft) | cites | Owner of the D-6 missing-mod policy implementation (§9.8). |
-| [docs/ROADMAP.md](../ROADMAP.md) | defers-to | Migration state authority; deferred milestones (analyzer scan, field registry wiring, compute surface). |
+| [docs/ROADMAP.md](../ROADMAP.md) | defers-to | Open and deferred work (analyzer scan, field registry wiring, compute surface). |
 | [FRAMEWORK.md](../governance/FRAMEWORK.md) | governance | Ratification and amendment protocol. |
 
 ## Amendment protocol
@@ -749,6 +749,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.5.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Three pointers follow the split of ROADMAP: open and deferred work there, closed milestones in the ROADMAP history report. No rule changes. |
 | **1.5.0** | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** Sections 9.5 and 10.3 state the fault path as built: `SystemExecutionContext.RouteFault` from the scheduler catch and from bus delivery, quarantine on the scheduler path, the Degraded reason, the unload at the next `Apply`, the uncontained paths, and that nothing surfaces a fault (F-97); section 11 promises the same. Sections 0 and 4.2 route events to the one `DomainEventBus`; `[SystemAccess]` declares reads and writes only; sections 8.5, 9.4 and 9.6 name the production callers of `UnloadAll`, `RegisterRestrictedModApi` and `SimulationStateController`; section 8.3 names what a rollback leaves behind (F-83). The Mod API law is K-L21. Sections 1, 2, 4.1, 7, 8.2 and 9.7 follow the tree: ten mod projects and the scenario mod's game references, `apiVersion` and its default, the factory overload, contracts `2.2.0`, the boot caller of `Apply`, and the built Release manifest rewrite. |
 | 1.4.3 | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the 1.3.1 row below cross-references F-60, a CLOSED row, at `docs/LEDGER_ARCHIVE.md`. Pointer correction; no rule changes. |
 | 1.4.2 | 2026-11-21 | **PATCH -- REV_0.** A note closes section 10.3 recording the fault-policy inversion W4 ratified and recorded nowhere a reader of this document would find it: the ten gameplay systems moved out of the composition root into `dualfrontier.vanilla.scenario`, carry `Mod` origin, and so fall under the soft-unload row -- a fault quarantines the scenario mod for the session instead of crashing the process (W4_COMPOSITION_ROOT_BRIEF section 16.2, ruling R2). The note also states that the scheduler's per-system catch is live, which the older detection wording of sections 9.5 and 10.3 predates. No rule changed. |

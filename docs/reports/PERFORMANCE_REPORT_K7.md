@@ -5,7 +5,7 @@ category: E
 tier: 3
 lifecycle: EXECUTED
 owner: Crystalka
-version: Live
+version: '1.0'
 first_authored: 2026-05-09
 last_modified: 2026-12-22
 content_language: en

@@ -6,8 +6,8 @@ tier: 2
 lifecycle: DEPRECATED
 deprecated_by: DOC-C-ROADMAP
 owner: Crystalka
-version: Live
-first_authored: 2026-06-12
+version: '1.0'
+first_authored: 2026-05-10
 last_modified: 2026-12-22
 content_language: en
 next_review_due: 'null'
