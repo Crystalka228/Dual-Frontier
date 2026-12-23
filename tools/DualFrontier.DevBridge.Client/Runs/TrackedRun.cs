@@ -285,6 +285,12 @@ public sealed class TrackedRun
                 $"tick {read.Value.Tick}, {read.Value.Pause}"));
     }
 
+    /// <summary>The verdict of a start that led to a run; <paramref name="paused"/> is its state when it waits.</summary>
+    public RunVerdict Started(SimState? paused)
+        => AsIntended(
+            "the engine runs on a virtual display" + (paused is null ? "" : $", paused at tick {paused.Tick}"),
+            "after the start");
+
     /// <summary>
     /// The verdict of a start that did not lead to a run. The processes have ended; nothing is left to stop.
     /// </summary>

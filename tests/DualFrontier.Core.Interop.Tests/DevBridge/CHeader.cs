@@ -33,17 +33,7 @@ internal sealed class CHeader
     public Dictionary<string, IReadOnlyList<string>> Exports { get; } = new();
 
     public static string ReadText(string name)
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        string root = dir?.FullName
-            ?? throw new InvalidOperationException("repository root (DualFrontier.sln) not found");
-        return File.ReadAllText(Path.Combine(root, "native", "DualFrontier.Core.Native", "include", name));
-    }
+        => File.ReadAllText(Path.Combine(Repository.Root, "native", "DualFrontier.Core.Native", "include", name));
 
     public static CHeader Parse(string text)
     {

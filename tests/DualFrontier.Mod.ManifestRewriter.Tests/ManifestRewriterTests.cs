@@ -7,34 +7,14 @@ using Xunit;
 namespace DualFrontier.Mod.ManifestRewriter.Tests;
 
 /// <summary>
-/// M7.4 unit tests for the <see cref="ManifestRewriter"/> library entry
-/// point. The CLI wrapper (<c>Program.Main</c>) is exercised
-/// indirectly via the <c>M74BuildPipelineTests</c> integration suite,
-/// which spawns <c>dotnet build</c> against the vanilla mod fixture.
-///
-/// Each test owns a temp directory cleaned up by the
-/// <see cref="IDisposable"/> pattern; assertions cover the AD #7
-/// idempotency contract (Rewritten / AlreadyFalse / FieldAbsent),
-/// AD #8 failure semantics (NotFound, ParseError), and the source
-/// preservation discipline (no fields silently added, all unrelated
-/// fields preserved on rewrite).
+/// <see cref="ManifestRewriter"/> turns hotReload off, changes no other field and adds none, and does nothing the
+/// second time. The program around it is covered by the builds of <c>M74BuildPipelineTests</c>.
 /// </summary>
 public sealed class ManifestRewriterTests : IDisposable
 {
-    private readonly string _tempDir;
+    private readonly TempDirectory _temporary = new();
 
-    public ManifestRewriterTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "M74-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
-
-    public void Dispose()
-    {
-        try { Directory.Delete(_tempDir, recursive: true); }
-        catch (IOException) { /* best-effort cleanup */ }
-        catch (UnauthorizedAccessException) { /* best-effort cleanup */ }
-    }
+    public void Dispose() => _temporary.Dispose();
 
     [Fact]
     public void Rewrite_HotReloadTrue_FlipsToFalse_ReturnsRewritten()
@@ -169,7 +149,7 @@ public sealed class ManifestRewriterTests : IDisposable
     [Fact]
     public void Rewrite_NonexistentPath_ReturnsNotFound()
     {
-        string path = Path.Combine(_tempDir, "does-not-exist.json");
+        string path = Path.Combine(_temporary.Path, "does-not-exist.json");
         File.Exists(path).Should().BeFalse("precondition: path must not exist");
 
         ManifestRewriter.Result result = ManifestRewriter.Rewrite(path);
@@ -222,7 +202,7 @@ public sealed class ManifestRewriterTests : IDisposable
 
     private string WriteRaw(string fileName, string content)
     {
-        string path = Path.Combine(_tempDir, fileName);
+        string path = Path.Combine(_temporary.Path, fileName);
         File.WriteAllText(path, content);
         return path;
     }

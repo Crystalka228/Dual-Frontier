@@ -23,9 +23,12 @@ internal sealed class FakeEngine : IDisposable
     private FakeConnection? _current;
     private int _served;
 
-    public FakeEngine(string socketPath)
+    /// <param name="socketPath">Where it listens.</param>
+    /// <param name="prepare">Runs before a client can connect.</param>
+    public FakeEngine(string socketPath, Action<FakeEngine>? prepare = null)
     {
         SocketPath = socketPath;
+        prepare?.Invoke(this);
         _listener.Bind(new UnixDomainSocketEndPoint(socketPath));
         _listener.Listen(4);
         _ = Task.Run(AcceptAsync);

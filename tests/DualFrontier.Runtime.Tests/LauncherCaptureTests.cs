@@ -189,7 +189,8 @@ public sealed class LauncherCaptureTests
         public const int Width = 640;
         public const int Height = 480;
 
-        private const float CentreTile = 100f;
+        private const int MapTiles = 200;
+        private const float CentreTile = MapTiles / 2f;
 
         private readonly PresentationBridge _bridge = new();
         private readonly SpriteTexture _atlas;
@@ -211,7 +212,8 @@ public sealed class LauncherCaptureTests
             _atlas = new SpriteTexture(image, new VulkanSampler(Runtime.VulkanDevice));
             var state = new SceneState();
             Renderer = new LauncherRenderer(
-                Runtime, _bridge, new RenderCommandDispatcher(state), state, _atlas);
+                Runtime, _bridge, new RenderCommandDispatcher(state), state, _atlas,
+                new MapView(MapTiles, MapTiles));
             Renderer.Initialize();
         }
 

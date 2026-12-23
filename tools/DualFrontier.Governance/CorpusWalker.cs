@@ -5,7 +5,7 @@ namespace DualFrontier.Governance;
 /// (bin/obj/.git/node_modules/.vs) keep the walk fast; file-level scoping is the
 /// caller's <see cref="ExclusionConfig"/>. Paths are returned project-relative
 /// with POSIX separators so the derived register is stable across operating
-/// systems (parity with sync_register.ps1 / the NIH sync walk).
+/// systems.
 ///
 /// A filesystem walk -- rather than <c>git ls-files</c> -- is deliberate: the
 /// same code must run against the non-git scratch copy the migrate dry-run
@@ -13,7 +13,7 @@ namespace DualFrontier.Governance;
 /// </summary>
 public static class CorpusWalker
 {
-    private static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly IReadOnlySet<string> SkipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".git", "bin", "obj", "node_modules", ".vs", ".pnpm-store",
     };

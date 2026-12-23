@@ -1,23 +1,15 @@
-using System.Collections.Generic;
-
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Locates available mods for the editing session. Implementations may
-/// scan a directory tree (<see cref="DefaultModDiscoverer"/>), enumerate
-/// embedded vanilla manifests, query a Steam Workshop adapter, etc.
-/// The contract is purely about producing a list — composition,
-/// dependency resolution, and load-order all happen later inside
+/// Finds the mods that could be loaded. It only lists them: which of them fit together is decided by
 /// <see cref="ModIntegrationPipeline.Apply"/>.
 /// </summary>
 public interface IModDiscoverer
 {
     /// <summary>
-    /// Returns every mod the discoverer can locate, with the absolute
-    /// or pipeline-acceptable path (the same string passed to
-    /// <see cref="ModIntegrationPipeline.Apply"/>) and the parsed
-    /// manifest. Order is implementation-defined; the controller
-    /// re-orders as needed for display.
+    /// The mods in no particular order, and what was found that cannot be offered. The path of a mod is
+    /// what <see cref="ModIntegrationPipeline.Apply"/> takes. It throws when the place itself cannot be
+    /// read.
     /// </summary>
-    IReadOnlyList<DiscoveredModInfo> Discover();
+    ModDiscovery Discover();
 }

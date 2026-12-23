@@ -2,12 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using DualFrontier.Application.Modding;
-using DualFrontier.Contracts.Bus;
-using DualFrontier.Core.Bus;
-using DualFrontier.Core.ECS;
-using DualFrontier.Core.Interop;
-using DualFrontier.Core.Scheduling;
-using DualFrontier.Modding.Tests.Fixtures;
+using DualFrontier.Modding.Tests.Sharing;
 using AwesomeAssertions;
 using Xunit;
 
@@ -25,10 +20,10 @@ public sealed class M52IntegrationTests
     [Fact]
     public void Apply_WithIncompatibleApiVersion_RejectsBatchWithIncompatibleVersion()
     {
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M52FixturePaths.BadApiVersion,
+            TestModPaths.BadApiVersion,
         });
 
         result.Success.Should().BeFalse();
@@ -42,11 +37,11 @@ public sealed class M52IntegrationTests
     [Fact]
     public void Apply_WithIncompatibleDepVersion_RejectsBatchWithIncompatibleVersion()
     {
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M52FixturePaths.DepsBadVersion,
-            M51FixturePaths.DependedOn,
+            TestModPaths.DepsBadVersion,
+            TestModPaths.DependedOn,
         });
 
         result.Success.Should().BeFalse();
@@ -64,11 +59,11 @@ public sealed class M52IntegrationTests
     {
         // The provider is refused for its own reason, and the dependent's constraint on it fails
         // too. The author sees both at once.
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M52FixturePaths.BadApiVersion,
-            M52FixturePaths.DependsOnBadApi,
+            TestModPaths.BadApiVersion,
+            TestModPaths.DependsOnBadApi,
         });
 
         result.Success.Should().BeFalse();
@@ -82,31 +77,4 @@ public sealed class M52IntegrationTests
             e.Message.Contains(InterModAxis));
         result.LoadedModIds.Should().BeEmpty();
     }
-
-    private static ModIntegrationPipeline BuildPipeline()
-    {
-        var loader = new ModLoader();
-        var registry = new ModRegistry();
-        registry.SetCoreSystems(Array.Empty<SystemBase>());
-        var validator = new ContractValidator();
-        var contractStore = new ModContractStore();
-        IGameServices services = new GameServices();
-        using var nativeWorld = new NativeWorld();
-        var ticks = new TickScheduler();
-        var graph = new DependencyGraph();
-        graph.Build();
-        var scheduler = SchedulerTestFixture.BuildIsolated(graph.GetPhases(), ticks, nativeWorld);
-        return new ModIntegrationPipeline(
-            loader, registry, validator, contractStore, services, scheduler, new ModFaultHandler());
-    }
-}
-
-internal static class M52FixturePaths
-{
-    private static readonly string FixturesRoot =
-        Path.Combine(AppContext.BaseDirectory, "Fixtures");
-
-    public static string BadApiVersion => Path.Combine(FixturesRoot, "Fixture.RegularMod_BadApiVersion");
-    public static string DepsBadVersion => Path.Combine(FixturesRoot, "Fixture.RegularMod_DepsBadVersion");
-    public static string DependsOnBadApi => Path.Combine(FixturesRoot, "Fixture.RegularMod_DependsOnBadApi");
 }

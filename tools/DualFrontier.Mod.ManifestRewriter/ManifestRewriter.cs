@@ -1,82 +1,57 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using DualFrontier.Application.Modding;
 
 namespace DualFrontier.Mod.ManifestRewriter;
 
 /// <summary>
-/// Build-pipeline rewriter that flips <c>hotReload: true</c> to
-/// <c>hotReload: false</c> in a mod manifest, per
-/// <see href="../docs/MOD_OS_ARCHITECTURE.md">MOD_OS_ARCHITECTURE</see>
-/// v1.5 D-7 (LOCKED): vanilla mods declare <c>hotReload: true</c> in
-/// source so development gets free hot-reload testing of vanilla
-/// mechanics; the shipping build pipeline rewrites this to
-/// <c>hotReload: false</c> in release manifests so shipped builds get
-/// stable session experience.
+/// Sets <c>hotReload</c> to false in a mod manifest. The Release build of a vanilla mod runs it on the
+/// manifest in its output (<c>mods/Directory.Build.targets</c>): the source keeps <c>true</c>, so that
+/// development can reload the mod, and the shipped game cannot (MOD_OS_ARCHITECTURE section 9.7,
+/// hot-reload-disabled mods).
+///
+/// <para>
+/// It rewrites whatever manifest it is given; which one may be rewritten is decided by the build. It reads
+/// the manifest with the reader of the game (<see cref="ManifestJson"/>). Comments do not survive a
+/// rewrite.
+/// </para>
 /// </summary>
-/// <remarks>
-/// <para><b>Source preservation contract.</b> The rewriter operates on
-/// the manifest copy in <c>bin/{Configuration}/{TFM}/</c> after
-/// MSBuild's <c>CopyToOutputDirectory</c> has run. The source manifest
-/// at the project root is never modified, so <c>git diff</c> between
-/// dev and shipped builds is empty for the source tree. The MSBuild
-/// target (<c>mods/Directory.Build.targets</c>) is responsible for
-/// gating invocation by <c>$(IsVanillaMod)=='true'</c> and
-/// <c>$(Configuration)=='Release'</c>; the rewriter operates on any
-/// manifest path it is invoked with and applies no filtering of its
-/// own.</para>
-///
-/// <para><b>Idempotency contract.</b> A rewriter run on a manifest
-/// already at <c>hotReload: false</c> is a no-op
-/// (<see cref="Result.AlreadyFalse"/>, exit 0). A manifest with no
-/// <c>hotReload</c> field is also a no-op
-/// (<see cref="Result.FieldAbsent"/>, exit 0): adding the field would
-/// silently change the document shape and break round-trip equality
-/// for non-vanilla cases that rely on the §2.2 default
-/// (<c>hotReload</c> absent ⇒ <c>false</c>). Only manifests with
-/// <c>hotReload: true</c> are rewritten.</para>
-///
-/// <para><b>Library entry point shape.</b> Tests invoke
-/// <see cref="Rewrite(string)"/> directly (in-process, fast).
-/// <c>Program.Main</c> is a thin CLI wrapper that maps the
-/// <see cref="Result"/> to a process exit code and writes a single
-/// diagnostic line to <c>stderr</c> on failure.</para>
-/// </remarks>
 public static class ManifestRewriter
 {
+    private const string HotReload = "hotReload";
+
     /// <summary>
-    /// Outcome of <see cref="Rewrite(string)"/>. Success values
-    /// (<see cref="Rewritten"/>, <see cref="AlreadyFalse"/>,
-    /// <see cref="FieldAbsent"/>) map to exit code 0; failure values
-    /// each map to a distinct non-zero exit code per the CLI contract.
+    /// Outcome of <see cref="Rewrite(string)"/>. The first three are success and exit code 0 of the
+    /// program; each of the others has an exit code of its own.
     /// </summary>
     public enum Result
     {
-        /// <summary>Manifest had <c>hotReload: true</c>; flipped to <c>false</c>.</summary>
+        /// <summary>The field was true and is false now.</summary>
         Rewritten,
 
-        /// <summary>Manifest already at <c>hotReload: false</c>; file unchanged.</summary>
+        /// <summary>The field was false or null; the file is unchanged.</summary>
         AlreadyFalse,
 
-        /// <summary>Manifest has no <c>hotReload</c> field; file unchanged (§2.2 default applies).</summary>
+        /// <summary>
+        /// There is no such field, which means false; the file is unchanged, because an added field would
+        /// be a statement its author did not make.
+        /// </summary>
         FieldAbsent,
 
         /// <summary>The path does not exist or could not be opened for reading.</summary>
         NotFound,
 
-        /// <summary>The file is not valid JSON or its root is not an object.</summary>
+        /// <summary>The game would refuse the file as well: no JSON, no object, or a field that is no boolean.</summary>
         ParseError,
 
-        /// <summary>The flipped manifest could not be written back to disk.</summary>
+        /// <summary>The result could not be written.</summary>
         WriteError,
     }
 
     /// <summary>
-    /// Reads the manifest at <paramref name="manifestPath"/>, and if
-    /// it carries <c>hotReload: true</c>, writes it back with that
-    /// field set to <c>false</c>. All other fields and the document's
-    /// indented formatting are preserved.
+    /// Rewrites the manifest at <paramref name="manifestPath"/> when its <c>hotReload</c> is true. The
+    /// other fields keep their values and their order.
     /// </summary>
     public static Result Rewrite(string manifestPath)
     {
@@ -90,34 +65,47 @@ public static class ManifestRewriter
         catch (IOException) { return Result.NotFound; }
         catch (UnauthorizedAccessException) { return Result.NotFound; }
 
-        JsonNode? node;
+        JsonDocument manifest;
         try
         {
-            node = JsonNode.Parse(text);
+            manifest = ManifestJson.Parse(text);
         }
         catch (JsonException) { return Result.ParseError; }
 
-        if (node is not JsonObject obj) return Result.ParseError;
-
-        if (!obj.ContainsKey("hotReload")) return Result.FieldAbsent;
-
-        JsonNode? value = obj["hotReload"];
-        bool current;
-        try
+        using (manifest)
         {
-            current = value is not null && value.GetValue<bool>();
+            JsonElement root = manifest.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return Result.ParseError;
+            if (!ManifestJson.TryGetField(root, HotReload, out JsonElement current)) return Result.FieldAbsent;
+
+            return current.ValueKind switch
+            {
+                JsonValueKind.False or JsonValueKind.Null => Result.AlreadyFalse,
+                JsonValueKind.True => WriteWithoutHotReload(root, manifestPath),
+                _ => Result.ParseError,
+            };
         }
-        catch (InvalidOperationException) { return Result.ParseError; }
-        catch (FormatException) { return Result.ParseError; }
+    }
 
-        if (!current) return Result.AlreadyFalse;
-
-        obj["hotReload"] = false;
+    private static Result WriteWithoutHotReload(JsonElement root, string manifestPath)
+    {
+        using var bytes = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(bytes, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            foreach (JsonProperty property in root.EnumerateObject())
+            {
+                if (ManifestJson.IsNamed(property, HotReload))
+                    writer.WriteBoolean(property.Name, false);
+                else
+                    property.WriteTo(writer);
+            }
+            writer.WriteEndObject();
+        }
 
         try
         {
-            JsonSerializerOptions options = new() { WriteIndented = true };
-            File.WriteAllText(manifestPath, obj.ToJsonString(options));
+            File.WriteAllBytes(manifestPath, bytes.ToArray());
         }
         catch (IOException) { return Result.WriteError; }
         catch (UnauthorizedAccessException) { return Result.WriteError; }

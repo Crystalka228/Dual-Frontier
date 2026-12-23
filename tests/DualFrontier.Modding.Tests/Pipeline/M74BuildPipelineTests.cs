@@ -85,20 +85,7 @@ public sealed class M74BuildPipelineTests
 
     private static Task<BoundedChildProcess.Result> RunDotnetBuild(string csproj, string configuration)
     {
-        ProcessStartInfo info = new()
-        {
-            FileName = "dotnet",
-            CreateNoWindow = true,
-        };
-        info.ArgumentList.Add("build");
-        info.ArgumentList.Add("-c");
-        info.ArgumentList.Add(configuration);
-        info.ArgumentList.Add("--nologo");
-        // No build node or compiler server may outlive the child: it would inherit the pipes.
-        info.ArgumentList.Add("-nodeReuse:false");
-        info.ArgumentList.Add("-p:UseSharedCompilation=false");
-        info.ArgumentList.Add(csproj);
-        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        ProcessStartInfo info = DotnetHost.Build("build", "-c", configuration, "--nologo", csproj);
 
         return BoundedChildProcess.RunAsync(
             info, exitLimit: TimeSpan.FromSeconds(180), flushLimit: TimeSpan.FromSeconds(10));
@@ -112,28 +99,13 @@ public sealed class M74BuildPipelineTests
     {
         public static FixturePaths Resolve()
         {
-            string repoRoot = FindRepoRoot();
             string fixtureDir = Path.Combine(
-                repoRoot, "tests", "Fixture.VanillaMod_HotReloadOverride");
+                Repository.Root, "tests", "Fixture.VanillaMod_HotReloadOverride");
             return new FixturePaths(
                 FixtureCsproj: Path.Combine(fixtureDir, "Fixture.VanillaMod_HotReloadOverride.csproj"),
                 SourceManifest: Path.Combine(fixtureDir, "mod.manifest.json"),
                 DebugOutputManifest: Path.Combine(fixtureDir, "bin", "Debug", "net10.0", "mod.manifest.json"),
                 ReleaseOutputManifest: Path.Combine(fixtureDir, "bin", "Release", "net10.0", "mod.manifest.json"));
-        }
-
-        private static string FindRepoRoot()
-        {
-            // The solution file marks the repository root wherever bin/ is.
-            DirectoryInfo? dir = new(AppContext.BaseDirectory);
-            while (dir is not null)
-            {
-                if (File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-                    return dir.FullName;
-                dir = dir.Parent;
-            }
-            throw new InvalidOperationException(
-                $"Could not locate DualFrontier.sln walking up from {AppContext.BaseDirectory}");
         }
     }
 }

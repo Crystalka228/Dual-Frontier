@@ -4,12 +4,9 @@ namespace DualFrontier.Governance;
 /// Extracts the YAML frontmatter block from a Markdown document's full text.
 ///
 /// Non-README documents carry the block at the TOP: the first non-blank line is a
-/// <c>---</c> fence, terminated by the next <c>---</c> (the NIH extractFrontmatter
-/// semantic). README.md documents carry the register mirror at END-of-file -- the
-/// documented GitHub front-page policy (sync_register.ps1) keeps the H1 title
-/// visible -- so the extractor reads the LAST <c>---</c>-delimited block. A leading
-/// UTF-8 BOM is tolerated (the FRAMEWORK.md mirror is written with one). Returns
-/// <c>null</c> when no frontmatter block is present.
+/// <c>---</c> fence, terminated by the next <c>---</c>. README.md documents carry it
+/// at END-of-file, so that GitHub's front page opens with the H1 title; the extractor
+/// reads the LAST <c>---</c>-delimited block. A leading UTF-8 BOM is tolerated.
 /// </summary>
 public static class FrontmatterExtractor
 {
@@ -17,80 +14,43 @@ public static class FrontmatterExtractor
     public static bool IsReadmeClass(string path) =>
         string.Equals(Path.GetFileName(path), "README.md", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The lines of a document, with one EOL form and no leading BOM, so the fence comparison is exact.</summary>
+    public static string[] Lines(string text) =>
+        text.Replace("\r\n", "\n").TrimStart('\uFEFF').Split('\n');
+
     /// <summary>
     /// Returns the frontmatter body (the text between the fences), or <c>null</c>
     /// when absent. <paramref name="endOfFile"/> selects the README EOF block.
     /// </summary>
     public static string? Extract(string text, bool endOfFile)
     {
-        // Normalize EOL and strip a leading BOM so the fence comparison is exact.
-        string normalized = text.Replace("\r\n", "\n").TrimStart('﻿');
-        string[] lines = normalized.Split('\n');
-        return endOfFile ? ExtractAtEnd(lines) : ExtractAtStart(lines);
+        string[] lines = Lines(text);
+        return Locate(lines, endOfFile) is var (open, close)
+            ? string.Join("\n", lines[(open + 1)..close])
+            : null;
     }
 
-    private static string? ExtractAtStart(string[] lines)
+    /// <summary>The indexes of the two fence lines of the block, or null when there is none.</summary>
+    public static (int Open, int Close)? Locate(IReadOnlyList<string> lines, bool endOfFile)
     {
-        int start = -1;
-        for (int i = 0; i < lines.Length; i++)
+        // Only the first non-blank line may open a top block, only the last may close an end block.
+        int step = endOfFile ? -1 : 1;
+        int edge = endOfFile ? lines.Count - 1 : 0;
+        while (edge >= 0 && edge < lines.Count && lines[edge].Trim().Length == 0)
         {
-            if (lines[i].Trim().Length == 0)
-            {
-                continue;
-            }
-
-            if (lines[i].Trim() == "---")
-            {
-                start = i;
-            }
-
-            break; // only the first non-blank line may open the block
+            edge += step;
         }
 
-        if (start == -1)
+        if (edge < 0 || edge >= lines.Count || lines[edge].Trim() != "---")
         {
             return null;
         }
 
-        for (int i = start + 1; i < lines.Length; i++)
+        for (int i = edge + step; i >= 0 && i < lines.Count; i += step)
         {
             if (lines[i].Trim() == "---")
             {
-                return string.Join("\n", lines[(start + 1)..i]);
-            }
-        }
-
-        return null;
-    }
-
-    private static string? ExtractAtEnd(string[] lines)
-    {
-        int end = -1;
-        for (int i = lines.Length - 1; i >= 0; i--)
-        {
-            if (lines[i].Trim().Length == 0)
-            {
-                continue;
-            }
-
-            if (lines[i].Trim() == "---")
-            {
-                end = i;
-            }
-
-            break; // only the last non-blank line may close the block
-        }
-
-        if (end == -1)
-        {
-            return null;
-        }
-
-        for (int i = end - 1; i >= 0; i--)
-        {
-            if (lines[i].Trim() == "---")
-            {
-                return string.Join("\n", lines[(i + 1)..end]);
+                return endOfFile ? (i, edge) : (edge, i);
             }
         }
 

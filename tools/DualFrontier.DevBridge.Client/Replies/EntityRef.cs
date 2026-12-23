@@ -35,5 +35,12 @@ public readonly record struct EntityRef(uint Index, uint Version)
         return true;
     }
 
+    /// <summary>The same for a text that has to be an entity.</summary>
+    /// <exception cref="UsageException">It is none.</exception>
+    public static EntityRef Parse(string text)
+        => TryParse(text, out EntityRef entity)
+            ? entity
+            : throw new UsageException($"an entity is index:version or its number, not \"{text}\"");
+
     public override string ToString() => $"{Index}:{Version}";
 }

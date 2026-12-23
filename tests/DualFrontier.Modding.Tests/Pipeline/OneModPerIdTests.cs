@@ -20,7 +20,7 @@ public sealed class OneModPerIdTests
 {
     private const string VendorId = "dualfrontier.weather.contracts";
     private const string SharedEventsId = "tests.shared.events";
-    private const string RefusedVendorId = "tests.bad-shared-imod";
+    private const string RefusedVendorId = "tests.bad.shared";
     private const string SameId = "tests.id.same";
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class OneModPerIdTests
         string directory = mods.CopyFixture("tests.shared.events");
         h.Apply(directory).Success.Should().BeTrue();
 
-        WriteSharedManifest(directory, ",\"dependencies\":[{\"id\":\"tests.absent\"}]");
+        WriteSharedManifest(directory, "\"dependencies\":[{\"id\":\"tests.absent\"}]");
 
         h.Apply(directory).Success.Should().BeTrue("what changed on disk counts after a restart");
     }
@@ -235,10 +235,10 @@ public sealed class OneModPerIdTests
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
         string directory = mods.CopyFixture("tests.shared.events");
-        WriteSharedManifest(directory, ",\"dependencies\":[{\"id\":\"tests.absent\"}]");
+        WriteSharedManifest(directory, "\"dependencies\":[{\"id\":\"tests.absent\"}]");
         h.Apply(directory).Success.Should().BeFalse();
 
-        WriteSharedManifest(directory, "");
+        WriteSharedManifest(directory);
 
         h.Apply(directory).Success.Should().BeFalse("the loaded manifest still names the absent mod");
     }
@@ -249,7 +249,7 @@ public sealed class OneModPerIdTests
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
         string directory = mods.CopyFixture("tests.shared.events");
-        WriteSharedManifest(directory, ",\"apiVersion\":\"^99.0.0\"");
+        WriteSharedManifest(directory, "\"apiVersion\":\"^99.0.0\"");
 
         PipelineResult result = h.Apply(directory);
 
@@ -257,9 +257,6 @@ public sealed class OneModPerIdTests
         result.Errors.Should().ContainSingle().Which.Kind.Should().Be(ValidationErrorKind.IncompatibleVersion);
     }
 
-    private static void WriteSharedManifest(string directory, string more)
-        => File.WriteAllText(
-            Path.Combine(directory, "mod.manifest.json"),
-            "{\"manifestVersion\":\"3\",\"id\":\"tests.shared.events\",\"name\":\"shared\","
-            + "\"version\":\"1.0.0\",\"kind\":\"shared\"" + more + "}");
+    private static void WriteSharedManifest(string directory, string more = "")
+        => TestManifest.Write(directory, "tests.shared.events", "shared", more: more);
 }

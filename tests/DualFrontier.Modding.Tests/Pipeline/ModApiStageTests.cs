@@ -6,7 +6,6 @@ using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 

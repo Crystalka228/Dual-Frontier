@@ -8,6 +8,7 @@ using DualFrontier.Application.Loop;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.DevBridge;
+using DualFrontier.Core.Interop.Marshalling;
 
 namespace DualFrontier.DevBridge;
 
@@ -197,7 +198,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         if (status != DevBridgeStatus.Ok)
             return status;
 
-        var entity = new EntityId((int)(uint)ask.Entity, (int)(uint)(ask.Entity >> 32));
+        EntityId entity = EntityIdPacking.Unpack(ask.Entity);
         if (!world!.IsAlive(entity))
             return Refuse(DevBridgeStatus.CondNotFound, $"No living entity {entity.Index} of version {entity.Version}.");
         if (!ComponentTypes.TryFindLoaded(world.Registry!, component, out Type? type))

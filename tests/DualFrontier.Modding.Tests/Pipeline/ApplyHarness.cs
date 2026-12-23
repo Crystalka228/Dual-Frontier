@@ -7,45 +7,63 @@ using DualFrontier.Core.Bus;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
-using DualFrontier.Modding.Tests.Weather;
+using DualFrontier.Modding.Tests.Fixtures;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// A mod pipeline wired as the composition root wires it: a registry-bound world, one bus
-/// aggregator for the scheduler and the pipeline, the mod registry as the managed-store resolver,
-/// and a live fault handler. A mod is either a deployed fixture directory or an in-memory
-/// <see cref="ScriptedMod"/>.
+/// A mod pipeline wired as <c>EngineComposer</c> wires it, and the only place where the tests build one:
+/// a world with a component registry, which the pipeline fills; one set of buses for the scheduler and
+/// the pipeline, because a queued event is delivered through those of the scheduler; one fault handler
+/// for both and for the loader; one tick source. The world lives until the harness is disposed. A mod
+/// is either a deployed directory or an in-memory <see cref="IMod"/>.
+///
+/// <para>
+/// The native system graph and the wake registry are left alone. They are one for the process, and a
+/// test that changes them must not run beside another (TESTING_STRATEGY section 2.8, shared native
+/// singletons).
+/// </para>
 /// </summary>
 internal sealed class ApplyHarness : IDisposable
 {
     internal NativeWorld World { get; }
+    internal TickScheduler Ticks { get; } = new();
     internal ModLoader Loader { get; } = new();
     internal ModRegistry Registry { get; } = new();
-    internal ModContractStore Contracts { get; } = new();
-    internal GameServices Services { get; } = new();
+    internal IModContractStore Contracts { get; }
+    internal GameServices Services { get; }
+    internal ModFaultHandler Faults { get; } = new();
+    internal RecordingPresentationSink Sink { get; } = new();
     internal ParallelSystemScheduler Scheduler { get; }
     internal ModIntegrationPipeline Pipeline { get; }
 
     internal ApplyHarness(params SystemBase[] coreSystems)
+        : this(new ApplyHarnessOptions(), coreSystems)
+    {
+    }
+
+    internal ApplyHarness(ApplyHarnessOptions options, params SystemBase[] coreSystems)
     {
         World = DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true);
-        var ticks = new TickScheduler();
-        Registry.SetTickSource(() => ticks.CurrentTick);
-        Registry.SetPresentationSink(new RecordingSink());
+        Contracts = options.RevokingContractsFails ? new ThrowingRevokeAllContractStore() : new ModContractStore();
+        Services = new GameServices(options.Scenario?.WorldSeed ?? 0, () => Ticks.CurrentTick);
+
+        Registry.SetTickSource(() => Ticks.CurrentTick);
+        Registry.SetPresentationSink(Sink);
+        Registry.SetScenario(options.Scenario);
         Registry.SetCoreSystems(coreSystems);
+        Loader.SetFaultHandler(Faults);
 
         var graph = new DependencyGraph();
         foreach (SystemBase system in coreSystems)
             graph.AddSystem(system);
         graph.Build();
 
-        var faults = new ModFaultHandler();
         Scheduler = new ParallelSystemScheduler(
-            graph.GetPhases(), ticks, SystemMetadataBuilder.Build(Registry), faults, World,
+            graph.GetPhases(), Ticks, SystemMetadataBuilder.Build(Registry), Faults, World,
             Services, Registry);
         Pipeline = new ModIntegrationPipeline(
-            Loader, Registry, new ContractValidator(), Contracts, Services, Scheduler, faults,
+            Loader, Registry, new ContractValidator(), Contracts, Services, Scheduler, Faults,
             World.Registry);
     }
 
@@ -58,7 +76,15 @@ internal sealed class ApplyHarness : IDisposable
         Action? unload = null)
         => AddTo(Loader, modId, initialize, declaredSystems, manifest, unload);
 
-    /// <summary><see cref="Add"/> for a loader that belongs to someone else.</summary>
+    /// <summary>The same for a mod that the test has written as a class.</summary>
+    internal string Add(
+        string modId,
+        IMod instance,
+        IReadOnlyList<Type>? declaredSystems = null,
+        ModManifest? manifest = null)
+        => AddTo(Loader, modId, instance, declaredSystems, manifest);
+
+    /// <summary>The same for a loader that belongs to someone else.</summary>
     internal static string AddTo(
         ModLoader loader,
         string modId,
@@ -66,11 +92,18 @@ internal sealed class ApplyHarness : IDisposable
         IReadOnlyList<Type>? declaredSystems = null,
         ModManifest? manifest = null,
         Action? unload = null)
+        => AddTo(loader, modId, new ScriptedMod(initialize, unload), declaredSystems, manifest);
+
+    private static string AddTo(
+        ModLoader loader,
+        string modId,
+        IMod instance,
+        IReadOnlyList<Type>? declaredSystems,
+        ModManifest? manifest)
     {
         ModManifest effective = manifest ?? new ModManifest { Id = modId, Name = modId, Version = "1.0.0" };
         loader.RegisterLoaded(new LoadedMod(
-            modId, effective, new ScriptedMod(initialize, unload), new ModLoadContext(modId),
-            declaredSystems ?? Array.Empty<Type>()));
+            modId, effective, instance, new ModLoadContext(modId), declaredSystems ?? Array.Empty<Type>()));
         return modId;
     }
 

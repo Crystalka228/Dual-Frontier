@@ -48,6 +48,9 @@ public static class LauncherLocator
         return null;
     }
 
+    /// <summary>What to say when nothing is at the place the caller named.</summary>
+    public static string Missing(string named) => $"there is no Launcher at {named}; build it:\n{BuildCommands}";
+
     /// <summary>
     /// A build with the bridge lists the bridge assembly among the Launcher's dependencies. The list is
     /// written again by every build, while a DLL left from an earlier one stays in the directory.

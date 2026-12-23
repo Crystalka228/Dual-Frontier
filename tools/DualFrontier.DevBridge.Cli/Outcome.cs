@@ -31,16 +31,13 @@ internal sealed record Outcome
     public static Outcome OfTheTool(Exception exception)
         => new()
         {
-            Verdict = RunVerdict.Judge(
-                [RunFailures.OfTheTool(exception, "before any run was known")], null, runEnded: false, "", "", null, []),
+            Verdict = RunVerdict.BeforeAnyRun(exception),
         };
 
     /// <summary>The first line is the verdict.</summary>
     public string ToText()
     {
-        string head = Verdict is null ? $"WRONG USE: {WrongUse}\n"
-            : Full || Verdict.Kind != VerdictKind.AsIntended ? Verdict.Describe(Full ? 20 : 30)
-            : Verdict.Line + "\n";
+        string head = Verdict is null ? $"WRONG USE: {WrongUse}\n" : Verdict.Text(Full);
         string notes = string.Concat(Notes.Select(note => $"NOT WRITTEN: {note}\n"));
         return head + notes + (Text.Length == 0 ? "" : Text.TrimEnd('\n') + "\n");
     }

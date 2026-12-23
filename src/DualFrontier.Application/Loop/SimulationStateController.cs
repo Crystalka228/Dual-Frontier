@@ -90,12 +90,12 @@ public sealed class SimulationStateController
         if (effectivePoll <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(pollInterval), "Must be positive.");
 
-        DateTime deadline = DateTime.UtcNow + effectiveTimeout;
+        var clock = new FrameClock();
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (IsPipelineQuiescent()) return true;
-            if (DateTime.UtcNow >= deadline) return false;
+            if (clock.Now >= effectiveTimeout) return false;
             await Task.Delay(effectivePoll, cancellationToken).ConfigureAwait(false);
         }
     }

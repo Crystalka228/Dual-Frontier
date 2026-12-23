@@ -15,7 +15,6 @@ using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Pipeline;
 using DualFrontier.Modding.Tests.Weather;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Loop;
 

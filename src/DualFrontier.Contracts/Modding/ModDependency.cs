@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace DualFrontier.Contracts.Modding;
 
 /// <summary>
@@ -8,9 +6,6 @@ namespace DualFrontier.Contracts.Modding;
 /// </summary>
 public sealed record ModDependency(string ModId, VersionConstraint? Version, bool IsOptional)
 {
-    private static readonly Regex s_modIdPattern =
-        new(@"^[a-z0-9]+(\.[a-z0-9]+)+$", RegexOptions.Compiled);
-
     /// <summary>Gets the reverse-domain mod identifier (e.g. <c>com.example.voidmagic</c>).</summary>
     public string ModId { get; init; } = ValidateModId(ModId);
 
@@ -48,12 +43,7 @@ public sealed record ModDependency(string ModId, VersionConstraint? Version, boo
     }
 
     private static string ValidateModId(string modId)
-    {
-        if (string.IsNullOrWhiteSpace(modId))
-            throw new ArgumentException("ModDependency.ModId must not be empty.", "ModId");
-        if (!s_modIdPattern.IsMatch(modId))
-            throw new ArgumentException(
-                "ModDependency.ModId must be in reverse-domain format.", "ModId");
-        return modId;
-    }
+        => ModIdRule.IsLegal(modId)
+            ? modId
+            : throw new ArgumentException($"'{modId}' is not a mod id: a mod id is {ModIdRule.InWords}.", "ModId");
 }

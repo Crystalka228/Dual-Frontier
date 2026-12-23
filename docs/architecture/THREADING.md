@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Multithreading (authored rework; absorbs the FEEDBACK_LOOPS engine cycle/snapshot rule)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-THREADING
 last_modified_commit: ff24980
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 ---
@@ -105,7 +105,7 @@ Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-buildin
 
 ## §6 Tick rates and wakes
 
-`[TickRate]` sets the update period; constants per `src/DualFrontier.Core/Scheduling/TickRates.cs`:
+`[TickRate]` sets the update period; constants per `TickRates` (`src/DualFrontier.Contracts/Attributes/TickRateAttribute.cs`):
 
 | Tick     | Period      | Sample, from `src/DualFrontier.Systems` and `mods/` |
 |----------|-------------|--------------------------------------------------------|
@@ -132,7 +132,7 @@ The dependency graph forbids cycles over the same components, or neither graph (
 `async`/`await` are forbidden inside systems. `SystemExecutionContext` lives in `ThreadLocal`, bound to the current thread; `await` resumes on another thread where `SystemExecutionContext.Current` is `null`, so `SystemBase.NativeWorld`/`Services` throw `InvalidOperationException` (§5). Even with a context present, the write would happen outside the dependency graph's synchronization.
 
 - **Law by convention** — [CODING_STANDARDS](../methodology/CODING_STANDARDS.md) §2.7 (no LINQ, no async in system/hot-path code); one named exception, `SimulationStateController.WaitForQuiescenceAsync`, a lifecycle controller, not a per-tick system.
-- **Analyzer infrastructure is real, no longer non-detecting.** `DualFrontier.Analyzers` wires into all 12 managed `src/` projects (`src/Directory.Build.props:31-32`) and ships 18 rule classes (9 Architecture + 3 Discipline + 6 NativeBoundary, `tools/DualFrontier.Analyzers/Rules/`). Since А'.9.1 (Phase β detection + Phase γ promotion, both 2026-07-01) the 17 of that date carry real detection, and `DFK022` (Error) joined them; 17 rules are build-breaking (12 Error + 5 Warning), 1 is IDE-only (`DFL025_B`), and the census-pinned waivers are 2 for `DFK001` and 1 for `DFK022` ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.4). This corrects the predecessor (2026-06-12, pre-Phase β/γ), which called the rules "non-detecting stubs" reporting zero diagnostics.
+- **Analyzer infrastructure is real, no longer non-detecting.** `DualFrontier.Analyzers` wires into every managed `src/` project (`src/Directory.Build.props`) and ships 18 rule classes (9 Architecture + 3 Discipline + 6 NativeBoundary, `tools/DualFrontier.Analyzers/Rules/`). Since А'.9.1 (Phase β detection + Phase γ promotion, both 2026-07-01) the 17 of that date carry real detection, and `DFK022` (Error) joined them; 17 rules are build-breaking (12 Error + 5 Warning), 1 is IDE-only (`DFL025_B`), and the census-pinned waivers are 2 for `DFK001` and 1 for `DFK022` ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.4). This corrects the predecessor (2026-06-12, pre-Phase β/γ), which called the rules "non-detecting stubs" reporting zero diagnostics.
 - **None of the 18 is the async-ban rule**, though — they police native-boundary discipline, wake-type/pipeline-depth usage, and test discipline, not `async`/LINQ. CODING_STANDARDS.md §2.7 still says plainly: "no analyzer enforces it."
 
 > **FENCED (target / planned):** detection of forbidden `async`/LINQ surfaces — [ROADMAP.md](../ROADMAP.md) §Analyzer track.
@@ -187,6 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.2 | 2026-12-23 | **PATCH -- GRAPH_A.** The analyzer item names `src/Directory.Build.props` without lines it does not have. §6: the tick rates stand in Contracts only. The analyzer item says every managed `src/` project where it gave a wrong number. |
 | 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. §9 and §10 follow the code: a handler fault quarantines like a system fault, until the unload, and an exception out of the main loop takes the shutdown order. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |

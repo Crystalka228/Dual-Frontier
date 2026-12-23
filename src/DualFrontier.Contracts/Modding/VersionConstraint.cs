@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace DualFrontier.Contracts.Modding;
 
@@ -14,9 +13,8 @@ public enum VersionConstraintKind
 }
 
 /// <summary>
-/// Typed version constraint used in Manifest v2 to express compatibility requirements.
-/// Replaces the raw <c>string RequiresContractsVersion</c> field and the caret-stripping
-/// workaround in <see cref="ContractsVersion.Parse"/>.
+/// The version of the contracts or of another mod that a manifest asks for (MOD_OS_ARCHITECTURE
+/// section 7, constraint syntax): a version, or a caret and a version.
 /// </summary>
 public readonly struct VersionConstraint : IEquatable<VersionConstraint>
 {
@@ -43,8 +41,8 @@ public readonly struct VersionConstraint : IEquatable<VersionConstraint>
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <c>null</c>.</exception>
     /// <exception cref="FormatException">
-    /// The string is empty, has a wrong component count, contains non-integer or negative
-    /// components, or has whitespace between the <c>^</c> prefix and the version number.
+    /// What stands behind the optional <c>^</c> is not a version (<see cref="ContractsVersion.Parse"/>),
+    /// a blank stands between the two, or the text begins with a tilde.
     /// </exception>
     public static VersionConstraint Parse(string text)
     {
@@ -74,20 +72,12 @@ public readonly struct VersionConstraint : IEquatable<VersionConstraint>
             versionText = trimmed;
         }
 
-        string[] parts = versionText.Split('.');
-        if (parts.Length != 3)
+        // Not Parse, which would ignore a blank behind the caret.
+        if (!ContractsVersion.TryParseExact(versionText, out ContractsVersion floor))
             throw new FormatException(
-                $"Invalid VersionConstraint '{text}'. Expected [^]MAJOR.MINOR.PATCH.");
+                $"Invalid version constraint '{text}'. Expected [^]MAJOR.MINOR.PATCH, three numbers without a sign.");
 
-        if (!int.TryParse(parts[0], NumberStyles.None, null, out int major) ||
-            !int.TryParse(parts[1], NumberStyles.None, null, out int minor) ||
-            !int.TryParse(parts[2], NumberStyles.None, null, out int patch))
-        {
-            throw new FormatException(
-                $"Invalid VersionConstraint '{text}'. Components must be non-negative integers.");
-        }
-
-        return new VersionConstraint(kind, new ContractsVersion(major, minor, patch));
+        return new VersionConstraint(kind, floor);
     }
 
     /// <summary>
@@ -98,16 +88,9 @@ public readonly struct VersionConstraint : IEquatable<VersionConstraint>
     /// </list>
     /// </summary>
     public bool IsSatisfiedBy(ContractsVersion available)
-    {
-        if (_kind == VersionConstraintKind.Exact)
-            return available == _floor;
-
-        if (available.Major != _floor.Major)
-            return false;
-        if (available.Minor > _floor.Minor)
-            return true;
-        return available.Minor == _floor.Minor && available.Patch >= _floor.Patch;
-    }
+        => _kind == VersionConstraintKind.Exact
+            ? available == _floor
+            : ContractsVersion.IsCompatible(required: _floor, available);
 
     /// <inheritdoc/>
     public bool Equals(VersionConstraint other) => _kind == other._kind && _floor == other._floor;

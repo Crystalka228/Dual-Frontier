@@ -71,12 +71,12 @@ public sealed class RootModRefusalTests
     [InlineData("mods in a circle", "CyclicDependency", "Fixture.RegularMod_CyclicA", "Fixture.RegularMod_CyclicB")]
     [InlineData("an event in a regular mod", "ContractTypeInRegularMod", "Fixture.BadRegularMod")]
     [InlineData("a replaced system that does not exist", "UnknownSystemReplacement", "Fixture.RegularMod_ReplacesUnknown")]
-    [InlineData("a shared mod with code to run", "SharedModWithEntryPoint", "tests.bad-shared-imod")]
+    [InlineData("a shared mod with code to run", "SharedModWithEntryPoint", "tests.bad.shared")]
     public void AModWhoseFilesAreAllRight_IsADefectWhenItIsRefused(string what, string kind, params string[] fixtures)
         => Refusal(fixtures).Should().BeOfType<InvalidOperationException>(what).Which.Message.Should().Contain(kind);
 
     [Theory]
-    [InlineData(typeof(ModThatCannotBeConstructed), "invocation")]
+    [InlineData(typeof(ModThatCannotBeConstructed), "InvalidOperationException: the constructor of the mod threw")]
     [InlineData(typeof(ModWithAPrivateConstructor), "constructor")]
     [InlineData(typeof(NoMod), "IMod")]
     public void AModWhoseCodeCannotBeUsed_IsADefect(Type entry, string says)
@@ -175,7 +175,7 @@ public sealed class RootModRefusalTests
         using var distribution = new TemporaryMods(EngineComposer.ModsDirectoryName);
         foreach (string fixture in fixtures)
             distribution.CopyFixture(fixture);
-        string[] ids = new DefaultModDiscoverer(distribution.Root).Discover().Select(m => m.Manifest.Id).ToArray();
+        string[] ids = new DefaultModDiscoverer(distribution.Root).Discover().Mods.Select(m => m.Manifest.Id).ToArray();
         ids.Should().HaveSameCount(fixtures);
 
         Action compose = () => Compose(distribution, ids, new ScenarioCounts(0, 0, 0, 0, 0));

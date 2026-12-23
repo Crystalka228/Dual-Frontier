@@ -1,16 +1,13 @@
 using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
-using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Compute;
 
 /// <summary>
-/// V1-6 integration test exercising V1DiffusionPipeline end-к-end через V1-5c
-/// real Vulkan dispatch. Verifies that compute actually modifies the field —
-/// distinguishes V1+ real dispatch from V0.B no-op stub.
+/// <see cref="V1DiffusionPipeline"/> through a real dispatch: the values of the field change, which a dispatch
+/// that only reports success would not do.
 /// </summary>
 public sealed class V1DiffusionIntegrationTests : IDisposable
 {
@@ -38,7 +35,6 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
         var binding = new FieldStorageBinding(_world);
         binding.Attach(_instance, _device).Should().BeTrue();
 
-        // 8×8 field. Source spike at center, uniform conductivity D=0.1.
         var field = _world.Fields.Register<float>("v1.diffusion.test", 8, 8);
         field.WriteCell(4, 4, 100f);
         for (int y = 0; y < 8; y++)
@@ -49,7 +45,7 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
             }
         }
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "v1.diffusion.test.pipeline", spirv);
         pipeline.PipelineId.Should().BeGreaterThan(0u);
 
@@ -63,12 +59,8 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
         bool dispatched = pipeline.ExecuteIteration("v1.diffusion.test", pc, dispatchX: 1, dispatchY: 1);
         dispatched.Should().BeTrue("V1-5c real dispatch + fence wait completes successfully");
 
-        // After one iteration с D=0.1, the center cell should have lost some value
-        // to its 4 neighbours по the 4-neighbour stencil + asymmetric flow rule.
-        // Center delta = sum of min(0.1, 0.1) * (P_n - P_center) = 4 * 0.1 * (0 - 100) = -40
-        // So center = 100 + (-40 * 1.0) = 60.
-        // Each cardinal neighbour delta = min(0.1, 0.1) * (100 - 0) = 10
-        // (only one contributing neighbour для each — the center)
+        // One step with D = 0.1 and dt = 1: the centre gives 0.1 * 100 to each of its four neighbours, so 60 stays
+        // and each neighbour has 10.
         field.ReadCell(4, 4).Should().BeLessThan(100f, "center loses mass к neighbours");
         field.ReadCell(4, 4).Should().BeGreaterThan(0f);
         field.ReadCell(3, 4).Should().BeGreaterThan(0f, "west neighbour received flow");
@@ -78,8 +70,7 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
         field.ReadCell(0, 0).Should().Be(0f, "corner does не receive flow в single iteration");
         field.ReadCell(7, 7).Should().Be(0f);
 
-        // Approximate mass conservation (no decay): sum of all cells should equal
-        // 100 within numerical tolerance.
+        // Without decay the sum stays.
         float total = 0f;
         for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++)
@@ -93,7 +84,7 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
         var binding = new FieldStorageBinding(_world);
         binding.Attach(_instance, _device).Should().BeTrue();
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "v1.diffusion.unreg.pipeline", spirv);
 
         var pc = new DiffusionPushConstants
@@ -102,20 +93,5 @@ public sealed class V1DiffusionIntegrationTests : IDisposable
         };
         bool dispatched = pipeline.ExecuteIteration("not.registered.field", pc, 1, 1);
         dispatched.Should().BeFalse("dispatch against unknown field returns failure");
-    }
-
-    private static string FindShaderPath(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could не locate DualFrontier.sln");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
     }
 }

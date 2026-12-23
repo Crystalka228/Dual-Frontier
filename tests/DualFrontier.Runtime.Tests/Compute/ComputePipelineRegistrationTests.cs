@@ -1,15 +1,10 @@
 using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
-using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Compute;
 
-/// <summary>
-/// V0.B compute pipeline round-trip integration tests на real К-L19 hardware. Verifies
-/// noop.comp registration + synchronous dispatch + fence sync.
-/// </summary>
+/// <summary>A compute pipeline is registered on a real device, and a dispatch returns after its fence.</summary>
 public sealed class ComputePipelineRegistrationTests : IDisposable
 {
     private readonly VulkanInstance _instance;
@@ -20,7 +15,6 @@ public sealed class ComputePipelineRegistrationTests : IDisposable
     {
         _instance = new VulkanInstance(enableValidation: false);
         _device = new VulkanDevice(_instance);
-        // Pool bound к async compute queue family (V0.B Commit 4 selected this).
         _computePool = new VulkanCommandPool(_device, _device.AsyncComputeQueueFamilyIndex!.Value);
     }
 
@@ -31,26 +25,11 @@ public sealed class ComputePipelineRegistrationTests : IDisposable
         _instance.Dispose();
     }
 
-    private static string FindShaderPath(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could not locate DualFrontier.sln from test base dir.");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
-    }
-
     [RequiresVulkanFact]
     public void Noop_pipeline_register_and_dispatch_round_trip()
     {
         using var registry = new ComputePipelineRegistry(_device);
-        using var module = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("noop.comp.spv"));
+        using var module = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("noop.comp.spv"));
 
         VulkanComputePipeline pipeline = registry.Register("noop", module, Array.Empty<ComputeDescriptorBinding>());
         pipeline.Handle.Should().NotBe(IntPtr.Zero);
@@ -59,14 +38,14 @@ public sealed class ComputePipelineRegistrationTests : IDisposable
 
         using var dispatch = new ComputeDispatch(_device, _computePool);
         dispatch.ExecuteSync(pipeline, x: 1, y: 1, z: 1);
-        // No exception = success (fence signaled + queue idle for synchronous dispatch).
+        // The dispatch waits for its fence, so coming back without a throw is the answer.
     }
 
     [RequiresVulkanFact]
     public void Duplicate_registration_throws()
     {
         using var registry = new ComputePipelineRegistry(_device);
-        using var module = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("noop.comp.spv"));
+        using var module = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("noop.comp.spv"));
         registry.Register("noop", module, Array.Empty<ComputeDescriptorBinding>());
 
         Action act = () => registry.Register("noop", module, Array.Empty<ComputeDescriptorBinding>());

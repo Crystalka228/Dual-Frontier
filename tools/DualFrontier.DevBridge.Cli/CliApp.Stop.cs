@@ -1,8 +1,8 @@
 using System;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using DualFrontier.DevBridge.Client;
+using DualFrontier.DevBridge.Client.Replies;
 using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Verdicts;
 
@@ -13,7 +13,7 @@ internal sealed partial class CliApp
     private async Task<Outcome> StopAsync()
     {
         _args.Allow(0, 0, "force", "quit-timeout");
-        int quitSeconds = _args.Int("quit-timeout", 1) ?? 60;
+        int? quitSeconds = _args.Int("quit-timeout", Limits.Seconds);
         DevBridgeClientOptions clientOptions = ClientOptions();
         TrackedRun tracked = Kept();
         RunClosing? closing = await tracked
@@ -21,7 +21,8 @@ internal sealed partial class CliApp
                 null,
                 new StopOptions
                 {
-                    QuitTimeout = TimeSpan.FromSeconds(quitSeconds), Client = clientOptions, Force = _args.Has("force"),
+                    QuitTimeout = quitSeconds is int seconds ? TimeSpan.FromSeconds(seconds) : Limits.DefaultQuitTimeout,
+                    Client = clientOptions, Force = _args.Has("force"),
                 })
             .ConfigureAwait(false);
         if (closing is null)
@@ -31,26 +32,16 @@ internal sealed partial class CliApp
         }
 
         JsonArray others = new();
-        StringBuilder text = new($"run: {tracked.Run.Directory}\nthe engine ended: {closing.Ending}\n");
         foreach (RunFailure failure in closing.Failures)
         {
-            others.Add($"{failure.Code}: {failure.What} ({failure.Where}): {failure.Why}");
-        }
-
-        if (closing.Failures.Count > 1)
-        {
-            text.Append("everything that went wrong:\n");
-            foreach (JsonNode? line in others)
-            {
-                text.Append($"  {line}\n");
-            }
+            others.Add(failure.Sentence);
         }
 
         return new Outcome
         {
             Verdict = closing.Verdict,
             Full = true,
-            Text = text.ToString(),
+            Text = ReplyText.Of(closing, tracked.Run),
             Result = new JsonObject
             {
                 ["run"] = tracked.Run.Directory, ["exitCode"] = closing.ExitCode, ["ending"] = closing.Ending,

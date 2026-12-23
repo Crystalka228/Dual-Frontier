@@ -5,7 +5,7 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.2.0
+version: 2.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- MINOR 2.1.0 -> 2.2.0. DIST_1 is done; PROJECT_GRAPH enters the order before UI_1 (operator, 2026-12-23).'
+last_review_event: 'GRAPH_A 2026-12-23 -- MINOR 2.2.0 -> 2.3.0. Stage A of PROJECT_GRAPH is done and its map is taken back; stages B and C lean on no map.'
 reviewer: Crystalka
 ---
 
@@ -35,13 +35,12 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | PROJECT_GRAPH, stage A: structure | nothing |
-| 2 | PROJECT_GRAPH, stage B: resources and order, in the analyzer | stage A |
-| 3 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
-| 4 | W5 | UI_1, and the answer to its open question |
-| 5 | W6 | W5, and the K-L17 layer framework |
-| 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
-| 7 | W8 | W6 and W7 |
+| 1 | PROJECT_GRAPH, stage B: resources and order, in the analyzer | nothing |
+| 2 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
+| 3 | W5 | UI_1, and the answer to its open question |
+| 4 | W6 | W5, and the K-L17 layer framework |
+| 5 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
+| 6 | W8 | W6 and W7 |
 
 Stage C of PROJECT_GRAPH (tests) goes beside UI_1.
 
@@ -51,19 +50,18 @@ Dynamic map expansion was named part of the scope to ship; no wave holds it and 
 
 ## PROJECT_GRAPH
 
-One graph of the project with four layers, derived from the code and the project files; people write only what these do not
-say. Structural: who depends on whom, who can do what. Execution: who runs after whom. Resource: who reads and changes which
-data, the shared state of the engine included. Test: which checks a change owes, and which must not run together.
+What the project holds about itself, checked by programs: which data a system touches, what may not run together, which tests a
+change owes. Stage A, the structure, is done: the link gate stands, and the rules that were written twice and differed have one
+home. Its map of the modules was built, measured and taken back: twelve fixed questions cost an agent the same with it and
+without it (event GRAPH_A in `AUDIT_TRAIL.yaml`). So nothing below may lean on a map or on a list that people keep.
 
-- **Stage A, structure.** The link gate: a dead link and a line anchor beyond its file fail `validate --armed` (first improvement
-  reading, proposal 2). A block in the module documents for what a module can do and which contracts it provides; one owner for
-  each capability; a derived map with queries. The duplicated rules that already differ are repaired. A pilot on four modules
-  decides whether it goes on: twelve fixed questions with and without the map.
 - **Stage B, resources and order.** A rule that a system reads and writes what its `[SystemAccess]` declares, and that names what
-  it declares and never uses. State that exists once in a process is named by its owner, and changing it without the right is an
-  error. The phases, and why two systems stand apart, can be asked for.
-- **Stage C, tests.** The graph proposes the tests a change owes; a test that reaches serial state stands in its collection; the
-  tests that only read source move to the analyzer or to `validate`.
+  it declares and never uses. A pair of systems of one phase that meets in shared state outside the components is named. The
+  rules of the analyzer get one base class. How state that exists once in a process is guarded, and whether the phases can be
+  asked for, is designed in its brief.
+- **Stage C, tests.** A test that reaches serial state stands in its collection; the tests that only read source move to the
+  analyzer or to `validate`. Which tests a change owes stays the rule of DEVELOPMENT_HYGIENE section 3 until a way without a map
+  is found.
 
 It comes before W5 because W5 rewrites the ten running systems, and stage B then watches each from its first line.
 
@@ -149,7 +147,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - One code owner for the five identity registries: EXECUTION_AUTHORITY_MATRIX row R11, after the
   section 1 amendments of
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
-- The Mod API lock (K-L21), after W5 (operator, 2026-12-23).
+- The Mod API lock (K-L21), after W5 (operator, 2026-12-23). The grammar of capability tokens then takes the rule for mod ids.
 - The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
 - An exit code and the teardown checks of the shutdown: F-98.

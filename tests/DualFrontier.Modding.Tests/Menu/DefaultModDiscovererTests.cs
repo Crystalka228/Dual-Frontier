@@ -1,127 +1,101 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using DualFrontier.Application.Modding;
+using System.Linq;
 using AwesomeAssertions;
+using DualFrontier.Application.Modding;
+using DualFrontier.Modding.Tests.Pipeline;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Menu;
 
 /// <summary>
-/// M7.5.A — <see cref="DefaultModDiscoverer"/> directory-scan
-/// behavior. Each test owns its own temp directory tree so the
-/// fixtures cannot leak between runs.
-///
-/// Coverage (4 tests): non-existent root → empty list (first-launch
-/// safety), missing manifest skipped, valid manifest parsed,
-/// per-manifest parse failure swallowed (best-effort enumeration
-/// per the M7.5.A AD).
+/// <see cref="DefaultModDiscoverer"/> offers what can be loaded and names what cannot: a manifest that
+/// cannot be read, and an id that more than one directory declares.
 /// </summary>
 public sealed class DefaultModDiscovererTests
 {
-    // 23
     [Fact]
     public void Discover_OnNonexistentRoot_ReturnsEmpty()
     {
-        // First-launch safety: the mods/ directory may not exist on
-        // a fresh install. The discoverer must not throw — it must
-        // return an empty list so the menu opens cleanly with zero
-        // discoverable mods.
-        string nonexistent = Path.Combine(Path.GetTempPath(),
-            $"dfm-disc-nonexistent-{Guid.NewGuid():N}");
-        Directory.Exists(nonexistent).Should().BeFalse(
-            "Guid.NewGuid path must not collide with an existing directory");
-        var discoverer = new DefaultModDiscoverer(nonexistent);
+        using var mods = new TemporaryMods();
 
-        IReadOnlyList<DiscoveredModInfo> result = discoverer.Discover();
+        ModDiscovery result = new DefaultModDiscoverer(Path.Combine(mods.Root, "absent")).Discover();
 
-        result.Should().BeEmpty();
+        result.Mods.Should().BeEmpty("a game without mods has no such directory, and that is no error");
+        result.Problems.Should().BeEmpty();
     }
 
-    // 24
     [Fact]
     public void Discover_SkipsDirectoriesWithoutManifest()
     {
-        // Build outputs, IDE artifacts, etc. live alongside real mod
-        // directories under mods/. The discoverer recognizes a mod
-        // by the presence of mod.manifest.json — directories without
-        // it are skipped silently.
-        using var temp = TempDir.New();
-        Directory.CreateDirectory(Path.Combine(temp.Path, "no-manifest-here"));
+        using var mods = new TemporaryMods();
+        Directory.CreateDirectory(Path.Combine(mods.Root, "no-manifest-here"));
 
-        var discoverer = new DefaultModDiscoverer(temp.Path);
-        IReadOnlyList<DiscoveredModInfo> result = discoverer.Discover();
+        ModDiscovery result = new DefaultModDiscoverer(mods.Root).Discover();
 
-        result.Should().BeEmpty();
+        result.Mods.Should().BeEmpty();
+        result.Problems.Should().BeEmpty("a directory without a manifest is no mod");
     }
 
-    // 25
     [Fact]
     public void Discover_OnValidFixtureRoot_ReturnsParsedManifests()
     {
-        // Happy path — one valid manifest in a subdir. The returned
-        // DiscoveredModInfo carries the parsed manifest so the menu
-        // can render name/version/hotReload without re-parsing.
-        using var temp = TempDir.New();
-        const string id = "tests.disc.minimal";
-        WriteValidManifest(Path.Combine(temp.Path, id), id);
+        using var mods = new TemporaryMods();
+        string directory = mods.Write("tests.disc.minimal", "shared");
 
-        var discoverer = new DefaultModDiscoverer(temp.Path);
-        IReadOnlyList<DiscoveredModInfo> result = discoverer.Discover();
+        ModDiscovery result = new DefaultModDiscoverer(mods.Root).Discover();
 
-        DiscoveredModInfo info = result.Should().ContainSingle().Subject;
-        info.Manifest.Id.Should().Be(id);
-        info.Manifest.Name.Should().Be("Minimal Disc");
-        info.Manifest.Version.Should().Be("1.0.0");
+        DiscoveredModInfo mod = result.Mods.Should().ContainSingle().Subject;
+        mod.Path.Should().Be(directory);
+        mod.Manifest.Id.Should().Be("tests.disc.minimal");
+        mod.Manifest.Version.Should().Be("1.0.0");
+        result.Problems.Should().BeEmpty();
     }
 
-    // 26
     [Fact]
     public void Discover_HandlesInvalidManifestGracefully_SkipsBrokenButReturnsValid()
     {
-        // Best-effort enumeration per the M7.5.A AD — one corrupt
-        // manifest must not hide the rest of the discovered mods.
-        // M7.5.B may surface skipped manifests through a separate
-        // warning channel; for M7.5.A the discoverer is silent.
-        using var temp = TempDir.New();
-        WriteValidManifest(Path.Combine(temp.Path, "good.mod"), "tests.disc.good");
-        string brokenDir = Path.Combine(temp.Path, "broken.mod");
-        Directory.CreateDirectory(brokenDir);
-        File.WriteAllText(Path.Combine(brokenDir, "mod.manifest.json"),
-            "{ this is not valid JSON");
+        using var mods = new TemporaryMods();
+        mods.Write("tests.disc.good", "regular");
+        string broken = Directory.CreateDirectory(Path.Combine(mods.Root, "broken.mod")).FullName;
+        File.WriteAllText(Path.Combine(broken, "mod.manifest.json"), "{ this is not valid JSON");
 
-        var discoverer = new DefaultModDiscoverer(temp.Path);
-        IReadOnlyList<DiscoveredModInfo> result = discoverer.Discover();
+        ModDiscovery result = new DefaultModDiscoverer(mods.Root).Discover();
 
-        result.Should().ContainSingle()
-            .Which.Manifest.Id.Should().Be("tests.disc.good");
+        result.Mods.Should().ContainSingle().Which.Manifest.Id.Should().Be("tests.disc.good");
+        ModDiscoveryProblem problem = result.Problems.Should().ContainSingle().Subject;
+        problem.Paths.Should().Equal(broken);
+        problem.RepeatedId.Should().BeNull();
+        problem.Message.Should().Contain(broken).And.Contain("Failed to parse mod manifest");
     }
 
-    private static void WriteValidManifest(string dir, string id)
+    [Fact]
+    public void Discover_OffersNoneOfTheModsThatShareAnId_AndNamesAllTheirDirectories()
     {
-        Directory.CreateDirectory(dir);
-        string json = "{ \"manifestVersion\": \"3\", \"id\": \"" + id + "\", \"name\": \"Minimal Disc\", " +
-            "\"version\": \"1.0.0\" }";
-        File.WriteAllText(Path.Combine(dir, "mod.manifest.json"), json);
+        using var mods = new TemporaryMods();
+        string[] twins =
+        [
+            WriteAs(mods, "copy-a", "tests.disc.twin"),
+            WriteAs(mods, "copy-b", "tests.disc.twin"),
+            WriteAs(mods, "copy-c", "tests.disc.twin"),
+        ];
+        mods.Write("tests.disc.good", "regular");
+
+        ModDiscovery result = new DefaultModDiscoverer(mods.Root).Discover();
+
+        result.Mods.Select(mod => mod.Manifest.Id).Should().Equal("tests.disc.good");
+        ModDiscoveryProblem problem = result.Problems.Should().ContainSingle().Subject;
+        problem.RepeatedId.Should().Be("tests.disc.twin");
+        problem.Paths.Should().BeEquivalentTo(twins);
+        problem.Message.Should().ContainAll(twins);
+        result.RepetitionOf("tests.disc.twin").Should().BeSameAs(problem);
+        result.RepetitionOf("tests.disc.good").Should().BeNull();
     }
 
-    private sealed class TempDir : IDisposable
+    private static string WriteAs(TemporaryMods mods, string directoryName, string id)
     {
-        public string Path { get; }
-
-        private TempDir(string path) { Path = path; }
-
-        public static TempDir New()
-        {
-            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
-                $"dfm-disc-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(dir);
-            return new TempDir(dir);
-        }
-
-        public void Dispose()
-        {
-            try { Directory.Delete(Path, recursive: true); } catch { /* best effort */ }
-        }
+        string directory = Path.Combine(mods.Root, directoryName);
+        Directory.Move(mods.Write(id, "regular"), directory);
+        return directory;
     }
 }

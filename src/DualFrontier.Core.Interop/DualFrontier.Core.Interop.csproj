@@ -17,13 +17,13 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DualFrontier.Core.Benchmarks" />
     <InternalsVisibleTo Include="DualFrontier.Core.Interop.Tests" />
-    <!-- K10.1 Item 15 — Application's SchedulerAdapter calls the internal
-         NativeMethods directly к bind ManagedSystemDispatcher.OnBatch к
-         the native scheduler. -->
+    <!-- SchedulerAdapter of Application binds its batch callback through NativeMethods. -->
     <InternalsVisibleTo Include="DualFrontier.Application" />
-    <!-- K10.1 Item 24 — Core.Tests fixture ManagedTestScheduler needs к
-         reset native scheduler singletons (state filter, trace, intrinsics,
-         managed callback) for test isolation. -->
+    <!-- ManagedTestScheduler of these tests resets the native scheduler, which is one per process. -->
     <InternalsVisibleTo Include="DualFrontier.Core.Tests" />
+  </ItemGroup>
+  <!-- The bridge packs entity ids as the C ABI does. A normal build does not name it. -->
+  <ItemGroup Condition="'$(DevBridge)' == 'true'">
+    <InternalsVisibleTo Include="DualFrontier.DevBridge" />
   </ItemGroup>
 </Project>

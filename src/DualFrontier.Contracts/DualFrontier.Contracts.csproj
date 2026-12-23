@@ -5,24 +5,13 @@
   </PropertyGroup>
   <ItemGroup>
     <!--
-      Forge discipline (W1 SDK surface, BD-1). The DualFrontier.Contracts.Sdk handle types
-      (SpanScope / WriteScope / StringHandle / CompositeHandle) and IWriteBatchCapability carry
-      internal constructors/members so a mod's AssemblyLoadContext cannot fabricate them; the
-      engine-side system-context view (DualFrontier.Application) is the sole issuer of valid
-      handles. Engine->engine grant (Contracts and Application are both boundary-law B-1 engine
-      assemblies), NOT an engine-to-game reference, so it does not move the BoundaryRatchet.
-      Contracts stays reference-free: InternalsVisibleTo is a visibility grant, not a reference.
+      A mod must not be able to make a handle of DualFrontier.Contracts.Sdk (SpanScope, WriteScope,
+      StringHandle, CompositeHandle, IWriteBatchCapability), so what makes one is internal. These two
+      assemblies issue them: the view of the system context in Application, and NativeWorld in
+      Core.Interop, whose strings and composites components carry as handles. Both are engine
+      assemblies (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY section 2, rule B-1).
     -->
     <InternalsVisibleTo Include="DualFrontier.Application" />
-    <!--
-      W4 adds Core.Interop as a SECOND issuer, on the same terms. Two game components carried
-      Core.Interop types in their fields (an interned-string wrapper and a native composite
-      wrapper) and re-typed onto the Contracts-side handles, which needs NativeWorld to be able
-      to MINT one. Resolution never needed this grant, since the handle's payload is public;
-      only minting did. Also engine->engine, so likewise invisible to the BoundaryRatchet, whose
-      EngineAssemblies set contains both projects. The alternative was public constructors, which
-      would have dissolved the forge discipline this block exists to state.
-    -->
     <InternalsVisibleTo Include="DualFrontier.Core.Interop" />
   </ItemGroup>
 </Project>

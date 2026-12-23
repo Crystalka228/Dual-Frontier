@@ -2,41 +2,27 @@ using System;
 using System.IO;
 using System.Linq;
 using DualFrontier.Application.Modding;
-using DualFrontier.Contracts.Bus;
-using DualFrontier.Core.Bus;
-using DualFrontier.Core.ECS;
-using DualFrontier.Core.Interop;
-using DualFrontier.Core.Scheduling;
-using DualFrontier.Modding.Tests.Fixtures;
+using DualFrontier.Modding.Tests.Sharing;
 using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// End-to-end coverage for M5.1 pipeline behavior — pass [0.6] of
-/// <see cref="ModIntegrationPipeline.Apply"/>: regular-mod cycle
-/// detection, missing-dependency reporting, and topological-order
-/// loading. All scenarios drive the full pipeline through the public
-/// <see cref="ModIntegrationPipeline.Apply"/> entry point and inspect
-/// the returned <see cref="PipelineResult"/>.
+/// The dependency stage of <see cref="ModIntegrationPipeline.Apply"/> for regular mods that are loaded from
+/// disk: cycles, missing dependencies and the load order.
 /// </summary>
 public sealed class M51PipelineIntegrationTests
 {
     [Fact]
     public void Apply_WithRegularModCycle_RejectsBatchWithCyclicDependency()
     {
-        // CyclicA → CyclicB → CyclicA. Pass [0.6] must surface a
-        // CyclicDependency error per cycle member and exclude both from
-        // pass 2 — neither mod's IMod.Initialize must run. (CyclicAMod
-        // and CyclicBMod throw on Initialize precisely so this can be
-        // observed: if either gets called, the pipeline records a
-        // "threw during Initialize" error and the test catches it.)
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        // Both mods throw from Initialize, so a cycle that is found too late shows as another error.
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M51FixturePaths.CyclicA,
-            M51FixturePaths.CyclicB,
+            TestModPaths.CyclicA,
+            TestModPaths.CyclicB,
         });
 
         result.Success.Should().BeFalse();
@@ -57,14 +43,10 @@ public sealed class M51PipelineIntegrationTests
     [Fact]
     public void Apply_WithMissingRequiredDep_RejectsBatchWithMissingDependency()
     {
-        // MissingRequiredMod declares a required dependency on
-        // tests.regular.absent which is never in the batch. Pass [0.6]
-        // surfaces a MissingDependency error and the pipeline rolls
-        // back the load.
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M51FixturePaths.MissingRequired,
+            TestModPaths.MissingRequired,
         });
 
         result.Success.Should().BeFalse();
@@ -79,15 +61,10 @@ public sealed class M51PipelineIntegrationTests
     [Fact]
     public void Apply_WithMissingOptionalDep_LoadsSuccessfullyWithWarning()
     {
-        // MissingOptionalMod declares an OPTIONAL dependency on
-        // tests.regular.absent. Optional missing deps must NOT block
-        // loading; pass [0.6] emits a non-blocking ValidationWarning,
-        // the mod loads, and the warning surfaces through
-        // PipelineResult.Warnings.
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M51FixturePaths.MissingOptional,
+            TestModPaths.MissingOptional,
         });
 
         result.Success.Should().BeTrue(
@@ -103,16 +80,12 @@ public sealed class M51PipelineIntegrationTests
     [Fact]
     public void Apply_WithSatisfiedDeps_LoadsInTopologicalOrder()
     {
-        // tests.regular.dependson depends on tests.regular.dependedon.
-        // Even when the input order places the dependent first, pass
-        // [0.6] must reorder so the dependency loads before its
-        // dependent — observable through result.LoadedModIds, which
-        // mirrors the pass-2 iteration order.
-        var pipeline = BuildPipeline();
-        PipelineResult result = pipeline.Apply(new[]
+        // LoadedModIds is in the order of the load.
+        using var h = new ApplyHarness();
+        PipelineResult result = h.Pipeline.Apply(new[]
         {
-            M51FixturePaths.DependsOnAnother,  // input order intentionally NOT topological
-            M51FixturePaths.DependedOn,
+            TestModPaths.DependsOnAnother,  // input order intentionally NOT topological
+            TestModPaths.DependedOn,
         });
 
         result.Success.Should().BeTrue();
@@ -124,34 +97,4 @@ public sealed class M51PipelineIntegrationTests
         result.Warnings.Should().BeEmpty(
             "no advisories expected when every required dep is present");
     }
-
-    private static ModIntegrationPipeline BuildPipeline()
-    {
-        var loader = new ModLoader();
-        var registry = new ModRegistry();
-        registry.SetCoreSystems(Array.Empty<SystemBase>());
-        var validator = new ContractValidator();
-        var contractStore = new ModContractStore();
-        IGameServices services = new GameServices();
-        using var nativeWorld = new NativeWorld();
-        var ticks = new TickScheduler();
-        var graph = new DependencyGraph();
-        graph.Build();
-        var scheduler = SchedulerTestFixture.BuildIsolated(graph.GetPhases(), ticks, nativeWorld);
-        return new ModIntegrationPipeline(
-            loader, registry, validator, contractStore, services, scheduler, new ModFaultHandler());
-    }
-}
-
-internal static class M51FixturePaths
-{
-    private static readonly string FixturesRoot =
-        Path.Combine(AppContext.BaseDirectory, "Fixtures");
-
-    public static string DependsOnAnother => Path.Combine(FixturesRoot, "Fixture.RegularMod_DependsOnAnother");
-    public static string DependedOn => Path.Combine(FixturesRoot, "Fixture.RegularMod_DependedOn");
-    public static string CyclicA => Path.Combine(FixturesRoot, "Fixture.RegularMod_CyclicA");
-    public static string CyclicB => Path.Combine(FixturesRoot, "Fixture.RegularMod_CyclicB");
-    public static string MissingRequired => Path.Combine(FixturesRoot, "Fixture.RegularMod_MissingRequired");
-    public static string MissingOptional => Path.Combine(FixturesRoot, "Fixture.RegularMod_MissingOptional");
 }

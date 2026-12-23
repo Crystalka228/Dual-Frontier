@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using DualFrontier.DevBridge.Client;
@@ -17,7 +16,7 @@ internal sealed partial class CliApp
     {
         _args.Allow(0, 0, "paused", "gpu", "launcher", "expect-failure", "start-timeout");
         FailureExpectation? expected = FailureExpectation.Parse(_args.Value("expect-failure"));
-        int? startTimeout = _args.Int("start-timeout", 1);
+        int? startTimeout = _args.Int("start-timeout", Limits.Seconds);
         DevBridgeClientOptions clientOptions = ClientOptions();
         RunStore store = Store();
 
@@ -33,7 +32,7 @@ internal sealed partial class CliApp
         string? launcher = LauncherLocator.Find(_args.Value("launcher"), _context.CurrentDirectory);
         if (launcher is null && _args.Value("launcher") is string missing)
         {
-            return Outcome.Wrong($"there is no Launcher at {missing}; build it:\n{LauncherLocator.BuildCommands}");
+            return Outcome.Wrong(LauncherLocator.Missing(missing));
         }
 
         EngineProcessOptions options = new()
@@ -90,17 +89,10 @@ internal sealed partial class CliApp
             run.Release();
 
             EngineHello engine = client.Engine;
-            string driver = options.UseGpu ? "the real card" : "the software driver";
-            string paused = sim is null ? "" : $", paused at tick {sim.Tick}";
-            StringBuilder text = new();
-            text.Append($"engine: pid {engine.ProcessId}, contract {engine.Contract}, ")
-                .Append($"native provider {(engine.HasNativeProvider ? "present" : "absent")}\n");
-            text.Append($"display: :{run.DisplayNumber}, {driver}\n");
-            text.Append($"run: {run.Directory}\n");
             return new Outcome
             {
-                Verdict = tracked.AsIntended($"the engine runs on a virtual display{paused}", "after the start"),
-                Text = text.ToString(),
+                Verdict = tracked.Started(sim),
+                Text = ReplyText.Of(engine, run, options.UseGpu),
                 Result = new JsonObject
                 {
                     ["pid"] = engine.ProcessId,
@@ -113,6 +105,7 @@ internal sealed partial class CliApp
             };
         }
     }
+
     // The processes have ended before this is asked.
     private static Outcome NeverStarted(TrackedRun tracked, RunFailure failure) => new()
     {

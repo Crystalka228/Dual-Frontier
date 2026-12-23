@@ -271,11 +271,8 @@ internal sealed class ContractValidator
     {
         foreach (Type t in mod.DeclaredSystemTypes)
         {
-            if (t is null) continue;
-            if (!typeof(SystemBase).IsAssignableFrom(t)
-                && !typeof(DualFrontier.Contracts.Sdk.ISimulationSystem).IsAssignableFrom(t)) continue;
-            if (t.IsAbstract) continue;
-            yield return t;
+            if (ModLoader.IsSystemType(t))
+                yield return t;
         }
     }
 
@@ -312,19 +309,8 @@ internal sealed class ContractValidator
                 if (AssemblyLoadContext.GetLoadContext(asm) != mod.Context)
                     continue;
 
-                Type[] exported;
-                try
+                foreach (Type t in LoadableTypes.ExportedOf(asm))
                 {
-                    exported = asm.GetExportedTypes();
-                }
-                catch (ReflectionTypeLoadException ex)
-                {
-                    exported = ex.Types as Type[] ?? Array.Empty<Type>();
-                }
-
-                foreach (Type t in exported)
-                {
-                    if (t is null) continue;
                     if (t == typeof(IEvent) || t == typeof(IModContract))
                         continue;
 
@@ -729,19 +715,10 @@ internal sealed class ContractValidator
                 if (asm != mod.Assembly)
                     continue;
 
-                Type[] exported;
-                try
+                // Not only the exported ones: the loader takes the entry point of a regular mod wherever
+                // it finds one, so an internal IMod is the same mistake.
+                foreach (Type t in LoadableTypes.Of(asm))
                 {
-                    exported = asm.GetExportedTypes();
-                }
-                catch (ReflectionTypeLoadException ex)
-                {
-                    exported = ex.Types as Type[] ?? Array.Empty<Type>();
-                }
-
-                foreach (Type t in exported)
-                {
-                    if (t is null) continue;
                     if (t.IsAbstract || t.IsInterface) continue;
                     if (typeof(IMod).IsAssignableFrom(t))
                     {

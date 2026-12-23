@@ -9,7 +9,6 @@ using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Core.Tests.Scheduling;
 
@@ -44,6 +43,18 @@ public sealed class FaultRecordTests : IDisposable
         _sink.Messages.Should().Equal(
             $"system '{typeof(Faulty).FullName}' in Update: System.InvalidOperationException: update boom");
         _written.ToString().Should().BeEmpty("the sink decides what is written about a mod");
+    }
+
+    /// <summary>The text of an exception is code of the mod as well, and it runs while the fault is recorded.</summary>
+    [Fact]
+    public void AModFault_WhoseCauseHasABrokenText_IsStillContainedAndRecorded()
+    {
+        ParallelSystemScheduler scheduler = Build(new Faulty { Throws = true, Cause = new BrokenText() }, mod: "tests.mod");
+
+        scheduler.ExecuteTick(0.1f);
+
+        _sink.Messages.Should().ContainSingle().Which.Should()
+            .Contain("update boom").And.EndWith($"{typeof(BrokenText)}: (its text cannot be read)");
     }
 
     [Theory]
@@ -132,6 +143,11 @@ public sealed class FaultRecordTests : IDisposable
         public void ReportFault(string modId, string message) => Messages.Add(message);
     }
 
+    private sealed class BrokenText : Exception
+    {
+        public override string Message => throw new NullReferenceException();
+    }
+
     internal sealed record SyncSignal : IEvent;
 
     [Deferred]
@@ -143,6 +159,7 @@ public sealed class FaultRecordTests : IDisposable
     internal sealed class Faulty : SystemBase
     {
         public bool Throws { get; init; }
+        public Exception? Cause { get; init; }
         public bool HandlerThrows { get; init; }
         public int Ticks;
 
@@ -156,7 +173,7 @@ public sealed class FaultRecordTests : IDisposable
         {
             Ticks++;
             if (Throws)
-                throw new InvalidOperationException("update boom");
+                throw new InvalidOperationException("update boom", Cause);
         }
 
         private void Handle()

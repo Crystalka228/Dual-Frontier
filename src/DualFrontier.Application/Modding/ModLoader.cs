@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using DualFrontier.Contracts.Modding;
+using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
+using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Application.Modding;
 
@@ -39,17 +41,19 @@ public sealed class ModLoader
     /// <param name="sharedAlc">
     /// Resolves the types of shared mods; null when the mod uses none.
     /// </param>
-    internal LoadedMod LoadRegularMod(string path, SharedModLoadContext? sharedAlc)
+    /// <param name="absentOptional">
+    /// The optional dependencies of the mod that are not there. Only a mod that has one may go without
+    /// some of its types (MOD_OS_ARCHITECTURE section 5.3, loader rules).
+    /// </param>
+    /// <exception cref="TypeLoadException">Types do not load, and no optional dependency is absent.</exception>
+    internal LoadedMod LoadRegularMod(
+        string path, SharedModLoadContext? sharedAlc, IReadOnlyList<string>? absentOptional = null)
     {
         if (path is null) throw new ArgumentNullException(nameof(path));
         if (!Directory.Exists(path))
             throw new DirectoryNotFoundException($"Mod directory not found: {path}");
 
         ModManifest manifest = ReadManifestFromDirectory(path);
-        if (string.IsNullOrWhiteSpace(manifest.Id))
-            throw new InvalidOperationException(
-                $"Mod manifest at '{path}' has empty id.");
-
         if (_loaded.ContainsKey(manifest.Id))
             throw new InvalidOperationException(
                 $"Mod '{manifest.Id}' is already loaded.");
@@ -64,15 +68,22 @@ public sealed class ModLoader
 
         Assembly asm = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
 
-        Type? modType = ResolveModType(asm, manifest);
+        string? leftOut = LoadableTypes.LeftOutOf(asm);
+        if (leftOut is not null && absentOptional is not { Count: > 0 })
+            throw new TypeLoadException(
+                $"Mod '{manifest.Id}' has types in '{assemblyPath}' that do not load: {leftOut}");
+
+        IReadOnlyList<Type> types = LoadableTypes.Of(asm);
+        Type? modType = ResolveModType(asm, types, manifest);
         if (modType is null)
             throw new InvalidOperationException(
-                $"Mod '{manifest.Id}' assembly '{assemblyName}' does not contain an IMod implementation.");
+                $"Mod '{manifest.Id}' assembly '{assemblyName}' does not contain an IMod implementation" +
+                (leftOut is null ? "." : $", or it did not load: {leftOut}"));
 
         IMod instance = (IMod)Activator.CreateInstance(modType)!;
-        IReadOnlyList<Type> declared = DiscoverSystemTypes(asm);
+        IReadOnlyList<Type> declared = SystemTypesAmong(types);
 
-        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared);
+        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared) { LeftOutTypes = leftOut };
         _loaded[manifest.Id] = loaded;
         return loaded;
     }
@@ -94,9 +105,6 @@ public sealed class ModLoader
             throw new DirectoryNotFoundException($"Mod directory not found: {path}");
 
         ModManifest manifest = ReadManifestFromDirectory(path);
-        if (string.IsNullOrWhiteSpace(manifest.Id))
-            throw new InvalidOperationException(
-                $"Mod manifest at '{path}' has empty id.");
 
         // A fault of the caller and not of the mod's author: the pipeline chooses the method by
         // the kind.
@@ -110,56 +118,39 @@ public sealed class ModLoader
                 $"Shared mod '{manifest.Id}' is already loaded.");
 
         string assemblyPath = AssemblyPathOf(path, manifest);
-        string assemblyName = Path.GetFileName(assemblyPath);
         if (!File.Exists(assemblyPath))
             throw new FileNotFoundException(
                 $"Shared mod '{manifest.Id}' assembly not found: {assemblyPath}");
 
         Assembly asm = sharedAlc.LoadSharedAssembly(Path.GetFullPath(assemblyPath));
 
-        Type[] exported;
-        try
-        {
-            exported = asm.GetExportedTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            // Other mods compile against these types, so a part of them is of no use.
-            throw new InvalidOperationException(
-                $"Shared mod '{manifest.Id}' assembly '{assemblyName}' " +
-                $"failed to enumerate exported types: {ex.Message}", ex);
-        }
+        // It throws when one of them does not load. That is wanted: other mods compile against these
+        // types, so a part of them is of no use (MOD_OS_ARCHITECTURE section 5.3, loader rules).
+        Type[] exported = asm.GetExportedTypes();
 
         var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported);
         _sharedLoaded[manifest.Id] = loaded;
         return loaded;
     }
 
-    private static IReadOnlyList<Type> DiscoverSystemTypes(Assembly asm)
+    private static List<Type> SystemTypesAmong(IReadOnlyList<Type> types)
     {
-        Type[] types;
-        try
-        {
-            types = asm.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            // The mod cannot register a type that did not load, so the rest is enough.
-            types = ex.Types as Type[] ?? Array.Empty<Type>();
-        }
-
         var result = new List<Type>();
-        foreach (Type t in types)
+        foreach (Type type in types)
         {
-            if (t is null) continue;
-            if (t.IsAbstract) continue;
-            // Both kinds of system have to reach the validator.
-            if (!typeof(SystemBase).IsAssignableFrom(t)
-                && !typeof(DualFrontier.Contracts.Sdk.ISimulationSystem).IsAssignableFrom(t)) continue;
-            result.Add(t);
+            if (IsSystemType(type))
+                result.Add(type);
         }
         return result;
     }
+
+    /// <summary>
+    /// Whether a mod can register the type as a system. Both kinds count, because both reach the
+    /// scheduler and so have to reach the validator.
+    /// </summary>
+    internal static bool IsSystemType(Type type)
+        => !type.IsAbstract
+            && (typeof(SystemBase).IsAssignableFrom(type) || typeof(ISimulationSystem).IsAssignableFrom(type));
 
     /// <summary>
     /// Step 6 of the unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain): calls
@@ -235,7 +226,7 @@ public sealed class ModLoader
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (exception is null) throw new ArgumentNullException(nameof(exception));
 
-        _faultHandler?.ReportFault(modId, exception.Message);
+        _faultHandler?.ReportFault(modId, ExceptionText.Describe(exception));
     }
 
     /// <summary>
@@ -259,13 +250,13 @@ public sealed class ModLoader
             ? manifest.Id + ".dll"
             : manifest.EntryAssembly);
 
-    private static Type? ResolveModType(Assembly asm, ModManifest manifest)
+    private static Type? ResolveModType(Assembly asm, IReadOnlyList<Type> types, ModManifest manifest)
     {
         if (!string.IsNullOrWhiteSpace(manifest.EntryType))
             return asm.GetType(manifest.EntryType, throwOnError: false, ignoreCase: false);
 
         Type? found = null;
-        foreach (Type t in asm.GetTypes())
+        foreach (Type t in types)
         {
             if (t.IsAbstract) continue;
             if (!typeof(IMod).IsAssignableFrom(t)) continue;

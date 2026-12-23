@@ -7,13 +7,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client;
-using DualFrontier.DevBridge.Client.Engine;
-using DualFrontier.DevBridge.Client.Imaging;
-using DualFrontier.DevBridge.Client.Replies;
 using DualFrontier.DevBridge.Client.Runs;
-using DualFrontier.DevBridge.Client.Verdicts;
 using DualFrontier.Runtime.Assets;
 
 namespace DualFrontier.DevBridge.Cli;
@@ -102,17 +97,9 @@ internal sealed partial class CliApp
 
     private DevBridgeClientOptions ClientOptions()
     {
-        int? wait = _args.Int("wait", 1);
-        DevBridgeClientOptions options = new();
-        return wait is null
-            ? options
-            : options with
-            {
-                PendingDeadline = TimeSpan.FromSeconds(wait.Value),
-                ReplyTimeout = TimeSpan.FromSeconds(wait.Value),
-                ConnectTimeout = TimeSpan.FromSeconds(wait.Value),
-                BusyDeadline = TimeSpan.FromSeconds(wait.Value),
-            };
+        return _args.Int("wait", Limits.Seconds) is int wait
+            ? DevBridgeClientOptions.Waiting(TimeSpan.FromSeconds(wait))
+            : new DevBridgeClientOptions();
     }
 
     private static UsageException NoEngine() => new("no engine is running; `start` one");

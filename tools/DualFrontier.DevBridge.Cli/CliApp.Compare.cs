@@ -2,7 +2,6 @@ using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using DualFrontier.DevBridge.Client;
-using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Runs;
 
@@ -13,12 +12,8 @@ internal sealed partial class CliApp
     private async Task<Outcome> CompareAsync()
     {
         _args.Allow(1, 2, "tolerance", "max-different", "diff", "expect-difference");
-        int tolerance = _args.Int("tolerance", 0) ?? 0;
-        int maxDifferent = _args.Int("max-different", 0) ?? 0;
-        if (tolerance > 255)
-        {
-            throw new UsageException("--tolerance is 0 to 255");
-        }
+        int tolerance = _args.Int("tolerance", Limits.Tolerance) ?? 0;
+        int maxDifferent = _args.Int("max-different", Limits.DifferentPixels) ?? 0;
 
         string referencePath = Path.GetFullPath(_args.Words[0], _context.CurrentDirectory);
         if (!File.Exists(referencePath))

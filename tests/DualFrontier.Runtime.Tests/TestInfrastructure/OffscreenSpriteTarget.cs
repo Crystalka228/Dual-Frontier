@@ -48,8 +48,8 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         _commandPool = new VulkanCommandPool(_device, _device.GraphicsQueueFamilyIndex);
         _uploader = new TextureUploader(_device, _allocator, _commandPool);
         _renderPass = new VulkanRenderPass(_device, _format);
-        _vertexShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.vert.spv"));
-        _fragmentShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.frag.spv"));
+        _vertexShader = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("sprite.vert.spv"));
+        _fragmentShader = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("sprite.frag.spv"));
         _descriptorSetLayout = new SpriteDescriptorSetLayout(_device);
         _pipelineLayout = new VulkanPipelineLayout(
             _device,
@@ -218,17 +218,5 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         var viewport = new VkViewport { width = Size, height = Size, maxDepth = 1f };
         VkApi.vkCmdSetViewport(commands.Handle, 0, 1, &viewport);
         VkApi.vkCmdSetScissor(commands.Handle, 0, 1, &area);
-    }
-
-    private static string FindShaderPath(string name)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        return dir is null
-            ? throw new InvalidOperationException("Could not locate DualFrontier.sln from test base dir.")
-            : Path.Combine(dir.FullName, "assets", "shaders", name);
     }
 }

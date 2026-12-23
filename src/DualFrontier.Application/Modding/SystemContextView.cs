@@ -94,14 +94,9 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
 
     // ---- String interning ----
 
-    public StringHandle InternString(string content)
-    {
-        InternedString interned = World.InternString(content);
-        return new StringHandle(interned.Id, interned.Generation);
-    }
+    public StringHandle InternString(string content) => World.InternHandle(content);
 
-    public string? Resolve(StringHandle handle)
-        => new InternedString(handle.Id, handle.Generation).Resolve(World);
+    public string? Resolve(StringHandle handle) => World.Resolve(handle);
 
     // ---- Composites ----
 

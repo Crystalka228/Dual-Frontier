@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using DualFrontier.Core.Interop.DevBridge;
+using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Verdicts;
 using ModelContextProtocol.Protocol;
 
@@ -11,7 +11,8 @@ namespace DualFrontier.DevBridge.Mcp;
 /// <summary>The tools as the protocol lists them: when to use each, what comes back, and its parameters.</summary>
 internal static class ToolCatalog
 {
-    public const int MaxListed = 1000;
+    /// <summary>The width a picture may be scaled down to.</summary>
+    public static WholeNumber PictureWidth { get; } = new(1);
 
     private static readonly (string Name, JsonObject Schema) Session =
         ("session", Text("The session that game_start returned."));
@@ -46,7 +47,7 @@ internal static class ToolCatalog
             Session,
             ("max_width", Number(
                 "Scale the picture down by a whole factor until it is at most this wide, keeping pixels sharp; " +
-                "the answer says so. Small details of one or two pixels can vanish. Default: full size.", 1, null))),
+                "the answer says so. Small details of one or two pixels can vanish. Default: full size.", PictureWidth))),
         Define(
             "sim_pause",
             "Pause the simulation (paused=true) or release the pause this bridge holds (paused=false). Returns " +
@@ -60,7 +61,7 @@ internal static class ToolCatalog
             "with screenshot or component_read before and after. Returns the tick before and after.",
             [Session.Name, "ticks"],
             Session,
-            ("ticks", Number($"Ticks to run, 1 to {DevBridgeContract.MaxStepTicks}.", 1, (int)DevBridgeContract.MaxStepTicks))),
+            ("ticks", Number($"Ticks to run, {Range(Limits.StepTicks)}.", Limits.StepTicks))),
         Define(
             "camera",
             "Read the camera, or move and zoom it before a screenshot. Without x, y and zoom it only reads. " +
@@ -78,8 +79,8 @@ internal static class ToolCatalog
             [Session.Name],
             Session,
             ("component", Text("A component type name, as the list without it shows.")),
-            ("limit", Number($"Entities to return, 1 to {MaxListed}. Default 20.", 1, MaxListed)),
-            ("offset", Number("Entities to skip. Default 0.", 0, null))),
+            ("limit", Number($"Entities to return, {Range(Limits.Entities)}. Default {Limits.DefaultEntities}.", Limits.Entities)),
+            ("offset", Number("Entities to skip. Default 0.", Limits.Offset))),
         Define(
             "component_read",
             "Read one component of one entity, field by field. Use entities_query to find the entity and the " +
@@ -100,7 +101,7 @@ internal static class ToolCatalog
             "messages.",
             [Session.Name],
             Session,
-            ("lines", Number($"Lines to return, 1 to {MaxListed}. Default 40.", 1, MaxListed)),
+            ("lines", Number($"Lines to return, {Range(Limits.LogLines)}. Default {Limits.DefaultLogLines}.", Limits.LogLines)),
             ("contains", Text("Only lines that contain this text (case matters)."))),
         Define(
             "frame_compare",
@@ -111,8 +112,8 @@ internal static class ToolCatalog
             Session,
             ("reference", Text("The reference's file name, with or without .png; files live in the server's references directory.")),
             ("save_reference", Flag("Save the current picture under that name, replacing one, and compare nothing.")),
-            ("tolerance", Number("How far apart a channel may be, 0 to 255. Default 0.", 0, 255)),
-            ("max_different", Number("How many pixels may differ by more than the tolerance. Default 0.", 0, null)),
+            ("tolerance", Number($"How far apart a channel may be, {Range(Limits.Tolerance)}. Default 0.", Limits.Tolerance)),
+            ("max_different", Number("How many pixels may differ by more than the tolerance. Default 0.", Limits.DifferentPixels)),
             ("expect_difference", Flag("The pictures are meant to differ: a difference is then AS INTENDED, equality BREAKAGE."))),
     ];
 
@@ -150,23 +151,18 @@ internal static class ToolCatalog
 
     private static JsonObject Flag(string description) => new() { ["type"] = "boolean", ["description"] = description };
 
-    private static JsonObject Number(string description, int? minimum = null, int? maximum = null)
-    {
-        JsonObject schema = new()
-        {
-            ["type"] = minimum is null ? "number" : "integer",
-            ["description"] = description,
-        };
-        if (minimum is int low)
-        {
-            schema["minimum"] = low;
-        }
+    private static JsonObject Number(string description) => new() { ["type"] = "number", ["description"] = description };
 
-        if (maximum is int high)
+    private static JsonObject Number(string description, WholeNumber range)
+    {
+        JsonObject schema = new() { ["type"] = "integer", ["description"] = description, ["minimum"] = range.Minimum };
+        if (range.Maximum != int.MaxValue)
         {
-            schema["maximum"] = high;
+            schema["maximum"] = range.Maximum;
         }
 
         return schema;
     }
+
+    private static string Range(WholeNumber range) => $"{range.Minimum} to {range.Maximum}";
 }

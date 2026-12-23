@@ -3,7 +3,6 @@ using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Sprite;
 using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
-using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Sprite;
 
@@ -41,8 +40,8 @@ public sealed class SpriteRendererTests : IDisposable
         _renderPass = new VulkanRenderPass(_device, _swapchain.Format);
         _allocator = new MemoryAllocator(_device);
         _commandPool = new VulkanCommandPool(_device, _device.GraphicsQueueFamilyIndex);
-        _vertexShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.vert.spv"));
-        _fragmentShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.frag.spv"));
+        _vertexShader = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("sprite.vert.spv"));
+        _fragmentShader = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("sprite.frag.spv"));
         _descriptorSetLayout = new SpriteDescriptorSetLayout(_device);
         var pushRange = new VkPushConstantRangePublic(VkShaderStageFlagsPublic.Vertex, 0, 64);
         _pipelineLayout = new VulkanPipelineLayout(_device,
@@ -135,20 +134,5 @@ public sealed class SpriteRendererTests : IDisposable
 
         Action act = () => renderer.Submit(sprite);
         act.Should().Throw<InvalidOperationException>().WithMessage("*capacity exceeded*");
-    }
-
-    private static string FindShaderPath(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could not locate DualFrontier.sln from test base dir.");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
     }
 }

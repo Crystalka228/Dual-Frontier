@@ -26,6 +26,7 @@ public sealed class BoundaryRatchetTests
         "DualFrontier.Application",
         "DualFrontier.Launcher",
         "DualFrontier.DevBridge",
+        "DualFrontier.Crypto.Future",
     };
 
     // Whole names, so "DualFrontier.Systems.Tests" is not taken for "DualFrontier.Systems".
@@ -35,6 +36,7 @@ public sealed class BoundaryRatchetTests
         "DualFrontier.Events",
         "DualFrontier.Systems",
         "DualFrontier.AI",
+        "DualFrontier.Persistence",
     };
 
     // An edge reads "<engine> -> <game>". No project reference crosses the boundary.
@@ -44,6 +46,17 @@ public sealed class BoundaryRatchetTests
     {
         "DualFrontier.Core -> DualFrontier.Systems",
     };
+
+    [Fact]
+    public void EveryProjectOfSrc_IsEitherEngineOrGame()
+    {
+        IEnumerable<string?> projects = Directory
+            .EnumerateFiles(Path.Combine(RepoPaths.RepoRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
+            .Select(Path.GetFileNameWithoutExtension);
+
+        EngineAssemblies.Concat(GameAssemblies).Should().BeEquivalentTo(projects,
+            "rule B-1 cannot see a project that stands in neither list");
+    }
 
     [Fact]
     public void EngineToGame_ProjectReferenceEdges_EqualFrozenBaseline()

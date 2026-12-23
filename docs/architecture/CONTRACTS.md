@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.2
+version: 2.2.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
 supersedes:
 - DOC-A-CONTRACTS
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 2.2.1 -> 2.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 2.2.2 -> 2.2.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 ---
@@ -39,7 +39,7 @@ provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLO
 
 Five base interfaces in `src/DualFrontier.Contracts/Core/` carry no members, letting the scheduler and buses stay generic.
 
-- **`IEvent`** (`IEvent.cs`) — a message on a domain bus; immutable `record`s. `[Deferred]` (`Attributes/DeferredAttribute.cs`) queues delivery to the next phase; `[Immediate]` (`Attributes/ImmediateAttribute.cs`) interrupts the current one — honored by the mode resolver, though no shipped event carries it yet. Default is synchronous, within-phase.
+- **`IEvent`** (`IEvent.cs`) — a message on a domain bus; immutable `record`s. `[Deferred]` (`Attributes/DeferredAttribute.cs`) queues delivery to the next phase; `[Immediate]` (`Attributes/ImmediateAttribute.cs`) is declared and unused: the bus does not read it, an event that carries it is delivered like one without, and no production event type carries it (EVENT_BUS.md section 2). Default is synchronous, within-phase.
 - **`IQuery`** / **`IQueryResult`** (`IQuery.cs`, `IQueryResult.cs`) — synchronous request/typed-response, used sparingly; most interactions use the two-step Intent → Granted/Refused model instead (`AmmoIntent.cs:6-11` names it, citing "TechArch 11.5"; mechanics in [EVENT_BUS.md](./EVENT_BUS.md)).
 - **`ICommand`** (`ICommand.cs`) — addressed, imperative "do X"; mostly `IRenderCommand` (Domain → Presentation). Domain logic prefers events.
 - **`IComponent`** (`IComponent.cs`) — pure data on an `EntityId`, no logic. Real example:
@@ -140,12 +140,12 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 ## §5 Versioning and the version gate
 
-`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (`:20`, presently `2.2.0` after the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
+`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (presently `2.2.1`: the parser of versions accepts three plain numbers and nothing else; `2.2.0` came with the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
 
 Two declaration paths, both wired into production (not test-only):
 
-- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
-- **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.cs:56-61`), checked by `IsSatisfiedBy` (`:100-110`).
+- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.Parse`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
+- **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.Parse`), checked by `IsSatisfiedBy`.
 
 Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), and `.github/workflows/suite.yml` runs those tests on every pull request.
 
@@ -157,7 +157,7 @@ State the direction precisely: **not** "refuses newer major only." Both paths re
 
 ## §6 Enforcement reality
 
-The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents the enforced rules, wired into all 12 `src/` projects. None of them is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK021 family) names one either.
+The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents the enforced rules, wired into every `src/` project. None of them is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK021 family) names one either.
 
 **W2/BD-3 dissolved this gap rather than filling it.** `[SystemAccess]` no longer declares buses — its `bus:`/`Buses` members were deleted with the genre taxonomy (F-54, W2 C2/C4) — and one generic router replaced the five genre buses (§2). There is no per-genre publish scope left for an analyzer to verify; the capability gate (`kernel.publish:<FQN>`, MOD_OS_ARCHITECTURE.md §3.6) is now the only publish-authorization boundary, and it is enforced at runtime, not by dependency graph.
 
@@ -182,6 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. §1: the bus does not read `[Immediate]`. The analyzer note says every `src/` project where it gave a wrong number. |
 | **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |

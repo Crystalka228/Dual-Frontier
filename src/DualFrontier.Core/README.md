@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The managed half of the running engine: the system scheduler with its dependency graph and tick
-rates, the per-thread execution context, the domain event bus, the seeded random service and the
+The managed half of the running engine: the system scheduler with its dependency graph, the
+per-thread execution context, the domain event bus, the seeded random service and the
 capability ledger.
 Application composes it; game systems derive from `SystemBase`. Entity storage is not here, it is
 `NativeWorld` in Core.Interop.

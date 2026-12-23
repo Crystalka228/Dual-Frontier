@@ -53,6 +53,22 @@ public sealed class CliTests
         (await cli.RunAsync("read", "Position", "3:2")).Output.Should().Contain("\"X\": 4");
         (await cli.RunAsync("log", "--filter", "Mod")).Output.Should().Contain("[Mod:b] loaded");
 
+        int asked = cli.Engine.Requests.Count;
+        foreach ((string[] args, string says) in new (string[], string)[]
+                 {
+                     (["step", "1001"], "step is a whole number from 1 to 1000, not \"1001\""),
+                     (["entities", "Position", "--limit", "0"], "--limit is a whole number from 1 to 1000"),
+                     (["entities", "Position", "--limit", "1001"], "--limit is a whole number from 1 to 1000"),
+                     (["log", "--lines", "1001"], "--lines is a whole number from 1 to 1000"),
+                     (["camera", "--zoom", "0"], "--zoom is a number above 0"),
+                 })
+        {
+            (exit, output) = await cli.RunAsync(args);
+            exit.Should().Be(2, output);
+            output.Should().StartWith("WRONG USE: " + says);
+        }
+        cli.Engine.Requests.Should().HaveCount(asked, "a limit is known without the engine");
+
         (exit, output) = await cli.RunAsync("compare", "before.png");
         exit.Should().Be(0, output);
         First(output).Should().StartWith("AS INTENDED: the pictures match");

@@ -9,71 +9,37 @@ using DualFrontier.Contracts.Math;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Distribution;
 using DualFrontier.Core.Bus;
-using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Fixtures;
-using DualFrontier.Modding.Tests.Sdk;
+using DualFrontier.Modding.Tests.Pipeline;
+using DualFrontier.Modding.Tests.Sharing;
 
 namespace DualFrontier.Modding.Tests.Vanilla;
 
 /// <summary>
-/// Loads the vanilla scenario mod the way an installation would, over a scenario the test
-/// chooses.
-///
-/// <para>
-/// Nothing here is a double except the presentation sink. The loader, the validator, the
-/// capability ledger, the scheduler and a registry-backed native world are all production
-/// objects, and the mod is loaded from its deployed output. The one thing the harness supplies
-/// that a distribution would is the <see cref="ScenarioConfig"/> — which is the point: the
-/// starting state is data now, so a test can ask for a different colony without touching a line
-/// of the mod.
-/// </para>
-///
-/// <para>
-/// The core system set is EMPTY by construction, which mirrors the composer exactly. Every system
-/// that runs here was registered by the mod.
-/// </para>
+/// Loads the vanilla scenario mod as an installation would, over a scenario the test chooses. The core
+/// system set is empty, as in the composer: every system that runs here was registered by the mod.
 /// </summary>
 internal sealed class ScenarioHarness : IDisposable
 {
     /// <summary>The deployed scenario mod, as the pipeline takes it: a directory path.</summary>
-    internal static string ScenarioPath =>
-        Path.Combine(AppContext.BaseDirectory, "Fixtures", "DualFrontier.Mod.Vanilla.Scenario");
+    internal static string ScenarioPath => TestModPaths.Of("DualFrontier.Mod.Vanilla.Scenario");
 
-    internal NativeWorld World { get; }
-    internal ModRegistry Registry { get; }
-    internal TickScheduler Ticks { get; }
-    internal ParallelSystemScheduler Scheduler { get; }
-    internal ModIntegrationPipeline Pipeline { get; }
-    internal GameServices Services { get; }
-    internal RecordingPresentationSink Sink { get; } = new();
+    private readonly ApplyHarness _engine;
 
     internal ScenarioHarness(ScenarioConfig scenario)
-    {
-        World = DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true);
-        Registry = new ModRegistry();
-        Registry.SetCoreSystems(Array.Empty<SystemBase>());
-        Ticks = new TickScheduler();
-        Registry.SetTickSource(() => Ticks.CurrentTick);
-        Registry.SetPresentationSink(Sink);
-        Registry.SetScenario(scenario);
+        => _engine = new ApplyHarness(new ApplyHarnessOptions { Scenario = scenario });
 
-        var graph = new DependencyGraph();
-        graph.Build();
+    internal NativeWorld World => _engine.World;
+    internal ModRegistry Registry => _engine.Registry;
+    internal TickScheduler Ticks => _engine.Ticks;
+    internal ParallelSystemScheduler Scheduler => _engine.Scheduler;
+    internal ModIntegrationPipeline Pipeline => _engine.Pipeline;
+    internal GameServices Services => _engine.Services;
+    internal RecordingPresentationSink Sink => _engine.Sink;
 
-        Services = new GameServices(scenario.WorldSeed, () => Ticks.CurrentTick);
-        Scheduler = SchedulerTestFixture.BuildIsolated(
-            graph.GetPhases(), Ticks, World, services: Services);
-
-        Pipeline = new ModIntegrationPipeline(
-            new ModLoader(), Registry, new ContractValidator(), new ModContractStore(),
-            Services, Scheduler, new ModFaultHandler(), World.Registry);
-    }
-
-    internal PipelineResult Apply() => Pipeline.Apply(new[] { ScenarioPath });
-
-    // ── world queries the scenario suites share ───────────────────────────────
+    internal PipelineResult Apply() => _engine.Apply(ScenarioPath);
 
     /// <summary>Every entity carrying <typeparamref name="T"/>.</summary>
     internal static List<EntityId> Ids<T>(NativeWorld world) where T : unmanaged, IComponent
@@ -112,10 +78,8 @@ internal sealed class ScenarioHarness : IDisposable
     }
 
     /// <summary>
-    /// The tiles the scenario's obstacle scatter marks impassable, recomputed from the same seed
-    /// the mod uses. This reproduces an INPUT the scenario declares, not a placement rule: the
-    /// grid itself belongs to the mod and a test cannot reach it, but the seed and the count are
-    /// data on the manifest and the sequence they generate is deterministic.
+    /// The tiles that the obstacle scatter of the scenario marks impassable, computed from the same seed and
+    /// count as in the mod. The grid belongs to the mod and a test cannot reach it.
     /// </summary>
     internal static HashSet<GridVector> ObstacleTiles(ScenarioConfig scenario)
     {
@@ -138,5 +102,5 @@ internal sealed class ScenarioHarness : IDisposable
         return copy;
     }
 
-    public void Dispose() => World.Dispose();
+    public void Dispose() => _engine.Dispose();
 }

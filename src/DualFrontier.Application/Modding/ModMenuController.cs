@@ -19,6 +19,11 @@ namespace DualFrontier.Application.Modding;
 /// hot-reload-disabled mods). One that is not active can be put in, because a first load is not a
 /// reload.
 /// </para>
+///
+/// <para>
+/// A mod that discovery could not offer has no row, because there is no one manifest to show.
+/// <see cref="DiscoveryProblems"/> says what is missing and why.
+/// </para>
 /// </summary>
 internal sealed class ModMenuController
 {
@@ -31,6 +36,7 @@ internal sealed class ModMenuController
     // What the pipeline has active, as of the last change this session made to it.
     private Dictionary<string, ActiveModInfo>? _active;
     private Dictionary<string, DiscoveredModInfo>? _sessionDiscovered;
+    private ModDiscovery? _discovery;
 
     /// <summary>
     /// Called when editing begins, after the pipeline is paused. The composer pauses the loop here,
@@ -57,6 +63,13 @@ internal sealed class ModMenuController
     public bool IsEditing => _isEditing;
 
     /// <summary>
+    /// What was found in this session and cannot be loaded: an id that occurs more than once, a manifest
+    /// that cannot be read. Empty without a session.
+    /// </summary>
+    public IReadOnlyList<ModDiscoveryProblem> DiscoveryProblems
+        => _discovery?.Problems ?? Array.Empty<ModDiscoveryProblem>();
+
+    /// <summary>
     /// Opens a session with the active mods as the choice, and pauses. Does nothing while a session
     /// is open.
     /// </summary>
@@ -67,10 +80,10 @@ internal sealed class ModMenuController
 
         _active = ReadActiveMods();
 
-        IReadOnlyList<DiscoveredModInfo> discovered = _discoverer.Discover();
+        _discovery = _discoverer.Discover();
         _sessionDiscovered = new Dictionary<string, DiscoveredModInfo>(StringComparer.Ordinal);
-        foreach (DiscoveredModInfo info in discovered)
-            _sessionDiscovered[info.Manifest.Id] = info;
+        foreach (DiscoveredModInfo info in _discovery.Mods)
+            _sessionDiscovered.Add(info.Manifest.Id, info);
 
         _pendingActiveIds = new HashSet<string>(_active.Keys, StringComparer.Ordinal);
         _isEditing = true;
@@ -84,12 +97,7 @@ internal sealed class ModMenuController
     public void Cancel()
     {
         if (!_isEditing) return;
-        _pendingActiveIds = null;
-        _active = null;
-        _sessionDiscovered = null;
-        _isEditing = false;
-        _pipeline.Resume();
-        RaiseHook(OnEditingEnded);
+        EndSession();
     }
 
     /// <summary>
@@ -110,7 +118,11 @@ internal sealed class ModMenuController
         bool knownActive = _active.ContainsKey(modId);
         bool knownDiscovered = _sessionDiscovered!.ContainsKey(modId);
         if (!knownActive && !knownDiscovered)
-            return ToggleResult.UnknownMod;
+        {
+            return _discovery!.RepetitionOf(modId) is null
+                ? ToggleResult.UnknownMod
+                : ToggleResult.RejectedRepeatedId;
+        }
 
         if (_pendingActiveIds!.Contains(modId))
             _pendingActiveIds.Remove(modId);
@@ -177,15 +189,17 @@ internal sealed class ModMenuController
         foreach (string id in _active!.Keys)
             if (!pending.Contains(id)) removed.Add(id);
 
+        var aggregatedWarnings = new List<ValidationWarning>();
         var addedPaths = new List<string>();
         foreach (string id in pending)
         {
             if (_active.ContainsKey(id)) continue;
             if (_sessionDiscovered!.TryGetValue(id, out DiscoveredModInfo? info))
                 addedPaths.Add(info.Path);
+            else if (_discovery!.RepetitionOf(id) is { } repetition)
+                // It was active when the session began and left with a refused commit.
+                aggregatedWarnings.Add(new ValidationWarning(id, repetition.Message));
         }
-
-        var aggregatedWarnings = new List<ValidationWarning>();
 
         foreach (string id in removed)
         {
@@ -207,12 +221,7 @@ internal sealed class ModMenuController
 
         if (applySucceeded)
         {
-            _pendingActiveIds = null;
-            _active = null;
-            _sessionDiscovered = null;
-            _isEditing = false;
-            _pipeline.Resume();
-            RaiseHook(OnEditingEnded);
+            EndSession();
             return new CommitResult(
                 Success: true,
                 Errors: Array.Empty<ValidationError>(),
@@ -230,6 +239,17 @@ internal sealed class ModMenuController
             Warnings: aggregatedWarnings,
             NewlyActiveModIds: Array.Empty<string>(),
             NewlyInactiveModIds: removed);
+    }
+
+    private void EndSession()
+    {
+        _pendingActiveIds = null;
+        _active = null;
+        _sessionDiscovered = null;
+        _discovery = null;
+        _isEditing = false;
+        _pipeline.Resume();
+        RaiseHook(OnEditingEnded);
     }
 
     private Dictionary<string, ActiveModInfo> ReadActiveMods()

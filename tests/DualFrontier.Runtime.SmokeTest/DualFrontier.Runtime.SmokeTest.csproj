@@ -8,6 +8,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CarriesNativeLibrary>true</CarriesNativeLibrary>
   </PropertyGroup>
+  <!-- Helpers that the test projects have in common: tests/README.md. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
+    <Using Include="DualFrontier.Tests.Shared" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DualFrontier.Runtime\DualFrontier.Runtime.csproj" />
   </ItemGroup>

@@ -5,14 +5,15 @@ using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Application.Modding;
 
+/// <summary>
+/// Turns the text of a <c>mod.manifest.json</c> into a <see cref="ModManifest"/>. The fields are listed in
+/// MOD_OS_ARCHITECTURE section 2.2 (field reference). A field nobody knows is ignored.
+/// </summary>
 internal static class ManifestParser
 {
     /// <summary>
-    /// Parses a mod manifest JSON string and returns a fully populated
-    /// <see cref="ModManifest"/>. Strict v3 only (К8.3+К8.4 cutover,
-    /// MOD_OS_ARCHITECTURE §2 / §4.5): a manifest whose
-    /// <c>manifestVersion</c> is missing or not <c>"3"</c> is rejected —
-    /// no grace period, no v1/v2 backward compatibility.
+    /// Parses a manifest of <see cref="ModManifest.SchemaVersion"/>; any other version is refused (MOD_OS_ARCHITECTURE section 4.4,
+    /// strict v3).
     /// </summary>
     /// <param name="json">Raw JSON content of <c>mod.manifest.json</c>.</param>
     /// <param name="sourcePath">
@@ -20,19 +21,15 @@ internal static class ManifestParser
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the JSON is malformed, required fields are missing or empty,
-    /// a field cannot be parsed into its target type, or a capability string is
-    /// invalid.
+    /// a field cannot be parsed into its target type, an id breaks the rule for mod ids, or a
+    /// capability string is invalid. The message names the file and the field.
     /// </exception>
     public static ModManifest Parse(string json, string sourcePath = "")
     {
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(json, new JsonDocumentOptions
-            {
-                CommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
+            doc = ManifestJson.Parse(json);
         }
         catch (JsonException ex)
         {
@@ -47,23 +44,25 @@ internal static class ManifestParser
                 throw new InvalidOperationException(
                     $"Mod manifest at '{sourcePath}' must be a JSON object.");
 
-            // K8.3+K8.4 — strict v3-only manifest gate. Missing or non-"3"
-            // value rejects with ValidationErrorKind.IncompatibleContractsVersion
-            // semantic. No grace period; no backward compatibility.
             string manifestVersion = ReadRequiredString(root, "manifestVersion", sourcePath);
-            if (manifestVersion != "3")
+            if (manifestVersion != ModManifest.SchemaVersion)
                 throw new InvalidOperationException(
                     $"Mod manifest at '{sourcePath}' declares manifestVersion: " +
-                    $"'{manifestVersion}' — only '3' is accepted post-K8.3+K8.4 " +
-                    $"combined milestone. v1/v2 manifests must be updated to v3 " +
-                    $"format (ValidationErrorKind.IncompatibleContractsVersion).");
+                    $"'{manifestVersion}'; only '{ModManifest.SchemaVersion}' is accepted. Bring the manifest " +
+                    "to that version (ValidationErrorKind.IncompatibleContractsVersion).");
 
             string id = ReadRequiredString(root, "id", sourcePath);
+            if (!ModIdRule.IsLegal(id))
+                throw new InvalidOperationException(
+                    $"Mod manifest at '{sourcePath}' has the 'id' '{id}', which is no mod id: " +
+                    $"a mod id is {ModIdRule.InWords}.");
+
             string name = ReadRequiredString(root, "name", sourcePath);
             string version = ReadRequiredString(root, "version", sourcePath);
 
             string author = ReadOptionalString(root, "author", "", sourcePath);
-            string requiresVersion = ReadOptionalString(root, "requiresContractsVersion", "2.0.0", sourcePath);
+            string requiresVersion = ReadOptionalString(
+                root, "requiresContractsVersion", ModManifest.DefaultRequiredContractsVersion, sourcePath);
             string entryAssembly = ReadOptionalString(root, "entryAssembly", "", sourcePath);
             string entryType = ReadOptionalString(root, "entryType", "", sourcePath);
 
@@ -94,24 +93,9 @@ internal static class ManifestParser
         }
     }
 
-    // System.Text.Json's TryGetProperty is case-sensitive; this walks the object once.
-    private static bool TryGetPropertyCi(JsonElement obj, string name, out JsonElement value)
-    {
-        foreach (JsonProperty p in obj.EnumerateObject())
-        {
-            if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                value = p.Value;
-                return true;
-            }
-        }
-        value = default;
-        return false;
-    }
-
     private static string ReadRequiredString(JsonElement root, string key, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, key, out JsonElement element))
+        if (!ManifestJson.TryGetField(root, key, out JsonElement element))
             throw new InvalidOperationException(
                 $"Mod manifest at '{sourcePath}' is missing required field '{key}'.");
 
@@ -133,7 +117,7 @@ internal static class ManifestParser
 
     private static string ReadOptionalString(JsonElement root, string key, string defaultValue, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, key, out JsonElement element))
+        if (!ManifestJson.TryGetField(root, key, out JsonElement element))
             return defaultValue;
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -148,7 +132,7 @@ internal static class ManifestParser
 
     private static bool ReadOptionalBool(JsonElement root, string key, bool defaultValue, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, key, out JsonElement element))
+        if (!ManifestJson.TryGetField(root, key, out JsonElement element))
             return defaultValue;
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -166,7 +150,7 @@ internal static class ManifestParser
 
     private static ModKind ReadKind(JsonElement root, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, "kind", out JsonElement element))
+        if (!ManifestJson.TryGetField(root, "kind", out JsonElement element))
             return ModKind.Regular;
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -191,7 +175,7 @@ internal static class ManifestParser
 
     private static VersionConstraint? ReadApiVersion(JsonElement root, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, "apiVersion", out JsonElement element))
+        if (!ManifestJson.TryGetField(root, "apiVersion", out JsonElement element))
             return null;
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -221,7 +205,7 @@ internal static class ManifestParser
 
     private static IReadOnlyList<string> ReadReplaces(JsonElement root, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, "replaces", out JsonElement element))
+        if (!ManifestJson.TryGetField(root, "replaces", out JsonElement element))
             return Array.Empty<string>();
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -251,7 +235,7 @@ internal static class ManifestParser
 
     private static IReadOnlyList<ModDependency> ReadDependencies(JsonElement root, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, "dependencies", out JsonElement element))
+        if (!ManifestJson.TryGetField(root, "dependencies", out JsonElement element))
             return Array.Empty<ModDependency>();
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -286,11 +270,7 @@ internal static class ManifestParser
 
             if (formatKind == JsonValueKind.String)
             {
-                string? depId = entry.GetString();
-                if (string.IsNullOrEmpty(depId))
-                    throw new InvalidOperationException(
-                        $"Mod manifest field 'dependencies' at '{sourcePath}' contains " +
-                        "an empty mod id.");
+                string depId = RequireDependencyId(entry.GetString(), sourcePath);
                 result.Add(new ModDependency(depId, null, IsOptional: false));
             }
             else
@@ -304,7 +284,7 @@ internal static class ManifestParser
 
     private static ModDependency ReadDependencyObject(JsonElement entry, string sourcePath)
     {
-        if (!TryGetPropertyCi(entry, "id", out JsonElement idEl))
+        if (!ManifestJson.TryGetField(entry, "id", out JsonElement idEl))
             throw new InvalidOperationException(
                 $"Mod manifest dependency at '{sourcePath}' is missing required field 'id'.");
 
@@ -312,13 +292,10 @@ internal static class ManifestParser
             throw new InvalidOperationException(
                 $"Mod manifest dependency at '{sourcePath}' has non-string 'id'.");
 
-        string? depId = idEl.GetString();
-        if (string.IsNullOrEmpty(depId))
-            throw new InvalidOperationException(
-                $"Mod manifest dependency at '{sourcePath}' has empty 'id'.");
+        string depId = RequireDependencyId(idEl.GetString(), sourcePath);
 
         VersionConstraint? version = null;
-        if (TryGetPropertyCi(entry, "version", out JsonElement verEl) &&
+        if (ManifestJson.TryGetField(entry, "version", out JsonElement verEl) &&
             verEl.ValueKind != JsonValueKind.Null)
         {
             if (verEl.ValueKind != JsonValueKind.String)
@@ -343,7 +320,7 @@ internal static class ManifestParser
         }
 
         bool isOptional = false;
-        if (TryGetPropertyCi(entry, "optional", out JsonElement optEl) &&
+        if (ManifestJson.TryGetField(entry, "optional", out JsonElement optEl) &&
             optEl.ValueKind != JsonValueKind.Null)
         {
             if (optEl.ValueKind == JsonValueKind.True)
@@ -358,9 +335,16 @@ internal static class ManifestParser
         return new ModDependency(depId, version, isOptional);
     }
 
+    private static string RequireDependencyId(string? id, string sourcePath)
+        => ModIdRule.IsLegal(id)
+            ? id!
+            : throw new InvalidOperationException(
+                $"Mod manifest at '{sourcePath}' has the dependency '{id}', which is no mod id: " +
+                $"a mod id is {ModIdRule.InWords}.");
+
     private static ManifestCapabilities ReadCapabilities(JsonElement root, string sourcePath)
     {
-        if (!TryGetPropertyCi(root, "capabilities", out JsonElement element))
+        if (!ManifestJson.TryGetField(root, "capabilities", out JsonElement element))
             return ManifestCapabilities.Empty;
 
         if (element.ValueKind == JsonValueKind.Null)
@@ -386,7 +370,7 @@ internal static class ManifestParser
 
     private static IEnumerable<string>? ReadCapabilityArray(JsonElement obj, string key, string sourcePath)
     {
-        if (!TryGetPropertyCi(obj, key, out JsonElement element))
+        if (!ManifestJson.TryGetField(obj, key, out JsonElement element))
             return null;
 
         if (element.ValueKind == JsonValueKind.Null)

@@ -189,10 +189,10 @@ internal static class EngineComposer
     {
         if (rootModIds.Count == 0) return;
 
-        IReadOnlyList<DiscoveredModInfo> discovered;
+        ModDiscovery discovery;
         try
         {
-            discovered = discoverer.Discover();
+            discovery = discoverer.Discover();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -201,19 +201,20 @@ internal static class EngineComposer
                 CannotStartException.CheckAccess, inner: ex);
         }
 
+        // A repeated id refuses the start even when no root mod has it: this folder is not the one that was
+        // unpacked. An unreadable manifest does not, because it can belong to a mod of the player.
+        foreach (ModDiscoveryProblem problem in discovery.Problems)
+        {
+            if (problem.RepeatedId is null) continue;
+            throw new CannotStartException(
+                $"the game holds the mod '{problem.RepeatedId}' twice, in '{problem.Paths[0]}' and in '{problem.Paths[1]}'",
+                "remove the one that does not belong to it, or unpack the game into an empty folder");
+        }
+
+        IReadOnlyList<DiscoveredModInfo> discovered = discovery.Mods;
         var byId = new Dictionary<string, DiscoveredModInfo>(StringComparer.Ordinal);
         foreach (DiscoveredModInfo info in discovered)
-        {
-            // Discovery returns file-system order, so taking either one would let that order choose
-            // which build of a mod the product runs.
-            if (byId.TryGetValue(info.Manifest.Id, out DiscoveredModInfo? existing))
-            {
-                throw new CannotStartException(
-                    $"the game holds the mod '{info.Manifest.Id}' twice, in '{existing.Path}' and in '{info.Path}'",
-                    "remove the one that does not belong to it, or unpack the game into an empty folder");
-            }
-            byId[info.Manifest.Id] = info;
-        }
+            byId.Add(info.Manifest.Id, info);
 
         var paths = new List<string>(rootModIds.Count);
         var kinds = new Dictionary<string, ModKind>(StringComparer.Ordinal);
@@ -223,13 +224,14 @@ internal static class EngineComposer
         {
             if (!byId.TryGetValue(id, out DiscoveredModInfo? info))
             {
-                // Discovery passes over a mod whose manifest it cannot read, so absent and unreadable
-                // look alike here.
+                // A manifest that cannot be read does not say whose it is, so absent and unreadable look
+                // alike here, and the refusal names every unreadable one.
                 throw new CannotStartException(
-                    discovered.Count == 0
+                    (discovered.Count == 0
                         ? $"the game is incomplete: there are no mods in '{modsRoot}'"
                         : $"the game is incomplete: the mod '{id}' is missing from '{modsRoot}', or its " +
-                          $"mod.manifest.json cannot be read (found: {string.Join(", ", Ids(discovered))})",
+                          $"mod.manifest.json cannot be read (found: {string.Join(", ", Ids(discovered))})")
+                    + Unreadable(discovery.Problems),
                     CannotStartException.UnpackAgain, BuildTheSolution);
             }
             paths.Add(info.Path);
@@ -273,6 +275,17 @@ internal static class EngineComposer
                     "reported success for a batch it did not fully apply.");
             }
         }
+    }
+
+    private static string Unreadable(IReadOnlyList<ModDiscoveryProblem> problems)
+    {
+        var messages = new List<string>();
+        foreach (ModDiscoveryProblem problem in problems)
+        {
+            if (problem.RepeatedId is null)
+                messages.Add(problem.Message);
+        }
+        return messages.Count == 0 ? "" : $" ({string.Join("; ", messages)})";
     }
 
     private static IEnumerable<string> Ids(IReadOnlyList<DiscoveredModInfo> discovered)

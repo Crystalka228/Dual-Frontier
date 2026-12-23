@@ -2,13 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using DualFrontier.Application.Modding;
-using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Modding;
-using DualFrontier.Core.Bus;
-using DualFrontier.Core.ECS;
-using DualFrontier.Core.Interop;
-using DualFrontier.Core.Scheduling;
-using DualFrontier.Modding.Tests.Fixtures;
 using AwesomeAssertions;
 using Xunit;
 
@@ -29,7 +23,7 @@ public sealed class M73Step7Tests
     [Fact]
     public void UnloadMod_Step7_HappyPath_NoTimeoutWarning()
     {
-        var h = Harness.Build();
+        using var h = new ApplyHarness();
         InjectAndApply(h, new EmptyMod());
 
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadMod(TestModId);
@@ -42,7 +36,7 @@ public sealed class M73Step7Tests
     public void UnloadMod_Step7_TimeoutPath_EmitsModUnloadTimeoutWarning()
     {
         // The reference held here is what a leak looks like to step 7.
-        var h = Harness.Build();
+        using var h = new ApplyHarness();
         InjectAndApply(h, new EmptyMod());
         object alcRetainer = CaptureContextAndDropMod(h.Pipeline, TestModId);
 
@@ -57,7 +51,7 @@ public sealed class M73Step7Tests
     [Fact]
     public void UnloadMod_Step7_TimeoutWarning_HasCanonicalShape()
     {
-        var h = Harness.Build();
+        using var h = new ApplyHarness();
         InjectAndApply(h, new EmptyMod());
         object alcRetainer = CaptureContextAndDropMod(h.Pipeline, TestModId);
 
@@ -79,7 +73,7 @@ public sealed class M73Step7Tests
     public void UnloadMod_Step7_AfterEarlierStepFailure_StillRunsAndTimesOut()
     {
         // Step 2 throws and the held context makes step 7 time out, so both leave their warning.
-        var h = Harness.Build(throwingContractStore: true);
+        using var h = new ApplyHarness(new ApplyHarnessOptions { RevokingContractsFails = true });
         InjectAndApply(h, new EmptyMod());
         object alcRetainer = CaptureContextAndDropMod(h.Pipeline, TestModId);
 
@@ -97,7 +91,7 @@ public sealed class M73Step7Tests
     [Fact]
     public void UnloadMod_Step7_Timeout_ModRemovedFromActiveSet_OnRetryReturnsEmpty()
     {
-        var h = Harness.Build();
+        using var h = new ApplyHarness();
         InjectAndApply(h, new EmptyMod());
         object alcRetainer = CaptureContextAndDropMod(h.Pipeline, TestModId);
 
@@ -112,8 +106,6 @@ public sealed class M73Step7Tests
             "after the first unload the mod is no longer in _activeMods regardless of step 7 timeout");
         GC.KeepAlive(alcRetainer);
     }
-
-    // --- Test helpers -----------------------------------------------------
 
     /// <summary>
     /// Returns the load context of an active mod, to be kept alive with
@@ -131,98 +123,14 @@ public sealed class M73Step7Tests
         return loaded.Context;
     }
 
-    // --- Harness ----------------------------------------------------------
-
-    private sealed class Harness
-    {
-        public ModLoader Loader { get; }
-        public ModRegistry Registry { get; }
-        public IModContractStore ContractStore { get; }
-        public GameServices Services { get; }
-        public ParallelSystemScheduler Scheduler { get; }
-        public ModIntegrationPipeline Pipeline { get; }
-
-        private Harness(
-            ModLoader loader,
-            ModRegistry registry,
-            IModContractStore contractStore,
-            GameServices services,
-            ParallelSystemScheduler scheduler,
-            ModIntegrationPipeline pipeline)
-        {
-            Loader = loader;
-            Registry = registry;
-            ContractStore = contractStore;
-            Services = services;
-            Scheduler = scheduler;
-            Pipeline = pipeline;
-        }
-
-        public static Harness Build(bool throwingContractStore = false)
-        {
-            var loader = new ModLoader();
-            var registry = new ModRegistry();
-            registry.SetCoreSystems(Array.Empty<SystemBase>());
-            var validator = new ContractValidator();
-            IModContractStore contractStore = throwingContractStore
-                ? new ThrowingRevokeAllContractStore(new ModContractStore())
-                : new ModContractStore();
-            var services = new GameServices();
-            using var nativeWorld = new NativeWorld();
-            var ticks = new TickScheduler();
-            var graph = new DependencyGraph();
-            graph.Build();
-            var scheduler = SchedulerTestFixture.BuildIsolated(graph.GetPhases(), ticks, nativeWorld);
-            var pipeline = new ModIntegrationPipeline(
-                loader, registry, validator, contractStore, services, scheduler, new ModFaultHandler());
-            return new Harness(loader, registry, contractStore, services, scheduler, pipeline);
-        }
-    }
-
-    private static void InjectAndApply(Harness h, IMod mod, string? modId = null)
+    private static void InjectAndApply(ApplyHarness h, IMod mod, string? modId = null)
     {
         string id = modId ?? TestModId;
-        var manifest = new ModManifest
-        {
-            Id = id,
-            Name = id,
-            Version = "1.0.0",
-            Author = "Test",
-        };
-        var context = new ModLoadContext(id);
-        var loaded = new LoadedMod(id, manifest, mod, context, Array.Empty<Type>());
-        h.Loader.RegisterLoaded(loaded);
-
-        PipelineResult result = h.Pipeline.Apply(new[] { id });
+        PipelineResult result = h.Apply(h.Add(id, mod));
         result.Success.Should().BeTrue(
             "the test fixture must apply cleanly so the step under test is meaningful " +
-            $"(errors: {string.Join("; ", System.Linq.Enumerable.Select(result.Errors, e => e.Message))})");
+            $"(errors: {ApplyHarness.Describe(result)})");
     }
-
-    // --- Test seam: throwing contract store -------------------------------
-
-    /// <summary>A contract store that makes step 2 of the unload fail.</summary>
-    private sealed class ThrowingRevokeAllContractStore : IModContractStore
-    {
-        private readonly IModContractStore _inner;
-
-        public ThrowingRevokeAllContractStore(IModContractStore inner)
-        {
-            _inner = inner;
-        }
-
-        public void Publish<T>(string modId, T contract) where T : IModContract
-            => _inner.Publish<T>(modId, contract);
-
-        public bool TryGet<T>(out T? contract) where T : class, IModContract
-            => _inner.TryGet<T>(out contract);
-
-        public void RevokeAll(string modId)
-            => throw new InvalidOperationException(
-                "Test seam: ThrowingRevokeAllContractStore.RevokeAll always throws.");
-    }
-
-    // --- Test fixture mods ------------------------------------------------
 
     private sealed class EmptyMod : IMod
     {

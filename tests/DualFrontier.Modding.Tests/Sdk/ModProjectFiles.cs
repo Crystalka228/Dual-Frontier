@@ -13,7 +13,7 @@ internal static class ModProjectFiles
 {
     /// <summary>The path of every mod project of the repository.</summary>
     public static string[] All() =>
-        Directory.GetFiles(Path.Combine(RepoRoot(), "mods"), "*.csproj", SearchOption.AllDirectories);
+        Directory.GetFiles(Path.Combine(Repository.Root, "mods"), "*.csproj", SearchOption.AllDirectories);
 
     /// <summary>
     /// The projects and assemblies whose types reach the compiler. Whatever is not plainly a build-order
@@ -29,18 +29,6 @@ internal static class ModProjectFiles
     /// <summary>The value of a property the file sets, or null.</summary>
     public static string? Property(XDocument msbuildFile, string name) =>
         msbuildFile.Descendants().LastOrDefault(e => e.Name.LocalName == name)?.Value;
-
-    /// <summary>The directory that holds the solution file.</summary>
-    public static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("repo root (DualFrontier.sln) not found");
-    }
 
     private static IEnumerable<XElement> Items(XDocument msbuildFile) =>
         msbuildFile.Descendants().Where(e => e.Name.LocalName is "ProjectReference" or "Reference");

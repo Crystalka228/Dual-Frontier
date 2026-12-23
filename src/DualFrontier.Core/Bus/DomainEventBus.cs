@@ -12,8 +12,8 @@ namespace DualFrontier.Core.Bus;
 /// <summary>
 /// The managed event bus (EVENT_BUS section 1). An event is delivered inside
 /// <see cref="Publish"/>, unless its type carries <see cref="DeferredAttribute"/>: then it waits for
-/// <see cref="FlushDeferred"/>, which the scheduler calls after each phase. Any thread may call any
-/// member.
+/// <see cref="FlushDeferred"/>, which the scheduler calls after each phase. <see cref="ImmediateAttribute"/>
+/// says what happens without it, so the bus does not ask for it. Any thread may call any member.
 ///
 /// <para>
 /// A subscription captures the <see cref="SystemExecutionContext"/> it was made in. A deferred
@@ -229,8 +229,6 @@ internal sealed class DomainEventBus
     {
         if (eventType.GetCustomAttribute<DeferredAttribute>(inherit: false) is not null)
             return DeliveryMode.Deferred;
-        if (eventType.GetCustomAttribute<ImmediateAttribute>(inherit: false) is not null)
-            return DeliveryMode.Immediate;
         return DeliveryMode.Sync;
     }
 
@@ -238,7 +236,6 @@ internal sealed class DomainEventBus
     {
         Sync,
         Deferred,
-        Immediate
     }
 
     private readonly record struct DeferredItem(Type EventType, IEvent Evt);

@@ -4,41 +4,48 @@ using System.IO;
 namespace DualFrontier.Modding.Tests.Sharing;
 
 /// <summary>
-/// Resolves the on-disk paths to the cross-ALC test fixture mods. Each
-/// fixture project deploys its built assembly together with its
-/// <c>mod.manifest.json</c> into <c>Fixtures/&lt;assemblyName&gt;/</c> under
-/// the test project's output directory; this helper hides that layout from
-/// the tests so they can request fixtures by purpose, not by path.
+/// The mods that the build deployed beside the tests, one directory each under <c>Fixtures/</c> with the
+/// name of its assembly (TESTING_STRATEGY section 2.3, fixture mod projects). A test asks for a mod by its
+/// purpose and not by a path.
 /// </summary>
 internal static class TestModPaths
 {
-    private static readonly string FixturesRoot =
-        Path.Combine(AppContext.BaseDirectory, "Fixtures");
+    /// <summary>The directory of the mod whose assembly has this name.</summary>
+    public static string Of(string assemblyName)
+        => Path.Combine(AppContext.BaseDirectory, "Fixtures", assemblyName);
 
-    /// <summary>Path to the shared mod fixture defining <c>SharedTestEvent</c>.</summary>
-    public static string SharedEvents => Path.Combine(FixturesRoot, "tests.shared.events");
+    /// <summary>The shared mod that defines <c>SharedTestEvent</c>.</summary>
+    public static string SharedEvents => Of("tests.shared.events");
 
-    /// <summary>Path to the regular mod fixture that publishes <c>SharedTestEvent</c>.</summary>
-    public static string PublisherMod => Path.Combine(FixturesRoot, "Fixture.PublisherMod");
+    /// <summary>Publishes <c>SharedTestEvent</c>.</summary>
+    public static string PublisherMod => Of("Fixture.PublisherMod");
 
-    /// <summary>Path to the regular mod fixture that subscribes to <c>SharedTestEvent</c>.</summary>
-    public static string SubscriberMod => Path.Combine(FixturesRoot, "Fixture.SubscriberMod");
-
-    /// <summary>
-    /// Path to the regular mod fixture that exports <c>IEvent</c> and
-    /// <c>IModContract</c> types — the precise §6.5 D-4 violation Phase E
-    /// catches. Used as the negative case in
-    /// <c>ContractTypeInRegularModTests</c>.
-    /// </summary>
-    public static string BadRegularMod => Path.Combine(FixturesRoot, "Fixture.BadRegularMod");
+    /// <summary>Subscribes to <c>SharedTestEvent</c>.</summary>
+    public static string SubscriberMod => Of("Fixture.SubscriberMod");
 
     /// <summary>
-    /// Path to the shared mod fixture whose assembly contains an
-    /// <c>IMod</c> implementation — the precise §5.2 violation Phase F
-    /// catches. The deployed folder name matches the assembly's
-    /// <c>AssemblyName</c> (which equals the manifest id so the loader's
-    /// default <c>{id}.dll</c> lookup works without an
-    /// <c>entryAssembly</c> field).
+    /// A regular mod that exports an event and a contract type, which only a shared mod may do
+    /// (MOD_OS_ARCHITECTURE section 5.7, contract types must live in shared mods).
     /// </summary>
-    public static string BadSharedModWithIMod => Path.Combine(FixturesRoot, "tests.bad-shared-imod");
+    public static string BadRegularMod => Of("Fixture.BadRegularMod");
+
+    /// <summary>
+    /// A shared mod with an <c>IMod</c>, which it may not have (MOD_OS_ARCHITECTURE section 5.4,
+    /// restrictions on shared mods).
+    /// </summary>
+    public static string BadSharedModWithIMod => Of("tests.bad.shared");
+
+    public static string DependsOnAnother => Of("Fixture.RegularMod_DependsOnAnother");
+    public static string DependedOn => Of("Fixture.RegularMod_DependedOn");
+    public static string CyclicA => Of("Fixture.RegularMod_CyclicA");
+    public static string CyclicB => Of("Fixture.RegularMod_CyclicB");
+    public static string MissingRequired => Of("Fixture.RegularMod_MissingRequired");
+    public static string MissingOptional => Of("Fixture.RegularMod_MissingOptional");
+    public static string BadApiVersion => Of("Fixture.RegularMod_BadApiVersion");
+    public static string DepsBadVersion => Of("Fixture.RegularMod_DepsBadVersion");
+    public static string DependsOnBadApi => Of("Fixture.RegularMod_DependsOnBadApi");
+    public static string ReplacesCombat => Of("Fixture.RegularMod_ReplacesCombat");
+    public static string ReplacesCombatAlt => Of("Fixture.RegularMod_ReplacesCombat_Alt");
+    public static string ReplacesProtected => Of("Fixture.RegularMod_ReplacesProtected");
+    public static string ReplacesUnknown => Of("Fixture.RegularMod_ReplacesUnknown");
 }

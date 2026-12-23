@@ -13,9 +13,7 @@ internal static class ToolAnswer
     public static CallToolResult Wrong(string message) => Build($"WRONG USE: {message}", isError: true, null);
 
     /// <summary>The server itself failed before it had a run.</summary>
-    public static CallToolResult OfTheTool(Exception exception)
-        => Of(RunVerdict.Judge(
-            [RunFailures.OfTheTool(exception, "before any run was known")], null, runEnded: false, "", "", null, []));
+    public static CallToolResult OfTheTool(Exception exception) => Of(RunVerdict.BeforeAnyRun(exception));
 
     /// <summary>The answer with what could not be written, below everything else.</summary>
     public static CallToolResult With(CallToolResult answer, IReadOnlyList<string> notes)
@@ -32,9 +30,7 @@ internal static class ToolAnswer
     /// <summary>With <c>full</c>, where, why, the last picture and the log are said also when all went well.</summary>
     public static CallToolResult Of(RunVerdict verdict, string text = "", FrameImage? picture = null, bool full = false)
     {
-        string head = full || verdict.Kind != VerdictKind.AsIntended
-            ? verdict.Describe(full ? 20 : 30).TrimEnd('\n')
-            : verdict.Line;
+        string head = verdict.Text(full).TrimEnd('\n');
         return Build(
             text.Length == 0 ? head : head + "\n" + text.TrimEnd('\n'),
             verdict.Kind == VerdictKind.Breakage,

@@ -5,24 +5,17 @@ using DualFrontier.Contracts.Modding;
 namespace DualFrontier.Core.Interop;
 
 /// <summary>
-/// Managed-side tracker for K9 field handles registered against a single
-/// <see cref="NativeWorld"/>. The native side owns the storage (one
-/// <c>RawTileField</c> per registered id); this registry owns the managed
-/// wrappers and enforces type identity across re-registrations.
+/// The fields of one <see cref="NativeWorld"/> as managed code sees them: the handle of each, its element
+/// type, and who registered it. The native side owns the storage (FIELDS section 7, managed bridge).
 /// </summary>
 /// <remarks>
-/// Registration is idempotent on identical <c>(type, width, height)</c>:
-/// repeated calls return the cached <see cref="FieldHandle{T}"/>. Conflicting
-/// type or dimensions throw — same contract as the native side, surfaced at
-/// the managed layer to give callers an actionable exception.
-///
-/// The lock guards the handle dictionary; the kernel is single-threaded per
-/// K-L7 but the lock is cheap and removes a future migration step.
+/// A second registration by the same owner with the same type and size returns the first handle. Another
+/// owner, type or size throws. The lock guards the table only; K-L7 keeps the world itself on one thread.
 /// </remarks>
 public sealed class FieldRegistry
 {
     private readonly IntPtr _worldHandle;
-    private readonly Dictionary<string, IFieldHandle> _handles = new();
+    private readonly Dictionary<string, Entry> _fields = new();
     private readonly object _lock = new();
 
     internal FieldRegistry(IntPtr worldHandle)
@@ -30,7 +23,19 @@ public sealed class FieldRegistry
         _worldHandle = worldHandle;
     }
 
-    public unsafe FieldHandle<T> Register<T>(string id, int width, int height) where T : unmanaged
+    /// <summary>Registers a field that belongs to nobody.</summary>
+    public FieldHandle<T> Register<T>(string id, int width, int height) where T : unmanaged
+        => Register<T>(owner: null, id, width, height);
+
+    /// <summary>
+    /// Registers a field of <paramref name="owner"/>, which is <c>mod.&lt;modId&gt;</c> for a mod
+    /// (MOD_OS_ARCHITECTURE section 3.3, reserved namespaces). The owner is kept because the id does not
+    /// give it away: a mod id has dots itself and can be the beginning of another one.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The id is registered by another owner, or with another type or size.
+    /// </exception>
+    public unsafe FieldHandle<T> Register<T>(string? owner, string id, int width, int height) where T : unmanaged
     {
         if (string.IsNullOrEmpty(id))
             throw new ArgumentException("Field id must be non-empty", nameof(id));
@@ -39,9 +44,12 @@ public sealed class FieldRegistry
 
         lock (_lock)
         {
-            if (_handles.TryGetValue(id, out var existing))
+            if (_fields.TryGetValue(id, out Entry existing))
             {
-                if (existing is FieldHandle<T> typed
+                if (!string.Equals(existing.Owner, owner, StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        $"Field '{id}' is already registered by {existing.Owner ?? "the host"}");
+                if (existing.Handle is FieldHandle<T> typed
                     && typed.Width == width && typed.Height == height)
                 {
                     return typed;
@@ -66,7 +74,7 @@ public sealed class FieldRegistry
                 throw new InvalidOperationException($"Native registration failed for field '{id}'");
 
             var handle = new FieldHandle<T>(_worldHandle, id, width, height);
-            _handles[id] = handle;
+            _fields[id] = new Entry(handle, owner);
             return handle;
         }
     }
@@ -75,11 +83,11 @@ public sealed class FieldRegistry
     {
         lock (_lock)
         {
-            if (!_handles.TryGetValue(id, out var existing))
+            if (!_fields.TryGetValue(id, out Entry existing))
                 throw new InvalidOperationException($"Field '{id}' is not registered");
-            if (existing is not FieldHandle<T> typed)
+            if (existing.Handle is not FieldHandle<T> typed)
                 throw new InvalidOperationException(
-                    $"Field '{id}' is registered with element type {existing.ElementType.Name}, not {typeof(T).Name}");
+                    $"Field '{id}' is registered with element type {existing.Handle.ElementType.Name}, not {typeof(T).Name}");
             return typed;
         }
     }
@@ -89,8 +97,8 @@ public sealed class FieldRegistry
         lock (_lock)
         {
             handle = null;
-            if (!_handles.TryGetValue(id, out var existing)) return false;
-            if (existing is not FieldHandle<T> typed) return false;
+            if (!_fields.TryGetValue(id, out Entry existing)) return false;
+            if (existing.Handle is not FieldHandle<T> typed) return false;
             handle = typed;
             return true;
         }
@@ -98,14 +106,28 @@ public sealed class FieldRegistry
 
     public bool IsRegistered(string id)
     {
-        lock (_lock) return _handles.ContainsKey(id);
+        lock (_lock) return _fields.ContainsKey(id);
+    }
+
+    /// <summary>
+    /// Says who registered the field: the owner, or null for a field that belongs to nobody. False when
+    /// there is no such field.
+    /// </summary>
+    public bool TryGetOwner(string id, out string? owner)
+    {
+        lock (_lock)
+        {
+            bool found = _fields.TryGetValue(id, out Entry entry);
+            owner = entry.Owner;
+            return found;
+        }
     }
 
     public unsafe void Unregister(string id)
     {
         lock (_lock)
         {
-            if (!_handles.Remove(id)) return;
+            if (!_fields.Remove(id)) return;
             int byteCount = System.Text.Encoding.UTF8.GetByteCount(id);
             Span<byte> buffer = byteCount + 1 <= 256
                 ? stackalloc byte[byteCount + 1]
@@ -121,6 +143,8 @@ public sealed class FieldRegistry
 
     public int Count
     {
-        get { lock (_lock) return _handles.Count; }
+        get { lock (_lock) return _fields.Count; }
     }
+
+    private readonly record struct Entry(IFieldHandle Handle, string? Owner);
 }

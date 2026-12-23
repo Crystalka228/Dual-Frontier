@@ -41,7 +41,7 @@ public sealed class GateCatalogTests
         "| **G-SCHEMA** | s | x |\n| **G-UNIQUE** | s | x |\n| **G-XREF** | s | x |\n" +
         "| **G-CATLIFE** | s | x |\n| **G-TERMINAL** | s | x |\n| **G-SENTINEL** | s | x |\n" +
         "| **G-PATH** | s | x |\n| **G-NAMESPACE** | s | x |\n| **G-GLOBALS** | s | x |\n" +
-        "| **G-RATIO** | s | x |\n| **G-ROWFORM** | s | x |\n\n" +
+        "| **G-RATIO** | s | x |\n| **G-ROWFORM** | s | x |\n| **G-LINK** | s | x |\n\n" +
         "### 14.6 The globals protocol\n\n" +
         "| **G-AFTER** | a row of a later table is not the catalog | x |\n";
 
@@ -101,6 +101,9 @@ public sealed class GateCatalogTests
         emitted.UnionWith(Validators.RunAll(docs).Select(f => f.Gate));
         emitted.UnionWith(GlobalsCollections.Load(RepoPaths.GovernanceDir(root.Path)).Validate().Select(f => f.Gate));
         emitted.UnionWith(LedgerRowForm.Validate(root.Path).Select(f => f.Gate));
+        root.Write("docs/governance/LINK.md", "[a](gone.md)\n");
+        var linking = new List<Frontmatter> { new(new Dictionary<string, object?>(), "docs/governance/LINK.md") };
+        emitted.UnionWith(LinkGate.Validate(root.Path, linking).Select(f => f.Gate));
 
         emitted.Should().BeEquivalentTo(GateCatalog.All);
     }

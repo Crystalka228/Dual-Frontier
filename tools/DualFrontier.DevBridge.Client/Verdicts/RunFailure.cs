@@ -22,6 +22,9 @@ public sealed record RunFailure(string Code, string What, string Where, string W
     /// <summary>For a hang that goes on: the bridge has answered something since, so not the whole engine hangs.</summary>
     public bool BridgeAnswered { get; init; }
 
+    /// <summary>All of it on one line.</summary>
+    public string Sentence => $"{Code}: {What} ({Where}): {Why}";
+
     private bool IsDeath => Code is FailureCodes.EngineCrashed or FailureCodes.EngineExited
         or FailureCodes.KilledFromOutside or FailureCodes.ExitUnseen;
 

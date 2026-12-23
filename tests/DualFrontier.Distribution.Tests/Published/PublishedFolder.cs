@@ -33,7 +33,7 @@ internal sealed class PublishedFolder
     {
         _name = name;
         _command = command;
-        Path = System.IO.Path.Combine(RepositoryFiles.Root, name);
+        Path = System.IO.Path.Combine(Repository.Root, name);
         _unusable = new Lazy<string?>(WhyUnusable);
     }
 
@@ -66,7 +66,7 @@ internal sealed class PublishedFolder
 
         try
         {
-            string commit = Git("rev-parse", "HEAD")[0];
+            string commit = Git.Lines("rev-parse", "HEAD")[0];
             foreach (string assembly in Directory.GetFiles(Path, "DualFrontier.*.dll", SearchOption.AllDirectories))
             {
                 string? version = FileVersionInfo.GetVersionInfo(assembly).ProductVersion;
@@ -78,12 +78,12 @@ internal sealed class PublishedFolder
             }
 
             DateTime published = Directory.GetLastWriteTimeUtc(Path);
-            string? newer = Git(["ls-files", "--cached", "--others", "--exclude-standard", "--", .. Sources])
-                .FirstOrDefault(file => File.GetLastWriteTimeUtc(System.IO.Path.Combine(RepositoryFiles.Root, file)) > published);
+            string? newer = Git.Lines(["ls-files", "--cached", "--others", "--exclude-standard", "--", .. Sources])
+                .FirstOrDefault(file => File.GetLastWriteTimeUtc(System.IO.Path.Combine(Repository.Root, file)) > published);
             if (newer is not null)
                 return $"{newer} has changed since {_name}/ was made; make it again with `{_command}`";
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or TimeoutException)
         {
             return $"without git nobody can tell whether {_name}/ is of these sources: {ex.Message}";
         }
@@ -92,18 +92,5 @@ internal sealed class PublishedFolder
         return File.Exists(System.IO.Path.Combine(Path, "libcoreclr.so"))
             ? $"{_name}/ holds a .NET runtime of its own; make the other form with `{_command}`"
             : null;
-    }
-
-    private static string[] Git(params string[] arguments)
-    {
-        var info = new ProcessStartInfo("git") { WorkingDirectory = RepositoryFiles.Root, RedirectStandardOutput = true };
-        foreach (string argument in arguments)
-            info.ArgumentList.Add(argument);
-        using Process git = Process.Start(info)!;
-        string output = git.StandardOutput.ReadToEnd();
-        git.WaitForExit();
-        return git.ExitCode == 0
-            ? output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            : throw new InvalidOperationException($"git {string.Join(' ', arguments)} ended with {git.ExitCode}");
     }
 }

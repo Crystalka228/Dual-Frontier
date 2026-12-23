@@ -15,7 +15,7 @@ internal sealed partial class EngineHost
 {
     private Func<DevBridgeClient, Task<CallToolResult>> Screenshot(Running running, ToolArguments args, CancellationToken cancellation)
     {
-        int? maxWidth = args.Whole("max_width", 1);
+        int? maxWidth = args.Whole("max_width", ToolCatalog.PictureWidth);
         return async client =>
         {
             BridgeResult<FrameImage> shot = await client.CaptureFrameAsync(cancellation).ConfigureAwait(false);
@@ -43,8 +43,8 @@ internal sealed partial class EngineHost
         string path = _references.PathOf(args.RequiredText("reference"));
         bool save = args.Flag("save_reference") ?? false;
         bool announced = args.Flag("expect_difference") ?? false;
-        int tolerance = args.Whole("tolerance", 0, 255) ?? 0;
-        int maxDifferent = args.Whole("max_different", 0) ?? 0;
+        int tolerance = args.Whole("tolerance", Limits.Tolerance) ?? 0;
+        int maxDifferent = args.Whole("max_different", Limits.DifferentPixels) ?? 0;
         if (!save && !File.Exists(path))
         {
             throw new UsageException($"there is no reference {path}; save_reference=true makes one of the current picture");

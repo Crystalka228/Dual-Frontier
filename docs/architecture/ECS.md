@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.5
+version: 1.3.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-ECS
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'LOST_BATCH 2026-12-23 -- PATCH 1.3.4 -> 1.3.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.3.5 -> 1.3.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 ---
@@ -121,7 +121,7 @@ public sealed class HealthReporterSystem : SystemBase
 }
 ```
 
-Enforcement note: there is **no runtime permission check** relating this code to the `[SystemAccess]` declaration — the per-access runtime guard was deleted at К8.3+К8.4. The declaration is consumed at registration for graph edge-building; call-site conformance is convention plus the analyzer program, which does not yet police `[SystemAccess]` completeness ([THREADING.md](./THREADING.md), execution-contexts section). The predecessor's example comment "Access is permitted — both components are declared in reads" implied a runtime check and is removed; its `Components` property and reads-only `[SystemAccess]` overload never existed either (`Span`, `SpanLease.cs:50`; ctors require `reads`/`writes`/`bus`, `SystemAccessAttribute.cs:55-74`).
+Enforcement note: there is **no runtime permission check** relating this code to the `[SystemAccess]` declaration — the per-access runtime guard was deleted at К8.3+К8.4. The declaration is consumed at registration for graph edge-building; call-site conformance is convention plus the analyzer program, which does not yet police `[SystemAccess]` completeness ([THREADING.md](./THREADING.md), execution-contexts section). The predecessor's example comment "Access is permitted — both components are declared in reads" implied a runtime check and is removed; its `Components` property and reads-only `[SystemAccess]` overload never existed either (`Span`, `SpanLease.cs:50`; the one constructor of `SystemAccessAttribute` requires `reads` and `writes`).
 
 ## §5 Fabricated entity versions — the C10 / N-22 defect, RESOLVED (ID_B, 2026-08-22)
 
@@ -205,6 +205,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.6** | 2026-12-23 | **PATCH -- GRAPH_A.** The enforcement note says the one constructor of `SystemAccessAttribute` takes `reads` and `writes`; it named a `bus` argument. |
 | **1.3.5** | 2026-12-23 | **PATCH -- LOST_BATCH.** §4 says what refuses a write batch. |
 | **1.3.4** | 2026-12-22 | **PATCH -- LEDGER_1.** The examples drop an argument of `[SystemAccess]` that no longer exists and a getter that is gone; the statement on the removed managed surface stands here, not in a code comment. |
 | **1.3.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §1 names `EngineComposer.CreateSession` and `EngineSession` for the world; §6 Creation describes `ScenarioSeeder` in place of the deleted factories. |

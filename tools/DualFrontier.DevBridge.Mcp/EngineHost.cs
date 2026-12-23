@@ -2,14 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Engine;
-using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Replies;
 using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Verdicts;
@@ -180,7 +177,7 @@ internal sealed partial class EngineHost
                 ?? (_settings.Launcher is null ? LauncherLocator.Find(null, AppContext.BaseDirectory) : null);
             if (launcher is null && _settings.Launcher is string missing)
             {
-                throw new UsageException($"there is no Launcher at {missing}; build it:\n{LauncherLocator.BuildCommands}");
+                throw new UsageException(LauncherLocator.Missing(missing));
             }
         }
 
@@ -236,15 +233,8 @@ internal sealed partial class EngineHost
             sim = read.Value;
         }
 
-        EngineHello hello = start.Client!.Engine;
-        string where = sim is null ? "" : $", paused at tick {sim.Tick}";
         return ToolAnswer.Of(
-            tracked.AsIntended($"the engine runs on a virtual display{where}", "after the start"),
-            $"session: {_running.Id}\n" +
-            $"engine: pid {hello.ProcessId}, contract {hello.Contract}, " +
-            $"native provider {(hello.HasNativeProvider ? "present" : "absent")}\n" +
-            $"display: :{run.DisplayNumber}, {(gpu ? "the real card" : "the software driver")}\n" +
-            $"run: {run.Directory}");
+            tracked.Started(sim), $"session: {_running.Id}\n{ReplyText.Of(start.Client!.Engine, run, gpu)}");
     }
 
     private async Task<CallToolResult> StopAsync(ToolArguments args, CancellationToken cancellation)
@@ -254,20 +244,7 @@ internal sealed partial class EngineHost
                 new StopOptions { QuitTimeout = _settings.QuitTimeout, Client = _settings.Client, Force = true }, cancellation)
             .ConfigureAwait(false);
 
-        StringBuilder text = new();
-        text.Append($"exit code: {closing.ExitCode?.ToString() ?? "not seen"}\n");
-        text.Append($"ended: {closing.Ending}\n");
-        text.Append($"run: {running.Tracked.Run.Directory}\n");
-        if (closing.Failures.Count > 1)
-        {
-            text.Append("everything that went wrong:\n");
-            foreach (RunFailure failure in closing.Failures)
-            {
-                text.Append($"  {failure.Code}: {failure.What} ({failure.Where}): {failure.Why}\n");
-            }
-        }
-
-        return ToolAnswer.Of(closing.Verdict, text.ToString(), full: true);
+        return ToolAnswer.Of(closing.Verdict, ReplyText.Of(closing, running.Tracked.Run), full: true);
     }
 
     private async Task<RunClosing> CloseRunAsync(StopOptions options, CancellationToken cancellation)

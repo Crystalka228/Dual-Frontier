@@ -108,7 +108,8 @@ internal sealed class CliArguments
 
     public string? Value(string name) => _options.GetValueOrDefault(name);
 
-    public int? Int(string name, int min) => Value(name) is string text ? ParseInt("--" + name, text, min) : null;
+    public int? Int(string name, WholeNumber range)
+        => Value(name) is string text ? ParseInt("--" + name, text, range) : null;
 
     public float? Float(string name)
     {
@@ -118,12 +119,14 @@ internal sealed class CliArguments
         }
 
         return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+            && float.IsFinite(number)
             ? number
             : throw new UsageException($"--{name} needs a number, not \"{text}\"");
     }
 
-    public static int ParseInt(string what, string text, int min)
-        => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number) && number >= min
-            ? number
-            : throw new UsageException($"{what} needs a whole number of {min} or more, not \"{text}\"");
+    public static int ParseInt(string what, string text, WholeNumber range)
+        => range.Require(
+            what,
+            int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number) ? number : null,
+            $"\"{text}\"");
 }

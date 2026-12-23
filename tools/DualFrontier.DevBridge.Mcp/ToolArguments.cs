@@ -54,25 +54,20 @@ internal sealed class ToolArguments
 
     public bool RequiredFlag(string name) => Flag(name) ?? throw Needed(name);
 
-    public int? Whole(string name, int minimum, int maximum = int.MaxValue)
+    public int? Whole(string name, WholeNumber range)
     {
         if (!TryGet(name, out JsonElement value))
         {
             return null;
         }
 
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)
-            && number >= minimum && number <= maximum)
-        {
-            return number;
-        }
-
-        string range = maximum == int.MaxValue ? $"{minimum} or more" : $"from {minimum} to {maximum}";
-        throw new UsageException(
-            $"`{name}` is a whole number {(maximum == int.MaxValue ? "of " : "")}{range}, not {value.GetRawText()}");
+        return range.Require(
+            $"`{name}`",
+            value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : null,
+            value.GetRawText());
     }
 
-    public int RequiredWhole(string name, int minimum, int maximum) => Whole(name, minimum, maximum) ?? throw Needed(name);
+    public int RequiredWhole(string name, WholeNumber range) => Whole(name, range) ?? throw Needed(name);
 
     public float? Real(string name)
     {

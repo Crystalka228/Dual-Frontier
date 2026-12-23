@@ -23,16 +23,24 @@ public enum ModKind
 /// </summary>
 public sealed class ModManifest
 {
+    /// <summary>The schema version a manifest has to state; no other is read.</summary>
+    internal const string SchemaVersion = "3";
+
+    /// <summary>The default of <see cref="RequiresContractsVersion"/>, also for a manifest on disk.</summary>
+    internal const string DefaultRequiredContractsVersion = "2.0.0";
+
     /// <summary>
-    /// Manifest schema version. <c>ManifestParser</c> accepts <c>"3"</c> and nothing else, and a
+    /// Manifest schema version. <c>ManifestParser</c> accepts the current one and nothing else, and a
     /// manifest on disk must state it (MOD_OS_ARCHITECTURE section 2, Manifest v3). The default
     /// serves code that builds a manifest object itself.
     /// </summary>
-    public string ManifestVersion { get; init; } = "3";
+    public string ManifestVersion { get; init; } = SchemaVersion;
 
     /// <summary>
-    /// Unique mod identifier in reverse-domain style (e.g.
-    /// <c>com.example.voidmagic</c>). Used as the key in all registries.
+    /// Unique mod identifier in reverse-domain style (e.g. <c>com.example.voidmagic</c>): small letters,
+    /// digits and dots, with at least one dot and no empty part. Used as the key in all registries.
+    /// <c>ManifestParser</c> refuses a manifest with another id; code that builds a manifest object
+    /// itself is not checked.
     /// </summary>
     public string Id { get; init; } = string.Empty;
 
@@ -58,7 +66,7 @@ public sealed class ModManifest
     /// new manifest declares <see cref="ApiVersion"/>. The default is the lowest version of the
     /// current contract major, so a manifest that names no version targets the shipped contract.
     /// </summary>
-    public string RequiresContractsVersion { get; init; } = "2.0.0";
+    public string RequiresContractsVersion { get; init; } = DefaultRequiredContractsVersion;
 
     /// <summary>
     /// File name of the entry assembly inside the mod package (e.g.
@@ -119,11 +127,11 @@ public sealed class ModManifest
     /// The constraint the loader applies: <see cref="ApiVersion"/>, or else
     /// <see cref="RequiresContractsVersion"/> read as a caret constraint, because that field names
     /// a lowest version within a major and not one exact version (MOD_OS_ARCHITECTURE section 7,
-    /// axis 1).
+    /// axis 1). A caret that the field states itself changes nothing.
     /// </summary>
     /// <exception cref="FormatException">
-    /// <see cref="RequiresContractsVersion"/> applies and is not a version.
+    /// <see cref="RequiresContractsVersion"/> applies and is neither a version nor a caret constraint.
     /// </exception>
     public VersionConstraint EffectiveApiVersion =>
-        ApiVersion ?? VersionConstraint.Parse($"^{ContractsVersion.Parse(RequiresContractsVersion)}");
+        ApiVersion ?? VersionConstraint.Parse($"^{VersionConstraint.Parse(RequiresContractsVersion).Floor}");
 }

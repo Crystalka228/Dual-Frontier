@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.3
+version: 2.4.4
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.2 -> 2.4.3 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.3 -> 2.4.4 2026-12-23 (GRAPH_A). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -104,6 +104,10 @@ The `tests/Fixture.*` projects feed the Modding suite. All are members of `DualF
 - the `Fixture.RegularMod_*` family (pulled when `DualFrontier.Modding.Tests` builds): `BadApiVersion`, `CyclicA`, `CyclicB`, `DependedOn`, `DependsOnAnother`, `DependsOnBadApi`, `DepsBadVersion`, `MissingOptional`, `MissingRequired`, `ReplacesCombat`, `ReplacesCombat_Alt`, `ReplacesProtected`, `ReplacesUnknown`.
 
 The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.csproj` references the fixtures and the mods with `<ReferenceOutputAssembly>false</ReferenceOutputAssembly>`, so their binaries are built and copied for the suite to load through real `AssemblyLoadContext` machinery while their types stay out of the test assembly's compile-time graph. This is what makes the isolation tests honest — the test project cannot accidentally hold compile-time references to what the ALC boundary is supposed to block.
+
+`tests/Shared` is no project and no fixture: it holds the helpers that several test projects link as sources (repository
+root, git, a bounded child process, the `dotnet` program, a temporary directory). How a project takes them in is in
+`tests/README.md`.
 
 ### §2.4 — Mod projects
 
@@ -219,7 +223,7 @@ Several real components composed through the real bus/bootstrap, no mocks of pro
 
 ### §3.4 — Modding-ALC isolation
 
-The project's strongest suite: `DualFrontier.Modding.Tests` plus the fixture projection of §2.3. Verifies that `AssemblyLoadContext` boundaries actually hold: load/unload lifecycles, capability enforcement, dependency-graph resolution, hot reload, manifest validation, shared-ALC semantics. Internal harness: `tests/DualFrontier.Modding.Tests/Fixtures/SchedulerTestFixture.cs` (an internal static helper — note for history: the public builder-style `SchedulerFixture` API described by v1.0 of this document never existed). New mod-facing surface gets its isolation tests here, against real fixture mods, never against in-assembly stand-ins.
+The project's strongest suite: `DualFrontier.Modding.Tests` plus the fixture projection of §2.3. Verifies that `AssemblyLoadContext` boundaries actually hold: load/unload lifecycles, capability enforcement, dependency-graph resolution, hot reload, manifest validation, shared-ALC semantics. The one harness that builds a mod pipeline is `tests/DualFrontier.Modding.Tests/Pipeline/ApplyHarness.cs`: it is wired as `EngineComposer` wires it, and what a test needs otherwise is an option with a name and a reason. A test of the scheduler or the loop alone, without a mod, takes `Fixtures/SchedulerTestFixture.cs`. New mod-facing surface gets its isolation tests here, against real fixture mods, never against in-assembly stand-ins.
 
 ### §3.5 — Analyzer tests
 
@@ -286,8 +290,7 @@ registered rg expressions remain the closure-audit cross-check (§7). Two ratche
 the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
 holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
 unloaded mod's load context alive; a new one is made weak or is listed with its reason. The fixture-deployment guard
-(FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) asserts that every
-fixture the Modding suite consumes is staged under Fixtures/ -- a fail-fast structural check that turns
+(FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) takes the fixtures from the references of the test project, asserts that no fixture project is missing there, and that each one is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
 (§2.3). (Supersedes the dated "NONE exist" record -- the pre-beta survey state, closed as F-28(a).)
 The governance suite (`tests/DualFrontier.Governance.Tests`) is meta layer too: its subject is the
@@ -494,8 +497,7 @@ Under load a testhost can linger in shutdown holding the write end of an inherit
 `dotnet test ... | <consumer>` pipeline then blocks forever on an EOF that never arrives (observed as
 a ~50-minute shell wedge on an all-passing suite -- no crash or hang required, F-10 recon 2026-07-02).
 Persistent MSBuild node-reuse nodes inherit redirected pipes the same way; set
-`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build turns node reuse and the shared compiler off
-for it and bounds the wait for its output (`M74BuildPipelineTests`). The durable
+`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build starts it with `DotnetHost.Build`, which turns node reuse and the shared compiler off and keeps the settings of the outer build away (`DotnetHost.Command`, for a child that compiles nothing, leaves the compiler alone), and runs it with `BoundedChildProcess`, which bounds the wait for its end and for its output (`tests/Shared`). The durable
 result is the TRX, written per test assembly and independently of stdout: a lost console loses no
 verdict that a TRX holds, but an assembly that never finished has no TRX (completeness, below).
 
@@ -579,6 +581,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 
 **v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures. Section 2.1 lists the tests of the distribution. Sections 1.3, 2.6 and 8: the hosted run draws on the software driver and tests the published game; what still skips.
 

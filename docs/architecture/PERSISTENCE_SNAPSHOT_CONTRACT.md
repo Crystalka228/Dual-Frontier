@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: AUTHORED
 owner: Crystalka
-version: 0.1.6
+version: 0.1.7
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: post-persistence-milestone closure
 title: Persistence Snapshot Contract — snapshot boundary, inclusion/exclusion, identity serialization law (A7 draft skeleton; invariants only)
 last_modified_commit: 6888246
 review_cadence: on-status-transition
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 0.1.5 -> 0.1.6: a save carries the world seed and the tick, and no RNG stream state. The document stays AUTHORED.'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 0.1.6 -> 0.1.7: the note on the anchors names NavGrid as removed where it gave a line. The document stays AUTHORED.'
 reviewer: Crystalka
 special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 ---
@@ -23,7 +23,7 @@ special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC
 
 > **Document class: authored-proposal (normative-target). NOT current truth, NOT enforceable law.** Produced by the Architecture Decomposition & Contracts session 2026-07-15 ([docs/reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). Becomes normative only upon Crystalka ratification per FRAMEWORK.md §7. Until then no document may cite it as authority; conflicts resolve in favor of existing LOCKED docs.
 >
-> **Anchor re-verification (EVT-2026-07-17-DRAFTS_RATIFICATION).** This skeleton is **held AUTHORED — not ratified** per the standing item-[6] recommendation; the save-system milestone still owns implementation. Its anchors, authored against HEAD `6f39903`, were re-verified and retargeted at the DRAFTS_RATIFICATION cascade: all code cites (`EntityEncoder.cs:68-85`, `SaveMeta.cs:17`, `GameBootstrap.cs:96`, `PipelineSlotInterop.cs:202`, the `DualFrontier.Persistence` production-orphan) confirmed EXACT at HEAD `48983c4`; doc cites retargeted to the LOCKED v1.0.0 successors (notably EVENT_BUS §6 for the background-queue wire format — the predecessor's "schema v1" line was retired, the claim is code truth at `background_queue.cpp:209`; MOD_OS §9.8 for D-6; FIELDS §12 and VULKAN §7, both of which now forward-reference this contract). Six sibling contracts (A0–A6, A8) ratified LOCKED at the same event; their citations here no longer carry draft qualifiers. `next_review_due` → 'post-persistence-milestone closure'.
+> **Anchor re-verification (EVT-2026-07-17-DRAFTS_RATIFICATION).** This skeleton is **held AUTHORED — not ratified** per the standing item-[6] recommendation; the save-system milestone still owns implementation. Its anchors, authored against HEAD `6f39903`, were re-verified and retargeted at the DRAFTS_RATIFICATION cascade: all code cites (`EntityEncoder.cs:68-85`, `SaveMeta.cs:17`, the `NavGrid` construction in `GameBootstrap` (a type since removed), `PipelineSlotInterop.cs:202`, the `DualFrontier.Persistence` production-orphan) confirmed EXACT at HEAD `48983c4`; doc cites retargeted to the LOCKED v1.0.0 successors (notably EVENT_BUS §6 for the background-queue wire format — the predecessor's "schema v1" line was retired, the claim is code truth at `background_queue.cpp:209`; MOD_OS §9.8 for D-6; FIELDS §12 and VULKAN §7, both of which now forward-reference this contract). Six sibling contracts (A0–A6, A8) ratified LOCKED at the same event; their citations here no longer carry draft qualifiers. `next_review_due` → 'post-persistence-milestone closure'.
 >
 > **Scope note.** This skeleton constrains; it does not schedule. Save-system implementation remains deferred to its milestone. The purpose is that ECS, Fields, Event Bus, Mod OS and GPU pipeline stop choosing mutually incompatible persistence semantics before that milestone. The deferral itself is ratified and correct: `SaveSystem.cs` `throw new NotImplementedException` is "**deliberate** state", and the save system "will design against the fully-completed kernel + runtime + mod foundation, not against the migration-in-progress moving target" ([MIGRATION_PLAN_KERNEL_TO_VANILLA.md §8.1](./historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md), lines 652–659). This contract holds invariants and boundaries only — no file formats, no I/O design, no implementation.
 

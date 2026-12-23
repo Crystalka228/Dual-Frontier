@@ -191,12 +191,10 @@ internal static class Program
 
         var deviceLoss = new DeviceLossBoundary();
         long frameIndex = 0;
-        var lastFrameTime = DateTime.UtcNow;
+        var clock = new FrameClock();
         while (runtime.Window.IsOpen)
         {
-            var now = DateTime.UtcNow;
-            var deltaSeconds = (now - lastFrameTime).TotalSeconds;
-            lastFrameTime = now;
+            float deltaSeconds = clock.Update();
 
             runtime.Window.PumpMessages();
 

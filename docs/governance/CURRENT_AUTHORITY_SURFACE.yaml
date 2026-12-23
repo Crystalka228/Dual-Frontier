@@ -10,7 +10,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.6
+  version: 1.1.7
 - register_id: DOC-A-ARCHITECTURE_V2
   path: docs/architecture/ARCHITECTURE.md
   category: A
@@ -22,19 +22,19 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.3
+  version: 1.2.4
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.2.2
+  version: 2.2.3
 - register_id: DOC-A-ECS_V2
   path: docs/architecture/ECS.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.3.5
+  version: 1.3.6
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
   path: docs/architecture/ENGINE_LIFECYCLE_AND_TRANSACTIONS.md
   category: A
@@ -46,7 +46,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.4
+  version: 1.2.5
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
   path: docs/architecture/EXECUTION_AUTHORITY_MATRIX.md
   category: A
@@ -64,13 +64,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.6
+  version: 1.0.7
 - register_id: DOC-A-FRAMEWORK
   path: docs/governance/FRAMEWORK.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.1
+  version: 2.5.0
 - register_id: DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
   path: docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md
   category: A
@@ -82,13 +82,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.1
+  version: 1.4.2
 - register_id: DOC-A-KERNEL_ARCHITECTURE
   path: docs/architecture/KERNEL_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.7
+  version: 1.4.8
 - register_id: DOC-A-K_EXTENSIONS_LEDGER
   path: docs/architecture/K_EXTENSIONS_LEDGER.md
   category: A
@@ -106,13 +106,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.2
+  version: 1.1.3
 - register_id: DOC-A-MOD_OS_ARCHITECTURE
   path: docs/architecture/MOD_OS_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.7.1
+  version: 1.8.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
@@ -148,7 +148,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.1
+  version: 1.1.2
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL
   path: docs/architecture/TIME_AND_CONSISTENCY_MODEL.md
   category: A
@@ -166,7 +166,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.1
+  version: 1.2.2
 - register_id: DOC-B-BRIEF_TEMPLATE
   path: docs/methodology/BRIEF_TEMPLATE.md
   category: B
@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.3
+  version: 2.4.4
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
@@ -250,7 +250,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 2.2.0
+  version: 2.3.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C
@@ -430,7 +430,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.4
+  version: 2.5
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G

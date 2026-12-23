@@ -5,13 +5,11 @@ namespace DualFrontier.Governance;
 
 /// <summary>
 /// The path-exclusion set + extension allow-list, seeded from
-/// <c>tools/governance/SCOPE_EXCLUSIONS.yaml</c>. Glob semantics mirror
-/// sync_register.ps1 <c>Test-PathExcluded</c> (<c>**</c> → <c>.*</c>,
-/// <c>*</c> → <c>[^/]*</c>, whole-string match) with literal characters escaped.
+/// <c>tools/governance/SCOPE_EXCLUSIONS.yaml</c>. A glob matches a whole path:
+/// <c>**</c> spans directories, <c>*</c> stays within one, the rest is literal.
 ///
 /// A governed-scope <c>.md</c> that is not excluded and carries no frontmatter is
-/// a G-PATH ERROR (FRAMEWORK 14.2 -- the DF fail-closed hardening over the 1.x
-/// warn-and-skip); this type provides the "excluded?" half of that decision.
+/// a G-PATH error (FRAMEWORK 14.5); this type answers "excluded?" for it.
 /// </summary>
 public sealed class ExclusionConfig
 {
@@ -37,7 +35,7 @@ public sealed class ExclusionConfig
     public bool IsIncludedExtension(string path) =>
         IncludedExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
 
-    private static Regex GlobToRegex(string glob)
+    internal static Regex GlobToRegex(string glob)
     {
         // Escape literals first, then re-open the glob wildcards. ** must be
         // rewritten before * so the single-star rule does not consume it.
@@ -56,7 +54,7 @@ public sealed class ExclusionConfig
         }
 
         // Ignore config-level metadata the exclusion loader does not model
-        // (e.g. schema_version); the frontmatter reader stays strict (C4).
+        // (e.g. schema_version).
         var deserializer = new DeserializerBuilder()
             .IgnoreUnmatchedProperties()
             .Build();

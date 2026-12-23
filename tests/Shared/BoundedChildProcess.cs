@@ -4,13 +4,19 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DualFrontier.Modding.Tests.Pipeline;
+namespace DualFrontier.Tests.Shared;
 
+/// <summary>Runs a process to its end, and never waits for it without a limit.</summary>
 internal static class BoundedChildProcess
 {
+    /// <summary>The same as <see cref="RunAsync"/> for a caller that cannot await.</summary>
+    internal static Result Run(ProcessStartInfo info, TimeSpan exitLimit, TimeSpan flushLimit)
+        => RunAsync(info, exitLimit, flushLimit).GetAwaiter().GetResult();
+
     /// <summary>
     /// Runs <paramref name="info"/> with redirected output. A process left behind by the
     /// child can hold the pipes open, so the wait for the end of output is bounded too.
+    /// Either limit ends in a <see cref="TimeoutException"/> with the output so far.
     /// </summary>
     internal static async Task<Result> RunAsync(ProcessStartInfo info, TimeSpan exitLimit, TimeSpan flushLimit)
     {

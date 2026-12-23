@@ -6,7 +6,6 @@ using DualFrontier.Application.Bridge.Commands;
 using DualFrontier.Application.Modding;
 using DualFrontier.Core.Modding;
 using DualFrontier.Contracts.Attributes;
-using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Math;
 using DualFrontier.Contracts.Modding;
@@ -19,11 +18,8 @@ using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Fixtures;
 using AwesomeAssertions;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Sdk;
-
-// ---- W1 SDK test doubles (Contracts-only, tests-local) ----
 
 internal struct SdkTestComponent : IComponent
 {
@@ -55,32 +51,6 @@ public sealed class SdkStubSystemB : SystemBase
     public override void Update(float delta) { }
 }
 
-/// <summary>
-/// W3/G2 test double for the engine-internal presentation seam: records what a mod asked
-/// for so a test can assert presentation WITHOUT standing up a Vulkan renderer.
-/// </summary>
-internal sealed class RecordingPresentationSink : IPresentationSink
-{
-    public List<(float R, float G, float B, float Strength)> Calls { get; } = new();
-
-    public void SetAmbientTint(float r, float g, float b, float strength)
-        => Calls.Add((r, g, b, strength));
-
-    /// <summary>Entity sprite calls, recorded in order: (entity, x, y) for show and move.</summary>
-    public List<(EntityId Entity, float X, float Y)> Shown { get; } = new();
-
-    public List<(EntityId Entity, float X, float Y)> Moved { get; } = new();
-
-    public List<EntityId> Hidden { get; } = new();
-
-    public void ShowEntitySprite(EntityId entity, float x, float y) => Shown.Add((entity, x, y));
-
-    public void MoveEntitySprite(EntityId entity, float x, float y) => Moved.Add((entity, x, y));
-
-    public void HideEntitySprite(EntityId entity) => Hidden.Add(entity);
-
-}
-
 internal sealed class StubPathfinding : IPathfindingService
 {
     public bool TryFindPath(GridVector from, GridVector to, out IReadOnlyList<GridVector> path)
@@ -91,16 +61,12 @@ internal sealed class StubPathfinding : IPathfindingService
 }
 
 /// <summary>
-/// W1 C5 — behavioural proofs of the SDK surface: per-tick freshness, the
-/// Contracts-safe access forms against a live world, both factory registration
-/// paths, capability-gated events routed through the live gate, and adapter
-/// fault-route parity (a mod ISimulationSystem's faulted Tick is contained by D2
-/// exactly as a SystemBase mod system).
+/// What an <see cref="ISimulationSystem"/> gets from its <see cref="ISystemContext"/>: the access forms
+/// against a live world, both ways to register a system, events that pass the capability gate, entities and
+/// presentation. A fault in its Tick is contained like that of any other system of a mod.
 /// </summary>
 public sealed class SdkContextTests
 {
-    // ---- Per-tick freshness ----
-
     [Fact]
     public void CurrentTick_ReadsTheLiveSource_NotACachedValue()
     {
@@ -111,8 +77,6 @@ public sealed class SdkContextTests
         tick = 42;
         view.CurrentTick.Should().Be(42, "the context reads SimTick live each call, so it is fresh per tick");
     }
-
-    // ---- Access-form semantics against a live world ----
 
     [Fact]
     public void AccessForms_DelegateToTheLiveWorld_PreservingSemantics()
@@ -130,13 +94,11 @@ public sealed class SdkContextTests
         SystemExecutionContext.PushContext(ctx);
         try
         {
-            // per-id
             view.HasComponent<SdkTestComponent>(e0).Should().BeTrue();
             view.TryGetComponent<SdkTestComponent>(e0, out SdkTestComponent c0).Should().BeTrue();
             c0.Value.Should().Be(10);
             view.GetComponent<SdkTestComponent>(e1).Value.Should().Be(20);
 
-            // span-read (+ Pairs)
             int sum = 0;
             int count;
             using (SpanScope<SdkTestComponent> span = view.AcquireSpan<SdkTestComponent>())
@@ -148,19 +110,16 @@ public sealed class SdkContextTests
             count.Should().Be(2);
             sum.Should().Be(30);
 
-            // batch-write (commit on scope exit)
             using (WriteScope<SdkTestComponent> batch = view.BeginBatch<SdkTestComponent>())
             {
                 batch.Update(e0, new SdkTestComponent { Value = 99 }).Should().BeTrue();
             }
             view.GetComponent<SdkTestComponent>(e0).Value.Should().Be(99, "the batch flushed on scope exit");
 
-            // intern / resolve
             StringHandle handle = view.InternString("hello");
             handle.IsEmpty.Should().BeFalse();
             view.Resolve(handle).Should().Be("hello");
 
-            // composite create + use
             CompositeHandle<int> composite = view.CreateComposite<int>();
             composite.IsValid.Should().BeTrue();
             view.CompositeAdd(composite, e0, 7).Should().BeTrue();
@@ -184,8 +143,6 @@ public sealed class SdkContextTests
         act.Should().Throw<InvalidOperationException>("world access outside an active scheduler context must fail loudly");
     }
 
-    // ---- Factory registration: both paths ----
-
     [Fact]
     public void RegisterSystem_FactoryAndParameterless_BothRegisterCore()
     {
@@ -199,8 +156,6 @@ public sealed class SdkContextTests
         registry.GetCoreSystemInstances().Select(s => s.GetType())
             .Should().BeEquivalentTo(new[] { typeof(SdkStubSystemA), typeof(SdkStubSystemB) });
     }
-
-    // ---- Capability-gated events routed through the live gate ----
 
     [Fact]
     public void ContextPublish_UndeclaredEvent_ThrowsCapabilityViolationLoudly()
@@ -226,8 +181,6 @@ public sealed class SdkContextTests
 
         act.Should().NotThrow();
     }
-
-    // ---- Adapter fault-route parity (D2) ----
 
     [Fact]
     public void FaultedSdkTick_IsContainedByD2_AndQuarantinesTheMod()
@@ -257,8 +210,6 @@ public sealed class SdkContextTests
             "the adapter is a SystemBase, so a faulted ISimulationSystem Tick routes through the scheduler's " +
             "existing D2 catch exactly as a SystemBase mod system — the mod is quarantined, not fatal");
     }
-
-    // ---- W3 C2: entity lifecycle on the SDK surface (Contracts 2.1.0) ----
 
     [Fact]
     public void EntityLifecycle_MintAttachRead_RoundTripsEntirelyThroughTheSdk()
@@ -327,9 +278,8 @@ public sealed class SdkContextTests
     [Fact]
     public void DestroyEntity_WhileASpanIsLive_FailsLoudly_InsteadOfBeingSilentlyRejected()
     {
-        // PR #49 Codex review (P1). The native side silently rejects a destroy while the world is
-        // borrowed. Silent rejection against a contract that promises immediate liveness loss is
-        // the fail-open shape; the SDK turns it into a diagnostic.
+        // The native side ignores a destroy while the world is borrowed. The contract promises that the entity is
+        // dead at once, so the SDK throws instead.
         using var world = new NativeWorld();
         var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
         var ctx = new SystemExecutionContext(
@@ -374,21 +324,12 @@ public sealed class SdkContextTests
     [Fact]
     public void ContractsVersion_IsMinorBumped_AndStillSatisfiesCaret2_0_0_Manifests()
     {
-        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 2, 0),
-            "W3's 2.1.0 added SDK members without removing or reshaping any (MINOR); ID-B " +
-            "then corrected what flows THROUGH those members — SpanScope.Pairs yields true " +
-            "versions and EntityId.IsValid is Index > 0 — with no surface change at all (PATCH); " +
-            "W4's 2.2.0 added the IModApi factory registration overload, RegisterWorldSeeder and " +
-            "Scenario, three ISystemContext sprite effects, and the Contracts.Distribution " +
-            "family. Members were added to interfaces that are engine-implemented and " +
-            "mod-consumed, which is the CONTRACTS.md §4.2 shape that keeps such additions MINOR; " +
-            "new types are non-breaking outright per §4");
+        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 2, 1),
+            "a change of the surface raises it by the rules of CONTRACTS section 4, and here on purpose");
 
         VersionConstraint.Parse("^2.0.0").IsSatisfiedBy(ContractsVersion.Current).Should().BeTrue(
             "every on-disk manifest pins apiVersion ^2.0.0; neither bump must strand them");
     }
-
-    // ---- W3 C3: the presentation primitive (SDK 2.1.0) ----
 
     [Fact]
     public void SetAmbientTint_RoutesToTheInstalledPresentationSink()
@@ -419,9 +360,8 @@ public sealed class SdkContextTests
     [Fact]
     public void SetAmbientTint_NeedsNoWorldContext_SoItIsSafeFromAnEventHandler()
     {
-        // The sink route never touches SystemExecutionContext.Current — unlike every
-        // component member — so presentation is callable from a subscriber handler
-        // regardless of whether the handler was wrapped in a captured scheduler context.
+        // Unlike the component members, presentation does not read SystemExecutionContext.Current, so an event
+        // handler may call it whether or not a system runs.
         var registry = new ModRegistry();
         var sink = new RecordingPresentationSink();
         registry.SetPresentationSink(sink);

@@ -6,30 +6,26 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Capability-enforcing wrapper over <see cref="FieldRegistry"/> handed
-/// to a single mod through <see cref="IModApi.Fields"/>. Each
-/// <see cref="RegisterField{T}"/> and <see cref="GetField{T}"/> call is
-/// gated against the mod's manifest capabilities per
-/// MOD_OS_ARCHITECTURE §3.2 (capability syntax) / §4.6 (Fields and
-/// Compute Pipelines).
+/// The <see cref="IModApi.Fields"/> of one mod: <see cref="FieldRegistry"/> behind the capabilities of its
+/// manifest (MOD_OS_ARCHITECTURE section 4.3, sub-APIs). A mod registers fields under its own id only, and
+/// needs <c>field.write</c> for it. It needs <c>field.read</c> for every field it gets, its own included.
 /// </summary>
 /// <remarks>
-/// Per-cell <c>ReadCell</c> / <c>WriteCell</c> traffic through the returned
-/// <c>FieldHandle&lt;T&gt;</c> is NOT re-checked — the handle is already
-/// capability-gated at acquisition, mirroring how
-/// <see cref="RestrictedModApi"/> gates event traffic at the
-/// publish/subscribe boundary rather than per-event.
+/// The check stands where the handle is given out. Reads and writes of cells through the handle are not
+/// checked again.
 /// </remarks>
 internal sealed class RestrictedFieldApi : IModFieldApi
 {
     private readonly FieldRegistry _registry;
     private readonly string _modId;
+    private readonly string _owner;
     private readonly IReadOnlySet<string> _modCapabilities;
 
     internal RestrictedFieldApi(FieldRegistry registry, string modId, IReadOnlySet<string> capabilities)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
+        _owner = "mod." + modId;
         _modCapabilities = capabilities ?? throw new ArgumentNullException(nameof(capabilities));
     }
 
@@ -45,14 +41,8 @@ internal sealed class RestrictedFieldApi : IModFieldApi
                 $"Mod '{_modId}' attempted to register field '{id}' outside its own namespace");
         }
 
-        string requiredCap = $"mod.{_modId}.field.write:{id}";
-        if (!_modCapabilities.Contains(requiredCap))
-        {
-            throw new CapabilityViolationException(
-                $"Mod '{_modId}' lacks capability '{requiredCap}' required to register field '{id}'");
-        }
-
-        return _registry.Register<T>(id, width, height);
+        RequireCapability($"{_owner}.field.write:{id}", $"register field '{id}'");
+        return _registry.Register<T>(_owner, id, width, height);
     }
 
     public IFieldHandle GetField<T>(string id) where T : unmanaged
@@ -60,28 +50,24 @@ internal sealed class RestrictedFieldApi : IModFieldApi
         if (string.IsNullOrEmpty(id))
             throw new ArgumentException("Field id must be non-empty", nameof(id));
 
-        string ownNamespacePrefix = _modId + ".";
-        string requiredCap;
-        if (id.StartsWith(ownNamespacePrefix, StringComparison.Ordinal))
-        {
-            requiredCap = $"mod.{_modId}.field.read:{id}";
-        }
-        else
-        {
-            int dot = id.IndexOf('.');
-            if (dot <= 0) throw new ArgumentException($"Field id '{id}' must be namespaced");
-            string foreignMod = id[..dot];
-            requiredCap = $"mod.{foreignMod}.field.read:{id}";
-        }
-
-        if (!_modCapabilities.Contains(requiredCap))
-        {
+        // The registry says whose field it is. The text of the id does not: its first part is no mod id,
+        // and it can begin with the id of a mod that did not register it.
+        if (!_registry.TryGetOwner(id, out string? owner))
+            throw new InvalidOperationException($"Field '{id}' is not registered");
+        if (owner is null)
             throw new CapabilityViolationException(
-                $"Mod '{_modId}' lacks capability '{requiredCap}' required to access field '{id}'");
-        }
+                $"Mod '{_modId}' cannot access field '{id}': it belongs to no mod, so no capability names it");
 
+        RequireCapability($"{owner}.field.read:{id}", $"access field '{id}'");
         return _registry.Get<T>(id);
     }
 
     public bool IsRegistered(string id) => _registry.IsRegistered(id);
+
+    private void RequireCapability(string token, string purpose)
+    {
+        if (!_modCapabilities.Contains(token))
+            throw new CapabilityViolationException(
+                $"Mod '{_modId}' lacks capability '{token}' required to {purpose}");
+    }
 }

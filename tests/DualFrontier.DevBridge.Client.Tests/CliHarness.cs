@@ -14,12 +14,11 @@ internal sealed class CliHarness : IDisposable
 {
     private readonly TempDirectory _state = new();
     private Action<FakeEngine>? _prepare;
-    private FakeEngine? _engine;
     private ProcessIdentity?[] _processes = [];
 
     public FakeLaunch Launch { get; } = new();
 
-    public FakeEngine Engine => _engine!;
+    public FakeEngine Engine => Launch.Engine;
 
     public string State => _state.Path;
 
@@ -93,7 +92,6 @@ internal sealed class CliHarness : IDisposable
             process?.Kill();
         }
 
-        _engine?.Dispose();
         Launch.Dispose();
         _state.Dispose();
     }
@@ -106,15 +104,7 @@ internal sealed class CliHarness : IDisposable
             StartTimeout = options.StartTimeout,
             Client = options.Client,
         };
-        PrivateDirectory.Create(options.RunDirectory);
-        if (!Launch.EndsAtOnce)
-        {
-            _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s"))
-            {
-                Quit = () => Launch.Exit(0), Paused = options.Paused ? 1 : 0,
-            };
-            _prepare?.Invoke(_engine);
-        }
+        Launch.ServeNext(_prepare);
         return Alter?.Invoke(fake) ?? fake;
     }
 }

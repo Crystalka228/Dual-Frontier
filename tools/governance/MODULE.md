@@ -5,15 +5,15 @@ category: F
 tier: 4
 lifecycle: Live
 owner: Crystalka
-version: '2.4'
+version: '2.5'
 first_authored: 2026-05-12
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Tools governance module (register tooling)
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.3 -> 2.4 2026-12-22 (REV_5B): the run section states the help command, the migrate options and exit codes, the default register version and the CI check of the derived register.'
+last_review_date: 2026-12-23
+last_review_event: 'MINOR 2.4 -> 2.5 2026-12-23 (GRAPH_A): what the gate G-LINK reads.'
 reviewer: Crystalka
 ---
 
@@ -90,6 +90,10 @@ in [`DEVELOPMENT_HYGIENE.md`](../../docs/methodology/DEVELOPMENT_HYGIENE.md) sec
 
 The walk is the filesystem, not the git index, so a `.md` file anywhere under the root is in scope
 unless excluded: run artifacts, patches and reports that are `.md` files live outside the tree.
+
+The G-LINK gate (FRAMEWORK section 14.5) reads the same filesystem: a file not yet committed satisfies a link here and
+is missing on the hosted run. Build outputs, the directories `.gitignore` names and the subtrees
+`SCOPE_EXCLUSIONS.yaml` excludes are not part of its tree, so a link into one of them is dead.
 
 ## See also
 

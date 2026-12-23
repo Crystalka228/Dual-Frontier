@@ -30,6 +30,16 @@ public sealed record RunVerdict(
         _ => 1,
     };
 
+    /// <summary>
+    /// What a front end prints: the first line alone when all went as intended, else and with
+    /// <paramref name="full"/> also the place, the cause, the last picture and the end of the log.
+    /// </summary>
+    public string Text(bool full) => full ? Describe(20) : Kind != VerdictKind.AsIntended ? Describe(30) : Line + "\n";
+
+    /// <summary>The verdict of a tool that failed before it knew of a run.</summary>
+    public static RunVerdict BeforeAnyRun(Exception exception) => Judge(
+        [RunFailures.OfTheTool(exception, "before any run was known")], null, runEnded: false, "", "", null, []);
+
     /// <summary>The verdict with its place, cause, last picture and the end of the log.</summary>
     public string Describe(int logLines = int.MaxValue)
     {

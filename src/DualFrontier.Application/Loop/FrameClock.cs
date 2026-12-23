@@ -4,8 +4,8 @@ using System.Diagnostics;
 namespace DualFrontier.Application.Loop
 {
     /// <summary>
-    /// Monotonic wall-clock timer for the simulation loop.
-    /// Uses Stopwatch — no DateTime.Now, no drift.
+    /// Measures time that has passed: between two turns of a loop, or since a wait began. The clock of the
+    /// system is no substitute, because a person or a time server can set it back or ahead meanwhile.
     /// </summary>
     public sealed class FrameClock
     {
@@ -16,7 +16,7 @@ namespace DualFrontier.Application.Loop
         public TimeSpan Now => _sw.Elapsed;
 
         /// <summary>
-        /// Returns seconds elapsed since last call to Update().
+        /// Returns the seconds since the last call, or since the creation at the first one.
         /// Call once per loop iteration.
         /// </summary>
         public float Update()
