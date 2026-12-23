@@ -118,7 +118,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.2
+  version: 1.0.3
 - register_id: DOC-A-PROJECT_AXIOMS
   path: docs/governance/PROJECT_AXIOMS.md
   category: A

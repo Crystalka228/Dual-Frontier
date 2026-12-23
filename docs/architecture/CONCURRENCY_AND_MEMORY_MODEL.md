@@ -45,7 +45,7 @@ Every thread the production process runs today, verified against code:
 | T1 | **Main thread — which IS the render thread** | OS entry / `Program.Main` | Composition root; window message pump; input drain (drained and **discarded** today — `Program.cs:81-84`); per-frame bridge drain + Vulkan record/present; shutdown sequencing |
 | T2 | **"SimulationLoop"** — one dedicated background thread | `GameLoop.Start` | Fixed-step 30 Hz driver: `ExecuteTick`, bridge enqueue, Background-tier drain within the remaining tick budget |
 | T3 | **TPL workers** — `MaxDegreeOfParallelism = max(1, ProcessorCount − 2)` | `Parallel.ForEach` per phase | System `Update` bodies inside a phase; the blocking join is the phase barrier |
-| T4 | **Native kernel pool** — `hardware_concurrency()` threads, fallback 4 | native bootstrap graph | Bootstrap task execution; `Scheduler` lifecycle mode exists but production dispatch does not route through it — **mostly idle in production** |
+| T4 | **Native bootstrap pools** — one of at most 4 threads, one of `hardware_concurrency()` | native bootstrap graph | Startup tasks only; both are gone when `df_engine_bootstrap` returns, so no such thread is in play while the engine runs |
 | T5 | **GC / finalizer threads** | CLR | Two backstops: the destroy of a `NativeWorld` that no code disposed (`~NativeWorld`), and the flush of a leaked `WriteBatch<T>` (`~WriteBatch`), which writes to the live world outside any phase. The production teardown runs on T1 (`EngineSession.Dispose`) |
 | T6 | Transient `Task` pool threads | `SimulationStateController` | `PauseAsync` / `WaitForQuiescenceAsync` / `ResumeAsync` (K-L18 helpers) — lifecycle-only, never per-tick; no production caller today (MOD_OS_ARCHITECTURE §9.6 (quiescence)) |
 
@@ -54,8 +54,8 @@ Anchors: T1 — `src/DualFrontier.Launcher/Program.cs:70-92` (main loop), VULKAN
 Census implications, stated once:
 
 - The simulation **never** runs on the main thread; the main thread **is** the render thread. No prior document states both halves in one sentence.
-- Peak concurrency touching engine state = T2 + (N−2) T3 workers + T1 draining the bridge, while T4 idles. T5 runs `df_world_destroy` only for a world that no code disposed (§6), and flushes a leaked `WriteBatch<T>` into a live world at any time; nothing prevents that race.
-- If the K-L12 cutover ever activates T4 for per-tick dispatch while TPL stays, the process oversubscribes: (N−2) + N + T1 + T2 threads on N cores (§9.2).
+- Peak concurrency touching engine state = T2 + (N−2) T3 workers + T1 draining the bridge. T5 runs `df_world_destroy` only for a world that no code disposed (§6), and flushes a leaked `WriteBatch<T>` into a live world at any time; nothing prevents that race.
+- If the K-L12 cutover ever adds a native pool for per-tick dispatch while TPL stays, the process oversubscribes: (N−2) + N + T1 + T2 threads on N cores (§9.2).
 
 ### 1.1 Context vocabulary
 
@@ -278,7 +278,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. |
+| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. The thread inventory says that the native pools live only during the bootstrap. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §6.1 states what the shutdown transaction guarantees, and §6.2 is law that is built: a bounded fail-fast join, the device wait after the world, the step list by pointer. §1-§3 name `EngineSession` and `EngineComposer`, one managed bus and the entity-table mutex; §7 states the symmetric fault routing without the closed asymmetry; §8 and §9 follow the code (CI workflows, analyzer census, tests, teardown, entity versions). |
 | 1.0.1 | 2026-07-18 | EQ_A1_FAULT_SYMMETRY (Cascade A): §7 records the ratified D2 core-origin policy (catch → record with full context on the existing logging surface → rethrow, fail-fast preserved; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`) and adds the "Realized" note — the symmetric-isolation law is now implemented at all three managed fault-crossing points (M1 + M4). **PATCH** on the LOCKED 1.0.0 baseline (the 0.1.4 content was ratified LOCKED → 1.0.0 on 2026-07-17 per `EVT-2026-07-17-DRAFTS_RATIFICATION`, a lifecycle bump carrying no separate content row). |
