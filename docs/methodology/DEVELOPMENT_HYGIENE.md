@@ -218,20 +218,28 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 The gates and their pass criteria are `CODING_STANDARDS.md` section 9; this list is their invocation order on the reference host.
 
-**Per-commit duty by tier.** The chain above is the duty of a STAGE, not of every
-commit. A DOCUMENT-tier commit -- its file set (`git diff --name-only <base>`) is only
+**Per-commit duty by tier.** The chain above is the duty of a CASCADE, not of a commit, a unit or a wave.
+A DOCUMENT-tier commit -- its file set (`git diff --name-only <base>`) is only
 Markdown documents, governance YAML under `docs/governance/`, the governance tool's
 configuration YAML under `tools/governance/` and the derived registers --
 runs `validate --armed` (exit 0; `sync` first when a frontmatter block changed) and the
 governance test project (`tests/DualFrontier.Governance.Tests`), nothing more. A
-CODE-tier commit -- any other file -- runs the build (0W/0E), the test projects whose
-assemblies the file set reaches, and `validate --armed`. A commit that touches
-`native/`, MSBuild or CMake wiring (`*.csproj`, `*.props`, `*.targets`, `CMakeLists.txt`),
-`global.json` or `Directory.Packages.props` is CODE tier and runs the FULL suite. The
-whole chain above (selftest, build, full suite, dev smoke, validate) runs once per
-stage: after a wave's last landing and before the push at closure. A stage whose commits
-are all document tier owes the document-tier gates and not the chain. A red stage gate is
-bisected over that stage's commits.
+CODE-tier commit -- any other file -- runs the build (0W/0E), `validate --armed` and two kinds of test projects:
+
+- those of the modules it touches;
+- those of the modules next to them on a contract: whoever implements, calls or mirrors an interface, a C ABI
+  entry, an event or a file format that the commit changes. A change behind an unchanged contract has no such
+  neighbour.
+
+A commit that touches `src/` or `tests/` also runs `tests/DualFrontier.Analyzers.Tests`, which counts comments and
+containers over both. A commit under `native/` runs the native selftest and the interop tests. Build wiring (`*.csproj`,
+`*.props`, `*.targets`, `CMakeLists.txt`, `global.json`, `Directory.Packages.props`) owes the build of the solution and the tests of
+the projects it wires.
+
+**The whole chain runs once, at the very end:** on the final tree of the cascade, after the last repair and before
+the push. A red gate there is bisected over the commits of the cascade. A repair after the push owes what a commit
+owes; the suite workflow covers the rest on the pull request. A cascade whose commits are all document tier owes
+the document-tier gates and not the chain.
 
 ## §4 — Tooling reality
 
@@ -298,7 +306,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 ## Change history
 
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
-- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
+- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.
 - **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5
