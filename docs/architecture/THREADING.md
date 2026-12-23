@@ -159,13 +159,13 @@ Resolve: break the cycle via a [Deferred] event.
 
 An undeclared system fails immediately: `[SCHEDULER ERROR] System '…' has no [SystemAccess] attribute.` with the template to add (`DependencyGraph.AddSystem`, `:52-59`).
 
-Runtime faults follow the origin split ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.3): an unhandled **Core**-system exception propagates through `Parallel.ForEach` and crashes the process — a bug to fix. A **mod-origin** fault from `Update` is routed by `SystemExecutionContext.RouteFault` to `ModFaultHandler` (the `IModFaultSink` implementation); the mod's systems are skipped for the rest of the session and the mod is queued for unload at the next `ModIntegrationPipeline.Apply`. The core does not crash.
+Runtime faults follow the origin split ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.3): an unhandled **Core**-system exception propagates through `Parallel.ForEach` and crashes the process — a bug to fix. A **mod-origin** fault, from `Update` or from an event handler, is routed by `SystemExecutionContext.RouteFault` to the scheduler, which reports it to `ModFaultHandler`; the mod's systems are skipped until it is unloaded, and the mod is queued for unload at the next `ModIntegrationPipeline.Apply`. The core does not crash.
 
 ## §10 Shutdown
 
 `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`) is the shutdown transaction (К-L20). It joins the simulation thread within a deadline (`GameLoop.TryStop`) and checks the pipeline quiescent before any teardown; a missed fence fails fast without native teardown. Mod systems get `OnDispose` when their mods unload (`ModSubScheduler.Teardown`), and the native world is destroyed through the checked destroy. The release order is [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps); the fence and abort rules are [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §6 (cancellation and shutdown). `GameLoop.Stop` (a 2-second join whose result is ignored) is not part of the transaction.
 
-The exception path has no ruled order (ledger F-98).
+An exception out of the main loop takes the same order; one before it has none (ledger F-98).
 
 ## Cross-references
 
@@ -187,7 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. |
+| 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. §9 and §10 follow the code: a handler fault quarantines like a system fault, until the unload, and an exception out of the main loop takes the shutdown order. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |
 | 0.1.0 (unreleased, AUTHORED) | 2026-07-15 | Successor of DOC-A-THREADING v2.0.0: new §7 absorbs the FEEDBACK_LOOPS cycle/snapshot rule (DD-1 resolved false); §8 corrected for reverse-stale analyzer claim; §2/§3 self-inconsistency fixed (native graph has zero edges in production); §10 adds the shutdown-gap pointer to the A1/A2 AUTHORED drafts. |

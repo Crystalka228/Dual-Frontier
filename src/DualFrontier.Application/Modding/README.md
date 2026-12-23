@@ -34,13 +34,16 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
 - A manifest with no capabilities at all may publish and subscribe, with only a console warning.
+- The first fault of a mod, in a system or in an event handler, is written once to standard error;
+  later ones are counted (`ModFaultHandler.GetFault`). From then on the scheduler skips the systems
+  of the mod, but its event handlers stay subscribed.
 - A faulted mod is unloaded at the next `Apply`, and in the shipped composition no second `Apply`
-  happens (LEDGER F-97).
+  happens (LEDGER F-97). The unload ends the skip and the fault, so the same id can run again.
 - Unload is best effort: each step turns a throw into a warning. A context that is not collected
   within ten seconds is reported, not reclaimed.
-- `UnloadAll` goes in load order, so a dependency leaves before its dependents (LEDGER F-98).
-- Nothing throws `ModIsolationException` or calls `HandleModFault`, and no production code uses
-  `SubscriberContractValidator`.
+- `UnloadAll` goes in reverse load order, so a dependent leaves before what it depends on.
+- Nothing throws `ModIsolationException` or calls `HandleModFault`, which reports a fault but does
+  not skip the mod. No production code uses `SubscriberContractValidator`.
 - The Vulkan resource step of unload is a placeholder that always succeeds.
 
 ## Tests

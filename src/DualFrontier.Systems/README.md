@@ -20,7 +20,8 @@ are placeholders for later game slices. It is game code that still lives in `src
   `JobSystem` handles.
 - Systems that subscribe do it through `SystemBase.Services`, past every record, so unloading
   their mod leaves the handlers on the bus (F-102).
-- They are mod systems: a throw quarantines the whole scenario mod and nothing shows it (F-97).
+- They are mod systems: a throw quarantines the whole scenario mod, and only a line on
+  standard error shows it (F-97).
 - `MovementSystem` assumes a 200 by 200 map whatever the manifest says, and draws from its own
   fixed seed (F-42).
 - `HaulSystem` moves a stored stack to another storage as data; no pawn walks. With no storage

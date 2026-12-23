@@ -56,9 +56,19 @@ internal sealed class ApplyHarness : IDisposable
         IReadOnlyList<Type>? declaredSystems = null,
         ModManifest? manifest = null,
         Action? unload = null)
+        => AddTo(Loader, modId, initialize, declaredSystems, manifest, unload);
+
+    /// <summary><see cref="Add"/> for a loader that belongs to someone else.</summary>
+    internal static string AddTo(
+        ModLoader loader,
+        string modId,
+        Action<IModApi> initialize,
+        IReadOnlyList<Type>? declaredSystems = null,
+        ModManifest? manifest = null,
+        Action? unload = null)
     {
         ModManifest effective = manifest ?? new ModManifest { Id = modId, Name = modId, Version = "1.0.0" };
-        Loader.RegisterLoaded(new LoadedMod(
+        loader.RegisterLoaded(new LoadedMod(
             modId, effective, new ScriptedMod(initialize, unload), new ModLoadContext(modId),
             declaredSystems ?? Array.Empty<Type>()));
         return modId;

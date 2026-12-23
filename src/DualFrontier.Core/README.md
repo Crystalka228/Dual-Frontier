@@ -36,9 +36,9 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
   is rejected at build.
 - `Services` and `NativeWorld` work only on a thread the scheduler set up. An `await` inside a
   system loses the context.
-- A fault in a mod system's `Update` quarantines the mod for the rest of the session, a reload
-  included. A mod fault inside event delivery is only reported. A core fault is rethrown (LEDGER F-97;
-  [CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
+- A fault in a mod system, in `Update` or in an event handler, quarantines the mod until it is
+  unloaded. A core fault is written to standard error and rethrown
+  ([CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
 - The capability ledger starts empty: the engine owns no component or event type.
 - `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 

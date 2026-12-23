@@ -90,7 +90,7 @@ What actually routes where, verified on disk:
 
 `DomainEventBus.DeliverSync` and `InvokeDeferred` catch per subscriber and route the exception through `SystemExecutionContext.RouteFault`. A mod-origin fault is reported to the `IModFaultSink` and delivery continues with the next subscriber. A core-origin fault, or one from a subscription that captured no context, is rethrown.
 
-The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here does not quarantine the mod, and nothing shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
+The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here quarantines the mod like a fault in `Update`; nothing in the game shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
 
 ## §6 Capacity truths
 
@@ -158,7 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. |
+| 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. §5 says that a fault contained in delivery quarantines the mod. |
 | 1.2.2 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** §9 names the ledger row that owns the unbuilt lease registry, in place of line numbers. |
 | 1.2.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5 states that both delivery modes isolate a faulting subscriber; it said that deferred delivery had no catch. The title follows. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-15/16/17): §9 gains the wiring-truth sentence — lease mechanics are the designed contract over an all-stub `ManaLeaseRegistry`, mirroring §8's Intent-model disclosure (truth-law repair); §6 comment anchor `:124-130`→`:125-130` with the quote's trailing truncation closed; §5 CMM corroboration reworded to overlapping-anchors truth. |

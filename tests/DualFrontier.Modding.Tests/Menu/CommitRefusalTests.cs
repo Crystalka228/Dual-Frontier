@@ -17,6 +17,7 @@ namespace DualFrontier.Modding.Tests.Menu;
 public sealed class CommitRefusalTests
 {
     private const string Failing = "tests.commit.failing";
+    private const string PutBack = "tests.commit.put-back";
 
     [Fact]
     public void AThrowingSeeder_IsAFailedCommit_AndTheSessionStaysOpen()
@@ -24,7 +25,7 @@ public sealed class CommitRefusalTests
         using var h = new ApplyHarness();
         h.Add(Failing, api => api.RegisterWorldSeeder(
             _ => throw new InvalidOperationException("deliberate seeder failure")));
-        var controller = new ModMenuController(h.Pipeline, new OneMod(Failing));
+        var controller = new ModMenuController(h.Pipeline, new Mods(Failing));
         controller.BeginEditing();
         controller.Toggle(Failing).Should().Be(ToggleResult.Toggled);
 
@@ -41,13 +42,46 @@ public sealed class CommitRefusalTests
         h.Pipeline.IsRunning.Should().BeTrue();
     }
 
-    private sealed class OneMod : IModDiscoverer
+    /// <summary>
+    /// A commit unloads before it applies, so a refused one has already changed the active set.
+    /// </summary>
+    [Fact]
+    public void AModThatARefusedCommitUnloaded_CanBePutBack()
     {
-        private readonly string _id;
+        using var h = new ApplyHarness();
+        ModManifest manifest = Mods.Manifest(PutBack);
+        h.Add(PutBack, _ => { }, manifest: manifest);
+        h.Apply(PutBack).Success.Should().BeTrue();
+        h.Add(Failing, _ => throw new InvalidOperationException("deliberate failure"));
+        var controller = new ModMenuController(h.Pipeline, new Mods(Failing, PutBack));
+        controller.BeginEditing();
+        controller.Toggle(PutBack);
+        controller.Toggle(Failing);
+        controller.Commit().Success.Should().BeFalse();
 
-        public OneMod(string id) => _id = id;
+        EditableModInfo row = controller.GetEditableState().Should().ContainSingle(r => r.ModId == PutBack).Subject;
+        row.IsCurrentlyActive.Should().BeFalse();
+
+        h.Add(PutBack, _ => { }, manifest: manifest);
+        controller.Toggle(Failing);
+        controller.Toggle(PutBack);
+        CommitResult second = controller.Commit();
+
+        second.Success.Should().BeTrue();
+        second.NewlyActiveModIds.Should().Equal(PutBack);
+        h.ActiveIds().Should().Equal(PutBack);
+    }
+
+    private sealed class Mods : IModDiscoverer
+    {
+        private readonly string[] _ids;
+
+        public Mods(params string[] ids) => _ids = ids;
+
+        public static ModManifest Manifest(string id)
+            => new() { Id = id, Name = id, Version = "1.0.0", HotReload = true };
 
         public IReadOnlyList<DiscoveredModInfo> Discover()
-            => new[] { new DiscoveredModInfo(_id, new ModManifest { Id = _id, HotReload = true }) };
+            => Array.ConvertAll(_ids, id => new DiscoveredModInfo(id, Manifest(id)));
     }
 }

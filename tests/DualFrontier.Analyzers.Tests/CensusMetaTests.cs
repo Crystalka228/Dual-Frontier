@@ -112,8 +112,8 @@ public sealed class CensusMetaTests
     }
 
     [Theory]
-    [InlineData("stub", @"\bstub\b", true, 39, 19)]
-    [InlineData("deferred", @"\bdeferred\b", true, 74, 44)]
+    [InlineData("stub", @"\bstub\b", true, 38, 18)]
+    [InlineData("deferred", @"\bdeferred\b", true, 65, 43)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
     [InlineData("not yet", "not yet", true, 8, 7)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)

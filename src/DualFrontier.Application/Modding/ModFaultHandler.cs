@@ -1,105 +1,133 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 using DualFrontier.Core.ECS;
 
 namespace DualFrontier.Application.Modding;
 
+/// <summary>What is known about the faults of one mod since it was loaded.</summary>
+/// <param name="FirstMessage">The system, the exception type and the message of the first fault, on one line.</param>
+/// <param name="Count">All faults so far, the first one included.</param>
+internal sealed record ModFault(string FirstMessage, long Count);
+
 /// <summary>
-/// Application-side handler for mod faults reported through the Core
-/// <see cref="IModFaultSink"/> interface. Implements the "fault → deferred
-/// unload" pipeline per MOD_OS_ARCHITECTURE §10.3 (architectural threats —
-/// caught) and TechArch 11.8 (the documented "core does not crash; the
-/// offending mod is unloaded" behaviour).
+/// Remembers which mods faulted, for the next <see cref="ModIntegrationPipeline.Apply"/> to unload
+/// them (MOD_OS_ARCHITECTURE section 9.5, the fault path), and says so on standard error. It does
+/// not unload anything itself: a fault arrives inside a tick, and the graph cannot change there.
 ///
-/// Owned by <see cref="DualFrontier.Application.Loop.EngineComposer"/>; constructed before the scheduler
-/// so the scheduler ctor can take it as an immutable reference (K6.1
-/// ownership inversion). Consumers
-/// (<see cref="ModIntegrationPipeline.Apply"/>,
-/// <see cref="ModLoader.HandleModFault"/>) hold a reference to the handler
-/// and query <see cref="GetFaultedMods"/> / <see cref="ClearFault"/> on
-/// demand — the handler itself depends on nothing. Faults arrive via the
-/// public <see cref="ModLoader.HandleModFault"/> entry point (post-K8.3+K8.4
-/// cutover, the runtime isolation-guard route is removed; isolation is
-/// enforced at compile time by <c>[SystemAccess]</c> + the future A'.9
-/// analyzer). Reads happen on the menu thread when
-/// <see cref="ModIntegrationPipeline.Apply"/> drains the faulted set.
-/// All access is gated through <c>lock (_lock)</c> to keep the handler
-/// thread-safe across that boundary.
+/// <para>
+/// Faults arrive on the worker threads of a phase and on the threads that deliver events; the
+/// pipeline reads and clears them on its own thread. Every member may be called from any thread.
+/// </para>
 ///
-/// The handler does NOT rebuild the dependency graph synchronously. Per
-/// TechArch 11.8 and the comment retained from the original
-/// <see cref="ModLoader.HandleModFault"/> Phase 2 plan, graph rebuild is
-/// deferred to the next menu open. Rationale: a fault arrives mid-tick on
-/// a worker thread; rebuilding the graph synchronously would race with
-/// other workers. The mod is queued; the next time the user opens the mod
-/// menu, the pipeline observes the queued mod and the rebuild happens
-/// through the normal <see cref="ModIntegrationPipeline.Apply"/> flow,
-/// which already pauses the scheduler.
-///
-/// Reentrance: <see cref="ReportFault"/> from inside another fault handler
-/// is harmless — the set deduplicates, and the handler does not call back
-/// into <see cref="ModIntegrationPipeline"/> at fault time.
+/// <para>
+/// Only the first fault of a mod is written. An event handler of a faulted mod stays subscribed and
+/// can throw on every delivery, so the rest is counted. Only text is kept: the exception object
+/// would hold the load context of the mod.
+/// </para>
 /// </summary>
 internal sealed class ModFaultHandler : IModFaultSink
 {
+    /// <summary>The part of a message that is kept. The text comes from a mod and has no bound of its own.</summary>
+    internal const int MaxMessageLength = 1000;
+
+    private static readonly TimeSpan WriteWait = TimeSpan.FromMilliseconds(100);
+
     private readonly object _lock = new();
-    private readonly HashSet<string> _faultedMods = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModFault> _faults = new(StringComparer.Ordinal);
+    private readonly TextWriter? _log;
 
-    public ModFaultHandler()
-    {
-        // No dependencies. Handler is a self-contained fault accumulator;
-        // consumers (ModIntegrationPipeline.Apply, ModLoader.HandleModFault)
-        // query GetFaultedMods / ClearFault on demand. Owned by the composer
-        // as a session-scoped singleton wired into the scheduler before
-        // mods are loaded.
-    }
+    /// <param name="log">Receives the first fault of each mod; null means standard error.</param>
+    public ModFaultHandler(TextWriter? log = null) => _log = log;
 
-    /// <summary>
-    /// Called by <see cref="ModLoader.HandleModFault"/> when a mod system
-    /// misbehaves. Records the fault in an internal set for deferred unload
-    /// at the next menu open. Idempotent: faulting the same mod twice during
-    /// a single tick is harmless. Defensive on null modId (silent no-op) per
-    /// the sink contract — the diagnostic message is already on the
-    /// underlying exception that triggered the report.
-    /// </summary>
+    /// <summary>Records a fault, and writes it when it is the first one of the mod.</summary>
     public void ReportFault(string modId, string message)
     {
         if (modId is null) return;
+
+        string firstMessage;
         lock (_lock)
         {
-            _faultedMods.Add(modId);
+            if (_faults.TryGetValue(modId, out ModFault? known))
+            {
+                _faults[modId] = known with { Count = known.Count + 1 };
+                return;
+            }
+
+            firstMessage = ToOneLine(message);
+            _faults.Add(modId, new ModFault(firstMessage, Count: 1));
+        }
+
+        // Outside the lock, so that the fault of another mod does not wait for this write.
+        Write($"[FAULT][{modId}] {firstMessage} -- contained: the game goes on without the systems " +
+              "of this mod, and its later faults are only counted.");
+    }
+
+    /// <summary>The fault of a mod, or null when it has none since it was loaded.</summary>
+    public ModFault? GetFault(string modId)
+    {
+        if (modId is null) return null;
+        lock (_lock)
+        {
+            return _faults.TryGetValue(modId, out ModFault? fault) ? fault : null;
         }
     }
 
-    /// <summary>
-    /// Snapshot of mods marked for unload due to faults. Read by
-    /// <see cref="ModIntegrationPipeline.Apply"/> at menu-open time to
-    /// determine which mods to unload via the standard §9.5 chain before
-    /// processing the new mod set. Returns a fresh allocation so callers
-    /// may iterate without holding the lock.
-    /// </summary>
+    /// <summary>A snapshot of the ids of the faulted mods.</summary>
     public IReadOnlyList<string> GetFaultedMods()
     {
         lock (_lock)
         {
-            if (_faultedMods.Count == 0)
+            if (_faults.Count == 0)
                 return Array.Empty<string>();
-            return new List<string>(_faultedMods);
+            return new List<string>(_faults.Keys);
         }
     }
 
     /// <summary>
-    /// Clears one mod from the faulted-mods set. Called by
-    /// <see cref="ModIntegrationPipeline.Apply"/> after the deferred unload
-    /// for that mod completes. Defensive on null and unknown modId — both
-    /// are silent no-ops.
+    /// Forgets the faults of a mod, so that the next one is a first fault again. An id without a
+    /// fault is not an error.
     /// </summary>
     public void ClearFault(string modId)
     {
         if (modId is null) return;
         lock (_lock)
         {
-            _faultedMods.Remove(modId);
+            _faults.Remove(modId);
         }
+    }
+
+    private static string ToOneLine(string? message)
+    {
+        string text = message ?? string.Empty;
+        if (text.Length > MaxMessageLength)
+            text = text.Substring(0, MaxMessageLength) + "...";
+        return text.ReplaceLineEndings(" ");
+    }
+
+    /// <summary>
+    /// Writes on a thread of its own and waits for it only briefly. Standard error can be a pipe
+    /// that nobody reads, and a write to it would then hold the tick for as long as that lasts.
+    /// </summary>
+    private void Write(string line)
+    {
+        var writer = new Thread(() =>
+        {
+            try
+            {
+                (_log ?? Console.Error).WriteLine(line);
+            }
+            catch (Exception)
+            {
+                // An exception that leaves a thread ends the process, and this one only reports.
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "ModFaultLog",
+        };
+        writer.Start();
+        writer.Join(WriteWait);
     }
 }

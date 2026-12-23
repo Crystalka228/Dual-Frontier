@@ -9,60 +9,34 @@ using DualFrontier.Core.ECS;
 namespace DualFrontier.Core.Bus;
 
 /// <summary>
-/// Thread-safe per-domain event bus. Supports three delivery modes resolved
-/// from event-type attributes (cached): synchronous (default), <see cref="DeferredAttribute"/>
-/// (queued for the next phase boundary), and <see cref="ImmediateAttribute"/>
-/// (synchronous, never queued).
-///
-/// Deferred handlers are dispatched by <c>ParallelSystemScheduler</c> after
-/// every phase via <see cref="FlushDeferred"/>. Each subscription captures the
-/// <see cref="SystemExecutionContext"/> active at <see cref="Subscribe"/> time;
-/// that context is re-pushed during deferred dispatch so handlers may mutate
-/// components within their own declared <c>[SystemAccess]</c> rights.
+/// The managed event bus (EVENT_BUS section 1). An event is delivered inside
+/// <see cref="Publish"/>, unless its type carries <see cref="DeferredAttribute"/>: then it waits for
+/// <see cref="FlushDeferred"/>, which the scheduler calls after each phase. Any thread may call any
+/// member.
 ///
 /// <para>
-/// <b>Type-key lifetime (F-60(a) sibling).</b> Both maps here are keyed by
-/// <see cref="Type"/>, and a strong <see cref="Type"/> key roots the
-/// <c>AssemblyLoadContext</c> that produced it — for a mod that declares event
-/// types in its own regular (collectible) assembly, an unevicted key means the mod
-/// can never be reclaimed. The subscription map now holds the invariant that
-/// <b>no Type key outlives its last subscriber</b>: <see cref="Unsubscribe"/> drops
-/// the key when its list empties. Combined with unload step 1
-/// (<c>RestrictedModApi.UnsubscribeAll</c>, which removes every subscription a mod
-/// owns), a mod's event-type keys are gone by the time its ALC is checked.
+/// A subscription captures the <see cref="SystemExecutionContext"/> it was made in. A deferred
+/// handler runs under it, and a fault of the handler is attributed to its owner through it.
 /// </para>
 ///
 /// <para>
-/// The delivery-mode cache is bounded differently and the difference is
-/// deliberate: its keys are the event types that have been PUBLISHED, and the bus
-/// holds no owner index for those, so there is nothing to evict them BY at unload.
-/// Building one would mean an owner-indexed mode cache, which is К10.4-adjacent
-/// design and out of scope here. What bounds it today is the supported topology:
-/// mod-authored event types are vended by shared-kind contracts assemblies
-/// (MOD_OS §1.4), and <c>SharedModLoadContext</c> is non-collectible BY INVARIANT,
-/// so those keys root nothing that was ever going to be unloaded. A regular-ALC
-/// event type reaching <see cref="Publish"/> would escape that bound; it is
-/// carried as a findings-ledger row (analyzer candidate), not silently assumed
-/// impossible. Making the cache an instance field at least ends it with the
-/// session rather than the process.
+/// Both maps are keyed by <see cref="Type"/>, and a strong key keeps the load context of its type
+/// alive. The subscription map drops a key with its last subscriber, and an unloaded mod has none
+/// left. The delivery-mode cache never drops one: it holds every type that was published. That is
+/// harmless for an event of a shared mod, whose context is never collected (MOD_OS_ARCHITECTURE
+/// section 1.4), and it would keep a regular mod that publishes an event type of its own.
 /// </para>
 /// </summary>
 internal sealed class DomainEventBus
 {
-    // F-60(a) sibling: INSTANCE, not static. There is exactly one DomainEventBus
-    // per session (GameServices owns it; there is no production `new` site), so a
-    // static bought nothing and cost the ability to ever release its keys -- a
-    // process-lived Type-keyed map that outlived the session that filled it.
     private readonly ConcurrentDictionary<Type, DeliveryMode> _modeCache = new();
 
     private readonly ConcurrentDictionary<Type, List<Subscription>> _handlers = new();
     private readonly ConcurrentQueue<DeferredItem> _deferred = new();
 
     /// <summary>
-    /// Subscribes a handler for events of type <typeparamref name="TEvent"/>.
-    /// Captures the calling thread's <see cref="SystemExecutionContext"/> (if
-    /// any) so deferred dispatch can re-push the right guard. Duplicate
-    /// subscriptions (same handler — matched by delegate value equality) are ignored.
+    /// Subscribes a handler. A handler that is subscribed already, compared by target and method, is
+    /// not added again.
     /// </summary>
     public void Subscribe<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
@@ -79,20 +53,15 @@ internal sealed class DomainEventBus
 
             lock (list)
             {
-                // Unsubscribe now drops the Type key when its list empties, so the list
-                // we just fetched may have been evicted while we waited for its lock.
-                // Adding to an evicted list would silently lose the subscription --
-                // nothing would ever read it again. Re-check identity under the lock and
-                // retry against whatever list is mapped now.
+                // An unsubscribe may have dropped this list while we waited for its lock, and nobody
+                // would ever read what is added to a dropped list.
                 if (!_handlers.TryGetValue(eventType, out List<Subscription>? current)
                     || !ReferenceEquals(current, list))
                     continue;
 
                 for (int i = 0; i < list.Count; i++)
                 {
-                    // Delegate value equality (Target + Method), not ReferenceEquals: a method-group
-                    // handler (e.g. OnFoo) allocates a fresh delegate instance on every conversion, so
-                    // reference identity would never match and duplicates would accumulate (F19).
+                    // Equals and not ReferenceEquals: every use of a method name makes a new delegate.
                     if (list[i].Original.Equals(handler))
                         return;
                 }
@@ -103,9 +72,8 @@ internal sealed class DomainEventBus
     }
 
     /// <summary>
-    /// Unsubscribes a previously registered handler by delegate value equality, so a method-group
-    /// handler unsubscribes correctly even though each conversion produces a distinct delegate
-    /// instance. No-op if the handler was never registered.
+    /// Removes a handler, compared by target and method. A handler that is not subscribed is not an
+    /// error.
     /// </summary>
     public void Unsubscribe<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
@@ -118,7 +86,6 @@ internal sealed class DomainEventBus
         {
             for (int i = list.Count - 1; i >= 0; i--)
             {
-                // Delegate value equality (Target + Method), not ReferenceEquals — see Subscribe (F19).
                 if (list[i].Original.Equals(handler))
                 {
                     list.RemoveAt(i);
@@ -128,12 +95,8 @@ internal sealed class DomainEventBus
 
             if (list.Count == 0)
             {
-                // F-60(a) sibling: the Type key dies with its last subscriber. Previously
-                // the key and its empty list persisted for the session, which roots a
-                // collectible ALC for any mod that declares its event types in its own
-                // regular assembly. Compare-and-remove (the ICollection overload) drops the
-                // entry ONLY while it still maps to THIS list, so a concurrent Subscribe
-                // that already installed a replacement is never clobbered.
+                // This overload removes the entry only while it still holds this list, so a list that
+                // a concurrent Subscribe has put in its place stays.
                 ((ICollection<KeyValuePair<Type, List<Subscription>>>)_handlers)
                     .Remove(new KeyValuePair<Type, List<Subscription>>(eventType, list));
             }
@@ -141,10 +104,7 @@ internal sealed class DomainEventBus
     }
 
     /// <summary>
-    /// Publishes an event. Default and <see cref="ImmediateAttribute"/> events
-    /// are delivered synchronously to current subscribers. <see cref="DeferredAttribute"/>
-    /// events are queued and dispatched at the next <see cref="FlushDeferred"/>
-    /// call (typically the next phase boundary).
+    /// Delivers the event to its current subscribers, or queues it when its type is deferred.
     /// </summary>
     public void Publish<TEvent>(TEvent evt) where TEvent : IEvent
     {
@@ -161,14 +121,8 @@ internal sealed class DomainEventBus
     }
 
     /// <summary>
-    /// Drains the deferred queue, dispatching every queued event to its current
-    /// subscribers. Each subscription's captured execution context is re-pushed
-    /// for the duration of the handler invocation so mutating handlers stay
-    /// within their declared <c>[SystemAccess]</c> rights.
-    ///
-    /// Snapshot-based: events queued by handlers during this drain go to the
-    /// queue and will be dispatched on the NEXT call, not the current one. This
-    /// keeps each phase boundary bounded and avoids re-entrant unbounded loops.
+    /// Delivers the queued events. What a handler queues meanwhile waits for the next call, so one
+    /// call ends.
     /// </summary>
     public void FlushDeferred()
     {
@@ -193,8 +147,7 @@ internal sealed class DomainEventBus
     }
 
     /// <summary>
-    /// Clears all subscriptions and pending deferred events. Used by tests and
-    /// scene reloads.
+    /// Drops every subscription and every queued event.
     /// </summary>
     public void Clear()
     {
@@ -203,11 +156,8 @@ internal sealed class DomainEventBus
     }
 
     /// <summary>
-    /// Drops every queued deferred event without dispatching, returning the count
-    /// discarded. Shutdown-transaction step S3 (RESOURCE_OWNERSHIP_AND_LIFETIME
-    /// section 4.1): after the quiesce fence no handler may run, so pending
-    /// deferred work is dropped -- counted for exit diagnostics -- not flushed.
-    /// Handlers are left intact (nothing publishes post-quiesce).
+    /// Drops the queued events and returns how many there were. The shutdown uses it: behind the fence
+    /// no handler may run (RESOURCE_OWNERSHIP_AND_LIFETIME section 4.1, step S3).
     /// </summary>
     public int DropDeferred()
     {
@@ -233,16 +183,11 @@ internal sealed class DomainEventBus
             }
             catch (Exception ex)
             {
-                // D2 origin-asymmetric fault policy (CONCURRENCY_AND_MEMORY_MODEL §7):
-                // a mod-origin subscriber fault routes to the IModFaultSink and
-                // delivery continues to the remaining subscribers; a core-origin
-                // fault (or one whose subscription captured no system context) is
-                // recorded and rethrown -- fail-fast. Replaces the former
-                // swallow-to-console, which hid every fault from the mod-fault
-                // lifecycle and from diagnostics (CMM §7 "even the good mode
-                // under-reports").
+                // The fault of a mod is contained and the other subscribers still get the event. A fault
+                // of the core, or of a handler that captured no context, ends the delivery
+                // (CONCURRENCY_AND_MEMORY_MODEL section 7, exception and fault crossing).
                 SystemExecutionContext? ctx = sub.CapturedContext;
-                if (ctx is not null && ctx.RouteFault(ex, out _) == FaultDisposition.ContainedMod)
+                if (ctx is not null && ctx.RouteFault(ex, out _, $"its handler of {eventType}") == FaultDisposition.ContainedMod)
                     continue;
                 throw;
             }
@@ -264,15 +209,8 @@ internal sealed class DomainEventBus
         }
         catch (Exception ex)
         {
-            // D2 parity with DeliverSync (CONCURRENCY_AND_MEMORY_MODEL §7):
-            // per-subscriber isolation MUST be symmetric across delivery modes.
-            // Previously InvokeDeferred had no catch at all, so a faulting handler
-            // unwound FlushDeferred -> ExecutePhase -> RunLoop and killed the
-            // simulation thread -- a mod's queued-mode handler could crash the game
-            // that its sync handler could not. Mod-origin faults route to the sink
-            // and are contained (remaining subscribers still deliver); core-origin
-            // faults rethrow (fail-fast). The finally still pops the context.
-            if (ctx is not null && ctx.RouteFault(ex, out _) == FaultDisposition.ContainedMod)
+            // The same rule as in DeliverSync.
+            if (ctx is not null && ctx.RouteFault(ex, out _, $"its handler of {evt.GetType()}") == FaultDisposition.ContainedMod)
                 return;
             throw;
         }

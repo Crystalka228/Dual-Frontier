@@ -23,8 +23,14 @@ namespace DualFrontier.Core.Scheduling;
 /// <see cref="ModQuarantine"/>, so the phase completes and later ticks skip that mod. A core fault
 /// is rethrown and ends the process.
 /// </para>
+///
+/// <para>
+/// The scheduler is itself the <see cref="IModFaultSink"/> of every context it builds. An event
+/// handler runs under the context it subscribed in, so a fault that the bus contains arrives here
+/// as well and skips its mod like a fault in <c>Update</c>.
+/// </para>
 /// </summary>
-internal sealed class ParallelSystemScheduler
+internal sealed class ParallelSystemScheduler : IModFaultSink
 {
     private readonly TickScheduler _ticks;
     private readonly IModFaultSink _faultSink;
@@ -33,15 +39,15 @@ internal sealed class ParallelSystemScheduler
     private readonly IManagedStorageResolver? _managedStorageResolver;
     private readonly ParallelOptions _parallelOptions;
 
-    // Outlives Rebuild: a mod that faulted before a rebuild stays skipped while its systems are in
-    // the graph.
+    // Outlives Rebuild: a mod that faulted before a rebuild stays skipped until the pipeline
+    // releases it.
     private readonly ModQuarantine _quarantine = new();
 
     private InstalledGraph _graph;
 
     /// <summary>
-    /// Called on the first quarantine of a mod, with its id and the tick. It runs inside the
-    /// parallel phase, so the handler must be thread-safe.
+    /// Called when a mod is quarantined, with its id and the tick. It runs on the thread of the
+    /// fault, inside a parallel phase or an event delivery, so the handler must be thread-safe.
     /// </summary>
     internal Action<string, long>? OnModQuarantined { get; set; }
 
@@ -182,10 +188,8 @@ internal sealed class ParallelSystemScheduler
             }
             catch (Exception ex)
             {
-                if (ctx.RouteFault(ex, out string? modId) == FaultDisposition.RethrowCore)
+                if (ctx.RouteFault(ex, out _, "Update") == FaultDisposition.RethrowCore)
                     throw;
-                if (_quarantine.Quarantine(modId!))
-                    OnModQuarantined?.Invoke(modId!, (long)_ticks.CurrentTick);
             }
             finally
             {
@@ -196,6 +200,19 @@ internal sealed class ParallelSystemScheduler
         if (_services is IDeferredFlush flusher)
             flusher.FlushDeferred();
     }
+
+    /// <summary>
+    /// Passes the fault on and skips the systems of the mod from the next system start on.
+    /// </summary>
+    void IModFaultSink.ReportFault(string modId, string message)
+    {
+        _faultSink.ReportFault(modId, message);
+        if (_quarantine.Quarantine(modId))
+            OnModQuarantined?.Invoke(modId, (long)_ticks.CurrentTick);
+    }
+
+    /// <summary>Lets the systems of a mod run again. The pipeline calls it when a mod is unloaded.</summary>
+    internal void ReleaseQuarantine(string modId) => _quarantine.Release(modId);
 
     /// <summary>
     /// Runs every phase in order, then advances the tick counter. The first call runs tick 0.
@@ -257,7 +274,7 @@ internal sealed class ParallelSystemScheduler
         if (body is null) throw new ArgumentNullException(nameof(body));
 
         var ctx = new SystemExecutionContext(
-            name, origin, modId, _faultSink, _nativeWorld, _services, _managedStorageResolver);
+            name, origin, modId, this, _nativeWorld, _services, _managedStorageResolver);
 
         SystemExecutionContext.PushContext(ctx);
         try
@@ -296,7 +313,7 @@ internal sealed class ParallelSystemScheduler
             systemType.FullName ?? systemType.Name,
             origin,
             modId,
-            _faultSink,
+            this,
             _nativeWorld,
             _services,
             _managedStorageResolver);

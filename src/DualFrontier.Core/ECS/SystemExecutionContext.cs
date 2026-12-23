@@ -8,60 +8,39 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Core.ECS;
 
 /// <summary>
-/// Per-system execution context pushed by <see cref="DualFrontier.Core.Scheduling.ParallelSystemScheduler"/>
-/// before each <c>SystemBase.Update</c> and popped after (always, even on
-/// exceptions). Holds the <see cref="NativeWorld"/> handle systems reach
-/// through <c>SystemBase.NativeWorld</c>, the <see cref="IGameServices"/>
-/// aggregator, and — for mod-origin systems — the owning mod id and fault
-/// sink.
+/// What a system may reach while it runs, and who answers for it: the world, the buses, the managed
+/// stores of its mod, and its origin. <see cref="DualFrontier.Core.Scheduling.ParallelSystemScheduler"/>
+/// pushes the context before each <c>SystemBase.Update</c> and pops it afterwards; the event bus
+/// does the same around a handler that subscribed under it.
 ///
-/// Stored in a <see cref="ThreadLocal{T}"/> slot so each scheduler thread
-/// has its own current context. <c>async</c>/<c>await</c> inside a system
-/// would suspend on a different thread where <see cref="Current"/> is null;
-/// it is forbidden in Domain code per TechArch 11.7.
-///
-/// K8.3+K8.4 cutover: the managed-<c>World</c> access surface (GetComponent /
-/// SetComponent / Query / GetSystem) is removed — systems read and write
-/// component storage exclusively through <see cref="NativeWorld"/>. Isolation
-/// is enforced at compile time by the <c>[SystemAccess]</c> attribute (which
-/// <see cref="DualFrontier.Core.Scheduling.DependencyGraph"/> consumes for
-/// edge-building) and by the future A'.9 Roslyn analyzer; the runtime
-/// guard methods that previously threw <c>IsolationViolationException</c>
-/// are deleted.
+/// <para>
+/// The context carries and does not guard: which components a system touches is declared by
+/// <c>[SystemAccess]</c> and not checked here (MOD_OS_ARCHITECTURE section 10.2,
+/// SystemExecutionContext). The slot belongs to one thread, which is why a system must not use
+/// <c>async</c> (THREADING section 8, the async ban).
+/// </para>
 /// </summary>
 public sealed class SystemExecutionContext
 {
     private static readonly ThreadLocal<SystemExecutionContext?> _current = new();
 
     private readonly string _systemName;
-    // F-54 (W2): the former `_allowedBuses` field is retired -- it was 1 write / 0 reads
-    // (ParallelSystemScheduler fed [SystemAccess].Buses in; nothing ever read it back). Per-system
-    // bus-publish scoping, if ever wanted, is future design on the FQN capability gate
-    // (RestrictedModApi.EnforceCapability), not a revival of this dead field.
     private readonly SystemOrigin _origin;
     private readonly string? _modId;
     private readonly IModFaultSink _faultSink;
     private readonly IGameServices? _services;
     private readonly NativeWorld _nativeWorld;
-    // K8.3+K8.4 — Path β bridge. Null for Core systems and for tests that
-    // don't exercise managed-class storage. The scheduler passes the
-    // ModRegistry as the resolver (ModRegistry implements
-    // IManagedStorageResolver and tracks per-mod RestrictedModApi instances).
     private readonly IManagedStorageResolver? _managedStorageResolver;
 
-    /// <summary>
-    /// Creates a context for the given system. The scheduler supplies the
-    /// system metadata (origin, modId) and the native world handle.
-    /// <paramref name="nativeWorld"/> is required — production systems read
-    /// and write component storage through it.
-    /// </summary>
-    /// <param name="systemName">Display name for diagnostics.</param>
-    /// <param name="origin">Core vs Mod provenance of the system.</param>
-    /// <param name="modId">Mod identifier when <paramref name="origin"/> is Mod; otherwise null.</param>
-    /// <param name="faultSink">Destination for mod-origin fault reports (e.g. surfaced via <c>ModLoader.HandleModFault</c>).</param>
-    /// <param name="nativeWorld">Native world handle exposed to the system via <c>SystemBase.NativeWorld</c>. Required.</param>
-    /// <param name="services">Domain-bus aggregator exposed via <c>SystemBase.Services</c>; null for tests that do not exercise publication.</param>
-    /// <param name="managedStorageResolver">K8.3+K8.4 — optional Path β resolver. Production passes the ModRegistry; null in tests and core-only builds.</param>
+    private int _coreFaultWritten;
+
+    /// <param name="systemName">Names the system in a fault report.</param>
+    /// <param name="origin">Decides what a fault of the system does (<see cref="RouteFault"/>).</param>
+    /// <param name="modId">The owning mod; null for a core system.</param>
+    /// <param name="faultSink">Receives the faults of a mod system.</param>
+    /// <param name="nativeWorld">World behind <c>SystemBase.NativeWorld</c>.</param>
+    /// <param name="services">Buses behind <c>SystemBase.Services</c>; null when no system uses them.</param>
+    /// <param name="managedStorageResolver">Finds the managed stores of the mod; null when no system uses them.</param>
     internal SystemExecutionContext(
         string systemName,
         SystemOrigin origin,
@@ -81,32 +60,15 @@ public sealed class SystemExecutionContext
         _managedStorageResolver = managedStorageResolver;
     }
 
-    /// <summary>
-    /// Domain-bus aggregator supplied by the scheduler. Null when no
-    /// services were provided at construction time (isolated unit tests).
-    /// Exposed internally; systems reach it via <c>SystemBase.Services</c>.
-    /// </summary>
+    /// <summary>The buses, or null when the scheduler was built without them.</summary>
     internal IGameServices? Services => _services;
 
-    /// <summary>
-    /// Native world handle supplied by the scheduler. Non-null — required
-    /// at construction. Exposed internally; systems reach it via
-    /// <c>SystemBase.NativeWorld</c>.
-    /// </summary>
+    /// <summary>The native world.</summary>
     internal NativeWorld NativeWorld => _nativeWorld;
 
     /// <summary>
-    /// K8.3+K8.4 — Resolves the calling system's owning mod to its Path β
-    /// <see cref="ManagedStore{T}"/>. Returns null when:
-    /// <list type="bullet">
-    ///   <item>No resolver was supplied at construction (tests, builds
-    ///         without mod loading).</item>
-    ///   <item>The system origin is <see cref="SystemOrigin.Core"/> — no
-    ///         owning mod, so no per-mod store. Core systems use NativeWorld
-    ///         for component storage.</item>
-    ///   <item>The mod has not registered <typeparamref name="T"/> via
-    ///         <c>IModApi.RegisterManagedComponent&lt;T&gt;</c>.</item>
-    /// </list>
+    /// The managed store of the owning mod for <typeparamref name="T"/>. Null for a core system,
+    /// for a mod that did not register the type, and when there is no resolver.
     /// </summary>
     internal ManagedStore<T>? ResolveManagedStore<T>() where T : class, IComponent
     {
@@ -116,52 +78,58 @@ public sealed class SystemExecutionContext
     }
 
     /// <summary>
-    /// Routes a fault thrown by the system/subscriber bound to this context under
-    /// the D2 origin-asymmetric policy (CONCURRENCY_AND_MEMORY_MODEL §7): a
-    /// mod-origin fault is reported to the <see cref="IModFaultSink"/> and
-    /// CONTAINED — the caller continues; a core-origin fault (or one from a
-    /// context with no mod identity) is RECORDED on the existing logging surface
-    /// and the caller must RETHROW, so fail-fast is preserved. The record is a
-    /// DEBUG-build diagnostic aid; the rethrow is the config-independent contract
-    /// (ENGINE_LIFECYCLE_AND_TRANSACTIONS §4, fault class 1 — a core bug crashes
-    /// in both DEBUG and RELEASE). This is the single definition of the policy;
-    /// the domain bus (both delivery modes) and the scheduler's per-phase catch
-    /// call it. First read site of <c>_faultSink</c> since the K8.3+K8.4 cutover.
+    /// Decides what happens to an exception that left the code of this context
+    /// (CONCURRENCY_AND_MEMORY_MODEL section 7, fault policy). The fault of a mod goes to the sink
+    /// and the caller goes on. The fault of the core is a bug of the engine: it is written to
+    /// standard error, in every build, and the caller must rethrow it.
     /// </summary>
-    /// <param name="ex">The fault to route.</param>
-    /// <param name="modId">The offending mod id when the result is
-    /// <see cref="FaultDisposition.ContainedMod"/>; otherwise null.</param>
-    /// <returns>Whether the fault was contained at the sink or must be rethrown.</returns>
-    internal FaultDisposition RouteFault(Exception ex, out string? modId)
+    /// <param name="ex">The exception.</param>
+    /// <param name="modId">The mod at fault, or null when the caller must rethrow.</param>
+    /// <param name="during">What the system was running, for the report.</param>
+    internal FaultDisposition RouteFault(Exception ex, out string? modId, string during = "an event handler")
     {
         if (_origin == SystemOrigin.Mod && _modId is not null)
         {
-            _faultSink.ReportFault(_modId, ex.Message);
+            _faultSink.ReportFault(_modId, $"system '{_systemName}' in {during}: {ex.GetType()}: {ex.Message}");
             modId = _modId;
             return FaultDisposition.ContainedMod;
         }
 
         modId = null;
-        System.Diagnostics.Debug.WriteLine(
-            $"[EQ-A1] core-origin fault in system '{_systemName}' (origin={_origin}): {ex}");
+        WriteCoreFault(ex, during);
         return FaultDisposition.RethrowCore;
     }
 
     /// <summary>
-    /// Current execution context for the calling thread. Null when the
-    /// calling thread does not belong to the scheduler (e.g. the Launcher
-    /// render thread, a test that has not pushed a context).
+    /// Writes the first core fault of this context. The rethrow does not always end the process: it
+    /// can surface in a mod that published the event, which contains it, and then the same handler
+    /// can fault on every tick.
+    /// </summary>
+    private void WriteCoreFault(Exception ex, string during)
+    {
+        if (Interlocked.Exchange(ref _coreFaultWritten, 1) != 0)
+            return;
+
+        try
+        {
+            Console.Error.WriteLine($"[FAULT][core] system '{_systemName}' in {during}: {ex}");
+        }
+        catch (Exception)
+        {
+            // A broken standard error must not replace the fault that the caller rethrows.
+        }
+    }
+
+    /// <summary>
+    /// The context of the system that runs on this thread. Null on a thread that runs none, such as
+    /// the render thread.
     /// </summary>
     public static SystemExecutionContext? Current => _current.Value;
 
     /// <summary>
-    /// Pushes <paramref name="context"/> onto the calling thread's slot.
-    /// Throws <see cref="InvalidOperationException"/> if a context is
-    /// already set — indicates a scheduler bug (nested push without pop).
-    /// Called by <see cref="DualFrontier.Core.Scheduling.ParallelSystemScheduler"/>
-    /// before <c>SystemBase.Update</c>.
+    /// Makes <paramref name="context"/> current on this thread. It does not nest: a second push
+    /// without a pop is a bug of the caller and throws.
     /// </summary>
-    /// <param name="context">The context to make current on this thread.</param>
     internal static void PushContext(SystemExecutionContext context)
     {
         if (context is null)
@@ -173,29 +141,19 @@ public sealed class SystemExecutionContext
         _current.Value = context;
     }
 
-    /// <summary>
-    /// Pops the context from the calling thread's slot. Called by
-    /// <see cref="DualFrontier.Core.Scheduling.ParallelSystemScheduler"/>
-    /// in a <c>finally</c> block after <c>SystemBase.Update</c> so the slot
-    /// is always cleared, even on exceptions.
-    /// </summary>
+    /// <summary>Clears the slot of this thread. A push owes it in a <c>finally</c> block.</summary>
     internal static void PopContext()
     {
         _current.Value = null;
     }
 }
 
-/// <summary>
-/// Outcome of <see cref="SystemExecutionContext.RouteFault"/>: whether a fault
-/// was contained at the mod-fault sink (mod origin — caller continues) or must
-/// be rethrown (core origin — fail-fast). The D2 origin-asymmetric policy
-/// (CONCURRENCY_AND_MEMORY_MODEL §7).
-/// </summary>
+/// <summary>What the caller of <see cref="SystemExecutionContext.RouteFault"/> must do next.</summary>
 internal enum FaultDisposition
 {
-    /// <summary>Mod-origin fault reported to the sink; caller continues.</summary>
+    /// <summary>The fault of a mod was reported; go on.</summary>
     ContainedMod,
 
-    /// <summary>Core-origin fault recorded; caller must rethrow (fail-fast).</summary>
+    /// <summary>The fault of the core was written; rethrow it.</summary>
     RethrowCore,
 }

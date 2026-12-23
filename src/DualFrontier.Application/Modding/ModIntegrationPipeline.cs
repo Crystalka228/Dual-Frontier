@@ -83,6 +83,12 @@ internal sealed class ModIntegrationPipeline
     // False until the first Resume, so a pipeline can load mods before a simulation exists.
     private bool _isRunning;
 
+    /// <summary>
+    /// Called with the id of a mod that has left the session, by an unload or with a refused batch.
+    /// Whoever keeps something about the mod outside the pipeline drops it here.
+    /// </summary>
+    internal Action<string>? OnModReleased { get; set; }
+
     /// <summary>Creates a pipeline over the given collaborators.</summary>
     /// <param name="loader">Loads and unloads the assemblies.</param>
     /// <param name="registry">Receives what the mods register.</param>
@@ -221,10 +227,7 @@ internal sealed class ModIntegrationPipeline
     {
         var warnings = new List<ValidationWarning>();
         foreach (string faultedId in _faultHandler.GetFaultedMods())
-        {
             warnings.AddRange(UnloadMod(faultedId));
-            _faultHandler.ClearFault(faultedId);
-        }
         return warnings;
     }
 
@@ -558,8 +561,8 @@ internal sealed class ModIntegrationPipeline
             ReleaseRegistrations(mod, batch.Warnings);
             TryUnloadStep(6, mod.ModId, batch.Warnings, () => _loader.UnloadMod(mod.ModId));
 
-            // Its code may have faulted inside this Apply; the next one must not look for it.
-            _faultHandler.ClearFault(mod.ModId);
+            // Its code may have faulted inside this Apply.
+            ForgetFault(mod.ModId, batch.Warnings);
         }
     }
 
@@ -575,7 +578,8 @@ internal sealed class ModIntegrationPipeline
 
     /// <summary>
     /// Unloads one mod (MOD_OS_ARCHITECTURE section 9.4, the unload chain). The mod leaves the
-    /// active set whatever the steps report, and a mod that is not active gives an empty list.
+    /// active set whatever the steps report, and its fault ends, so that the same id can be loaded
+    /// and run again. A mod that is not active gives an empty list.
     /// </summary>
     /// <param name="modId">Identifier from <see cref="ModManifest.Id"/>.</param>
     /// <returns>One warning for each step that failed.</returns>
@@ -593,12 +597,36 @@ internal sealed class ModIntegrationPipeline
         // steps that need the mod run in a frame of their own (CODING_STANDARDS section 2.9,
         // stack-frame retention).
         WeakReference? alcRef = RunUnloadSteps1Through6AndCaptureAlc(modId, warnings);
-        if (alcRef is null)
-            return Array.Empty<ValidationWarning>();
 
-        TryStep7AlcVerification(modId, alcRef, warnings);
+        // After the steps, because they still run code of the mod. For an id that is not active as
+        // well: a system that subscribed without the mod API leaves its handler on the bus, and a
+        // fault of that handler would skip the next load of the mod.
+        ForgetFault(modId, warnings);
+
+        if (alcRef is not null)
+            TryStep7AlcVerification(modId, alcRef, warnings);
 
         return warnings;
+    }
+
+    /// <summary>
+    /// Ends the fault of a mod that has left: the skip in the scheduler, the record in the fault
+    /// handler, and what the owner of <see cref="OnModReleased"/> keeps.
+    /// </summary>
+    private void ForgetFault(string modId, List<ValidationWarning> warnings)
+    {
+        _scheduler.ReleaseQuarantine(modId);
+        _faultHandler.ClearFault(modId);
+        try
+        {
+            OnModReleased?.Invoke(modId);
+        }
+        catch (Exception ex)
+        {
+            warnings.Add(new ValidationWarning(
+                modId,
+                $"The host failed to note that mod '{modId}' was unloaded: {ex.Message}"));
+        }
     }
 
     /// <summary>
@@ -687,8 +715,9 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Unloads every active regular mod and returns the warnings of all of them. The shared mods
-    /// stay (MOD_OS_ARCHITECTURE section 8.5, UnloadAll).
+    /// Unloads every active regular mod, the last loaded first, so that a dependent leaves before
+    /// what it depends on. Returns the warnings of all of them. The shared mods stay
+    /// (MOD_OS_ARCHITECTURE section 8.5, UnloadAll).
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="IsRunning"/> is true.</exception>
     public IReadOnlyList<ValidationWarning> UnloadAll()
@@ -700,8 +729,8 @@ internal sealed class ModIntegrationPipeline
         var warnings = new List<ValidationWarning>();
 
         IReadOnlyList<string> modIds = SnapshotActiveModIds();
-        foreach (string modId in modIds)
-            warnings.AddRange(UnloadMod(modId));
+        for (int i = modIds.Count - 1; i >= 0; i--)
+            warnings.AddRange(UnloadMod(modIds[i]));
 
         // Otherwise the last UnloadMod has installed the core graph.
         if (modIds.Count == 0)

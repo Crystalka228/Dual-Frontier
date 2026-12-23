@@ -479,7 +479,7 @@ Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHand
 
 | Stage | What happens | Anchor |
 |---|---|---|
-| [-1] Fault drain | Every mod queued by `ModFaultHandler` since the last apply is unloaded through the full §9.4 chain, then cleared; warnings fold into the result | `ModIntegrationPipeline.Apply` |
+| [-1] Fault drain | Every mod queued by `ModFaultHandler` since the last apply is unloaded through the full §9.4 chain, which also ends its fault; warnings fold into the result | `ModIntegrationPipeline.Apply` |
 | [0] Classify | Pre-injected mods taken as regular; on-disk manifests parsed and split by `ModKind`; manifest-read failures become errors (recorded under `MissingDependency` — see note below) | `LoadBatch` |
 | [0.5] Shared cycle check | D-5 topological sort of shared manifests; cycle members error out before any assembly load | `LoadBatch` |
 | [0.6] Regular sort + presence | Regular-mod topological sort (`CyclicDependency` for cycles); dependency-presence check against the batch and the active mods, regular and shared (required missing ⇒ `MissingDependency` error; optional missing ⇒ warning). A mod that is already active cannot be applied again: error | `LoadBatch`, `CheckDependencyPresence` |
@@ -513,7 +513,7 @@ out (`DiscardBatch`), in this order:
    mod left behind is kept in any case: it is how a reload finds its data (§9.4);
 3. mod by mod, in reverse load order, unload steps 1 to 3.6 and 6 (§9.4): subscriptions, contracts, capability owner,
    API entry, managed stores, systems, component ownership and queued seeders, native state, `OnDispose` of the systems,
-   `IMod.Unload` and the load context. A step that fails is a warning of the result. Step 7 is not waited for.
+   `IMod.Unload` and the load context. A step that fails is a warning of the result. Step 7 is not waited for. Its fault, its quarantine and its Degraded reason end as well (§9.4).
 
 **What a refused batch does leave.** Its shared mods (§8.4). The world data its seeders wrote, with the component ids of
 that data: the world is not rolled back ([docs/LEDGER.md](../LEDGER.md) F-58). Events it had already published. The bus
@@ -541,7 +541,7 @@ public sealed record PipelineResult(
 
 ### §8.5 `UnloadAll`
 
-`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it; `ModMenuController.Commit` unloads removed mods individually and applies additions.
+`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, the last loaded first, so that a dependent leaves before what it depends on (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it; `ModMenuController.Commit` unloads removed mods individually and applies additions.
 
 ---
 
@@ -564,7 +564,7 @@ Hot reload is supported **only** via the mod menu with the simulation paused. Fl
 
 1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs:177-183`) and pauses via `Pause()` (run flag false — `:191`).
 2. The user toggles mods (`Toggle`/`CanToggle`, honoring §9.7 restrictions); `GetEditableState` renders the §9.1 boolean flags.
-3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs:236` region). `Cancel` discards the pending set.
+3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs:236` region). `Cancel` discards the pending set. When `Apply` refuses, the session stays open and paused. What was unloaded stays unloaded, and the controller reads the active set again, so a mod that was taken out can be put back.
 4. The simulation continues from the current world state against the new graph.
 
 Reloading a mod (same id, possibly different version) is unload-then-load in one session. Version lineage warnings per §7 axis 2.
@@ -588,6 +588,7 @@ One chain exists: `ModIntegrationPipeline.UnloadMod(modId)` (`ModIntegrationPipe
 | 4 (fused 4+5) | Graph rebuild **and** scheduler swap, coupled in one step: a local `DependencyGraph` over the post-removal registry, without the core systems that a remaining mod replaces, fresh `SystemMetadata` snapshot, `_scheduler.Rebuild(...)` — coupled so the scheduler never briefly references systems whose types are being collected in step 6 | `:719-737` |
 | 6 | `ModLoader.UnloadMod(modId)`: `mod.Instance.Unload()` inside a swallowed try/catch (**no timeout, no abort** — the M0-era discipline), then `ModLoadContext.Unload()` (asynchronous, collaborative), then removal from the loader map | `:744-747`; `ModLoader.cs:212-231` |
 | — | `WeakReference` to the mod's ALC captured in a non-inlined frame; the mod is removed from `_activeMods` — **this is the desired-state commit**: it happens regardless of any step's outcome | `:749-757` |
+| — | The fault of the mod ends: `ParallelSystemScheduler.ReleaseQuarantine`, `ModFaultHandler.ClearFault`, then `OnModReleased`, which the composer wires to `EngineSession.ClearDegradedForMod`. It comes after the steps that run code of the mod, and it runs for an id that is not active too: a handler that outlived its mod (F-102) can have faulted | `ModIntegrationPipeline.ForgetFault` |
 | 7 | Reclamation verification: spin on `WeakReference.IsAlive`, each iteration running the mandatory GC pump bracket `GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()` (the double collect restores monotonic progress because `WaitForPendingFinalizers` can resurrect finalizable graph nodes); cadence 100 × 100 ms = 10 s (`Step7TimeoutMs`, `:115-120`). On timeout a `ModUnloadTimeout` warning is appended — "the mod has been removed from the active set; restart the game to fully reclaim memory" — i.e. **leaked ⇒ advise restart** | `:585-589,912-935` |
 
 **Reloading a mod that depends on a shared vendor (W3).** A shared mod never leaves the session — the shared ALC is non-collectible (§5.1) — so on any later `Apply` its entry is REUSED (`ModLoader.TryGetLoadedShared`) rather than reloaded. The vendor need not be named again: the dependency-presence check and the capability check count active shared mods (§8.2). Reuse is also what keeps SHARED type identity correct: every regular mod in the batch resolves the shared types to the same `Type` instances already-loaded mods hold.
@@ -604,16 +605,16 @@ Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, th
 
 What happens when a mod faults:
 
-1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that captured a context when it subscribed. A core-origin fault is written to the debug listener and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
-2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` adds the id to a deduplicating set under a lock and does nothing else. The message is dropped; no log is written.
-3. **Quarantine (scheduler catch only).** `ExecutePhase` commits the mod to `ModQuarantine`, and every system of that mod is skipped on every later tick of the session; the other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. A fault contained by the bus reaches the handler only: it does not quarantine the mod and records no Degraded reason, so the mod's systems and subscriptions keep running until the unload. Quarantine does not stop the mod's subscriptions either.
-4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, then `ClearFault`. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded. Nothing removes an id from the quarantine set, so a mod reloaded under the same id stays skipped for the session.
+1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that captured a context when it subscribed. A core-origin fault is written to standard error with its stack, in every build and once for each context, and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
+2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` keeps the first message of each mod and counts the later ones (`GetFault`). The message names the system, what it was running, the exception type and the text; it is one line of bounded length. The first one is also written to standard error. The write runs on a thread of its own and the reporter waits for it at most 100 ms, so an output that nobody reads cannot hold a tick.
+3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler only and does not quarantine.
+4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded.
 
-**What the user sees: nothing.** `EngineSession.HealthChanged` and `Health` have no consumer in `src/`, and the fault message is gone ([docs/LEDGER.md](../LEDGER.md) F-97).
+**What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` and `Health` have no consumer in `src/` ([docs/LEDGER.md](../LEDGER.md) F-97).
 
 **Paths the containment does not cover.** An exception from `IMod.Initialize`, from a system's `Initialize` during the scheduler rebuild, or from a world seeder is caught by `Apply`, which refuses the batch (§8.3). A subscription made inside `IMod.Initialize` captures no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
 
-**Resolved (was N-8 — the three-way timing conflict):** the report is queued and, on the scheduler path, the quarantine committed at fault time; the unload chain runs at the next `Apply`. There is no `IMod.Unload` timeout or abort (the call is a swallowed try/catch with no time bound, `ModLoader.UnloadMod`), no `logs/mods/<mod-id>.log` writer, and no `ModDisabledEvent`.
+**Resolved (was N-8 — the three-way timing conflict):** the report is queued and the quarantine committed at fault time; the unload chain runs at the next `Apply`. There is no `IMod.Unload` timeout or abort (the call is a swallowed try/catch with no time bound, `ModLoader.UnloadMod`), no `logs/mods/<mod-id>.log` writer, and no `ModDisabledEvent`.
 
 > **FENCED (target / planned — not current truth):** user-facing surfacing — a banner, a per-mod fault log, and "disabled due to error" persistence across restarts (ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §2.3; ledger row F-97).
 
@@ -667,11 +668,11 @@ The split, keyed on `SystemOrigin` stamped at registration (`ModRegistry.Registe
 | Origin | Behavior | Reason |
 |---|---|---|
 | `Core` (engine systems) | Exception propagates → **process crashes** | A developer bug; must be fixed, not survived |
-| `Mod` (loaded via ModLoader) | Fault reported → **mod skipped for the session and unloaded at the next `Apply`**, game continues | User content must not take the session down |
+| `Mod` (loaded via ModLoader) | Fault reported → **mod skipped until it is unloaded, at the next `Apply`**, game continues | User content must not take the session down |
 
-The `Mod` row holds for a fault in `Update`; a fault contained in a bus delivery is reported and queued for the unload but does not skip the mod (§9.5). The trigger is any exception in those two paths, not only an isolation violation; no `ModIsolationException` is involved. The paths in §9.5 that containment does not cover behave as they are described there.
+The `Mod` row holds for a fault in `Update` and for a fault contained in a bus delivery alike (§9.5). The trigger is any exception in those two paths, not only an isolation violation; no `ModIsolationException` is involved. The paths in §9.5 that containment does not cover behave as they are described there.
 
-The gameplay systems are mod-origin: the `dualfrontier.vanilla.scenario` mod registers them (`ScenarioMod.Initialize`), so a throw from one of them quarantines the whole scenario mod, whose systems are then skipped for the rest of the session while the process keeps running. W4_COMPOSITION_ROOT_BRIEF section 16.2, ruling R2, accepts quarantine semantics for gameplay systems because there is no game yet.
+The gameplay systems are mod-origin: the `dualfrontier.vanilla.scenario` mod registers them (`ScenarioMod.Initialize`), so a throw from one of them quarantines the whole scenario mod, whose systems are then skipped until the mod is unloaded, which in the shipped composition is at exit while the process keeps running. W4_COMPOSITION_ROOT_BRIEF section 16.2, ruling R2, accepts quarantine semantics for gameplay systems because there is no game yet.
 
 ### §10.4 System addition checklist (engine and mod authors)
 
@@ -688,7 +689,7 @@ The mod system is not a sandbox. A mod runs in-process with full .NET access. Is
 | Threat | Mechanism |
 |---|---|
 | Mod reaches for component storage outside its `[SystemAccess]` declaration | Structural: no managed component-access surface exists to misuse post-cutover — storage is reached through `NativeWorld`/`ManagedStore<T>()`, and declarations drive scheduler edges (§10.1). Build-time call-site detection is the fenced analyzer rule. |
-| A mod system throws in `Update`, or a mod subscriber in a contained bus delivery | `SystemExecutionContext.RouteFault` → `ModFaultHandler.ReportFault`; a throw in `Update` also quarantines the mod for the session; unload via the §9.4 chain at the next `Apply`; the core does not crash (§9.5). |
+| A mod system throws in `Update`, or a mod subscriber in a contained bus delivery | `SystemExecutionContext.RouteFault` → the scheduler, which reports to `ModFaultHandler` and quarantines the mod; unload via the §9.4 chain at the next `Apply`; the core does not crash (§9.5). |
 | Mod calls `GetSystem<T>()` | Surface removed at К8.3+К8.4 — no `GetSystem` exists on any mod-reachable type. |
 | Mod casts `IModApi` to `RestrictedModApi` | Structural unreachability (D-3, §4.5): `internal sealed`, internal construction, assembly outside the mod compile surface. |
 | Mod registers a system conflicting with another mod's writes | `ContractValidator` Phase B `WriteWriteConflict`, naming both mods and the component. |
@@ -707,7 +708,7 @@ The mod system is not a sandbox. A mod runs in-process with full .NET access. Is
 
 ### §11.3 The contract: best-effort structural isolation
 
-Dual Frontier's mod system promises: a well-behaved mod cannot *accidentally* crash the engine, corrupt state, or break other mods; a mod that faults in `Update` or in a contained bus delivery does not take the process down: it is unloaded at the next `ModIntegrationPipeline.Apply`, and after a fault in `Update` its systems are skipped for the session. Nothing shows this to the user and the fault message is dropped (F-97). A malicious mod can break the game, and the user accepts that risk by installing it. This is the contract operating systems offer processes, scaled down: ring 3 is enforced; ring 0 is reachable through deliberate effort.
+Dual Frontier's mod system promises: a well-behaved mod cannot *accidentally* crash the engine, corrupt state, or break other mods; a mod that faults in `Update` or in a contained bus delivery does not take the process down: its systems are skipped, and it is unloaded at the next `ModIntegrationPipeline.Apply`. The first fault is written to standard error; nothing in the game shows it (F-97). A malicious mod can break the game, and the user accepts that risk by installing it. This is the contract operating systems offer processes, scaled down: ring 3 is enforced; ring 0 is reachable through deliberate effort.
 
 ### §11.4 Required tests
 
@@ -772,7 +773,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
-| **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). |
+| **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). The fault path (§9.5, with §8.5, §9.2, §9.4, §10.3 and §11) follows the code: a fault in a system or in an event handler quarantines the mod until it is unloaded, the first one is written to standard error, a core fault is written with its stack, and `UnloadAll` goes in reverse load order. |
 | **1.5.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Three pointers follow the split of ROADMAP: open and deferred work there, closed milestones in the ROADMAP history report. No rule changes. |
 | **1.5.0** | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** Sections 9.5 and 10.3 state the fault path as built: `SystemExecutionContext.RouteFault` from the scheduler catch and from bus delivery, quarantine on the scheduler path, the Degraded reason, the unload at the next `Apply`, the uncontained paths, and that nothing surfaces a fault (F-97); section 11 promises the same. Sections 0 and 4.2 route events to the one `DomainEventBus`; `[SystemAccess]` declares reads and writes only; sections 8.5, 9.4 and 9.6 name the production callers of `UnloadAll`, `RegisterRestrictedModApi` and `SimulationStateController`; section 8.3 names what a rollback leaves behind (F-83). The Mod API law is K-L21. Sections 1, 2, 4.1, 7, 8.2 and 9.7 follow the tree: ten mod projects and the scenario mod's game references, `apiVersion` and its default, the factory overload, contracts `2.2.0`, the boot caller of `Apply`, and the built Release manifest rewrite. |
 | 1.4.3 | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the 1.3.1 row below cross-references F-60, a CLOSED row, at `docs/LEDGER_ARCHIVE.md`. Pointer correction; no rule changes. |

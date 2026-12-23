@@ -5,17 +5,17 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.0.0
+version: 2.0.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q2
 title: Roadmap
 supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: rewritten as the plan of what is next; the old body is kept whole in docs/reports/ROADMAP_HISTORY_REPORT.md.'
+last_review_date: 2026-12-23
+last_review_event: 'LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The F-97 and F-98 lines say what of those rows is left.'
 reviewer: Crystalka
 ---
 
@@ -63,8 +63,7 @@ a question to the operator: the brief, re-anchored on the current main.
 The mod menu as one vertical slice. It opens with a question to the operator: its charter.
 
 - A second sprite renderer, a glyph atlas, the mod menu screen, protection of root mods.
-- A contained mod fault becomes visible: F-97. The message and a log line need no UI and can land
-  earlier.
+- A contained mod fault becomes visible in the game: F-97.
 - What V0 left open: text and UI primitives, a debug overlay with a frame timer, pause on focus loss, and input
   forwarding (see the input bridge below).
 
@@ -141,7 +140,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   step here holds it, so whether it precedes W5 is a question for the operator.
 - The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
-- Shutdown that can be observed: F-98.
+- An exit code and the teardown checks of the shutdown: F-98.
 - K8.5, preparation of the mod ecosystem for migration.
 - Unassigned K10 extensions, with no design: NUMA, hot patching, real-time guarantees, and the
   migration of Core deferred to K11 or later.

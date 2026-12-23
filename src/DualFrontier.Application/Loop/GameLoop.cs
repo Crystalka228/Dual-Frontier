@@ -9,30 +9,23 @@ using DualFrontier.Application.Bus;
 namespace DualFrontier.Application.Loop
 {
     /// <summary>
-    /// Fixed-step simulation loop running on a dedicated background thread.
-    /// Ticks at TargetTps (30 Hz) independent of render FPS.
-    /// Communicates with the presentation tier only through PresentationBridge:
-    /// per fixed-step tick the loop enqueues a <see cref="TickAdvancedCommand"/>
-    /// carrying the current <c>TickScheduler.CurrentTick</c> value; the Launcher
-    /// render thread drains the bridge per frame (the TickAdvanced dispatch arm
-    /// is currently a reserved silent stub pending HUD primitives — see
-    /// <c>RenderCommandDispatcher.HandleTickAdvanced</c>).
-    /// Internal — created by the composer, not exposed to the presentation tier.
+    /// Runs the scheduler at a fixed step on a thread of its own, independent of the frame rate. A
+    /// loop that falls behind catches up, by at most five steps at a time, and drops the rest. The
+    /// presentation tier learns of a tick only through the <see cref="PresentationBridge"/>.
     ///
-    /// After each fixed step the loop also drains the native Background-tier
-    /// event queue (К-L15 §3.8 Item 30 idle-slot dispatch) within the
-    /// remaining tick budget. If <c>busBridge</c> is null (test/legacy
-    /// callers) the drain is skipped entirely.
+    /// <para>
+    /// The time a tick leaves over goes to the Background tier of the native bus (К-L15). A loop
+    /// without a bus bridge skips that.
+    /// </para>
     /// </summary>
     internal sealed class GameLoop : IDisposable
     {
         public const float TargetTps = 30f;
         private const float FixedDelta = 1f / TargetTps;
         private const float MaxAccumulator = FixedDelta * 5f;
-        // Reserve 10% of the fixed step for next-tick scheduler overhead +
-        // display thread synchronisation — Background drain stops short of
-        // burning the entire period.
         private const long FixedDeltaMicros   = (long)(FixedDelta * 1_000_000f);
+        // The part of a step that the Background drain leaves free, so that it does not delay the
+        // next tick.
         private const long IdleSafetyMargin   = FixedDeltaMicros / 10;
 
         private readonly ParallelSystemScheduler _scheduler;
@@ -58,7 +51,7 @@ namespace DualFrontier.Application.Loop
             _busBridge = busBridge;
         }
 
-        /// <summary>Start simulation on a background thread.</summary>
+        /// <summary>Starts the simulation thread.</summary>
         public void Start()
         {
             _thread = new Thread(RunLoop)
@@ -70,13 +63,10 @@ namespace DualFrontier.Application.Loop
         }
 
         /// <summary>
-        /// Cancels the loop and joins the simulation thread within
-        /// <paramref name="deadline"/>. Returns <see langword="true"/> iff the
-        /// thread observed cancellation and exited (or was never started);
-        /// <see langword="false"/> means it is still running past the deadline --
-        /// the caller MUST NOT tear down state under a live mutator
-        /// (CONCURRENCY_AND_MEMORY_MODEL section 6.2 abandoned-thread prohibition).
-        /// This is the checked fence the EQ_A2 shutdown transaction consumes.
+        /// Cancels the loop and waits for its thread. The loop ends after the tick in progress, even
+        /// when it is catching up. False means that the thread still runs: the caller must not
+        /// dismantle anything the simulation can reach (CONCURRENCY_AND_MEMORY_MODEL section 6.2,
+        /// quiesce, fence, teardown). A loop that was never started counts as stopped.
         /// </summary>
         public bool TryStop(TimeSpan deadline)
         {
@@ -86,24 +76,21 @@ namespace DualFrontier.Application.Loop
         }
 
         /// <summary>
-        /// Stop simulation and wait for the thread to exit (bounded 2s, result
-        /// ignored). Legacy/test convenience; the shutdown transaction uses the
-        /// checked <see cref="TryStop"/>.
+        /// <see cref="TryStop"/> with a short wait whose result is lost. It is no fence, so the
+        /// shutdown transaction does not use it.
         /// </summary>
         public void Stop() => _ = TryStop(TimeSpan.FromMilliseconds(2000));
 
-        /// <summary>Pause or resume simulation.</summary>
+        /// <summary>
+        /// Pauses or resumes. It returns at once: a tick in progress, and the catch-up it belongs to,
+        /// still run.
+        /// </summary>
         public void SetPaused(bool paused) => _paused = paused;
 
-        /// <summary>
-        /// True iff the simulation thread is currently sleeping the tick
-        /// advance per <see cref="SetPaused"/>. Read-only observation
-        /// surface for tests and diagnostics; production code mutates
-        /// state via <see cref="SetPaused"/>.
-        /// </summary>
+        /// <summary>What <see cref="SetPaused"/> was last told.</summary>
         public bool IsPaused => _paused;
 
-        /// <summary>Set speed multiplier. Accepted values: 1, 2, 3.</summary>
+        /// <summary>Sets the speed; the value is clamped to 1 to 3.</summary>
         public void SetSpeed(float multiplier) =>
             _speedMultiplier = Math.Clamp(multiplier, 1f, 3f);
 
@@ -125,14 +112,12 @@ namespace DualFrontier.Application.Loop
                 accumulator += realDelta * _speedMultiplier;
                 accumulator = Math.Min(accumulator, MaxAccumulator);
 
-                while (accumulator >= FixedDelta)
+                while (accumulator >= FixedDelta && !_cts.IsCancellationRequested)
                 {
                     long tickStartTicks = Stopwatch.GetTimestamp();
                     _scheduler.ExecuteTick(FixedDelta);
                     _bridge.Enqueue(new TickAdvancedCommand((int)_ticks.CurrentTick));
 
-                    // К-L15 §3.8 Item 30 — drain Background tier with whatever
-                    // budget is left before the next fixed step is due.
                     if (_busBridge is not null)
                     {
                         long elapsedMicros =

@@ -129,9 +129,11 @@ internal static class EngineComposer
         var session = new EngineSession(
             nativeWorld, busBridge, pipeline, services, loop, controller, shutdownHooks);
 
-        // ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1: a quarantined mod degrades the session.
+        // ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1: a quarantined mod degrades the session
+        // until it is unloaded.
         scheduler.OnModQuarantined = (modId, tickId) =>
             session.ReportDegraded(DegradedReason.ForQuarantinedMod(modId, tickId));
+        pipeline.OnModReleased = session.ClearDegradedForMod;
 
         try
         {
