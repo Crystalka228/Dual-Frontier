@@ -54,6 +54,7 @@ flowchart TD
     MAIN --> TEX["atlas SpriteTexture"]
     MAIN --> PB["PresentationBridge"]
     MAIN --> REN["LauncherRenderer: sync objects, command buffer"]
+    MAIN -.->|"DevBridge builds only"| DB["DevBridgeHost: socket, threads, GCHandle"]
     MAIN --> ES["EngineSession"]
     ES --> LOOP["GameLoop: sim thread, scheduler, TickScheduler"]
     ES --> PIPE["ModIntegrationPipeline: ALCs, registry, contracts, subscriptions"]
@@ -124,6 +125,7 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 | R17 | mod system instances, `ModSubScheduler` | `ModRegistry`; `RegisterSystem` | the scheduler | removed at unload 3; `OnDispose` runs at unload 3.5 | a rejected batch disposes them like an unload; no-op | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown` |
 | R7 | domain-bus subscriptions made through `IModApi` or `ISystemContext` | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch drops them; no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
 | R26 | domain-bus subscriptions a `SystemBase` makes itself through `SystemBase.Services`: `NeedsSystem`, `MovementSystem`, `JobSystem`, `InventorySystem` | nobody: `DomainEventBus` holds them and nothing records them | publisher and flush threads | never: unload 1 sees only what `RestrictedModApi` recorded, and no system in `src/DualFrontier.Systems` overrides `OnDispose`. They go with `GameServices` | none; none | none (F-102) |
+| R27 | `DevBridgeHost`: the socket and its file, the accept, read and reply threads, the `GCHandle` of the managed table; `LogTee` over `Console` (bridge builds, with the flag) | `Program.Main`; `LauncherDevBridge.Open` after the renderer, before `GameLoop.Start` | its own threads; the sim thread and the main thread run its requests; it borrows the world inside posted work only | `Close`, after the last frame and before S1. The handle goes with the last call that runs | a refused socket throws before a thread exists; no-op | `HostTests`, `BridgeSocketTests`, `ModUnloadTests` |
 | R7 | native-subscription `GCHandle`s | `ManagedBusBridge`; `Subscribe*` | no production subscriber | S5 `Shutdown` | a refused subscription is not tracked; `Shutdown` repeats | none for the handles |
 | R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch drops them; no-op | `ApplyTransactionTests` |
 | R14 | mod contracts | `ModContractStore`; `PublishContract` | mods | unload 2 | revoked by a failed `Apply`; no-op | `UnloadMod_RevokesContracts_Step2` |
@@ -173,6 +175,8 @@ Shutdown is the ownership tree closing, with two quiesce points. К-L20 makes it
 ### §4.1 The eight steps
 
 The labels are names. The run order is **S1, S2, S3, S4, S5, S7, S6, S8**. `EngineSession.Dispose` runs S1 to S5 and S7 on the calling thread; that is the К-L20 transaction, and it ends with the world destroyed. S6 and S8 belong to the Launcher.
+
+A build with the development bridge closes it before S1, so no tool can post work to a loop that is stopping.
 
 - **S1 -- Stop intake.** `GameLoop.TryStop` closes the queue of posted work, answers what waits as refused, and cancels the loop. The loop reads the token before every tick, also inside a step, so at most the tick or the work item in progress still runs; S2 waits for it. The main loop has ended, so the main thread admits nothing more.
 - **S2 -- The fence: bounded and checked.** Join the sim thread, then poll until the pipeline slots are quiescent (vacuously true while no pipeline is initialised). The deadline, `EngineSession.DefaultFenceDeadline` (5 s), covers both waits: the second gets what the first left, and the pipeline is asked at least once. A missed wait **aborts**: `Environment.FailFast` ends the process with the report as its message and no teardown. **Q1: the simulation is stopped.**
@@ -261,6 +265,6 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.2 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rows R15 and R16 and S1 name the queue of posted work; the order does not change. |
+| 2.0.2 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rows R15 and R16 and S1 name the queue of posted work; the order does not change. Row R27 and section 4.1: the host of the development bridge. |
 | 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. §2.3 and §4.2 follow the transaction of `Apply`: a refused batch leaves nothing registered. §1, §2.1, §4 and §7 follow the shutdown as built: reverse load order, a cancel before every tick, one deadline for the fence, the warnings and the closing line on standard error, and the ruled order for an exception out of the main loop. §2.2 and §4.2: the component rows of a refused batch stay once its systems have begun to initialize. |
 | 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. The forward queue that folded rows into ECS, FIELDS, MOD_OS and VULKAN is dropped; this document stands alone. Closes LEDGER F-72. |

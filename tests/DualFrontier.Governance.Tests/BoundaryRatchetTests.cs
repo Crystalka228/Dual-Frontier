@@ -6,32 +6,17 @@ using Xunit;
 namespace DualFrontier.Governance.Tests;
 
 /// <summary>
-/// Engine-to-game reference RATCHET -- the interim mechanical enforcer of boundary law B-1
-/// (docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md), standing in until the B-6
-/// boundary analyzer ships (ROADMAP "Vanilla-separation track").
+/// Holds rule B-1 of GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY: no engine assembly references a game
+/// assembly. The edges are read from the project files, project references and
+/// <c>InternalsVisibleTo</c> grants alike, and must equal the baselines below.
 ///
-/// This is a transitional structure and carries the EXECUTION_AUTHORITY_MATRIX.md section 3.0
-/// three-element contract:
-///
-///  1. NAMED GATE -- the set of engine-to-game <c>ProjectReference</c> edges and engine-to-game
-///     <c>InternalsVisibleTo</c> grants, measured from the six engine csprojs, must EQUAL the
-///     current baseline: NO ProjectReference edges (W4 removed the last four, all of them
-///     DualFrontier.Application's) and the single Core -> Systems IVT that audit R3 froze.
-///     Independently falsifiable: a stray engine-to-game edge makes the measured set unequal and
-///     reddens the test.
-///  2. EQUIVALENCE EVIDENCE -- the red-once-then-green proof recorded in this test's introducing
-///     commit body: a transient engine-to-game ProjectReference reddened it; reverting greened it.
-///  3. DELETION TRIGGER -- superseded by the B-6 boundary analyzer rule when one ships. This class is
-///     DELETED in the same cascade that lands that analyzer: it pins a boundary the analyzer will then
-///     own, and keeping both is a zombie oracle (EAM section 3.1).
-///
-/// The migration drives the engine-to-game edges toward zero, so the baseline constants below may only
-/// SHRINK. Shrinkage = update the constant + a census-delta note in the removing commit's body.
-/// Growth is forbidden -- a new engine-to-game reference is a boundary-law B-1 violation.
+/// <para>
+/// A baseline only shrinks; a new edge is a violation of the rule and not a new baseline. When an
+/// analyzer rule holds the boundary, this class goes: two owners of one rule can disagree.
+/// </para>
 /// </summary>
 public sealed class BoundaryRatchetTests
 {
-    // Boundary law B-1 engine set: assemblies that must NOT reference a game assembly.
     private static readonly string[] EngineAssemblies =
     {
         "DualFrontier.Contracts",
@@ -40,10 +25,10 @@ public sealed class BoundaryRatchetTests
         "DualFrontier.Runtime",
         "DualFrontier.Application",
         "DualFrontier.Launcher",
+        "DualFrontier.DevBridge",
     };
 
-    // Audit F2 game set: the vanilla Domain-layer assemblies the migration will dissolve. Exact-name
-    // membership (ordinal) -- so "DualFrontier.Systems.Tests" never matches "DualFrontier.Systems".
+    // Whole names, so "DualFrontier.Systems.Tests" is not taken for "DualFrontier.Systems".
     private static readonly HashSet<string> GameAssemblies = new(StringComparer.Ordinal)
     {
         "DualFrontier.Components",
@@ -52,15 +37,7 @@ public sealed class BoundaryRatchetTests
         "DualFrontier.AI",
     };
 
-    // Frozen at HEAD 4c58942 (audit R3) with four DualFrontier.Application edges; EMPTIED by W4,
-    // which dissolved the composition root that was their only reason to exist. Edge string form:
-    // "<engine> -> <game>".
-    //
-    // An empty baseline is the migration's terminal state for this half of the ratchet, not a
-    // disabled test: the measurement still runs over all six engine csprojs, and any engine->game
-    // ProjectReference that reappears makes the measured set non-empty and reddens the test. The
-    // deletion trigger in the class summary is unchanged -- the B-6 analyzer supersedes this class
-    // whole, including the IVT half below, which is still non-empty.
+    // An edge reads "<engine> -> <game>". No project reference crosses the boundary.
     private static readonly HashSet<string> ProjectReferenceBaseline = new(StringComparer.Ordinal);
 
     private static readonly HashSet<string> InternalsVisibleToBaseline = new(StringComparer.Ordinal)
@@ -117,7 +94,7 @@ public sealed class BoundaryRatchetTests
         return edges;
     }
 
-    // SDK-style csprojs carry no XML namespace, so match items by local name.
+    // By local name, whatever XML namespace the file carries.
     private static IEnumerable<string> References(XDocument csproj, string itemName) =>
         csproj.Descendants()
             .Where(e => e.Name.LocalName == itemName)

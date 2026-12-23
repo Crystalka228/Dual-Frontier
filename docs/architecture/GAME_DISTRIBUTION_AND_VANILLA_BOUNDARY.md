@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-18
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The ownership matrix no longer counts the exports of df_capi.h. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. B-1 names the assembly of the development bridge among the engine assemblies. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -55,7 +55,7 @@ L3 libraries, not L1 syscalls.
 ## 2. Boundary rules (B-1 .. B-6)
 
 - **B-1 Zero engine-to-game references.** No engine assembly (Contracts, Core, Core.Interop,
-  Runtime, Application, Launcher) may reference a game assembly or game type, by
+  Runtime, Application, Launcher, DevBridge) may reference a game assembly or game type, by
   ProjectReference, InternalsVisibleTo, or reflection-by-name. The baseline measured at HEAD
   4c58942 was 4 ProjectReference edges (all `DualFrontier.Application.csproj` ->
   Components/Events/Systems/AI), 1 IVT (`Core.csproj` -> Systems, already documented

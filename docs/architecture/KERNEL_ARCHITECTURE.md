@@ -590,7 +590,8 @@ Verified against csproj truth at HEAD; the table under Rule 3 is the enforceable
 | Crypto.Future | — (reserved; no references) |
 | Runtime | Core.Interop |
 | Application | Contracts, Core, Core.Interop |
-| Launcher | Application, Runtime (+ copies the native DLL) |
+| DevBridge | Contracts, Core.Interop, Application (built only with `-p:DevBridge=true`) |
+| Launcher | Application, Runtime (+ copies the native DLL); DevBridge only with `-p:DevBridge=true` |
 
 Domain projects reach the kernel through Core.Interop wrapper types (`NativeWorld`, `SpanLease<T>`, `WriteBatch<T>`), never through raw `NativeMethods` (`internal`). The predecessor's "Domain projects don't know about Native existence — they see only `IGameContext`" is retired: no `IGameContext` type exists, and `Components → Core.Interop` is a legal, table-recorded edge (`InternedString`/`NativeMap` field types). Whether domain data structs *should* reference the interop assembly is an open design question (`Kernel.Abstractions` extraction, session report §8 AD-4), not a rule violation.
 
@@ -662,7 +663,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
-| 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. |
+| 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. §4 lists the assembly of the bridge. |
 | 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. К-L17 gains a current-wiring note: the emitted layer descriptors carry the owner's name, and no production code composes a layer. The requirement entry of the superseded К-L6 is gone. §1 Phase N names the ABI version check; §1, §5 and §6 drop the pool modes and a count of exports. The К-L15 wiring note counts the `IGameServices` getters that remain. Line numbers into source files that moved are gone; files and members are named. |
 | 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
 | 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |

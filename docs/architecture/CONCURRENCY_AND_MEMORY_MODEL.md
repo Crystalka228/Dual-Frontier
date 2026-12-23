@@ -49,6 +49,7 @@ Every thread the production process runs today, verified against code:
 | T5 | **GC / finalizer threads** | CLR | Two backstops: the destroy of a `NativeWorld` that no code disposed (`~NativeWorld`), and the flush of a leaked `WriteBatch<T>` (`~WriteBatch`), which writes to the live world outside any phase. The production teardown runs on T1 (`EngineSession.Dispose`) |
 | T6 | Transient `Task` pool threads | `SimulationStateController` | `PauseAsync` / `WaitForQuiescenceAsync` / `ResumeAsync` (K-L18 helpers) — lifecycle-only, never per-tick; no production caller today (MOD_OS_ARCHITECTURE §9.6 (quiescence)) |
 | T7 | Transient `ModFaultLog` threads | `ModFaultHandler` | One for the first fault of a mod: writes the line to standard error. The faulting thread waits for it at most 100 ms; it touches no engine state |
+| T8 | "DevBridgeAccept", "DevBridgeRead", "DevBridgeReplies" | `DevBridgeHost` | Only in a build with the development bridge and with its flag. They move messages between the socket and two queues. The reader answers the operations of any thread from `EngineProbe` and the log; none of them touches the world |
 
 Anchors: T1 — `src/DualFrontier.Launcher/Program.cs` (main loop), VULKAN_SUBSTRATE §(render-thread merge) ("a single render thread merged with the OS message pump — in production this is the `DualFrontier.Launcher` main thread"). T2 — `src/DualFrontier.Application/Loop/GameLoop.cs` (thread creation, `Name = "SimulationLoop"`, `IsBackground = true`), `TargetTps = 30`, the fixed-step inner loop. T3 — `src/DualFrontier.Core/Scheduling/ParallelSystemScheduler.cs` (MaxDoP), per-phase ForEach; THREADING §3 (phase barrier). T4 — `native/DualFrontier.Core.Native/src/thread_pool.cpp`; THREADING §2 (native pool). T5 — `~NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs`). T6 — `src/DualFrontier.Application/Loop/SimulationStateController.cs`.
 
@@ -115,6 +116,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | ALCs (shared + per-mod collectible) | T1: menu path and shutdown | Load/unload only under K-L18 quiescence (К-L18); unload chain per MOD_OS_ARCHITECTURE §9.4 (`ModIntegrationPipeline.cs`); step 7 observes finalization via a `WeakReference` spin |
 | `ModRegistry`, `ModSubScheduler`, recorded mod subscriptions | T1: menu path and shutdown | Read by scheduler/buses during play; mutation while un-paused is a violation (same rule as `Rebuild`) |
 | `ManagedBusBridge` (GCHandles, reverse-P/Invoke callback registrations) | T1 at construction (`EngineComposer.CreateSession`); `EngineSession` owns it and `GameLoop` borrows it | `DrainBackgroundBatch` called from T2 (`GameLoop.RunTick`); `Shutdown` (`df_bus_clear`, then the `GCHandle`s are freed) called from T1 by `EngineSession.Dispose` after the fence |
+| `DevBridgeHost` queues and connection | -- | One lock. T2 and T1 begin a request and leave its reply under it; neither writes to the socket |
 | `ModFaultHandler`, `ModQuarantine` | — (written on the thread of the fault, cleared on T1 at an unload) | The handler has one lock. The quarantine is copy on write behind a volatile field, so the phase workers read it before each mod system without a lock |
 
 ## §3 Resource × operation matrix
@@ -195,6 +197,7 @@ A thread holding a level-*n* lock may acquire only locks of level > *n*. Never t
 |---|---|---|---|
 | 1 (leaf, managed) | `DomainEventBus` subscriber-list locks (`lock (list)`) | `DomainEventBus.cs` | **Leaf**: nothing may be acquired under them; no user code may run under them |
 | 1 (leaf, managed) | `SimulationRequests` queue lock | `SimulationRequests.cs` | **Leaf**; no work item and no answer runs under it |
+| 1 (leaf, managed) | `DevBridgeHost` gate, `LogLines` lock | `DevBridgeHost.cs`, `LogLines.cs` | **Leaf**. No provider, no socket call and no console write runs under them |
 | 1 (leaf, managed) | `ModFaultHandler`, `ModQuarantine` (writers) and `EngineSession` health locks | `ModFaultHandler.cs`, `ModQuarantine.cs`, `EngineSession.cs` | **Leaf**, never nested; callbacks and the log write run outside |
 | 2 (native) | Tier mutexes, fixed order **fast → normal → background** when multiple are needed | К-L15.1 (KERNEL_ARCHITECTURE.md Part 0); `df_bus_clear` per EVENT_BUS §3 (К-L15.1 lock order) | Single-tier operations take only their own mutex |
 | 3 (native) | Background policy config mutex | `background_queue.cpp:315-326` nests tier → config | Also legal standalone |
@@ -283,7 +286,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2.0 | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** The Vulkan row names the frame capture. Posted work (§1.1, §4 edge 13), two owners of the pause (§2.2, edge 12), the refusal at the shutdown (§6). |
+| 1.2.0 | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** The Vulkan row names the frame capture. Posted work (§1.1, §4 edge 13), two owners of the pause (§2.2, edge 12), the refusal at the shutdown (§6). §1 T8, §2.4 and §5.1: the threads and the lock of the development bridge. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. The thread inventory says that the native pools live only during the bootstrap. §1, §2, §5.1, §6.1 and §7 follow the fault path and the shutdown as built: the `ModFaultLog` thread, the fault state and its leaf locks, one deadline for the fence, and the written core record. §2.2 and §3.4 name the installed graph by its field, `_graph`. The delivery-mode memory of the bus is weak. Line numbers into source files that moved are gone; files and members are named. Section 8 names the workflow that runs the suite. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §6.1 states what the shutdown transaction guarantees, and §6.2 is law that is built: a bounded fail-fast join, the device wait after the world, the step list by pointer. §1-§3 name `EngineSession` and `EngineComposer`, one managed bus and the entity-table mutex; §7 states the symmetric fault routing without the closed asymmetry; §8 and §9 follow the code (CI workflows, analyzer census, tests, teardown, entity versions). |

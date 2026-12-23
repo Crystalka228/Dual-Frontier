@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Dual Frontier architecture (umbrella; authored rework)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-ARCHITECTURE
 last_modified_commit: f5c5e97
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 ---
@@ -71,8 +71,9 @@ ledgered, because a stale row under a verification stamp is a false certificatio
 | Core | Contracts, Core.Interop |
 | Systems | Contracts, Core, Components, Events (Core internals via `InternalsVisibleTo`) |
 | Application | Contracts, Core, Core.Interop (W4: the Components / Events / Systems / AI edges are cut; ratchet baseline 0) |
+| DevBridge | Contracts, Core.Interop, Application (internals via `InternalsVisibleTo`; built only with `-p:DevBridge=true`) |
 | Runtime | Core.Interop |
-| Launcher | Application, Runtime (Application internals via `InternalsVisibleTo`) |
+| Launcher | Application, Runtime (Application internals via `InternalsVisibleTo`); DevBridge only with `-p:DevBridge=true` |
 | Crypto.Future | nothing (reserved surface) |
 | Mods | Contracts **only**, and the shared mods a mod depends on; `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100; mechanism below) |
 
@@ -150,6 +151,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.3** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2 lists the assembly of the bridge. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The event routing line counts the `IGameServices` getters that remain. The thread list says the same of the native pools as SCHEDULER_ARCHITECTURE §2.5. The §5 fault sentence covers event handlers and ends the skip at the unload. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §2 Systems and mods rows, §3 scheduling and event routing, §4 `DualFrontier.AI`, the §5 fault sentence and the §6 CONTRACTS row describe the tree: one managed `DomainEventBus`, no AI reference from Systems or Application. §2.1 states the grant rule and the test that holds it in place of a census; §4 places the `SaveSystem` stub. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-1): §3 К-L15 quotation restored to canon fidelity — "для" reinstated inside the verbatim quote (the rework had silently anglicized it). |

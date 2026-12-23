@@ -21,6 +21,11 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+#if DF_DEVBRIDGE
+        if (!LauncherDevBridge.TryStart(args, out LauncherDevBridge? devBridge))
+            return 2;
+#endif
+
         // First, so that a broken manifest fails before a window or a device exists.
         string manifestPath = DistributionManifestLoader.Locate();
         DistributionManifest manifest = DistributionManifestLoader.Load(manifestPath);
@@ -43,6 +48,9 @@ internal static class Program
             // the asset manager looks for a relative path itself but throws on an absolute one that
             // does not exist.
             AssetsDirectory = manifest.AssetRoots[0],
+#if DF_DEVBRIDGE
+            EnableFrameCapture = devBridge is not null,
+#endif
         };
         using var runtime = Runtime.Runtime.Create(runtimeOptions);
 
@@ -64,10 +72,21 @@ internal static class Program
         renderer.Initialize();
         runtime.Window.Show();
 
+#if DF_DEVBRIDGE
+        RunThenRelease(
+            () => RunMainLoop(runtime, session, renderer, devBridge),
+            () =>
+            {
+                devBridge?.Close();
+                session.Dispose();
+            },
+            renderer.Shutdown);
+#else
         RunThenRelease(
             () => RunMainLoop(runtime, session, renderer),
             session.Dispose,
             renderer.Shutdown);
+#endif
         return 0;
     }
 
@@ -119,8 +138,15 @@ internal static class Program
     /// Starts the simulation and draws until the window closes. A lost device ends the process
     /// inside <see cref="DeviceLossBoundary"/>.
     /// </summary>
+#if DF_DEVBRIDGE
+    private static void RunMainLoop(
+        Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer, LauncherDevBridge? devBridge)
+    {
+        devBridge?.Open(runtime, session);
+#else
     private static void RunMainLoop(Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer)
     {
+#endif
         session.Loop.Start();
 
         var deviceLoss = new DeviceLossBoundary();
@@ -138,6 +164,11 @@ internal static class Program
             while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
             {
             }
+
+#if DF_DEVBRIDGE
+            if (devBridge is not null && !devBridge.Serve())
+                break;
+#endif
 
             deviceLoss.RunGuarded(frameIndex++, () => renderer.RenderFrame(deltaSeconds));
         }

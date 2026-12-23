@@ -11,6 +11,12 @@ public static unsafe class DevBridgeNative
     internal delegate int NativeTable(IntPtr world, DevBridgeTable* outTable);
 
     /// <summary>
+    /// <c>df_abi_version</c> of the loaded library, for the hello reply. It is here because a call
+    /// into the library may be declared in this assembly only (К-L2).
+    /// </summary>
+    public static uint LibraryAbiVersion => (uint)NativeMethods.df_abi_version();
+
+    /// <summary>
     /// The native provider over <paramref name="world"/>, or false when the loaded
     /// library was built without it. That is no fault: the ABI version is the same
     /// with and without the bridge (IDENTITY_AND_ABI_CONTRACT section 3.1,

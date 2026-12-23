@@ -145,11 +145,13 @@ On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.Wai
 
 World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
 
-**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op.
+**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op. In a build with the development bridge a tool can end the main loop too: `Program` leaves it at the next frame once the reply is out.
 
 **Stages.** Prepare and validate are vacuous. Commit is the session's disposed flag, set before any other step; the §3.2 state value is not built. Quiesce is the fence: a checked join of the simulation thread, then the К-L18 pipeline-quiescence gate; the two share one deadline (`EngineSession.DefaultFenceDeadline`, 5 s). Reclaim is the teardown; it blocks on each unloading mod's reclamation pump, which is bounded per mod (§2.2). There is no recover stage.
 
 **What aborts it.** A missed fence, or a checked world destroy that refuses after a passed fence because a span or write batch is still outstanding.
+
+**The development bridge closes first.** `Program` closes it after the last frame and before `Dispose`. It waits for its own threads, about a second and a half at most, and never for the simulation, so a step in progress is ended by the fence like any tick.
 
 **What is guaranteed.** No teardown step runs before the fence passes. The transaction destroys the native world only through `NativeWorld.DisposeChecked`, on the thread that passed the fence. The session is disposed before the renderer and the runtime, so the world is gone before the GPU, also when an exception left the main loop. That exception is written to standard error before the transaction and rethrown after it. A completed transaction ends with one line on standard error: the dropped events, the unloaded mods and the warnings; each warning has a line of its own.
 
@@ -293,7 +295,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. |
+| 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. §2.6: the development bridge closes first. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. §2.1, §2.3 and §5 follow `Apply` as one transaction: the graph is installed after every system has initialized, and the commit is the entry into the active set. §2, §2.3, §2.6, §4, §4.1, §5 and §6 follow the fault path and the shutdown as built: a handler fault quarantines like a system fault, the unload ends the quarantine, the fence shares one deadline, an exception out of the main loop takes the ruled order, and shutdown reports on standard error. §1.1 and §2.1 quote MOD_OS_ARCHITECTURE §8.3 as it stands and call a batch all or nothing. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |

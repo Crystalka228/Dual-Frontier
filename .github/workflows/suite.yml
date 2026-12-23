@@ -69,3 +69,14 @@ jobs:
           echo "exit code $rc; TRX files $actual of $expected"
           test "$rc" -eq 0
           test "$actual" -eq "$expected"
+
+      # A normal build does not compile the development bridge. Last, because it writes to the same bin/.
+      - name: Test the development bridge
+        run: |
+          cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
+          cmake --build native/DualFrontier.Core.Native/build-devbridge
+          rc=0
+          timeout --kill-after=30s 10m dotnet test tests/DualFrontier.DevBridge.Tests -c Release -p:DevBridge=true \
+            > "$RUNNER_TEMP/bridge.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/bridge.log"
+          test "$rc" -eq 0
