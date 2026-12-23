@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Threading;
 using DualFrontier.Analyzers.Rules.Discipline;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -75,10 +76,12 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
         var entries = new ConcurrentBag<(INamedTypeSymbol System, ITypeOfOperation Entry)>();
 
         context.RegisterOperationAction(
-            operation => Collect(((IInvocationOperation)operation.Operation).TargetMethod, operation.ContainingSymbol),
+            operation => Collect(
+                ((IInvocationOperation)operation.Operation).TargetMethod, operation.ContainingSymbol, operation.CancellationToken),
             OperationKind.Invocation);
         context.RegisterOperationAction(
-            operation => Collect(((IMethodReferenceOperation)operation.Operation).Method, operation.ContainingSymbol),
+            operation => Collect(
+                ((IMethodReferenceOperation)operation.Operation).Method, operation.ContainingSymbol, operation.CancellationToken),
             OperationKind.MethodReference);
         context.RegisterOperationAction(
             operation =>
@@ -123,9 +126,9 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
             }
         });
 
-        void Collect(IMethodSymbol method, ISymbol place)
+        void Collect(IMethodSymbol method, ISymbol place, CancellationToken cancellation)
         {
-            if (method.TypeArguments.IsEmpty || analysis.SystemAround(place) is not { } system)
+            if (method.TypeArguments.IsEmpty || analysis.SystemAround(place, cancellation) is not { } system)
             {
                 return;
             }
@@ -133,7 +136,7 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
             // A generic method of the class may hand its type argument on to a call that touches
             // the component.
             if (analysis.AccessOf(method) == SystemAccessAnalysis.Access.None
-                && !SymbolEqualityComparer.Default.Equals(analysis.SystemAround(method.OriginalDefinition), system))
+                && !SymbolEqualityComparer.Default.Equals(analysis.SystemAround(method.OriginalDefinition, cancellation), system))
             {
                 return;
             }

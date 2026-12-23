@@ -76,7 +76,8 @@ public sealed class DFK017DisplayCompositionAnalyzer : DiagnosticAnalyzer
             return; // layers register via the Layer base, not [Layer]
         }
 
-        for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+        foreach (INamedTypeSymbol baseType in
+            Walk.Chain(type.BaseType, static type => type.BaseType, context.CancellationToken))
         {
             if (baseType.ToDisplayString() == LayerBaseFqn)
             {

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 
 namespace DualFrontier.Analyzers.Rules.Architecture;
@@ -62,15 +63,18 @@ internal sealed class SystemAccessAnalysis
     /// The system that code in <paramref name="symbol"/> belongs to: the innermost enclosing
     /// class with a declaration. A nested type without one works for the class around it.
     /// </summary>
-    public INamedTypeSymbol? SystemAround(ISymbol symbol)
+    public INamedTypeSymbol? SystemAround(ISymbol symbol, CancellationToken cancellation)
     {
-        INamedTypeSymbol? type = symbol as INamedTypeSymbol ?? symbol.ContainingType;
-        while (type is not null && DeclarationOf(type) is null)
+        INamedTypeSymbol? innermost = symbol as INamedTypeSymbol ?? symbol.ContainingType;
+        foreach (INamedTypeSymbol type in Walk.Chain(innermost, static type => type.ContainingType, cancellation))
         {
-            type = type.ContainingType;
+            if (DeclarationOf(type) is not null)
+            {
+                return type;
+            }
         }
 
-        return type;
+        return null;
     }
 
     /// <summary>

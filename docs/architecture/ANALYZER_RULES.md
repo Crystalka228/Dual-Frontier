@@ -55,6 +55,8 @@ tools/DualFrontier.Analyzers/Rules/
 └── Discipline/      (3) DF999 · DFL025_A · DFL025_B
 ```
 
+A rule follows links from symbol to symbol only through `Rules/Walk.cs`. A walk there visits a node once, stops when the build is cancelled, and throws beyond its limit; the compiler reports that as `AD0001`, and the build breaks instead of hanging. `BoundedWalkMetaTests` holds every rule to it.
+
 This document, not scattered mentions elsewhere, is the current-truth surface for analyzer status: `historical/ISOLATION.md:15` still reads "detection logic pending Phase β — see §Enforcement model item 3" (and item 3 itself, dated 2026-06-02, repeats the same claim) — it predates Phase β/γ (2026-07-01) and now understates a reality the *non-authoritative* register standing of the old ANALYZER_RULES.md happened to get right first (session finding N-26); the THREADING successor of this same rework has already corrected its analyzer references (its §8), while `historical/THREADING.md` retains the pre-Phase-β snapshot. Nothing below should be read through those stale lenses.
 
 ### §1.1 — Registry (20 rules)
@@ -219,7 +221,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2.0 | 2026-12-23 | **MINOR -- GRAPH_B.** `DFK012_A` and `DFK012_B` join the registry: a system touches what it declares, and declares what it touches. The analyzer runs over `mods/` too (§1.2, §3). §5: the surviving idea ships. §1.3 names the kinds of tests and counts none. |
+| 1.2.0 | 2026-12-23 | **MINOR -- GRAPH_B.** `DFK012_A` and `DFK012_B` join the registry: a system touches what it declares, and declares what it touches. The analyzer runs over `mods/` too (§1.2, §3). §5: the surviving idea ships. §1.3 names the kinds of tests and counts none. §1: a rule walks from symbol to symbol only within limits. |
 | 1.1.7 | 2026-12-23 | **PATCH -- GRAPH_A.** Section 1 names `src/Directory.Build.props` and its `Import` element where it gave lines the file does not have. Section 1.2: the analyzer runs over every managed project under `src/`; the list, which lacked one, goes. |
 | 1.1.6 | 2026-12-23 | **PATCH -- DIST_1.** §4 and §5: the completeness of `[SystemAccess]` no longer waits for the lock of the Mod API. |
 | 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. Line numbers into source files that moved are gone; files and members are named. |

@@ -76,7 +76,7 @@ public sealed class DFK012_AUndeclaredAccessAnalyzer : DiagnosticAnalyzer
         if (access == SystemAccessAnalysis.Access.None
             || method.TypeArguments[0] is not INamedTypeSymbol component
             || component.TypeKind == TypeKind.Error
-            || analysis.SystemAround(context.ContainingSymbol) is not { } system
+            || analysis.SystemAround(context.ContainingSymbol, context.CancellationToken) is not { } system
             || analysis.DeclarationOf(system) is not { } declaration)
         {
             return;
