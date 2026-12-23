@@ -3,7 +3,7 @@ register_id: DOC-D-REV_5B_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-22'
@@ -12,6 +12,7 @@ content_language: en
 next_review_due: null
 title: 'REV_5B -- module documents take a short form that does not age: one per project, purpose, prohibitions, hidden behaviour, tests; the documentation guide and the live links are repaired -- the seventh cascade of CORPUS_REVISION_1'
 authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
+last_review_event: 'REV_5B EXECUTED 2026-12-22 (EVT-2026-12-22-REV_5B) on claude/rev-5b. Operator ruling E-2 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.'
 basis: 'recon R4 of 2026-12-22 (/mnt/Work/Temporal/rev5-run/recon/R4.md), operator ruling E-2 (the short form), architect rulings E-24 to E-28 (/mnt/Work/Temporal/rev5-run/RULINGS.md), ledger rows F-21 and F-84'
 ---
 
