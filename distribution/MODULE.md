@@ -14,7 +14,7 @@ title: DualFrontier.Distribution module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the optional mods.'
+last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas.'
 ---
 
 # distribution
@@ -23,7 +23,7 @@ last_review_event: 'UI_1 2026-12-23: the optional mods.'
 
 Makes the folder the game is played from: the Launcher and what it needs, the game assemblies, the
 root mods, the optional mods (Weather and its contracts: found, not started, switched on in the mod menu),
-the game manifest and the shaders. The folder starts wherever it is copied.
+the game manifest, the shaders and the font atlas with the licences of its fonts. The folder starts wherever it is copied.
 
 ## Boundaries
 

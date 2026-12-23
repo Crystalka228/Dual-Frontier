@@ -9,6 +9,7 @@ namespace DualFrontier.Runtime.Graphics;
 public sealed class VulkanBuffer : IDisposable
 {
     private readonly IntPtr _device;
+    private readonly MemoryAllocator _allocator;
     private IntPtr _buffer;
     private MemoryAllocation _allocation;
     private bool _disposed;
@@ -35,6 +36,7 @@ public sealed class VulkanBuffer : IDisposable
         }
 
         _device = device.Handle;
+        _allocator = allocator;
         Size = size;
         MemoryProperties = memoryProperties;
         Usage = (VkBufferUsageFlags)(uint)usage;
@@ -78,6 +80,14 @@ public sealed class VulkanBuffer : IDisposable
             _buffer = IntPtr.Zero;
             throw new InvalidOperationException($"vkBindBufferMemory failed: {bindResult}");
         }
+    }
+
+    /// <summary>The address of the buffer for the CPU, good until the allocator is disposed or reset
+    /// (<see cref="MemoryAllocator.Map"/>).</summary>
+    public IntPtr Map()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _allocator.Map(in _allocation);
     }
 
     public void Dispose()

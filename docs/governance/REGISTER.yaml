@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.3.3
+  version: 3.3.4
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 3.3.2 -> 3.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 3.3.3 -> 3.3.4 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -5390,7 +5390,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the optional mods.'
+  last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas.'
 - register_id: DOC-F-MODS
   path: mods/README.md
   project: Dual Frontier
@@ -5713,7 +5713,7 @@ documents:
   review_cadence: phase-led
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame.'
+  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame; the place of a screen in the picture.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier
@@ -5782,7 +5782,7 @@ documents:
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place.'
+  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5851,7 +5851,7 @@ documents:
   title: Tests module index
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the shared virtual display.'
+  last_review_event: 'UI_1 2026-12-23: the shared virtual display; the recording canvas.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md
@@ -5886,6 +5886,23 @@ documents:
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
   last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+  reviewer: Crystalka
+- register_id: DOC-F-TOOLS-FONT_ATLAS
+  path: tools/font-atlas/MODULE.md
+  project: Dual Frontier
+  category: F
+  tier: 4
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: Font atlas tool module
+  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: written with the tool.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md

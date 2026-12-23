@@ -8,6 +8,7 @@ using DualFrontier.Launcher;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Xcb;
 using DualFrontier.Runtime.Sprite;
+using DualFrontier.Runtime.Ui;
 using DualFrontier.Runtime.Window;
 using Xunit;
 
@@ -150,6 +151,69 @@ public sealed class LauncherCaptureTests
         capture.TryTake(out _).Should().BeFalse("that picture is older than the request");
     }
 
+    [RequiresDisplayFact]
+    public void A_screen_lies_over_the_game_while_it_is_open_and_leaves_no_trace()
+    {
+        using var scene = new Scene(capture: true);
+        scene.ShowPawnAtCentre();
+        scene.Runtime.Camera.Zoom = 10f;
+        byte[] game = scene.Take().PixelsRgba8;
+        scene.Runtime.Ui.IsMade.Should().BeFalse("a game that opens no screen takes nothing for one");
+        ulong closed = scene.Runtime.MemoryAllocator.UsedBytes;
+
+        scene.Renderer.Screen = new CornerView();
+        CapturedFrame open = scene.Take();
+        ulong opened = scene.Runtime.MemoryAllocator.UsedBytes;
+
+        PixelAt(open, 0, 0).Should().Be(CornerView.Pixel);
+        PixelAt(open, open.Width / 2, open.Height / 2).Should().NotBe(Background, "the pawn is still there");
+        opened.Should().BeGreaterThan(closed);
+
+        scene.Renderer.Screen = null;
+        scene.Take().PixelsRgba8.Should().Equal(game);
+        scene.Renderer.Screen = new CornerView();
+        scene.Take().PixelsRgba8.Should().Equal(open.PixelsRgba8);
+        scene.Runtime.MemoryAllocator.UsedBytes.Should().Be(opened, "a screen opened again takes no new memory");
+    }
+
+    [RequiresXcbFact]
+    public void An_open_screen_follows_the_size_of_the_window()
+    {
+        using var scene = new Scene(capture: true);
+        scene.Renderer.Screen = new CornerView();
+        scene.Take();
+
+        foreach ((int width, int height) in new[] { (1024, 768), (900, 300), (Scene.Width, Scene.Height) })
+        {
+            scene.Resize(width, height);
+            scene.DrawUntilTheWindowIs(width, height);
+            CapturedFrame picture = scene.Take();
+
+            PixelAt(picture, 0, 0).Should().Be(CornerView.Pixel);
+            PixelAt(picture, width - 1, height - 1).Should().Be(CornerView.Pixel);
+            PixelAt(picture, width / 2, height / 2).Should().Be(Background);
+        }
+    }
+
+    [RequiresVulkanValidationFact]
+    public void The_validation_layer_has_nothing_to_say_about_a_screen_and_a_resize()
+    {
+        using var scene = new Scene(capture: true, validate: true);
+        scene.ShowPawnAtCentre();
+        scene.Take();
+
+        scene.Renderer.Screen = new CornerView();
+        scene.Take();
+        scene.Renderer.RenderFrame(0);
+        scene.Resize(1024, 768);
+        scene.DrawUntilTheWindowIs(1024, 768);
+        scene.Take();
+        scene.Renderer.Screen = null;
+        scene.Take();
+
+        scene.Runtime.ValidationLayer!.Log.Snapshot().Should().BeEmpty();
+    }
+
     [RequiresVulkanValidationFact]
     public void The_validation_layer_has_nothing_to_say_about_a_capture()
     {
@@ -183,6 +247,22 @@ public sealed class LauncherCaptureTests
 
     private static uint PixelAt(CapturedFrame picture, int x, int y)
         => MemoryMarshal.Cast<byte, uint>(picture.PixelsRgba8)[y * picture.Width + x];
+
+    /// <summary>A mark in the first and in the last corner of the window, and a word.</summary>
+    private sealed class CornerView : IUiView
+    {
+        public const uint Pixel = 0xFFFFC845;
+
+        public ulong Revision => 1;
+
+        public void Draw(IUiCanvas canvas)
+        {
+            UiRect window = canvas.Window;
+            canvas.Fill(new UiRect(window.Left, window.Top, 40f, 40f), UiColour.Rgb(0x45C8FF));
+            canvas.Fill(new UiRect(window.Right - 40f, window.Bottom - 40f, 40f, 40f), UiColour.Rgb(0x45C8FF));
+            canvas.Text("Weather", 100f, 40f, new UiTextStyle(UiFont.Text, 20f), UiColour.Rgb(0xFFFFFF));
+        }
+    }
 
     private sealed class Scene : IDisposable
     {

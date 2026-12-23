@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.3.3
+version: 3.3.4
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 3.3.2 -> 3.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.3.3 -> 3.3.4 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -36,7 +36,8 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
                               kernel, build, tests on the software driver, the development
                               bridge, the published game) and gitleaks.yml
                               (secret scan)
-assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
+assets/                       shaders/ (committed SPIR-V and the hashes of its sources), fonts/ (the committed glyph
+                              atlas), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
 BenchmarkDotNet.Artifacts/    git-ignored benchmark outputs (absent until a benchmark runs)
@@ -83,7 +84,8 @@ tools/
   DualFrontier.DevBridge.Cli/          the same from a shell
   DualFrontier.DevBridge.Mcp/          the same for an agent, over the Model Context Protocol
   briefs/                     Category D cascade briefs + closure reports
-  shaders/                    shader sources for the Windows-only CompileShaders target
+  shaders/                    shader sources for the CompileShaders target
+  font-atlas/                 bakes assets/fonts/ui.dfatlas; the fonts and their licences (MODULE.md)
   glslangValidator.exe        committed Windows shader-compiler binary (section 4)
   scaffold-runtime.ps1        idempotent runtime-directory materializer (PowerShell)
   scratch/                    working notes
@@ -276,7 +278,8 @@ the document-tier gates and not the chain.
 **Other tools:**
 
 - `tools/scaffold-runtime.ps1` -- idempotent runtime-directory materializer (PowerShell).
-- `tools/glslangValidator.exe` + `tools/shaders/` -- shader compilation through the `CompileShaders` target in root `Directory.Build.props`, which runs only on Windows (`'$(OS)' == 'Windows_NT'`); elsewhere the committed `assets/shaders/*.spv` are the artifacts and are not regenerated.
+- `tools/glslangValidator.exe` + `tools/shaders/` -- shader compilation through the `CompileShaders` target in root `Directory.Build.props`, with that program on Windows and with `glslangValidator` from the PATH elsewhere. Without a compiler the committed `assets/shaders/*.spv` are used as they are. After an edit of a shader commit the `.spv` and `assets/shaders/sources.sha256` with it; `ShaderSourceTests` finds a source that nobody compiled.
+- `tools/font-atlas/bake_atlas.py` -- bakes the glyph atlas (Python with NumPy and Pillow); by hand, when the fonts or the characters change.
 - `tools/briefs/` -- Category D cascade briefs and closure reports (governance artifacts, not scripts).
 
 ## §5 — Branch and push policy
@@ -323,6 +326,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.3.4 (2026-12-23)** -- UI_1. Sections 1 and 4: shaders are compiled where the compiler is found; the font atlas and its tool. **PATCH** per section 8 rule 3.
 - **v3.3.3 (2026-12-23)** -- GRAPH_B. Section 1: `mods/` has a `Directory.Build.props` of its own. Section 3: the suite is a required check. **PATCH** per section 8 rule 3.
 - **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.

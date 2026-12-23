@@ -184,7 +184,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.3.3
+  version: 3.3.4
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B
@@ -421,6 +421,12 @@ documents:
   version: Live
 - register_id: DOC-F-TOOLS-DEVBRIDGE
   path: tools/DualFrontier.DevBridge.Client/MODULE.md
+  category: F
+  tier: 4
+  lifecycle: Live
+  version: Live
+- register_id: DOC-F-TOOLS-FONT_ATLAS
+  path: tools/font-atlas/MODULE.md
   category: F
   tier: 4
   lifecycle: Live

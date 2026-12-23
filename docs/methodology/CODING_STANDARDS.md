@@ -301,7 +301,7 @@ for the whole solution:
   <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   <GenerateDocumentationFile>true</GenerateDocumentationFile>
   <!-- CS1591: Missing XML comment for publicly visible type or member. -->
-  <!-- Отключаем на уровне всего решения — XML docs обязательны только для публичных контрактов. -->
+  <!-- Off for the whole solution: only the public contracts have to carry XML docs. -->
   <NoWarn>$(NoWarn);CS1591</NoWarn>
   <Company>DualFrontier</Company>
   <Product>Dual Frontier</Product>
@@ -310,9 +310,10 @@ for the whole solution:
 
 `CS1591` (missing XML comment) is the **only** suppressed warning, and it is a
 compiler documentation warning — not a DFK/DFL analyzer diagnostic. The root file
-also carries a `CompileShaders` MSBuild target (glslangValidator), conditioned to
-the `DualFrontier.Runtime` build on a Windows host only; on any other host the
-target is skipped and the committed `assets/shaders/*.spv` are the artifacts.
+also carries the `CompileShaders` MSBuild target (glslangValidator) for the
+`DualFrontier.Runtime` build, with the compiler of the repository on Windows and the
+one on the PATH elsewhere; without one the committed `assets/shaders/*.spv` are the
+artifacts. `assets/shaders/sources.sha256` says which sources they were made from.
 
 The SDK is pinned: the repo-root `global.json` sets `10.0.405` with
 `rollForward: latestFeature`, so a build resolves to the highest installed 10.0
@@ -891,7 +892,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.3.4** | 2026-12-23 | UI_1. **Section 5.2** live pins: `deferred` 63/41 -> 62/40. The number goes on from 4.3.3: the pins landing of GRAPH_B had set it back to 4.2.3, and the second row of that number is its own. **Section 5.2** live pins: `deferred` 62/40 -> 61/39. **PATCH.** |
+| **4.3.4** | 2026-12-23 | UI_1. **Section 5.2** live pins: `deferred` 63/41 -> 62/40. The number goes on from 4.3.3: the pins landing of GRAPH_B had set it back to 4.2.3, and the second row of that number is its own. **Section 5.2** live pins: `deferred` 62/40 -> 61/39. **Section 4.2:** the shaders are compiled where the compiler is found. **PATCH.** |
 | **4.3.3** | 2026-12-23 | GRAPH_B. Sections 4.2, 5.3 and 9: the analyzer runs over `mods/` too. Section 5.2: the pin of `deferred`. Section 9: the suite is a required check (operator, 2026-12-23). **PATCH.** |
 | **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |

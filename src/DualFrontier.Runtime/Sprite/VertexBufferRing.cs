@@ -1,5 +1,4 @@
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Sprite;
 
@@ -18,14 +17,14 @@ namespace DualFrontier.Runtime.Sprite;
 /// </summary>
 public sealed class VertexBufferRing : IDisposable
 {
-    private readonly VulkanDevice _device;
     private readonly VulkanBuffer _buffer;
     private readonly int _frameCount;
     private readonly int _maxSpritesPerFrame;
     private readonly ulong _chunkSize;
     private readonly RecordedBatch[] _slotBatches;
+    private readonly IntPtr _mapped;
     private uint _activeSlot;
-    private IntPtr _mappedPtr;
+    private IntPtr _openSlot;
     private ulong _writeOffset;
     private int _spritesSubmittedThisFrame;
     private bool _disposed;
@@ -65,7 +64,6 @@ public sealed class VertexBufferRing : IDisposable
             throw new ArgumentOutOfRangeException(nameof(maxSpritesPerFrame), "Max sprites per frame must be positive.");
         }
 
-        _device = device;
         _frameCount = frameCount;
         _maxSpritesPerFrame = maxSpritesPerFrame;
         _slotBatches = new RecordedBatch[frameCount];
@@ -77,6 +75,16 @@ public sealed class VertexBufferRing : IDisposable
             device, allocator, totalSize,
             VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent,
             VkBufferUsageFlagsPublic.VertexBuffer);
+        // A failed construction hands the caller nothing to dispose.
+        try
+        {
+            _mapped = _buffer.Map();
+        }
+        catch
+        {
+            _buffer.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -90,7 +98,7 @@ public sealed class VertexBufferRing : IDisposable
     public void BeginFrame(uint frameIndex)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_mappedPtr != IntPtr.Zero)
+        if (_openSlot != IntPtr.Zero)
         {
             throw new InvalidOperationException("VertexBufferRing.BeginFrame called twice without EndFrame.");
         }
@@ -105,20 +113,7 @@ public sealed class VertexBufferRing : IDisposable
         }
 
         _activeSlot = slot;
-        ulong chunkOffset = slot * _chunkSize;
-
-        VkResult result = VkApi.vkMapMemory(
-            _device.Handle,
-            _buffer.Allocation.DeviceMemory,
-            _buffer.Allocation.Offset + chunkOffset,
-            _chunkSize,
-            0,
-            out _mappedPtr);
-        if (result != VkResult.VK_SUCCESS)
-        {
-            throw new InvalidOperationException($"vkMapMemory (vertex ring) failed: {result}");
-        }
-
+        _openSlot = _mapped + (nint)(slot * _chunkSize);
         _writeOffset = 0;
         _spritesSubmittedThisFrame = 0;
     }
@@ -129,7 +124,7 @@ public sealed class VertexBufferRing : IDisposable
     /// </summary>
     public unsafe void WriteSprite(in SpriteVertex tl, in SpriteVertex tr, in SpriteVertex br, in SpriteVertex bl)
     {
-        if (_mappedPtr == IntPtr.Zero)
+        if (_openSlot == IntPtr.Zero)
         {
             throw new InvalidOperationException("VertexBufferRing.WriteSprite without BeginFrame.");
         }
@@ -139,7 +134,7 @@ public sealed class VertexBufferRing : IDisposable
                 $"VertexBufferRing capacity exceeded ({_maxSpritesPerFrame} sprites per frame).");
         }
 
-        byte* dst = (byte*)_mappedPtr + _writeOffset;
+        byte* dst = (byte*)_openSlot + _writeOffset;
         *(SpriteVertex*)(dst + 0) = tl;
         *(SpriteVertex*)(dst + 20) = tr;
         *(SpriteVertex*)(dst + 40) = br;
@@ -157,13 +152,12 @@ public sealed class VertexBufferRing : IDisposable
     public ulong EndFrame(VulkanCommandBuffer commandBuffer)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
-        if (_mappedPtr == IntPtr.Zero)
+        if (_openSlot == IntPtr.Zero)
         {
             throw new InvalidOperationException("VertexBufferRing.EndFrame without BeginFrame.");
         }
 
-        VkApi.vkUnmapMemory(_device.Handle, _buffer.Allocation.DeviceMemory);
-        _mappedPtr = IntPtr.Zero;
+        _openSlot = IntPtr.Zero;
         _slotBatches[_activeSlot] = new RecordedBatch(commandBuffer, commandBuffer.Recording);
 
         return _activeSlot * _chunkSize;
@@ -175,11 +169,7 @@ public sealed class VertexBufferRing : IDisposable
         {
             return;
         }
-        if (_mappedPtr != IntPtr.Zero)
-        {
-            VkApi.vkUnmapMemory(_device.Handle, _buffer.Allocation.DeviceMemory);
-            _mappedPtr = IntPtr.Zero;
-        }
+        _openSlot = IntPtr.Zero;
         _buffer.Dispose();
         _disposed = true;
     }

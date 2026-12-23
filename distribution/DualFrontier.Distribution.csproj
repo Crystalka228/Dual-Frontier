@@ -32,6 +32,9 @@
   <!-- The assets the game loads. assets/ also holds pictures nothing reads and packs that are not tracked. -->
   <ItemGroup>
     <_DistributionAsset Include="..\assets\shaders\*.spv" RelativePath="assets/shaders/%(Filename)%(Extension)" />
+    <_DistributionAsset Include="..\assets\fonts\*.dfatlas" RelativePath="assets/fonts/%(Filename)%(Extension)" />
+    <!-- The atlas is made of these fonts, and their licence has to go along with it. -->
+    <_DistributionAsset Include="..\tools\font-atlas\fonts\*-OFL.txt" RelativePath="assets/fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Inside a target, where it wins over a property from the command line: this folder is deleted. -->

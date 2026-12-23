@@ -136,7 +136,7 @@ The world is not thread-safe, except for the string pool and the tables of maps,
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
-| R10 | Vulkan instance, device, swapchain, pipelines, memory | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; `StartRefusalTests.ARefusedRuntime_IsReleasedAfterTheCallerHasHeardWhy` (needs a display) |
+| R10 | Vulkan instance, device, swapchain, pipelines, memory; what the views are drawn with, from the first view on | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; `StartRefusalTests.ARefusedRuntime_IsReleasedAfterTheCallerHasHeardWhy` (needs a display) |
 | R10 | renderer semaphores, fence, command buffer | `LauncherRenderer`; `Initialize` | main thread | S6, `Shutdown` | a partial `Initialize` releases nothing; no-op | none |
 | R24 | window: Win32 class and `GCHandle`, or XCB connection | `Runtime`; `PlatformWindow.Create` | main thread | S8, last in `Runtime.Dispose` | the constructor rolls back; guarded by zeroed handles | `RuntimeCompositionTests` (needs a display) |
 | R25 | atlas texture | `Program.Main` | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
@@ -265,7 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. |
+| 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. R10 names what the views are drawn with. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |
 | 2.0.3 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused only by a span of its own component, and the refusal throws. |

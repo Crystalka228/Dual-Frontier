@@ -43,6 +43,8 @@ presentation bridge.
   before every frame; it closes after the last frame and before the session.
 - The tick command reaches an empty handler. A command type without a dispatch arm throws on
   the render thread.
+- `LauncherRenderer.Screen` is what is drawn over the game; null draws nothing. The files it needs are read
+  during the start, which refuses a game without them.
 - The camera shows the whole map; its size comes from the scenario of the manifest (`MapView`). Pawn sprites come from a generated atlas, picked by a hash
   of the entity; the manifest's asset root supplies the compiled shaders. It is looked for from the
   directory of the manifest upwards, and the manifest from that of the program, whatever the working
@@ -74,5 +76,5 @@ title: DualFrontier.Launcher — Production Launch Entry Point
 review_cadence: phase-led
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame.'
+last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame; the place of a screen in the picture.'
 ---

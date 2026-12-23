@@ -57,6 +57,7 @@ internal sealed class Game
                 EngineLog.Shared.Flush();
             },
         });
+        Runtime.Ui.BeginLoading();
 
         PngImage atlasImage = LauncherProceduralAtlas.GenerateAtlas();
         VulkanImage atlasVkImage = VulkanImage.CreateFromPngImage(

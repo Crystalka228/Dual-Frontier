@@ -51,12 +51,18 @@ internal static class PublishedFiles
         mods/DualFrontier.Mod.Weather/DualFrontier.Mod.Weather.dll
         mods/DualFrontier.Mod.Weather/mod.manifest.json
 
+        assets/fonts/Exo2-OFL.txt
+        assets/fonts/PlexMono-OFL.txt
+        assets/fonts/Tektur-OFL.txt
+        assets/fonts/ui.dfatlas
         assets/shaders/clearcolor.frag.spv
         assets/shaders/clearcolor.vert.spv
         assets/shaders/diffusion.comp.spv
         assets/shaders/noop.comp.spv
         assets/shaders/sprite.frag.spv
         assets/shaders/sprite.vert.spv
+        assets/shaders/ui.frag.spv
+        assets/shaders/ui.vert.spv
         """);
 
     /// <summary>The same with the development bridge.</summary>

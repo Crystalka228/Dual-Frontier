@@ -6,9 +6,8 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Graphics;
 
 /// <summary>
-/// V0.B bumper allocator semantics — verified against real Vulkan device на test hardware.
-/// Mocked-only unit tests not viable because allocator depends on
-/// <c>vkGetPhysicalDeviceMemoryProperties</c> + <c>vkAllocateMemory</c> driver calls.
+/// How the allocator hands out memory and maps it, on a real device: which memory types there are is the driver's
+/// to say.
 /// </summary>
 public sealed class MemoryAllocatorTests : IDisposable
 {
@@ -53,7 +52,7 @@ public sealed class MemoryAllocatorTests : IDisposable
         MemoryAllocation b = allocator.Allocate(100, 256, props, uint.MaxValue);
 
         a.Offset.Should().Be(0UL);
-        b.Offset.Should().Be(256UL, "bumper aligns next allocation к requested alignment from previous end (100)");
+        b.Offset.Should().Be(256UL, "the next region begins at the first aligned place behind the last");
     }
 
     [RequiresVulkanFact]
@@ -67,6 +66,47 @@ public sealed class MemoryAllocatorTests : IDisposable
         MemoryAllocation after = allocator.Allocate(512, 1, props, uint.MaxValue);
 
         after.Offset.Should().Be(0UL);
+    }
+
+    [RequiresVulkanFact]
+    public unsafe void Two_buffers_of_one_block_can_be_written_at_the_same_time()
+    {
+        using var allocator = new MemoryAllocator(_device);
+        using VulkanBuffer one = HostBuffer(allocator);
+        using VulkanBuffer other = HostBuffer(allocator);
+        one.Allocation.DeviceMemory.Should().Be(other.Allocation.DeviceMemory);
+
+        var first = new Span<byte>((void*)one.Map(), 256);
+        var second = new Span<byte>((void*)other.Map(), 256);
+        first.Fill(1);
+        second.Fill(2);
+
+        first.ToArray().Should().OnlyContain(value => value == 1);
+        second.ToArray().Should().OnlyContain(value => value == 2);
+        other.Map().Should().Be(one.Map() + (nint)(other.Allocation.Offset - one.Allocation.Offset));
+    }
+
+    [RequiresVulkanFact]
+    public void A_block_stays_mapped_over_a_reset()
+    {
+        using var allocator = new MemoryAllocator(_device);
+        using VulkanBuffer before = HostBuffer(allocator);
+        IntPtr address = before.Map();
+
+        allocator.Reset();
+
+        using VulkanBuffer after = HostBuffer(allocator);
+        after.Map().Should().Be(address);
+    }
+
+    [RequiresVulkanFact]
+    public void A_disposed_buffer_is_not_mapped()
+    {
+        using var allocator = new MemoryAllocator(_device);
+        VulkanBuffer buffer = HostBuffer(allocator);
+        buffer.Dispose();
+
+        buffer.Invoking(b => b.Map()).Should().Throw<ObjectDisposedException>();
     }
 
     [RequiresVulkanFact]
@@ -101,4 +141,8 @@ public sealed class MemoryAllocatorTests : IDisposable
         buffer.Handle.Should().NotBe(IntPtr.Zero);
         buffer.Size.Should().Be(4096UL);
     }
+
+    private VulkanBuffer HostBuffer(MemoryAllocator allocator) => new(
+        _device, allocator, 256, VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent,
+        VkBufferUsageFlagsPublic.VertexBuffer);
 }
