@@ -6,8 +6,8 @@ tier: 3
 lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0
-first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+first_authored: 2026-04-25
+last_modified: 2026-05-10
 content_language: ru
 next_review_due: null
 title: Self-teaching ritual artifact — Phase 1 (Самообучение фаза 1)

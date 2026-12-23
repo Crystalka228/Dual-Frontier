@@ -6,7 +6,7 @@ tier: 3
 lifecycle: Live
 owner: Crystalka
 version: Live
-first_authored: 2026-04-XX
+first_authored: 2026-04-26
 last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3

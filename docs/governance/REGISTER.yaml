@@ -3287,8 +3287,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-08
+  last_modified: 2026-05-09
   content_language: en
   next_review_due: 
   title: Mod OS v1.6 — Amendment Brief
@@ -3749,8 +3749,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Campaign Plan
@@ -3765,8 +3765,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 1 — Inventory
@@ -3781,8 +3781,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 1 — Prompt
@@ -3797,8 +3797,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Prompt
@@ -3813,8 +3813,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Resumption Prompt
@@ -3829,8 +3829,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Spec/Code
@@ -3844,8 +3844,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 3 — Prompt
@@ -3859,8 +3859,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 3 — Roadmap Reality
@@ -3874,8 +3874,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 4 — Cross-doc Translation
@@ -3889,8 +3889,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 4 — Prompt
@@ -3904,8 +3904,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 5 — Prompt
@@ -3919,8 +3919,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 5 — Triage
@@ -3934,8 +3934,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-02
   content_language: en
   next_review_due: 
   title: Audit Report
@@ -4238,8 +4238,8 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-07
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 2026-Q3
   title: C++ Kernel Branch Report
@@ -4509,8 +4509,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Menu Pauses Simulation
@@ -4524,8 +4524,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Menu Position and Assets Gitignore
@@ -4539,8 +4539,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Needs Decay Direction
@@ -4554,8 +4554,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Real Pawn Data
@@ -4569,8 +4569,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — TickScheduler Race
@@ -4584,8 +4584,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — UI Honesty Pass
@@ -4614,8 +4614,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-25
+  last_modified: 2026-05-10
   content_language: ru
   next_review_due: 
   title: Self-teaching ritual artifact — Phase 1 (Самообучение фаза 1)
@@ -4659,8 +4659,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-29
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M3 Closure Review
@@ -4674,8 +4674,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-29
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M4 Closure Review
@@ -4689,8 +4689,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-30
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M5 Closure Review
@@ -4704,8 +4704,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M6 Closure Review
@@ -4719,8 +4719,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M73 — Coding Standards Update
@@ -4734,8 +4734,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M74 — Build Pipeline Override
@@ -4749,8 +4749,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75A — Mod Menu Controller
@@ -4764,8 +4764,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75B1 — Bootstrap Integration
@@ -4779,8 +4779,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75B2 — Godot UI Scene
@@ -4794,8 +4794,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 Closure
@@ -4809,8 +4809,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 Closure Review
@@ -4824,8 +4824,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 — Housekeeping Tick Display
@@ -4839,8 +4839,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-08
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Mod OS v1.6 — Amendment Closure
@@ -4873,7 +4873,7 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0.1
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-24
   last_modified: 2026-07-17
   content_language: en
   next_review_due: 
@@ -4889,8 +4889,8 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-24
+  last_modified: 2026-05-07
   content_language: en
   next_review_due: 2026-Q3
   title: Native Core Experiment
@@ -4905,7 +4905,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-26
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
@@ -4921,8 +4921,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-26
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 2 — Notes
@@ -4936,8 +4936,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-27
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 3 — Notes
@@ -4951,8 +4951,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-27
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 4 — Report
@@ -5085,8 +5085,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-25
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Session Phase 4 — Closure Review
@@ -5115,8 +5115,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: TD1 — Sonnet Brief
@@ -5130,8 +5130,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-02
   content_language: en
   next_review_due: 
   title: UI Review — Pre-M75B2
@@ -5236,7 +5236,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5253,7 +5253,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5270,7 +5270,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-05-03
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5355,7 +5355,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5372,7 +5372,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5389,7 +5389,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5406,7 +5406,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5423,7 +5423,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5440,7 +5440,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5457,7 +5457,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5508,7 +5508,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5576,7 +5576,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-24
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5647,7 +5647,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5664,7 +5664,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5681,7 +5681,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-05-07
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5844,8 +5844,8 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-26
+  last_modified: 2026-05-16
   content_language: mixed
   next_review_due: 2026-Q3
   title: Dual Frontier translation plan (Russian → English)

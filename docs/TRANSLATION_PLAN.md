@@ -6,8 +6,8 @@ tier: 2
 lifecycle: Live
 owner: Crystalka
 version: Live
-first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+first_authored: 2026-04-26
+last_modified: 2026-05-16
 content_language: mixed
 next_review_due: 2026-Q3
 title: Dual Frontier translation plan (Russian → English)
