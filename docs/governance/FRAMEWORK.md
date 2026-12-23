@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.1.8
+version: 2.1.9
 first_authored: 2026-05-12
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-11-22
 title: Document Control Register — Governance Framework
@@ -15,8 +15,8 @@ is_meta_entry: true
 meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 2.1.7 -> 2.1.8 2026-11-22 (REV_3 (CORPUS_REVISION_1), review repair): the G-ROWFORM row of 14.5 states that a ledger file the configuration lists but the root does not hold is a Report naming its path; a root with no configuration file stays inert. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -130,7 +130,7 @@ Three-axis classification is **not** fully orthogonal -- strong correlations exi
 | Code | Name | Location | Examples |
 |---|---|---|---|
 | **A** | Architecture spec | `docs/architecture/` | KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, RUNTIME_ARCHITECTURE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, ISOLATION, THREADING, MODDING, FIELDS, GPU_COMPUTE |
-| **B** | Methodology | `docs/methodology/` | METHODOLOGY, CODING_STANDARDS, DEVELOPMENT_HYGIENE, MAXIMUM_ENGINEERING_REFACTOR, PIPELINE_METRICS, TESTING_STRATEGY |
+| **B** | Methodology | `docs/methodology/` | METHODOLOGY, DEVELOPMENT_SYSTEM, CODING_STANDARDS, DEVELOPMENT_HYGIENE, MAXIMUM_ENGINEERING_REFACTOR, PIPELINE_METRICS, TESTING_STRATEGY |
 | **C** | Live tracker | `docs/` root | MIGRATION_PROGRESS, ROADMAP, IDEAS_RESERVOIR (post-A'.4.5 as index) |
 | **D** | Brief | `tools/briefs/` | K0..K9, G0..G9, K_L3_1, A'.0.5/A'.0.7/A'.4.5 briefs |
 | **E** | Discovery / closure / audit | `docs/audit/`, `docs/reports/`, `docs/prompts/`, `docs/benchmarks/`, `docs/learning/` | AUDIT_PASS_*, PERFORMANCE_REPORT_K7, NORMALIZATION_REPORT, M*_CLOSURE_REVIEW |
@@ -164,7 +164,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.1 Tier 1 — Architectural authority
 
-- **Documents**: LOCKED specs (KERNEL/MOD_OS/RUNTIME/MIGRATION_PLAN/GPU_COMPUTE/FIELDS/CONTRACTS/ISOLATION/THREADING/ECS/EVENT_BUS/ARCHITECTURE/MODDING/MOD_PIPELINE) + methodology corpus (METHODOLOGY/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
+- **Documents**: LOCKED specs (KERNEL/MOD_OS/RUNTIME/MIGRATION_PLAN/GPU_COMPUTE/FIELDS/CONTRACTS/ISOLATION/THREADING/ECS/EVENT_BUS/ARCHITECTURE/MODDING/MOD_PIPELINE) + methodology corpus (METHODOLOGY/DEVELOPMENT_SYSTEM/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
 - **Change authority**: Crystalka via deliberation milestone + amendment plan + landing milestone (precedent: K-L3.1, A'.0.7, A'.4.5)
 - **Review cadence**: `on-change+annual` — review on every change + annual full review (calendar Q1)
 - **Approval gate**: explicit Crystalka lock in deliberation brief
@@ -175,7 +175,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 - **Documents**: LIVE trackers (MIGRATION_PROGRESS, ROADMAP, IDEAS_RESERVOIR-as-index, PHASE_A_PRIME_SEQUENCING) + governance meta (REGISTER, CURRENT_AUTHORITY_SURFACE, BYPASS_LOG) + live closure reports (PERFORMANCE_REPORT_K7, NORMALIZATION_REPORT, CPP_KERNEL_BRANCH_REPORT, NATIVE_CORE_EXPERIMENT) + G-category indices (README.md, docs/README.md, folder indices) + J-category tunable mechanics
 - **Change authority**: executor session per milestone closure protocol (auto-update); Crystalka for strategic adjustments
 - **Review cadence**: `on-closure+quarterly` — review on every closure write + quarterly drift review
-- **Approval gate**: part of closure verification (existing MIGRATION_PROGRESS closure protocol; extended in METHODOLOGY §12.7)
+- **Approval gate**: part of closure verification (`DEVELOPMENT_SYSTEM.md` section 5)
 - **Agent navigation role**: «what's happening now?» entry point. Read during Phase 0 milestone orientation
 
 #### 3.2.3 Tier 3 — Milestone instruments
@@ -605,6 +605,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.6 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 names the files of the findings ledger, `docs/LEDGER.md` and `docs/LEDGER_ARCHIVE.md`, where it named `docs/ROADMAP.md` (the F-ledger left ROADMAP at REV_3). A pointer correction; the gate's behaviour is not restated by this row. |
 | 2.1.7 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the gate as the tool runs it after the ledger split (14.2: the tool wins and the clause is narrowed to it). The ledger is the `ledgers` list of the configuration, one path and one vocabulary severity per file; structural checks are Reports in every listed file; an id is unique across all the files and strictly increasing within each; vocabulary checks carry the severity the configuration sets for the file (the live file Report, the archive Monitor), where the row had called them Monitors until the vocabulary was normalised; a configured ledger file that is absent is skipped; the table's separator row joins the structural checks. A restatement of what the tool already does; no behaviour changes. |
 | 2.1.8 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the tool's new reading of a missing ledger file (14.2: the tool wins and the clause is narrowed to it): a configured ledger file that is absent from the root is a Report naming its path, where 2.1.7 recorded it as skipped; the gate stays inert only when the configuration file itself is absent. A behaviour change of the tool and its restatement in one landing. |
+| 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does. No schema or gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 
@@ -619,7 +620,7 @@ The rows above record each version as authored; where the 2.0.0 row or the 7.4 t
 - [REGISTER.yaml](./REGISTER.yaml) — derived archive (14.1)
 - [REGISTER_RENDER.md](./REGISTER_RENDER.md) — historical rendered derivative (its generator is retired)
 - [tools/governance/MODULE.md](../../tools/governance/MODULE.md) — .NET governance tool module index
-- [docs/methodology/METHODOLOGY.md](../methodology/METHODOLOGY.md) §12 — register integration into closure protocol
+- [docs/methodology/DEVELOPMENT_SYSTEM.md](../methodology/DEVELOPMENT_SYSTEM.md) section 5 — register integration into closure protocol
 - [docs/MIGRATION_PROGRESS.md](../MIGRATION_PROGRESS.md) — Phase A' history including A'.4.5 closure
 - [docs/architecture/PHASE_A_PRIME_SEQUENCING.md](../architecture/PHASE_A_PRIME_SEQUENCING.md) — Phase A' position of A'.4.5
 
@@ -706,7 +707,7 @@ This predicate is **tunable law**: it is stated here, and a change to it is an a
 
 Gates deploy **measure -> align -> arm** (14.2): a new gate first reports, the corpus is aligned against its findings, and only then is it armed. Arming is the `--armed` flag of the tool: without it a Report finding is printed and exit-neutral, with it a Report finding exits 1; an Error always exits 1; a Monitor is printed and never exits. The semantic gates have been armed since the corpus switch (14.9), and `validate --armed` exit 0 is the closure gate. No gate is trusted until it has proven **failability** -- a red result on a synthetic violating fixture and a green result on a clean one, maintained in the governance test suite and recorded when the gate lands (TESTING_STRATEGY section 3.8); a gate that has never been red is presumed vacuous.
 
-Closure steps. Before a closure commit the executing session edits each changed document's frontmatter (`version`, `last_modified`, the review fields), appends the governance-event, CAPA, risk and requirement entries to their files (14.6), runs `sync`, and runs `validate --armed`. Exit codes: 0 green; 1 a blocking finding; 2 a tooling failure or an unknown command. `validate` writes nothing; `sync` validates first, regenerates the two derived files only when nothing blocks, and writes a file only when its content changed. No commit hook and no CI job runs the gate (the ledger row F-92 owns the CI gap), so the closure gate is the session's own act; DEVELOPMENT_HYGIENE section 4 owns the invocation.
+Closure steps. Before a closure commit the executing session edits each changed document's frontmatter (`version`, `last_modified`, the review fields), appends the governance-event, CAPA, risk and requirement entries to their files (14.6), runs `sync`, and runs `validate --armed`. Exit codes: 0 green; 1 a blocking finding; 2 a tooling failure or an unknown command. `validate` writes nothing; `sync` validates first, regenerates the two derived files only when nothing blocks, and writes a file only when its content changed. No commit hook runs the gate. The workflow `.github/workflows/governance.yml` runs it on a pull request and on a push to `main`, after the closure commit exists, so the closure gate is still the session's own act; DEVELOPMENT_HYGIENE section 4 owns the invocation.
 
 ### 14.9 Transition status -- complete
 

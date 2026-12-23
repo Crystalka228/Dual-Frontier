@@ -70,7 +70,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.1.8
+  version: 2.1.9
 - register_id: DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
   path: docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md
   category: A
@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0
+  version: 1.0.1
 - register_id: DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
   path: docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md
   category: A
@@ -184,13 +184,13 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.1.0
+  version: 4.2.0
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.1.0
+  version: 3.1.1
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B
@@ -226,13 +226,13 @@ documents:
   category: B
   tier: 2
   lifecycle: LOCKED
-  version: 1.0.3
+  version: 1.0.4
 - register_id: DOC-B-TESTING_STRATEGY
   path: docs/methodology/TESTING_STRATEGY.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.3.3
+  version: 2.3.4
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C

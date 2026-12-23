@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.3
+version: 2.3.4
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.3.2 -> 2.3.3 2026-12-22 (CI_GOVERNANCE): section 1.3 names the current test-stack versions and .github/workflows/governance.yml; section 2 names BenchmarkDotNet 0.15.8. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -38,7 +38,7 @@ Testing in Dual Frontier is an architectural discipline, not a collection of con
 
 - Per-cascade test specifications — those live in the owning brief (Category D), in the §6.1 carry format.
 - Source-code style, marker syntax, and commit discipline — `CODING_STANDARDS.md` (cited where load-bearing).
-- The closure protocol itself — `METHODOLOGY.md §12.7` is canonical; §7 here extends it with test-law obligations and does not duplicate it.
+- The closure protocol itself — `DEVELOPMENT_SYSTEM.md` section 5 is canonical; §7 here extends it with test-law obligations and does not duplicate it.
 - Architecture content — `KERNEL_ARCHITECTURE.md`, `ANALYZER_RULES.md`, and peers define what is true; this document defines how truth is verified.
 
 When execution encounters a testing question this document does not answer, the response is: stop, propose an amendment per §9.1, obtain ratification — not improvise per file.
@@ -53,7 +53,7 @@ CI truth: two workflows exist. `.github/workflows/governance.yml` runs `validate
 
 This document derives from and interlocks with:
 
-- `docs/methodology/METHODOLOGY.md` — §12.7 closure protocol (canonical); §12.8 brief-integration boundary (cross-document form of §6.3/§6.4).
+- `docs/methodology/DEVELOPMENT_SYSTEM.md` — section 5 closure protocol (canonical); section 3.3 brief-integration boundary (cross-document form of §6.3/§6.4).
 - `docs/methodology/CODING_STANDARDS.md` — §5 «Marker family registry» (census expressions registered there), §5.3 DFK-WAIVER law, §8 atomic commit discipline.
 - `docs/methodology/RESERVED_SURFACE_MUTABILITY.md` — the census-delta / `Skeleton revisions` commit-body law that makes §4 pin updates auditable.
 - `docs/architecture/ANALYZER_RULES.md` — rule specifications the §3.5 analyzer-test convention will verify.
@@ -260,7 +260,7 @@ Current truth: every rule in the `ANALYZER_RULES.md` section 1.1 registry carrie
 
 ### §3.6 — Native selftest
 
-`DF_CHECK` scenario functions in `native/DualFrontier.Core.Native/test/selftest.cpp`, compiled into the standalone `df_native_selftest` (§2.5). Native kernel invariants (storage ownership, pipeline state machine, mod-unload quiescence, etc.) are tested here, at the layer that owns them. A native-touching cascade adds its scenarios here and runs the binary at closure (METHODOLOGY §12.7 step 1).
+`DF_CHECK` scenario functions in `native/DualFrontier.Core.Native/test/selftest.cpp`, compiled into the standalone `df_native_selftest` (§2.5). Native kernel invariants (storage ownership, pipeline state machine, mod-unload quiescence, etc.) are tested here, at the layer that owns them. A native-touching cascade adds its scenarios here and runs the binary at closure (`DEVELOPMENT_SYSTEM.md` section 5, `DEVELOPMENT_HYGIENE.md` section 3).
 
 ### §3.7 — Stress and extreme
 
@@ -447,7 +447,7 @@ The format makes test scope auditable per commit and makes the §7 count reconci
 - Census contracts and pin-update obligations — `§4` (and `CODING_STANDARDS.md §5` for the expressions).
 - Waiver discipline — `§4.3` / `CODING_STANDARDS.md §5.3`.
 - Invocation commands and filters — `§8`.
-- Closure obligations — `§7` / `METHODOLOGY.md §12.7`.
+- Closure obligations — `§7` / `DEVELOPMENT_SYSTEM.md` section 5.
 
 Citation is by section anchor (`TESTING_STRATEGY.md §4.1`), so renumber-stable wording («the reserved-surface census pin») accompanies the anchor.
 
@@ -457,16 +457,16 @@ Citation is by section anchor (`TESTING_STRATEGY.md §4.1`), so renumber-stable 
 
 ### §6.4 — Anti-pattern rule
 
-A brief that contradicts this document is **wrong by default**. Resolution: either the brief is corrected to comply, or this document is amended per §9.1 — **before the brief locks**. A locked brief executing a contradiction is a halt condition, not a precedent. `METHODOLOGY.md §12.8` carries the cross-document form of this rule (brief-vs-standing-law boundary); this section is its test-law instantiation.
+A brief that contradicts this document is **wrong by default**. Resolution: either the brief is corrected to comply, or this document is amended per §9.1 — **before the brief locks**. A locked brief executing a contradiction is a halt condition, not a precedent. `DEVELOPMENT_SYSTEM.md` section 3.3 carries the cross-document form of this rule (brief-vs-standing-law boundary); this section is its test-law instantiation.
 
 ## §7 — Closure-audit obligation
 
-Every cascade closure includes, in its closure report, in addition to — extending, not replacing — the canonical `METHODOLOGY.md §12.7` protocol:
+Every cascade closure includes, in its closure report, in addition to — extending, not replacing — the canonical protocol of `DEVELOPMENT_SYSTEM.md` section 5:
 
 1. **Census table** — all §4 pins re-measured by their registered expressions: reserved-surface pin (§4.1), the five marker families (§4.2), waiver count (§4.3). Each row: expression, expected pin, measured value, delta disposition (unchanged | updated-in-commit-X with census-delta record).
 2. **S-LOCK coverage check** (§4.4) — every S-LOCK active in the cascade's brief mapped to its verifying artifact, gaps filed as F-ledger entries.
 3. **Waiver audit** (§4.3) — count plus, for any non-zero delta, the per-waiver authority citations.
-4. **Test-suite runs** — per `METHODOLOGY.md §12.7` step 1 (cited, not restated here: per-suite Release runs, native selftest, the Modding-suite mandatory-run rule). Known-failing F-ledger tests are re-verified and reported per §2.6's honest-statement form.
+4. **Test-suite runs** — per `DEVELOPMENT_SYSTEM.md` section 5 and `DEVELOPMENT_HYGIENE.md` section 3 (cited, not restated here). Known-failing F-ledger tests are re-verified and reported per §2.6's honest-statement form.
 5. **Count reconciliation** — the brief's cumulative §6.1 count deltas against the measured suite totals; unexplained drift is a closure defect.
 
 ## §8 — Test invocation truth
@@ -525,7 +525,7 @@ shell reports a larger skip count; closure reports name the skipped tests, not o
 
     timeout --kill-after=30s <duration> dotnet test DualFrontier.sln -c Release --no-build --logger "trx;LogFilePrefix=full" --results-directory "$RESULTS" > "$RESULTS/full.out.log" 2>&1
 
-**Per-suite** (the closure-protocol route, per `METHODOLOGY.md` section 12.7 step 1) -- the same shape with
+**Per-suite** (the closure-protocol route, per `DEVELOPMENT_SYSTEM.md` section 5 and `DEVELOPMENT_HYGIENE.md` section 3) -- the same shape with
 one project path per section 2.1 project as the closure scope requires, e.g.
 `dotnet test tests/DualFrontier.Core.Tests/ -c Release --no-build ...`.
 
@@ -563,11 +563,16 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 2. **Rationale** — the driving decision, citing its authority (Q-series, К-L, F-entry, lesson, brief).
 3. **Semver** — PATCH (pin/baseline refresh, cross-reference fix), MINOR (new layer, new census family, new convention — additive), MAJOR (contract change: pin semantics, boundary rule, closure obligations).
 4. **Register update** -- bump `version`, `last_modified` and the review fields in this document's own frontmatter (the source of truth, `FRAMEWORK.md` section 14.1); regenerate the derived register with `dotnet run --project tools/DualFrontier.Governance -- sync` and run `-- validate --armed`; the cascade's closure record carries the audit-trail event.
-5. **Propagation** — citing documents checked and updated. Known citers to check on amendment: active briefs (§6 consumers), `CODING_STANDARDS.md` (§5 census expression registry), `RESERVED_SURFACE_MUTABILITY.md` (census-delta law), `METHODOLOGY.md` (§12.7/§12.8 interlock), `ANALYZER_RULES.md` (§3.5 convention consumer), `docs/ROADMAP.md` (Analyzer track), `docs/LEDGER.md` (F-ledger).
+5. **Propagation** — citing documents checked and updated. Known citers to check on amendment: active briefs (§6 consumers), `CODING_STANDARDS.md` (§5 census expression registry), `RESERVED_SURFACE_MUTABILITY.md` (census-delta law), `DEVELOPMENT_SYSTEM.md` (sections 3.3 and 5 interlock), `ANALYZER_RULES.md` (§3.5 convention consumer), `docs/ROADMAP.md` (Analyzer track), `docs/LEDGER.md` (F-ledger).
 
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.3.4 -- 2026-12-22 -- REV_4 (CORPUS_REVISION_1) (PATCH).** The closure protocol and the brief-integration
+boundary moved to `DEVELOPMENT_SYSTEM.md`: sections 1.2, 1.4, 3.6, 6.2, 6.4, 7, 8 and 9.1 rule 5 cite it
+(sections 3.3 and 5) and, for which suites run, `DEVELOPMENT_HYGIENE.md` section 3. No pin, taxonomy or contract
+changes. PATCH per section 9.1 rule 3.
 
 **v2.3.3 -- 2026-12-22 -- CI_GOVERNANCE (PATCH).** Section 1.3 states the current versions of the test stack and the CI truth with `.github/workflows/governance.yml` in it: the governance test project runs in CI, every other test project locally. Section 2 names BenchmarkDotNet 0.15.8. No pin, taxonomy or contract changes. PATCH per section 9.1 rule 3.
 

@@ -480,9 +480,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.1.8
+  version: 2.1.9
   first_authored: 2026-05-12
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-11-22
   title: Document Control Register — Governance Framework
@@ -490,8 +490,8 @@ documents:
   meta_role: register_specification
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 2.1.7 -> 2.1.8 2026-11-22 (REV_3 (CORPUS_REVISION_1), review repair): the G-ROWFORM row of 14.5 states that a ledger file the configuration lists but the root does not hold is a Report naming its path; a root with no configuration file stays inert. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -1007,17 +1007,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0
+  version: 1.0.1
   first_authored: 2026-05-25
-  last_modified: 2026-05-25
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-05-25
   title: DualFrontier Project Axioms
   is_meta_entry: true
   meta_role: register_framing
   review_cadence: on-change+annual
-  last_review_date: 2026-05-25
-  last_review_event: "A'.9.1 / К-extensions cascade #5 Phase α Commit 8 — PROJECT_AXIOMS.md v1.0 Tier 1 LOCKED initial codification per Axiom Option (VII) ratification (batch 2 deliberation 2026-05-24). PA-001..PA-004 codified. AI-agent-first consumer profile permanent (PA-001). Без костылей (PA-002). Сложность архитектуры всегда оправдана (PA-003). К-L14 thesis preservation (PA-004). Anchor references verified against codebase reality per Phase 0 Task 3 (Phase 0 closure report §2.3)."
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-RESOURCE_MODELS
   path: docs/architecture/historical/RESOURCE_MODELS.md
@@ -1266,7 +1266,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.1.0
+  version: 4.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1274,7 +1274,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 4.0.2 -> 4.1.0 2026-12-22 (CI_GOVERNANCE): section 9 CI truth names .github/workflows/governance.yml; section 4.2 SDK floor 10.0.405; section 4.3 pins refreshed, YamlDotNet row added, Roslyn pins bounded by the SDK floor. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1283,7 +1283,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.1.0
+  version: 3.1.1
   first_authored: 2026-06-29
   last_modified: 2026-12-22
   content_language: en
@@ -1291,7 +1291,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 3.0.2 -> 3.1.0 2026-12-22 (CI_GOVERNANCE): the repository map and section 3 name .github/workflows/governance.yml; section 6 carries SDK 10.0.405 and the NuGet-audit note. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 3.1.0 -> 3.1.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the repository map lists DEVELOPMENT_SYSTEM.md and section 5 points at CODING_STANDARDS section 8.4 for who merges. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1406,16 +1406,16 @@ documents:
   tier: 2
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.0.4
   first_authored: 2026-07-02
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Reserved-surface mutability license
   last_modified_commit: 0411bb0
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the honesty note of section 1 (a) links the findings ledger at its new file (F-7 is a CLOSED row, so docs/LEDGER_ARCHIVE.md); the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 - register_id: DOC-B-TESTING_STRATEGY
@@ -1425,7 +1425,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.3
+  version: 2.3.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1433,7 +1433,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.3.2 -> 2.3.3 2026-12-22 (CI_GOVERNANCE): section 1.3 names the current test-stack versions and .github/workflows/governance.yml; section 2 names BenchmarkDotNet 0.15.8. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -6495,7 +6495,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Dual Frontier documentation index

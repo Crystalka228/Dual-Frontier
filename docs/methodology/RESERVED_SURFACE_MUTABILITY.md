@@ -5,16 +5,16 @@ category: B
 tier: 2
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.3
+version: 1.0.4
 first_authored: 2026-07-02
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3
 title: Reserved-surface mutability license
 last_modified_commit: 0411bb0
 review_cadence: on-closure+quarterly
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the honesty note of section 1 (a) links the findings ledger at its new file (F-7 is a CLOSED row, so docs/LEDGER_ARCHIVE.md); the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 ---
@@ -44,7 +44,9 @@ A property is **mutable** if and only if changing it changes **no answer in any 
 - `docs/governance/PROJECT_AXIOMS.md` (PA-001..PA-004);
 - locked Q-series decisions (Q-L / Q-N / Q-K / Q-G / Q-H series ratification records);
 - S-LOCKs declared by any active brief;
-- `docs/methodology/METHODOLOGY.md` law (lessons, protocols, §12 register integration).
+- `docs/methodology/METHODOLOGY.md` law (lessons);
+- `docs/methodology/DEVELOPMENT_SYSTEM.md` law (the process protocols);
+- `docs/governance/FRAMEWORK.md` section 14 (register integration).
 
 A property is **immutable** when changing it would change such an answer.
 
@@ -90,14 +92,7 @@ Anything **not** analogous falls under §7's immutable-or-adjudicate rule.
 
 The following are NOT mutable. A cascade commit altering any of them is a governance violation regardless of sign-off:
 
-- **The 21 К-L invariants, per KERNEL Part 0's own stated composition.**
-  Pinned here to neutralize counting ambiguity (Findings F-4/F-9 class).
-  KERNEL_ARCHITECTURE.md Part 0 states the running total as **«21 final»** (cascade #2/#3/#4 chronicle entries: «К-L count unchanged: 21 final»), composed as:
-  - **К-L1..К-L5 + К-L7..К-L11** — ten (**К-L6 SUPERSEDED by К-L12 and excluded from the count**);
-  - **sub-invariants К-L3.1, К-L7.1, К-L15.1** — three;
-  - **К-L12..К-L19** — eight;
-  - total **= 21**. **К-L20 is reserved post-Mod-API-lock and excluded from the count.**
-
+- **The К-L invariants.** Their list, count and status are `KERNEL_ARCHITECTURE.md` Part 0; cited, not restated here.
   Script warning (F-4): Part 0 table rows carry Latin `K-L` identifiers while prose uses Cyrillic «К-L» — **any census or grep over invariant IDs must match BOTH scripts** or it silently undercounts.
 - **PA-001..PA-004** (`PROJECT_AXIOMS.md`). Amendment only per its §5 protocol; PA-001's «PERMANENT» qualifier carries the highest bar.
 - **All locked Q-series decisions.** A locked ratification is answered; surface moves may not re-answer it.
@@ -106,8 +101,8 @@ The following are NOT mutable. A cascade commit altering any of them is a govern
 - **`register_id` permanence.** File renames are surface; the register identity is not. Identity changes require a supersedes chain.
 - **The lifecycle state machine** (Draft → AUTHORED → LOCKED → EXECUTED / SUPERSEDED per FRAMEWORK). No skipping, no reverting.
 - **Atomic-commit discipline** per `CODING_STANDARDS.md` §8 — no squash, no force-push, no history rewrite. The history is the research dataset; §6 below is direct evidence of why.
-- **REGISTER-derived governance state** (lifecycle, tier, category, audit trail). Mutated only through the register protocols of `METHODOLOGY.md` §12.5 (post-session update protocol, Q-A45-X5 lock) and §12.7 (closure protocol) — cited here, not restated.
-- **The additive-semver Mod API law (К-L20, reserved).** Reserved status does not make it surface; it is structure-in-waiting.
+- **REGISTER-derived governance state** (lifecycle, tier, category, audit trail). Mutated only through the register protocol of `FRAMEWORK.md` section 14.8 and the closure protocol of `DEVELOPMENT_SYSTEM.md` section 5 — cited here, not restated.
+- **The additive-semver Mod API law (К-L21, reserved).** Reserved status does not make it surface; it is structure-in-waiting.
 
 ## §5 — How a cascade commit records a surface revision
 
@@ -158,7 +153,7 @@ Nothing was unreconstructable: the atomic-commit discipline of `CODING_STANDARDS
 - The mutable catalog is exhaustive in the conceptual sense: anything not on it, and not analogous to an item on it, is **immutable-or-adjudicate** — escalate to Crystalka before touching it.
   Default is halt, not improvisation.
 - This document does **not** amend KERNEL_ARCHITECTURE.md Part 0, PROJECT_AXIOMS.md, or any other Tier-1 authority.
-  §4's composition pin restates what Part 0 already says, in one place, so that citations and censuses stop diverging — it pins **how to cite** the authorities, never what they answer.
+  §4 points at Part 0 for the К-L set instead of restating it — it pins **how to cite** the authorities, never what they answer.
 
 ## Amendment protocol
 
@@ -167,13 +162,14 @@ This document is Category B, Tier 2, LOCKED. Amendments require:
 1. **Surfaced trigger** — a delta class the catalogs misjudge, or a new surface family;
 2. **Documented rationale** against §2's principle;
 3. **Semver bump** — PATCH for catalog clarification, MINOR for new catalog entries, MAJOR for a principle change;
-4. **Register update** per `METHODOLOGY.md` §12.5;
+4. **Register update** per `FRAMEWORK.md` section 14.8;
 5. **Cross-document propagation** to `CODING_STANDARDS.md` §5/§8 and `TESTING_STRATEGY.md` §4 if the commit-record or census forms change.
 
 Principle changes (§2) additionally require Crystalka ratification.
 
 ## Change history
 
+- **v1.0.4 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1) PATCH: section 4 points at `KERNEL_ARCHITECTURE.md` Part 0 for the К-L set instead of a stale composition and count, and names the reserved Mod API law К-L21; section 7 follows; the citations of the register and closure protocols and the authority list of section 2 point at `FRAMEWORK.md` section 14 and `DEVELOPMENT_SYSTEM.md`. No principle change.
 - **v1.0.3 (2026-11-22)** -- REV_3 (CORPUS_REVISION_1) PATCH: the section 1 (a) honesty note links the findings ledger at its new file (F-7 is a CLOSED row, so `docs/LEDGER_ARCHIVE.md`) where it linked the ROADMAP Findings ledger; the F-ledger left ROADMAP. Pointer correction; no rule changes.
 - **v1.0.2 (2026-07-17)** — STACK_UPDATE Phase H doc census PATCH (EVT-2026-07-17-STACK_UPDATE): §6 delta-1 row's framework-compatibility clause updated to the landed solution TFM — «netstandard2.0 cannot reference net8.0» → «…net10.0» (the clause tracks the live Contracts target, matching the analyzer csproj's own updated comment); the delta narrative, classification, and every other §6 row unchanged. Catalog clarification per the amendment protocol's PATCH class.
 - **v1.0.1 (2026-07-02)** — F-27(a) PATCH at the A'.9.1 Phase δ rider: §3 item 1's on-disk-proof bullets updated from the superseded dot/hyphen descriptor duality to the underscore truth (Phase β descriptor-ID adjudication, Crystalka-ratified 2026-07-01); the item's principle (descriptor ID = contract, file/class name = surface) unchanged. Catalog clarification per the amendment protocol's PATCH class.

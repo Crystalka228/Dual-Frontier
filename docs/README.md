@@ -40,6 +40,7 @@ Technical documents describing the engine that stress-tests the methodology: lay
 Documents required to reproduce the work or contribute to it: methodology, modding, performance, coding standards, and tests.
 
 - [METHODOLOGY](/docs/methodology/METHODOLOGY.md) — the pipeline, contracts as IPC between agents, verification cycle, threat model, economics, boundaries of applicability.
+- [DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) — how a change to the repository is made: roles, stages, review, closure, pause and friction.
 - [PIPELINE_METRICS](/docs/methodology/PIPELINE_METRICS.md) — pipeline configuration, empirical metrics, throughput, subscription headroom, reproducibility requirements. Companion to METHODOLOGY.
 - [MODDING](/docs/architecture/MODDING.md) — `IMod`, `IModApi`, `AssemblyLoadContext`, `IModContract`, the mod manifest.
 - [MOD_OS_ARCHITECTURE §8](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the integration pipeline, `ContractValidator`, `ModRegistry`, atomicity (absorbed the former MOD_PIPELINE document).
@@ -95,7 +96,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-07-15
-last_modified: 2026-07-15
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3
 title: Dual Frontier documentation index
