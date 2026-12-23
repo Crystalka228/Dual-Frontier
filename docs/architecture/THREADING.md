@@ -163,7 +163,7 @@ Runtime faults follow the origin split ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](.
 
 ## §10 Shutdown
 
-`EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`) is the shutdown transaction (К-L20). It joins the simulation thread within a deadline (`GameLoop.TryStop`) and checks the pipeline quiescent before any teardown; a missed fence fails fast without native teardown. Mod systems get `OnDispose` when their mods unload (`ModSubScheduler.Teardown`), and the native world is destroyed through the checked destroy. The release order is [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1; the fence and abort rules are [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §6. `GameLoop.Stop` (a 2-second join whose result is ignored) is not part of the transaction.
+`EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`) is the shutdown transaction (К-L20). It joins the simulation thread within a deadline (`GameLoop.TryStop`) and checks the pipeline quiescent before any teardown; a missed fence fails fast without native teardown. Mod systems get `OnDispose` when their mods unload (`ModSubScheduler.Teardown`), and the native world is destroyed through the checked destroy. The release order is [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps); the fence and abort rules are [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §6 (cancellation and shutdown). `GameLoop.Stop` (a 2-second join whose result is ignored) is not part of the transaction.
 
 The exception path has no ruled order (ledger F-98).
 

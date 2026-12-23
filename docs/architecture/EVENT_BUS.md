@@ -130,7 +130,7 @@ Reserve-then-consume guarantees a lease cannot abort on its first tick because a
 
 ## §10 Subscription lifecycle
 
-A subscription requires an unsubscription — the bus holds a reference to the handler, and a missing `Unsubscribe` is a leak. Systems subscribe in `OnInitialize()` (the scheduler pushes the execution context for every `Initialize` call, which is why `Services` is reachable there) and unsubscribe in `OnDispose()`.
+A subscription requires an unsubscription — the bus holds a reference to the handler, and a missing `Unsubscribe` is a leak. Systems subscribe in `OnInitialize()` (the scheduler pushes the execution context for every `Initialize` call, which is why `Services` is reachable there) and must unsubscribe in `OnDispose()`. The four gameplay systems that subscribe through `SystemBase.Services` do not (RESOURCE_OWNERSHIP_AND_LIFETIME §2.3 (mods and buses), row R26; ledger F-102).
 
 Mods do not manage this manually: `RestrictedModApi.Subscribe` wraps the handler (re-pushing the captured execution context around each invocation) and records the subscription; the unload chain removes every recorded subscription when the mod's ALC unloads — managed-side from the recorded list, native-side via the per-mod bulk unsubscribe reached through `df_scheduler_unload_mod_native_state` (§4, `mod_unload.cpp:81-93`).
 

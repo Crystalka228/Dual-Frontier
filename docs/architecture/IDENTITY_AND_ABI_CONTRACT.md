@@ -187,7 +187,7 @@ Every entry point declares exactly one of: **main-thread-only** | **sim-thread-o
 | Surface group | Declaration | Basis |
 |---|---|---|
 | world entity/component mutation, span acquire/release, batches, fields | sim-thread-only | the world's only internal synchronization is the atomic span/batch counters (`world.cpp:85-87`); everything else is unguarded |
-| scheduler graph / wake registry / policies / trace / intrinsics / shm / state filter (process-global singletons) | internally-synchronized | per-singleton mutexes; the unload primitive takes the scheduler critical section (T0, `mod_unload.h:7`) |
+| scheduler graph / wake registry / policies / trace / intrinsics / shm / state filter (process-global singletons) | internally-synchronized | per-singleton mutexes; the unload primitive touches none of them (SCHEDULER_ARCHITECTURE §4.3 (native unload primitive)) |
 | bus publish/subscribe/drain | internally-synchronized | per-tier mutexes with fixed fast→normal→background acquisition order (EVENT_BUS §3 (К-L15.1 lock order)) |
 | `df_world_attach_vulkan`, compute pipeline registration | main-thread-only | pending the render-thread contract; Vulkan handle ownership per VULKAN §3.4 |
 | `df_engine_bootstrap`, `df_world_create/destroy` | any-thread + external-sync | caller serializes creation/teardown; concurrent engines are isolated (`df_capi.h:174-177`) |
