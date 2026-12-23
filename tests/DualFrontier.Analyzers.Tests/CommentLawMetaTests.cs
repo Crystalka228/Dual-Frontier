@@ -34,7 +34,7 @@ public sealed class CommentLawMetaTests
         { ("ledger row", "tests"), (13, 11) },
         { ("lesson", "src"), (5, 5) },
         { ("lesson", "tests"), (7, 5) },
-        { ("milestone", "src"), (293, 116) },
+        { ("milestone", "src"), (292, 115) },
         { ("milestone", "tests"), (190, 92) },
         { ("phase", "src"), (71, 41) },
         { ("phase", "tests"), (14, 12) },

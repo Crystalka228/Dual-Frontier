@@ -309,6 +309,26 @@ public sealed class EngineComposerIntegrationTests
                 "the refusal names the id the distribution declared, not a path derived from it");
     }
 
+    /// <summary>
+    /// The unreadable manifest can be the one of the absent mod, and only its text says what is wrong with it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "the game is incomplete: there are no mods in '*' (")]
+    [InlineData(true, "the game is incomplete: the mod 'dualfrontier.absent' is missing*found: tests.composer.present*(")]
+    public void CreateSession_SaysWhyAManifestCannotBeRead_WhenARootModIsAbsent(bool withAnotherMod, string begins)
+    {
+        using var d = Distribution.WithModsDirectory();
+        if (withAnotherMod)
+            d.WriteManifestOnlyMod("present", "tests.composer.present");
+        string broken = Directory.CreateDirectory(Path.Combine(d.ModsRoot, "broken")).FullName;
+        File.WriteAllText(Path.Combine(broken, "mod.manifest.json"), """{ "manifestVersion": "3" }""");
+
+        Action compose = () => Compose(d, bridge: null, "dualfrontier.absent");
+
+        compose.Should().Throw<CannotStartException>().WithMessage(
+            $"{begins}The manifest in '{broken}' cannot be read: *required field 'id'*); unpack the game again");
+    }
+
     [Fact]
     public void CreateSession_NamesAGameAssemblyThatARootModNeedsAndTheDistributionLacks()
     {

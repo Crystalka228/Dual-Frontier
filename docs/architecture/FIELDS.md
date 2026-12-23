@@ -73,7 +73,7 @@ Element type `T` is `unmanaged` (K-L3's blittable-layout requirement, KERNEL_ARC
 
 ## §4 Identity and namespacing
 
-A field id is `<mod-namespace>.<field-name>`, e.g. `vanilla.magic.mana`; `<mod-namespace>` must equal the registering mod's manifest id (MOD_OS_ARCHITECTURE.md §3.3; enforced at `RestrictedFieldApi.cs:41-46` — `RegisterField<T>` throws `CapabilityViolationException` if the id doesn't start with `_modId + "."`).
+A field id is `<mod-namespace>.<field-name>`, e.g. `vanilla.magic.mana`; `<mod-namespace>` must equal the registering mod's manifest id (MOD_OS_ARCHITECTURE.md §3.3; enforced by `RestrictedFieldApi`: `RegisterField<T>` throws `CapabilityViolationException` if the id doesn't start with `_modId + "."`).
 
 Identity is string-, not numeric-, keyed on purpose: component type ids are kernel-local sequential integers assigned by mod-load-order and are **not** stable across a mod reload (a mod reloaded twice could see its field assigned id 7, then 9); string ids are (`world.cpp:576-597`, `FieldRegistry.cs`). PERSISTENCE_SNAPSHOT_CONTRACT.md (AUTHORED draft) PS-7 holds this up as the identity model the rest of the corpus should converge to.
 
@@ -107,7 +107,7 @@ Compute-dispatch/pipeline-registration entry points (`df_world_field_dispatch_co
 
 Shipped (`FieldRegistry.cs`, `FieldHandle.cs`). `FieldRegistry` (per-`NativeWorld`, constructed at `NativeWorld.cs`, guarded by a plain `lock` since the kernel is single-threaded per K-L7): `Register<T>`, `Get<T>`, `TryGet<T>`, `IsRegistered`, `Unregister` (§9 — no production caller). `FieldHandle<T> : IFieldHandle`: `ReadCell`/`WriteCell`, `AcquireSpan()` → `FieldSpanLease<T>`, `SetConductivity`/`GetConductivity`, `SetStorageFlag`/`GetStorageFlag`, `SwapBuffers()`. **No `DispatchCompute` method exists on this type** — see §10.
 
-Every field id crosses the ABI as a stackalloc'd or heap UTF-8 buffer (`FieldRegistry.cs:55-64`, every `FieldHandle.cs` method). A non-success native return raises `FieldOperationFailedException` uniformly for out-of-bounds, size mismatch, not-found, and active-span mutation (`FieldHandle.cs:246-249`).
+Every field id crosses the ABI as a stackalloc'd or heap UTF-8 buffer (`FieldRegistry.Register`, every `FieldHandle.cs` method). A non-success native return raises `FieldOperationFailedException` uniformly for out-of-bounds, size mismatch, not-found, and active-span mutation (`FieldHandle.cs:246-249`).
 
 `FieldSpanLease<T>` (`:195-239`) is a stack-only `ref struct`: `ReadOnlySpan<T> Span`, an indexer, manual `Dispose()` (a `ref struct` cannot implement `IDisposable`) calling `df_world_field_release_span`.
 
@@ -196,7 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0.7 | 2026-12-23 | **PATCH -- GRAPH_A.** §4 and §8: the registry says who owns a field, not the text of its id. |
+| 1.0.7 | 2026-12-23 | **PATCH -- GRAPH_A.** §4 and §8: the registry says who owns a field, not the text of its id. Anchors name members. |
 | 1.0.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
 | 1.0.5 | 2026-12-22 | **PATCH -- LEDGER_1.** Line numbers into source files that moved are gone; files and members are named. |
 | 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |

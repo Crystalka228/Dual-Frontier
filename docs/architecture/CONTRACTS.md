@@ -39,7 +39,7 @@ provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLO
 
 Five base interfaces in `src/DualFrontier.Contracts/Core/` carry no members, letting the scheduler and buses stay generic.
 
-- **`IEvent`** (`IEvent.cs`) — a message on a domain bus; immutable `record`s. `[Deferred]` (`Attributes/DeferredAttribute.cs`) queues delivery to the next phase; `[Immediate]` (`Attributes/ImmediateAttribute.cs`) interrupts the current one — honored by the mode resolver, though no shipped event carries it yet. Default is synchronous, within-phase.
+- **`IEvent`** (`IEvent.cs`) — a message on a domain bus; immutable `record`s. `[Deferred]` (`Attributes/DeferredAttribute.cs`) queues delivery to the next phase; `[Immediate]` (`Attributes/ImmediateAttribute.cs`) is declared and unused: the bus does not read it, an event that carries it is delivered like one without, and no production event type carries it (EVENT_BUS.md section 2). Default is synchronous, within-phase.
 - **`IQuery`** / **`IQueryResult`** (`IQuery.cs`, `IQueryResult.cs`) — synchronous request/typed-response, used sparingly; most interactions use the two-step Intent → Granted/Refused model instead (`AmmoIntent.cs:6-11` names it, citing "TechArch 11.5"; mechanics in [EVENT_BUS.md](./EVENT_BUS.md)).
 - **`ICommand`** (`ICommand.cs`) — addressed, imperative "do X"; mostly `IRenderCommand` (Domain → Presentation). Domain logic prefers events.
 - **`IComponent`** (`IComponent.cs`) — pure data on an `EntityId`, no logic. Real example:
@@ -144,8 +144,8 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 Two declaration paths, both wired into production (not test-only):
 
-- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
-- **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.cs:56-61`), checked by `IsSatisfiedBy` (`:100-110`).
+- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.Parse`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
+- **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.Parse`), checked by `IsSatisfiedBy`.
 
 Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), and `.github/workflows/suite.yml` runs those tests on every pull request.
 
@@ -182,7 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
-| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. |
+| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. §1: the bus does not read `[Immediate]`. |
 | **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |

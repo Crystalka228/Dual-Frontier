@@ -1,40 +1,62 @@
-using System;
 using System.IO;
-using System.Reflection;
-using System.Reflection.Emit;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
-using DualFrontier.Contracts.Attributes;
-using DualFrontier.Contracts.Core;
-using DualFrontier.Contracts.Modding;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// A mod with a type that is built on an assembly which is not there. A regular mod works without the type,
-/// as one with an absent optional dependency must (MOD_OS_ARCHITECTURE section 2.2, field reference), and
-/// the loader, the validator and the capability ledger agree on it. A shared mod is refused (section 5.3,
-/// loader rules).
+/// A mod with a type that is built on an assembly which is not there. A regular mod is refused for it, unless
+/// an optional dependency of the mod is absent: then it works without the type, a warning says so, and the
+/// loader, the validator and the capability ledger agree on it. A shared mod is refused in any case
+/// (MOD_OS_ARCHITECTURE section 5.3, loader rules).
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class TypesThatDoNotLoadTests
 {
+    private const string AbsentMod = "tests.types.absent";
+    private const string PresentMod = "tests.types.present";
+
     [Fact]
-    public void ARegularMod_WorksWithoutTheType_AndOwnsTheOthers()
+    public void WithAnAbsentOptionalDependency_ARegularModWorksWithoutTheType_AndAWarningSaysSo()
     {
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
         const string id = "tests.types.regular";
-        string path = mods.Write(id, "regular");
-        WriteMod(path, id, withEntryPoint: true);
 
-        PipelineResult result = h.Apply(path);
+        PipelineResult result = h.Apply(WriteMod(mods, id, optionalDependency: AbsentMod));
 
         result.Success.Should().BeTrue(ApplyHarness.Describe(result));
         h.ActiveIds().Should().Equal(id);
         h.Pipeline.GetKernelCapabilitiesForTests().Capabilities
             .Should().BeEquivalentTo($"mod.{id}.read:{id}.Whole");
+        result.Warnings.Should().ContainSingle(warning => warning.Message.Contains("do not load"))
+            .Which.Should().Match<ValidationWarning>(warning => warning.ModId == id)
+            .And.Subject.As<ValidationWarning>().Message.Should()
+            .Contain($"'{id}'").And.Contain($"'{AbsentMod}'")
+            .And.Contain($"'{id}.Broken' (System.IO.FileNotFoundException:").And.Contain($"{id}.vendor")
+            .And.NotContain($"{id}.Whole");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(PresentMod)]
+    public void WithoutAnAbsentOptionalDependency_ARegularModIsRefused_ForTheMissingFile(string? optionalDependency)
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        const string id = "tests.types.lossy";
+        string present = h.Add(PresentMod, _ => { });
+
+        PipelineResult result = h.Apply(present, WriteMod(mods, id, optionalDependency));
+
+        result.Success.Should().BeFalse();
+        h.ActiveIds().Should().BeEmpty();
+        ValidationError error = result.Errors.Should().ContainSingle().Subject;
+        error.Message.Should()
+            .Contain($"'{id}'").And.Contain(Path.Combine(id, id + ".dll"))
+            .And.Contain($"'{id}.Broken' (System.IO.FileNotFoundException:").And.Contain($"{id}.vendor");
+        error.FileAtFault.Should().BeTrue();
     }
 
     [Fact]
@@ -43,10 +65,8 @@ public sealed class TypesThatDoNotLoadTests
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
         const string id = "tests.types.pointless";
-        string path = mods.Write(id, "regular");
-        WriteMod(path, id, withEntryPoint: false);
 
-        PipelineResult result = h.Apply(path);
+        PipelineResult result = h.Apply(WriteMod(mods, id, optionalDependency: AbsentMod, withEntryPoint: false));
 
         result.Success.Should().BeFalse();
         ApplyHarness.Describe(result).Should()
@@ -59,10 +79,9 @@ public sealed class TypesThatDoNotLoadTests
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
         const string id = "tests.types.shared";
-        string path = mods.Write(id, "shared");
-        WriteMod(path, id, withEntryPoint: false);
 
-        PipelineResult result = h.Apply(path);
+        PipelineResult result = h.Apply(
+            WriteMod(mods, id, optionalDependency: AbsentMod, withEntryPoint: false, kind: "shared"));
 
         ValidationError error = result.Errors.Should().ContainSingle().Subject;
         error.Message.Should().Contain("Failed to load shared mod").And.Contain($"{id}.vendor");
@@ -70,43 +89,27 @@ public sealed class TypesThatDoNotLoadTests
     }
 
     /// <summary>
-    /// Writes <c>{id}.dll</c> with a component that loads and one whose interface is in <c>{id}.vendor</c>,
-    /// an assembly that is written nowhere.
+    /// A mod with a component that loads and one whose interface is in <c>{id}.vendor</c>, an assembly that
+    /// is written nowhere.
     /// </summary>
-    private static void WriteMod(string directory, string id, bool withEntryPoint)
+    private static string WriteMod(
+        TemporaryMods mods, string id, string? optionalDependency, bool withEntryPoint = true, string kind = "regular")
     {
-        Type absent = new PersistedAssemblyBuilder(new AssemblyName(id + ".vendor"), typeof(object).Assembly)
-            .DefineDynamicModule(id + ".vendor")
-            .DefineType(id + ".IAbsent", TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract)
-            .CreateType();
+        string directory = Path.Combine(mods.Root, id);
+        TestManifest.Write(
+            directory, id, kind,
+            more: optionalDependency is null
+                ? ""
+                : $$"""
+                  "dependencies": [{ "id": "{{optionalDependency}}", "optional": true }]
+                  """);
 
-        var assembly = new PersistedAssemblyBuilder(new AssemblyName(id), typeof(object).Assembly);
-        ModuleBuilder module = assembly.DefineDynamicModule(id);
-        DefineReadableComponent(module, id + ".Whole");
-        DefineReadableComponent(module, id + ".Broken", absent);
+        WrittenAssembly assembly = new WrittenAssembly(id)
+            .WithReadableComponent(id + ".Whole")
+            .WithReadableComponent(id + ".Broken", WrittenAssembly.InterfaceOfAnAbsentAssembly(id + ".vendor"));
         if (withEntryPoint)
-            DefineEntryPoint(module, id + ".Entry");
-        assembly.Save(Path.Combine(directory, id + ".dll"));
-    }
-
-    private static void DefineReadableComponent(ModuleBuilder module, string name, params Type[] more)
-    {
-        TypeBuilder type = module.DefineType(name, TypeAttributes.Public, typeof(object), [typeof(IComponent), .. more]);
-        type.SetCustomAttribute(new CustomAttributeBuilder(
-            typeof(ModAccessibleAttribute).GetConstructor([])!, [],
-            [typeof(ModAccessibleAttribute).GetProperty(nameof(ModAccessibleAttribute.Read))!], [true]));
-        type.CreateType();
-    }
-
-    private static void DefineEntryPoint(ModuleBuilder module, string name)
-    {
-        TypeBuilder type = module.DefineType(name, TypeAttributes.Public, typeof(object), [typeof(IMod)]);
-        foreach (MethodInfo method in typeof(IMod).GetMethods())
-        {
-            Type[] parameters = Array.ConvertAll(method.GetParameters(), parameter => parameter.ParameterType);
-            type.DefineMethod(method.Name, MethodAttributes.Public | MethodAttributes.Virtual, typeof(void), parameters)
-                .GetILGenerator().Emit(OpCodes.Ret);
-        }
-        type.CreateType();
+            assembly.WithEntryPoint(id + ".Entry");
+        assembly.SaveTo(directory);
+        return directory;
     }
 }

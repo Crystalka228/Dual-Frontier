@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 
 namespace DualFrontier.Core.Modding;
 
@@ -8,7 +12,8 @@ namespace DualFrontier.Core.Modding;
 /// The types of an assembly without those that cannot be loaded. A regular mod may hold code for an
 /// optional dependency that is absent (MOD_OS_ARCHITECTURE section 2.2, field reference): a type built on
 /// it does not load, and the rest of the mod still works. Everything that looks through the assembly of a
-/// mod asks here, so that no two of them disagree about what the mod holds.
+/// mod asks here, so that no two of them disagree about what the mod holds. Whether the mod may go without
+/// the others is the decision of the loader, which asks <see cref="LeftOutOf"/>.
 ///
 /// <para>
 /// A shared mod is the exception. Others compile against its types, so its load fails when an exported one
@@ -17,29 +22,14 @@ namespace DualFrontier.Core.Modding;
 /// </summary>
 internal static class LoadableTypes
 {
-    internal static IReadOnlyList<Type> Of(Assembly assembly) => Of(assembly, out _);
-
-    /// <param name="assembly">The assembly to look through.</param>
-    /// <param name="firstFailure">
-    /// Why a type did not load, as text for the author; null when all did.
-    /// </param>
-    internal static IReadOnlyList<Type> Of(Assembly assembly, out string? firstFailure)
+    internal static IReadOnlyList<Type> Of(Assembly assembly)
     {
         try
         {
-            firstFailure = null;
             return assembly.GetTypes();
         }
         catch (ReflectionTypeLoadException ex)
         {
-            firstFailure = null;
-            foreach (Exception? failure in ex.LoaderExceptions)
-            {
-                if (failure is null) continue;
-                firstFailure = ExceptionText.Describe(failure);
-                break;
-            }
-
             var loaded = new List<Type>(ex.Types.Length);
             foreach (Type? type in ex.Types)
             {
@@ -60,5 +50,55 @@ internal static class LoadableTypes
                 exported.Add(type);
         }
         return exported;
+    }
+
+    /// <summary>
+    /// The types that did not load, by name, each with what the system says about it, as text for the
+    /// author of the mod; null when all did.
+    /// </summary>
+    /// <param name="assembly">An assembly that was loaded from a file.</param>
+    internal static string? LeftOutOf(Assembly assembly)
+    {
+        try
+        {
+            assembly.GetTypes();
+            return null;
+        }
+        catch (ReflectionTypeLoadException)
+        {
+            // It does not say which type a failure belongs to, so each type is asked for by itself.
+        }
+
+        var namesByReason = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        using var file = new PEReader(File.OpenRead(assembly.Location));
+        MetadataReader metadata = file.GetMetadataReader();
+        foreach (TypeDefinitionHandle handle in metadata.TypeDefinitions)
+        {
+            try
+            {
+                assembly.ManifestModule.ResolveType(MetadataTokens.GetToken(handle));
+            }
+            catch (Exception ex)
+            {
+                string reason = ExceptionText.Describe(ex);
+                if (!namesByReason.TryGetValue(reason, out List<string>? names))
+                    namesByReason[reason] = names = new List<string>();
+                names.Add(NameOf(metadata, handle));
+            }
+        }
+
+        var parts = new List<string>(namesByReason.Count);
+        foreach (KeyValuePair<string, List<string>> entry in namesByReason)
+            parts.Add($"'{string.Join("', '", entry.Value)}' ({entry.Key})");
+        return string.Join("; ", parts);
+    }
+
+    private static string NameOf(MetadataReader metadata, TypeDefinitionHandle handle)
+    {
+        TypeDefinition type = metadata.GetTypeDefinition(handle);
+        string name = metadata.GetString(type.Name);
+        if (!type.GetDeclaringType().IsNil)
+            return $"{NameOf(metadata, type.GetDeclaringType())}+{name}";
+        return type.Namespace.IsNil ? name : $"{metadata.GetString(type.Namespace)}.{name}";
     }
 }

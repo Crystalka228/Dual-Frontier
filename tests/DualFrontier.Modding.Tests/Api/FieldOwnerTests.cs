@@ -88,7 +88,11 @@ public sealed class FieldOwnerTests : IDisposable
     private IFieldHandle RegisterFieldAs(string modId, string field)
         => Api(modId, $"mod.{modId}.field.write:{field}").RegisterField<float>(field, 2, 2);
 
-    /// <summary>The tokens go through the grammar, so a test cannot pass with one no manifest can hold.</summary>
+    /// <summary>
+    /// The tokens go through the grammar, so a misspelt one fails here. The grammar is all they pass: a mod
+    /// whose manifest requires a token of its own field is refused at the load, because no dependency provides
+    /// it (MOD_OS_ARCHITECTURE section 3.5, static check at load time).
+    /// </summary>
     private RestrictedFieldApi Api(string modId, params string[] tokens)
         => new(_world.Fields, modId, ManifestCapabilities.Parse(tokens, null).Required);
 }

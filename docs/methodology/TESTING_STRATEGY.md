@@ -497,7 +497,7 @@ Under load a testhost can linger in shutdown holding the write end of an inherit
 `dotnet test ... | <consumer>` pipeline then blocks forever on an EOF that never arrives (observed as
 a ~50-minute shell wedge on an all-passing suite -- no crash or hang required, F-10 recon 2026-07-02).
 Persistent MSBuild node-reuse nodes inherit redirected pipes the same way; set
-`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build starts it with `DotnetHost.Command`, which turns node reuse off and keeps the settings of the outer build away, and runs it with `BoundedChildProcess`, which bounds the wait for its end and for its output (`tests/Shared`). The durable
+`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build starts it with `DotnetHost.Build`, which turns node reuse and the shared compiler off and keeps the settings of the outer build away (`DotnetHost.Command`, for a child that compiles nothing, leaves the compiler alone), and runs it with `BoundedChildProcess`, which bounds the wait for its end and for its output (`tests/Shared`). The durable
 result is the TRX, written per test assembly and independently of stdout: a lost console loses no
 verdict that a TRX holds, but an assembly that never finished has no TRX (completeness, below).
 
@@ -582,7 +582,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests.
+**v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 
 **v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures. Section 2.1 lists the tests of the distribution. Sections 1.3, 2.6 and 8: the hosted run draws on the software driver and tests the published game; what still skips.
 

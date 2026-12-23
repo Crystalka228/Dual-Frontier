@@ -11,8 +11,8 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// What the author of a mod reads when code of the mod threw: the type and the text of his own exception,
-/// and not that of a wrapper around it.
+/// What the author of a mod reads when code of the mod threw: the type and the text of his own exception and
+/// of what caused it, and not that of a wrapper around it.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class ExceptionTextTests
@@ -26,6 +26,42 @@ public sealed class ExceptionTextTests
     public void TheWrappersOfReflection_AreLookedThrough()
         => ExceptionText.Describe(new TargetInvocationException(new TargetInvocationException(new FormatException("bad"))))
             .Should().Be("System.FormatException: bad");
+
+    [Fact]
+    public void TheCauses_FollowOnOneLine_AsFarAsThreeDeep()
+    {
+        var fourth = new FormatException("four");
+        var third = new FormatException("three", fourth);
+        var second = new TargetInvocationException(new FileNotFoundException("two\nlines", third));
+        var first = new InvalidOperationException("one\r\nmore", second);
+
+        ExceptionText.Describe(new NotSupportedException("top\n", first)).Should().Be(
+            "System.NotSupportedException: top" +
+            " -- caused by System.InvalidOperationException: one more" +
+            " -- caused by System.IO.FileNotFoundException: two lines" +
+            " -- caused by System.FormatException: three");
+    }
+
+    /// <summary>What lies behind the cause that is not repeated still follows.</summary>
+    [Fact]
+    public void ACauseThatTheOuterTextHolds_IsNotRepeated()
+    {
+        var inner = new FormatException("bad", new NotSupportedException("why"));
+
+        ExceptionText.Describe(new InvalidOperationException("reading failed: bad", inner)).Should().Be(
+            "System.InvalidOperationException: reading failed: bad -- caused by System.NotSupportedException: why");
+    }
+
+    [Fact]
+    public void AnAggregate_GivesTheTypesOfItsFirstCauses()
+        => ExceptionText.Describe(new AggregateException(
+                new FormatException("a1"), new NotSupportedException("a2"), new FormatException("a3"),
+                new FormatException("a4"), new FormatException("a5")))
+            .Should().Be(
+                "System.AggregateException: One or more errors occurred." +
+                " -- caused by System.FormatException: a1" +
+                " -- caused by System.NotSupportedException: a2" +
+                " -- caused by System.FormatException: a3 -- and 2 more");
 
     [Fact]
     public void ATypeInitializer_IsNamedWithItsReason()

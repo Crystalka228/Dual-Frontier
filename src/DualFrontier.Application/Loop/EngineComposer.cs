@@ -225,12 +225,13 @@ internal static class EngineComposer
             if (!byId.TryGetValue(id, out DiscoveredModInfo? info))
             {
                 // A manifest that cannot be read does not say whose it is, so absent and unreadable look
-                // alike here.
+                // alike here, and the refusal names every unreadable one.
                 throw new CannotStartException(
-                    discovered.Count == 0
+                    (discovered.Count == 0
                         ? $"the game is incomplete: there are no mods in '{modsRoot}'"
                         : $"the game is incomplete: the mod '{id}' is missing from '{modsRoot}', or its " +
-                          $"mod.manifest.json cannot be read (found: {string.Join(", ", Ids(discovered))})",
+                          $"mod.manifest.json cannot be read (found: {string.Join(", ", Ids(discovered))})")
+                    + Unreadable(discovery.Problems),
                     CannotStartException.UnpackAgain, BuildTheSolution);
             }
             paths.Add(info.Path);
@@ -274,6 +275,17 @@ internal static class EngineComposer
                     "reported success for a batch it did not fully apply.");
             }
         }
+    }
+
+    private static string Unreadable(IReadOnlyList<ModDiscoveryProblem> problems)
+    {
+        var messages = new List<string>();
+        foreach (ModDiscoveryProblem problem in problems)
+        {
+            if (problem.RepeatedId is null)
+                messages.Add(problem.Message);
+        }
+        return messages.Count == 0 ? "" : $" ({string.Join("; ", messages)})";
     }
 
     private static IEnumerable<string> Ids(IReadOnlyList<DiscoveredModInfo> discovered)

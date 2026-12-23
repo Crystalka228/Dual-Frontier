@@ -41,7 +41,13 @@ public sealed class ModLoader
     /// <param name="sharedAlc">
     /// Resolves the types of shared mods; null when the mod uses none.
     /// </param>
-    internal LoadedMod LoadRegularMod(string path, SharedModLoadContext? sharedAlc)
+    /// <param name="absentOptional">
+    /// The optional dependencies of the mod that are not there. Only a mod that has one may go without
+    /// some of its types (MOD_OS_ARCHITECTURE section 5.3, loader rules).
+    /// </param>
+    /// <exception cref="TypeLoadException">Types do not load, and no optional dependency is absent.</exception>
+    internal LoadedMod LoadRegularMod(
+        string path, SharedModLoadContext? sharedAlc, IReadOnlyList<string>? absentOptional = null)
     {
         if (path is null) throw new ArgumentNullException(nameof(path));
         if (!Directory.Exists(path))
@@ -62,17 +68,22 @@ public sealed class ModLoader
 
         Assembly asm = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
 
-        IReadOnlyList<Type> types = LoadableTypes.Of(asm, out string? failure);
+        string? leftOut = LoadableTypes.LeftOutOf(asm);
+        if (leftOut is not null && absentOptional is not { Count: > 0 })
+            throw new TypeLoadException(
+                $"Mod '{manifest.Id}' has types in '{assemblyPath}' that do not load: {leftOut}");
+
+        IReadOnlyList<Type> types = LoadableTypes.Of(asm);
         Type? modType = ResolveModType(asm, types, manifest);
         if (modType is null)
             throw new InvalidOperationException(
                 $"Mod '{manifest.Id}' assembly '{assemblyName}' does not contain an IMod implementation" +
-                (failure is null ? "." : $", or it did not load: {failure}"));
+                (leftOut is null ? "." : $", or it did not load: {leftOut}"));
 
         IMod instance = (IMod)Activator.CreateInstance(modType)!;
         IReadOnlyList<Type> declared = SystemTypesAmong(types);
 
-        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared);
+        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared) { LeftOutTypes = leftOut };
         _loaded[manifest.Id] = loaded;
         return loaded;
     }

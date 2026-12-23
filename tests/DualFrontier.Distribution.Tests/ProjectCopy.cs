@@ -102,7 +102,7 @@ internal sealed class ProjectCopy : IDisposable
 
     private async Task<(int ExitCode, string Output)> RunMsBuildAsync(string[] arguments, string[] properties)
     {
-        ProcessStartInfo info = DotnetHost.Command(
+        ProcessStartInfo info = DotnetHost.Build(
             ["msbuild", "-nologo", .. arguments, .. properties.Select(property => "-p:" + property)]);
         info.WorkingDirectory = Path.Combine(Root, "distribution");
 

@@ -715,7 +715,9 @@ internal sealed class ContractValidator
                 if (asm != mod.Assembly)
                     continue;
 
-                foreach (Type t in LoadableTypes.ExportedOf(asm))
+                // Not only the exported ones: the loader takes the entry point of a regular mod wherever
+                // it finds one, so an internal IMod is the same mistake.
+                foreach (Type t in LoadableTypes.Of(asm))
                 {
                     if (t.IsAbstract || t.IsInterface) continue;
                     if (typeof(IMod).IsAssignableFrom(t))

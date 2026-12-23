@@ -390,8 +390,9 @@ internal sealed class ModIntegrationPipeline
         AddCycleErrors(batch, sharedCycles, manifestsById);
         AddCycleErrors(batch, regularCycles, manifestsById);
 
+        HashSet<string> activeIds = CollectActiveIds();
         (IReadOnlyList<ValidationError> missing, IReadOnlyList<ValidationWarning> missingOptional) =
-            CheckDependencyPresence(manifestsById, CollectActiveIds());
+            CheckDependencyPresence(manifestsById, activeIds);
         batch.LoadErrors.AddRange(missing);
         batch.Warnings.AddRange(missingOptional);
 
@@ -403,8 +404,20 @@ internal sealed class ModIntegrationPipeline
         foreach (ModManifest manifest in sortedRegular)
         {
             if (toLoad.Contains(manifest.Id))
-                LoadRegularMod(pathByModId[manifest.Id], batch);
+                LoadRegularMod(pathByModId[manifest.Id], AbsentOptional(manifest, manifestsById, activeIds), batch);
         }
+    }
+
+    private static List<string> AbsentOptional(
+        ModManifest manifest, Dictionary<string, ModManifest> batch, HashSet<string> activeIds)
+    {
+        var absent = new List<string>();
+        foreach (ModDependency dep in manifest.Dependencies)
+        {
+            if (dep.IsOptional && !batch.ContainsKey(dep.ModId) && !activeIds.Contains(dep.ModId))
+                absent.Add(dep.ModId);
+        }
+        return absent;
     }
 
     /// <summary>The manifests of the batch, then those of the active mods it does not name.</summary>
@@ -476,12 +489,22 @@ internal sealed class ModIntegrationPipeline
         }
     }
 
-    private void LoadRegularMod(string path, ApplyBatch batch)
+    private void LoadRegularMod(string path, IReadOnlyList<string> absentOptional, ApplyBatch batch)
     {
         try
         {
-            LoadedMod mod = _loader.LoadRegularMod(path, _sharedAlc);
+            LoadedMod mod = _loader.LoadRegularMod(path, _sharedAlc, absentOptional);
             batch.Mods.Add(mod);
+
+            // The system names an assembly or a member and never a mod, so the warning gives its words and
+            // does not claim that the absent mod is the cause.
+            if (mod.LeftOutTypes is not null)
+            {
+                batch.Warnings.Add(new ValidationWarning(
+                    mod.ModId,
+                    $"Mod '{mod.ModId}' is loaded without types that do not load: {mod.LeftOutTypes}. " +
+                    $"Absent of its optional dependencies: '{string.Join("', '", absentOptional)}'."));
+            }
 
             foreach (Assembly assembly in mod.Context.Assemblies)
             {
@@ -498,9 +521,10 @@ internal sealed class ModIntegrationPipeline
         }
     }
 
-    // What the constructor of a mod throws is none of them: reflection wraps it.
+    // A type that does not load was compiled against a file that is absent or of another version. What the
+    // constructor of a mod throws is none of them: reflection wraps it.
     private static bool IsOfTheFile(Exception ex)
-        => ex is IOException or UnauthorizedAccessException or BadImageFormatException;
+        => ex is IOException or UnauthorizedAccessException or BadImageFormatException or TypeLoadException;
 
     private static void AddLoadError(ApplyBatch batch, string path, string message, bool fileAtFault = false)
     {

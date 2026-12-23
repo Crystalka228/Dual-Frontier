@@ -85,9 +85,7 @@ public sealed class M74BuildPipelineTests
 
     private static Task<BoundedChildProcess.Result> RunDotnetBuild(string csproj, string configuration)
     {
-        // No compiler server may outlive the child: it would inherit the pipes.
-        ProcessStartInfo info = DotnetHost.Command(
-            "build", "-c", configuration, "--nologo", "-p:UseSharedCompilation=false", csproj);
+        ProcessStartInfo info = DotnetHost.Build("build", "-c", configuration, "--nologo", csproj);
 
         return BoundedChildProcess.RunAsync(
             info, exitLimit: TimeSpan.FromSeconds(180), flushLimit: TimeSpan.FromSeconds(10));

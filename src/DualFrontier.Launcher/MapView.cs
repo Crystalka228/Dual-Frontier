@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using DualFrontier.Contracts.Distribution;
 using DualFrontier.Runtime.Sprite;
 
 namespace DualFrontier.Launcher;
@@ -18,6 +19,9 @@ internal sealed class MapView
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(mapHeightTiles);
         _worldSize = new Vector2(mapWidthTiles, mapHeightTiles) * RenderCommandDispatcher.WorldUnitsPerTile;
     }
+
+    /// <summary>The view of the map that the simulation makes from this scenario.</summary>
+    public static MapView Of(ScenarioConfig scenario) => new(scenario.MapWidth, scenario.MapHeight);
 
     public void Centre(Camera2D camera)
     {

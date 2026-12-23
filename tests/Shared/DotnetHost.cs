@@ -36,6 +36,13 @@ internal static class DotnetHost
         return info;
     }
 
+    /// <summary>
+    /// A <see cref="Command"/> that compiles. The compiler server is off as well, because it outlives the build
+    /// and would hold the pipes open like a node.
+    /// </summary>
+    public static ProcessStartInfo Build(params string[] arguments)
+        => Command([.. arguments, "-p:UseSharedCompilation=false"]);
+
     private static string Find()
     {
         if (System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet")

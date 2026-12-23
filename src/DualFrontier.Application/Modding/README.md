@@ -36,9 +36,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   both, and `ModMenuController.DiscoveryProblems` names them, as it names a manifest that cannot be read.
 - `ManifestParser` refuses an id that no dependency could name (small letters, digits and dots, at least one
   dot). A manifest object that code builds itself is not checked.
-- A type of a regular mod that cannot be loaded, because it is built on an optional mod that is absent, is passed
-  over by the loader, the validator and the ledger alike (`LoadableTypes`). A shared mod with such an exported
-  type is refused.
+- A regular mod with types that do not load is refused, and the error names them. Only with an absent optional
+  dependency is it loaded without them, with a warning; the loader, the validator and the ledger then pass them
+  over alike (`LoadableTypes`). A shared mod is refused for an exported type that does not load.
 - `ManifestJson.cs` is also compiled into the build tool `DualFrontier.Mod.ManifestRewriter`.
 - A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
   accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).

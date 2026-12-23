@@ -1,5 +1,6 @@
 using System.Numerics;
 using AwesomeAssertions;
+using DualFrontier.Contracts.Distribution;
 using DualFrontier.Launcher;
 using DualFrontier.Runtime.Sprite;
 using Xunit;
@@ -32,6 +33,20 @@ public sealed class MapViewTests
         margin.X.Should().BeGreaterThan(-0.01f);
         margin.Y.Should().BeGreaterThan(-0.01f);
         MathF.Min(margin.X, margin.Y).Should().BeLessThan(0.01f, "otherwise the map could be shown larger");
+    }
+
+    /// <summary>The numbers are neither the usual ones nor equal, so a fixed size and exchanged sides both show.</summary>
+    [Fact]
+    public void TheMapOfTheScenario_IsTheMapThatIsShown()
+    {
+        var camera = new Camera2D();
+        var scenario = new ScenarioConfig(
+            Id: "small", WorldSeed: 1, MapWidth: 40, MapHeight: 30, ObstacleCount: 0, ObstacleSeed: 1,
+            FactorySeed: 1, ItemFactorySeed: 1, Counts: new ScenarioCounts(0, 0, 0, 0, 0));
+
+        MapView.Of(scenario).Centre(camera);
+
+        camera.Position.Should().Be(new Vector2(20, 15) * RenderCommandDispatcher.WorldUnitsPerTile);
     }
 
     [Theory]
