@@ -3,7 +3,7 @@ register_id: DOC-D-REV_6_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-22'
@@ -12,6 +12,7 @@ content_language: en
 next_review_due: null
 title: 'REV_6 -- the trackers say what is next and records stop posing as live: ROADMAP becomes a plan, its history one frozen report, MIGRATION_PROGRESS retires, lifecycles and dates tell the truth -- the eighth and last cascade of CORPUS_REVISION_1'
 authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
+last_review_event: 'REV_6 EXECUTED 2026-12-22 (EVT-2026-12-22-REV_6) on claude/rev-6. Operator rulings G-1 to G-4 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.'
 basis: 'recon S1 and S2 of 2026-12-22 (/mnt/Work/Temporal/rev6-run/recon/), operator rulings G-1 to G-4 and architect rulings from G-5 (/mnt/Work/Temporal/rev6-run/RULINGS.md), ledger row F-41'
 ---
 
