@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.2.2
+version: 3.2.3
 first_authored: 2026-06-29
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'PATCH 3.2.1 -> 3.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'PATCH 3.2.2 -> 3.2.3 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -152,6 +152,22 @@ cmake --build native/DualFrontier.Core.Native/build
 - Selftest: `./native/DualFrontier.Core.Native/build/df_native_selftest` prints `ALL PASSED` as its last line and exits 0.
 - The Windows arm (the MSVC branch of `CMakeLists.txt`, the `build\Release\*.dll` items of the csproj files) stays in those files; it is neither exercised nor supported on the reference host, and no Windows invocation is law here.
 
+**Native kernel with the development bridge** (IDENTITY_AND_ABI_CONTRACT section 3.7), in a tree of its own so that the
+normal one stays as it is:
+
+```
+cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
+cmake --build native/DualFrontier.Core.Native/build-devbridge
+dotnet build DualFrontier.sln -c Release -p:DevBridge=true
+```
+
+- Its `df_native_selftest` has the bridge scenarios as well.
+- `DevBridge=true` makes the Launcher and the test projects take this library. Without the tree the build stops with
+  an error that names it.
+- Both builds write to the same `bin/`. The next build without the property puts the normal library back; until
+  then `--no-build` runs use the one with the bridge.
+- Never configure `build/` with `DF_DEVBRIDGE`: CMake remembers the option for the tree.
+
 **How the native library reaches managed output (Launcher and tests):**
 
 - The Launcher (`src/DualFrontier.Launcher/DualFrontier.Launcher.csproj`) and each native-dependent test project carry **two sibling `<None>` items** with `CopyToOutputDirectory=PreserveNewest`: the Windows one at `build\Release\DualFrontier.Core.Native.dll`, the Linux one at `build\DualFrontier.Core.Native.so`. Both are `Exists(...)`-guarded, so exactly one applies on a given host and no OS condition is needed (MSBuild normalises the backslash separators on Linux).
@@ -265,6 +281,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.2.3 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. **PATCH** per section 8 rule 3.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.

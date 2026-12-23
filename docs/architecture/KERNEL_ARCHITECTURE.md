@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.5
+version: 1.4.6
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: DualFrontier Kernel — Architecture (authored rework; sole К-L canon carrier)
 supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.4.4 -> 1.4.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.4.5 -> 1.4.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -596,11 +596,11 @@ Domain projects reach the kernel through Core.Interop wrapper types (`NativeWorl
 
 **Rule 4 — mods compile against Contracts only.** One project does not hold it (ledger F-100). As the csproj files stand, every mod references `DualFrontier.Contracts`; the five vanilla domain mods beside Core also reference `Mod.Vanilla.Core`, `Mod.Weather` references `Mod.Weather.Contracts`, and `Mod.Vanilla.Scenario` references Components, Systems and AI, which are game code under the composition law ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)) that still lives in `src/`. Mods reach the kernel exclusively through `IModApi` (implementation: `RestrictedModApi`), and the mod ALC provides per-mod collectible isolation plus shared-ALC type identity — it does **not** police references (`ModLoadContext.cs:29-54`; no refusal list — MODDING.md §5); the Contracts-only surface is compile-time convention (ARCHITECTURE.md §2).
 
-**Rule 5 — reverse-invocation discipline.** Native never invokes managed code except through the registered batched C ABI trampoline (`[UnmanagedCallersOnly]` `ManagedSystemDispatcher.OnBatch`, registered via `SchedulerAdapter.Register`) — the single sanctioned reverse path required by К-L12/К-L15 batched-callback dispatch. Ad-hoc reverse P/Invoke, synchronous per-system callbacks, and unregistered function pointers remain forbidden. (Replaces the predecessor's absolute "no callbacks к managed" Rule 5 and its Part 8 "never reverse P/Invoke" restatement, which contradicted Part 0 К-L12 with zero in-document reconciliation — Annex A row A-1. Anchors: `ManagedSystemDispatcher.cs:75`, `SchedulerAdapter.cs:22`.)
+**Rule 5 — reverse-invocation discipline.** Native never invokes managed code except through the registered batched C ABI trampoline (`[UnmanagedCallersOnly]` `ManagedSystemDispatcher.OnBatch`, registered via `SchedulerAdapter.Register`) — the single sanctioned reverse path required by К-L12/К-L15 batched-callback dispatch. Ad-hoc reverse P/Invoke, synchronous per-system callbacks, and unregistered function pointers remain forbidden. (Replaces the predecessor's absolute "no callbacks к managed" Rule 5 and its Part 8 "never reverse P/Invoke" restatement, which contradicted Part 0 К-L12 with zero in-document reconciliation — Annex A row A-1. Anchors: `ManagedSystemDispatcher.cs:75`, `SchedulerAdapter.cs:22`.) The development bridge does not touch this rule: a managed host calls the native provider through a function pointer that native code gave it, which is a forward call, and native code never receives a managed one (IDENTITY_AND_ABI_CONTRACT section 3.7, the development bridge).
 
 ## §5 — C ABI conventions (error semantics)
 
-The Interop layer has two surfaces: the C ABI (`df_capi.h`, `bus_native.h`, `event_type_registry.h`, `mod_unload.h`, `pipeline_slot.h` and peers — the `DF_API` declarations of the `include/` headers) and the managed bridge wrappers.
+The Interop layer has two surfaces: the C ABI (`df_capi.h`, `bus_native.h`, `event_type_registry.h`, `mod_unload.h`, `pipeline_slot.h` and peers; `df_devbridge.h` only in a library built with `DF_DEVBRIDGE` — the `DF_API` declarations of the `include/` headers) and the managed bridge wrappers.
 
 **C ABI surface (immutable law).** Every `extern "C"` function returns a status code or sentinel — shipped convention: `0` = failure / not found, `1` = success / present, out-of-range inputs return 0 rather than crashing (`df_capi.h`, return codes) — and swallows all exceptions via `catch (...)` at the boundary. The ABI never propagates C++ exceptions across the DLL boundary; the managed side never relies on native exception propagation. Non-negotiable: an uncaught C++ exception across the boundary is undefined behaviour. Reverse-direction symmetry: `[UnmanagedCallersOnly]` callbacks absorb every managed exception before returning (`ManagedSystemDispatcher.OnBatch` catch-all).
 
@@ -662,6 +662,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. |
 | 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. К-L17 gains a current-wiring note: the emitted layer descriptors carry the owner's name, and no production code composes a layer. The requirement entry of the superseded К-L6 is gone. §1 Phase N names the ABI version check; §1, §5 and §6 drop the pool modes and a count of exports. The К-L15 wiring note counts the `IGameServices` getters that remain. |
 | 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
 | 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |

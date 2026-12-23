@@ -64,7 +64,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.4
+  version: 1.0.5
 - register_id: DOC-A-FRAMEWORK
   path: docs/governance/FRAMEWORK.md
   category: A
@@ -82,13 +82,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.3.0
+  version: 1.4.0
 - register_id: DOC-A-KERNEL_ARCHITECTURE
   path: docs/architecture/KERNEL_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.5
+  version: 1.4.6
 - register_id: DOC-A-K_EXTENSIONS_LEDGER
   path: docs/architecture/K_EXTENSIONS_LEDGER.md
   category: A
@@ -184,7 +184,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.2.2
+  version: 3.2.3
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B

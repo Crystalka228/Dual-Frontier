@@ -6,18 +6,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-  # К-L1 as amended (STACK_UPDATE 2026-07-17): C++23 via /std:c++23preview.
-  # The VS-bundled CMake (4.2.3-msvc3) maps CXX_STANDARD 23 to /std:c++latest
-  # (no c++23preview mapping in its MSVC-CXX.cmake) — pin the ratified flag
-  # explicitly. Sunset: F-44 (stable /std:c++23 when Build Tools 14.52 defaults).
+  # C++23 (K-L1) is /std:c++23preview until the toolset has a stable switch. The
+  # CMake that ships with Visual Studio maps CXX_STANDARD 23 to /std:c++latest,
+  # so the flag is set here.
   set(CMAKE_CXX23_STANDARD_COMPILE_OPTION "-std:c++23preview")
   set(CMAKE_CXX23_EXTENSION_COMPILE_OPTION "-std:c++23preview")
 endif()
 
-# V1 substrate primitive — Vulkan link для compute_pipeline + compute_dispatch wiring
-# per VULKAN_SUBSTRATE.md §1.2 + §3. Found via standard CMake module which honours
-# the VULKAN_SDK environment variable (set by LunarG installer on Windows). Required —
-# native compute dispatch is а hard dependency for V1+ field substrate primitives.
+# compute_pipeline and compute_dispatch call Vulkan. The CMake module honours the
+# VULKAN_SDK environment variable, which the Windows SDK installer sets.
 find_package(Vulkan REQUIRED)
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -97,6 +94,15 @@ set(DF_NATIVE_HEADERS
     include/phase_compute.h
 )
 
+# The native half of the development bridge (df_devbridge.h). Off: the library has
+# neither the source nor the export. Turn it on in a build directory of its own
+# (DEVELOPMENT_HYGIENE section 3, build commands); the option is cached per tree.
+option(DF_DEVBRIDGE "Build the native provider of the development bridge" OFF)
+if(DF_DEVBRIDGE)
+    list(APPEND DF_NATIVE_SOURCES src/devbridge.cpp)
+    list(APPEND DF_NATIVE_HEADERS include/df_devbridge.h)
+endif()
+
 add_library(DualFrontier.Core.Native SHARED ${DF_NATIVE_SOURCES} ${DF_NATIVE_HEADERS})
 
 target_include_directories(DualFrontier.Core.Native PUBLIC
@@ -115,16 +121,15 @@ set_target_properties(DualFrontier.Core.Native PROPERTIES
 
 option(DF_NATIVE_BUILD_SELFTEST "Build the native self-test executable" ON)
 if(DF_NATIVE_BUILD_SELFTEST)
-    # The selftest exercises C++ internals (BootstrapGraph, ThreadPool) that
-    # are intentionally NOT exported via DF_API. Compile the sources directly
-    # into the executable so it can link to non-exported symbols. This is
-    # equivalent to a static-link but bypasses the need for an extra static
-    # library target.
+    # The selftest reaches C++ internals that the library does not export, so the
+    # sources are compiled into the executable.
     add_executable(df_native_selftest test/selftest.cpp ${DF_NATIVE_SOURCES})
     target_include_directories(df_native_selftest PRIVATE include)
-    # DF_NATIVE_BUILDING_DLL makes DF_API resolve to dllexport — harmless on
-    # an .exe (the symbols are simply marked externally visible) and avoids
-    # the dllimport stub that would otherwise expect a DLL.
+    # Without this DF_API is dllimport on Windows and the executable would look
+    # for the library.
     target_compile_definitions(df_native_selftest PRIVATE DF_NATIVE_BUILDING_DLL)
     target_link_libraries(df_native_selftest PRIVATE Vulkan::Vulkan)
+    if(DF_DEVBRIDGE)
+        target_compile_definitions(df_native_selftest PRIVATE DF_DEVBRIDGE)
+    endif()
 endif()

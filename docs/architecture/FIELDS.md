@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.4
+version: 1.0.5
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Field storage (authored rework; exclusion-not-fallback truth, G-numbering retired)
 supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.3 -> 1.0.4. Section 11 cites the ROADMAP section by name instead of quoting a row that is gone.'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.0.4 -> 1.0.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -87,7 +87,7 @@ Other mods reach a field via `IModApi.Fields.GetField<T>(id)` (§7): the accessi
 
 Shipped (`tile_field.h`/`.cpp`). Surface: `width()`/`height()`/`cell_size()`; `read_cell`/`write_cell` (bounds-checked point access, `0` on failure); `acquire_span`/`release_span` (atomic-counted); `set/get_conductivity`, `set/get_storage_flag`; `swap_buffers` (throws if any span active). Private state: `data_`, `back_buffer_`, `conductivity_`, `storage_flags_` (`std::vector`), plus `std::atomic<int32_t> active_spans_{0}` (`tile_field.h:32-83`). No `gpu_buffer_`/`gpu_descriptor_` members exist — GPU-side buffer binding is external orchestration owned by the Runtime/Compute layer (§10), not a field of this class.
 
-`World` (`world.h`) carries the field registry alongside its component-store map — `stores_` (`:166`) and `fields_: unordered_map<string, unique_ptr<RawTileField>>` (`:180`, K9) — with `register_field`/`get_field`/`unregister_field`/`field_count` as `World` methods (`:119-125`, bodies `world.cpp:576-617`).
+`World` (`world.h`) carries the field registry alongside its component-store map — `stores_` and `fields_: unordered_map<string, unique_ptr<RawTileField>>` (K9) — with `register_field`/`get_field`/`unregister_field`/`field_count` as `World` methods (bodies `world.cpp:576-617`).
 
 **Mutation rejection contract.** While any span is acquired (`active_spans_ > 0`), `write_cell`, `set_conductivity`, `set_storage_flag`, and `swap_buffers` throw `std::logic_error` (`throw_if_spans_active`, `tile_field.cpp:21-26`, checked at `:43,70,87,112`). All twelve `df_world_field_*` C ABI entry points wrap their native call in `catch (...) { return 0; }` (`capi.cpp:737-905`) — the exception never crosses the DLL boundary. Same span/mutation-exclusion discipline K-L7 establishes for components: a span is a read view, mutations are explicit, races are structurally impossible. Compute dispatches are **not** gated by `active_spans_` — a dispatch has its own fence-based sync (§10).
 
@@ -196,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.5 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
 | 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |
 | 1.0.3 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** The sentence on `WriteCommandBuffer` no longer names a module document line that is gone. §3 says that no shipped kernel writes the back buffer. |
 | 1.0.2 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 9: field storage goes with the native world, which the shutdown transaction destroys at session exit. |

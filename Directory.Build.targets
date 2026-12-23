@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    With -p:DevBridge=true a project that carries the native library takes the one
+    with the development bridge, from a CMake tree of its own (DEVELOPMENT_HYGIENE
+    section 3, build commands). The copy goes by file time and both kinds of build
+    share bin/, so the library is deleted first in a bridge build and in the
+    first normal build after one; the marker file tells the latter.
+  -->
+  <PropertyGroup>
+    <_DevBridgeLibrary>$(MSBuildThisFileDirectory)native/DualFrontier.Core.Native/build-devbridge/DualFrontier.Core.Native.so</_DevBridgeLibrary>
+  </PropertyGroup>
+
+  <Target Name="TakeDevBridgeNativeLibrary" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DevBridge)' == 'true'">
+    <ItemGroup>
+      <_NormalNativeLibrary Include="@(None)" Condition="'%(None.Link)' == 'DualFrontier.Core.Native.so'" />
+    </ItemGroup>
+    <Error Condition="'@(_NormalNativeLibrary)' != '' and !Exists('$(_DevBridgeLibrary)')"
+           Text="DevBridge=true needs $(_DevBridgeLibrary); build it with -DDF_DEVBRIDGE=ON." />
+    <ItemGroup Condition="'@(_NormalNativeLibrary)' != ''">
+      <None Remove="@(_NormalNativeLibrary)" />
+      <None Include="$(_DevBridgeLibrary)" Link="DualFrontier.Core.Native.so" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Delete Condition="'@(_NormalNativeLibrary)' != ''" Files="$(OutDir)DualFrontier.Core.Native.so" />
+    <MakeDir Condition="'@(_NormalNativeLibrary)' != ''" Directories="$(OutDir)" />
+    <Touch Condition="'@(_NormalNativeLibrary)' != ''" Files="$(OutDir).devbridge-library" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="DropDevBridgeNativeLibrary" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DevBridge)' != 'true' and Exists('$(OutDir).devbridge-library')">
+    <Delete Files="$(OutDir)DualFrontier.Core.Native.so;$(OutDir).devbridge-library" />
+  </Target>
+</Project>

@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-11
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: DualFrontier.Core.Interop module
@@ -32,9 +32,15 @@ storage through it.
   [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
 - Calls into the kernel library are declared here, by pure P/Invoke
   ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md), K-L2 and section 4).
+- `DevBridge/` is the managed mirror of `df_devbridge.h`: numbers, structs, the binding of its
+  one export and a wrapper that calls a provider through its table
+  ([IDENTITY_AND_ABI_CONTRACT](../../docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 3.7).
+  It hosts nothing. The header describes the contract; the mirror does not repeat it.
 
 ## What the code does not show
 
+- A normal library has no bridge export, and `DevBridgeNative.TryOpen` then returns false. The
+  ABI version cannot tell the two libraries apart.
 - Only `Bootstrap.Run` checks the library's ABI version; `new NativeWorld()` does not. A
   wrapper that calls an entry point added in a later MINOR needs `Bootstrap` to require that
   MINOR.
@@ -60,4 +66,5 @@ storage through it.
 ## Tests
 
 `tests/DualFrontier.Core.Interop.Tests`; the world's checked destroy is in
-`CheckedDestroyTests`.
+`CheckedDestroyTests`. `DevBridge/DevBridgeHeaderTests` compares the bridge header with its
+mirror; the tests of the native provider skip unless the library is built with it.
