@@ -52,8 +52,9 @@ Wave consequences:
   not a migration source.
 - **W5 (slice replacement)**: implement each slice clean in its owning mod, then DELETE the src/
   originals in the same closure -- no equivalence proof against harness gameplay behavior; the
-  ratchet's project-reference baseline is zero and stays zero; DIST_1 cuts the one
-  `InternalsVisibleTo` grant that is left.
+  ratchet's project-reference baseline is zero and stays zero. The one `InternalsVisibleTo` grant that is
+  left, Core to Systems, goes in this wave and not before: `MovementSystem` draws through it until the
+  SDK has a member for randomness (ledger row F-42).
 - **W7 (persistence)** carries NO backward-compatibility obligation toward harness-era saves: the PSC
   schema starts clean.
 
