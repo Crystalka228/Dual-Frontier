@@ -9,9 +9,8 @@ namespace DualFrontier.Core.Interop;
 /// Command Buffer for bulk component mutations. System code records updates,
 /// adds, removes; native side validates and applies atomically at Flush time.
 ///
-/// Architectural property (K5 Q2): managed code never directly mutates native
-/// memory. All mutations are commands — recorded against a native-side
-/// batch, applied atomically when the batch is flushed.
+/// Managed code never writes native memory directly: every mutation is a command,
+/// recorded in a native batch and applied when the batch is flushed.
 ///
 /// Usage pattern:
 /// <code>
@@ -22,19 +21,21 @@ namespace DualFrontier.Core.Interop;
 ///     modified.Satiety -= 0.002f;
 ///     batch.Update(entity, modified);
 /// }
-/// // On Dispose: native auto-flushes pending commands atomically.
+/// // On Dispose: the pending commands are applied together.
 /// </code>
 ///
 /// Lifecycle:
 ///   * Construction increments the world's active-batches counter.
 ///   * <see cref="Update"/>/<see cref="Add"/>/<see cref="Remove"/> append to the
-///     native command buffer (one P/Invoke per call в K5; bulk transmit
-///     deferred to K7+ once measured).
+///     native command buffer (one P/Invoke per call).
 ///   * <see cref="Flush"/> applies commands atomically. Returns count of
 ///     successful commands (entities still alive at flush time).
 ///   * <see cref="Cancel"/> discards commands without applying.
 ///   * <see cref="Dispose"/> releases the native handle. If the batch was
-///     neither flushed nor cancelled, the native dtor auto-flushes.
+///     neither flushed nor cancelled, it flushes first.
+///   * While a <see cref="SpanLease{T}"/> of the same component is held, a flush applies
+///     nothing and throws, also from <see cref="Dispose"/>. Leases of other components do
+///     not matter: the systems of one phase run in parallel, each on its own components.
 ///
 /// Mutation rejection contract:
 ///   While ANY batch is active on the world, direct mutations via
@@ -117,7 +118,8 @@ public sealed unsafe class WriteBatch<T> : IDisposable where T : unmanaged
     /// met).
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// If the batch was already flushed or was cancelled.
+    /// If the batch was already flushed or was cancelled, or if a span of
+    /// <typeparamref name="T"/> is held. In that case nothing was applied and the commands are gone.
     /// </exception>
     public int Flush()
     {
@@ -127,7 +129,9 @@ public sealed unsafe class WriteBatch<T> : IDisposable where T : unmanaged
         if (result < 0)
         {
             throw new InvalidOperationException(
-                "Flush failed — batch state corrupt or already flushed on the native side.");
+                $"The kernel refused a write batch of {typeof(T)}: nothing was applied. " +
+                "Usually a span of the same component is still held; release it before the batch closes. " +
+                "If the body of the using threw, that exception is lost behind this one.");
         }
         return result;
     }
@@ -150,10 +154,11 @@ public sealed unsafe class WriteBatch<T> : IDisposable where T : unmanaged
     ///
     /// The yielded <see cref="EntityId"/> carries the entity's TRUE version,
     /// read through the backing lease's <see cref="SpanLease{T}.Versions"/> view
-    /// (ID-B / К-L22), so an id obtained here is a valid write key even when its
+    /// (K-L22), so an id obtained here is a valid write key even when its
     /// index has been recycled. The enumerator holds a
-    /// <see cref="SpanLease{T}"/> for the iteration's lifetime, so entity
-    /// creation is rejected while a foreach over this batch is in flight.
+    /// <see cref="SpanLease{T}"/> for the iteration's lifetime, so a flush
+    /// is refused, and a creation that would grow the entity table throws, while a foreach
+    /// over this batch is in flight.
     /// </summary>
     public BatchEnumerator GetEnumerator()
     {
@@ -161,13 +166,25 @@ public sealed unsafe class WriteBatch<T> : IDisposable where T : unmanaged
         return new BatchEnumerator(_world.AcquireSpan<T>());
     }
 
+    /// <summary>
+    /// Applies the commands unless they were flushed or cancelled, and releases the batch.
+    /// A refusal here replaces an exception that is leaving the <c>using</c> body.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The kernel refused the commands; see <see cref="Flush"/>.</exception>
     public void Dispose()
     {
         if (_batchHandle == IntPtr.Zero) return;
-        // Native dtor auto-flushes if !flushed && !cancelled.
-        NativeMethods.df_batch_destroy(_batchHandle);
-        _batchHandle = IntPtr.Zero;
-        GC.SuppressFinalize(this);
+        try
+        {
+            // The native destructor would flush too, and could not say that it was refused.
+            if (IsActive) Flush();
+        }
+        finally
+        {
+            NativeMethods.df_batch_destroy(_batchHandle);
+            _batchHandle = IntPtr.Zero;
+            GC.SuppressFinalize(this);
+        }
     }
 
     ~WriteBatch()
@@ -216,7 +233,7 @@ public sealed unsafe class WriteBatch<T> : IDisposable where T : unmanaged
         {
             get
             {
-                // TRUE version, read from the world's own table (ID-B / К-L22).
+                // TRUE version, read from the world's own table (K-L22).
                 // Versions is entity-index-keyed while Span/Indices are dense-keyed,
                 // hence the double indirection. See SpanLease{T}.Versions.
                 int entityIndex = _lease.Indices[_index];

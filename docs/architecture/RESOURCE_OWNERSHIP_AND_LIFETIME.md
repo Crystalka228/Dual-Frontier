@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.2
+version: 2.0.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 2.0.1 -> 2.0.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'LOST_BATCH 2026-12-23 -- PATCH 2.0.2 -> 2.0.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -150,11 +150,11 @@ The native system graph holds nothing in production, because the core system set
 
 ### §3.1 What pins
 
-- A **component span** raises `active_spans_`; a live **write batch** raises `active_batches_`. While either is nonzero, `World` refuses add, remove, destroy and destroy-flush (`world.cpp`).
+- A **component span** raises `active_spans_`; a live **write batch** raises `active_batches_`. While either is nonzero, `World` refuses add, remove, destroy and destroy-flush (`world.cpp`). A span also counts on its own component store, and the flush of a write batch asks only that store: the systems of one phase run in parallel, so a span of another component does not refuse it.
 - A **versions view**, which every `SpanLease<T>` holds, also refuses destroy, destroy-flush and growth of the entity table.
 - A **field span** raises a per-field counter; `write_cell`, conductivity, storage flag and buffer swap are refused (`tile_field.cpp`). Compute dispatch is not gated by it (FIELDS §10).
 
-The C ABI catches the refusal. Most managed mutators return nothing, so the rejection is silent. `CreateEntity` throws when growth is refused, and `ISystemContext.DestroyEntity` throws while a span is live (a live batch is not detected there).
+The C ABI catches the refusal. Most managed mutators return nothing, so the rejection is silent. `WriteBatch<T>` throws from `Flush` and from `Dispose`, and a refused batch has applied nothing. `CreateEntity` throws when growth is refused, and `ISystemContext.DestroyEntity` throws while a span is live (a live batch is not detected there).
 
 ### §3.2 Leases release before the phase ends
 
@@ -265,6 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.3 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused only by a span of its own component, and the refusal throws. |
 | 2.0.2 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rows R15 and R16 and S1 name the queue of posted work; the order does not change. Row R27 and section 4.1: the host of the development bridge. |
 | 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. §2.3 and §4.2 follow the transaction of `Apply`: a refused batch leaves nothing registered. §1, §2.1, §4 and §7 follow the shutdown as built: reverse load order, a cancel before every tick, one deadline for the fence, the warnings and the closing line on standard error, and the ruled order for an exception out of the main loop. §2.2 and §4.2: the component rows of a refused batch stay once its systems have begun to initialize. |
 | 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. The forward queue that folded rows into ECS, FIELDS, MOD_OS and VULKAN is dropped; this document stands alone. Closes LEDGER F-72. |

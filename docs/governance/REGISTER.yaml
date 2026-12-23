@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.1
+  version: 1.2.2
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: LOST_BATCH 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -283,17 +283,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.4
+  version: 1.3.5
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Entity Component System (authored rework; version-0 identity defect documented)
   supersedes:
   - DOC-A-ECS
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.3.3 -> 1.3.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: LOST_BATCH 2026-12-23 -- PATCH 1.3.4 -> 1.3.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.2
+  version: 2.0.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- PATCH 2.0.1 -> 2.0.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: LOST_BATCH 2026-12-23 -- PATCH 2.0.2 -> 2.0.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.3.0
+  version: 4.3.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: MINOR 4.2.3 -> 4.3.0 2026-12-23 (IMPROVEMENT_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.0 -> 4.3.1 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.1
+  version: 2.4.2
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.0 -> 2.4.1 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.1 -> 2.4.2 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -16622,3 +16622,34 @@ audit_trail:
     ledger_rows:
     - F-77
     - F-106
+- id: EVT-2026-12-23-LOST_BATCH
+  date: 2026-12-23
+  event: LOST_BATCH, a small act -- a write batch is refused only by a span of its own component, applies whole or not at all, and says so when refused (F-107); each validation layer writes into its own log (F-108).
+  event_type: amendment_landing
+  documents_affected:
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ECS
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-TESTING_STRATEGY
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: 1d568af..(the closure commit carries this entry)
+    key_commits:
+    - 8c2bd65
+    - bd8fd57
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: all recommendations accepted, the two repairs come first when the laptop is free, and it is free. The act has no brief (DEVELOPMENT_SYSTEM section 4). No law changes: the read protocol of KERNEL_ARCHITECTURE asked for this behaviour, and three documents that described the wider refusal follow the code.
+
+
+    REVIEW. One lens on correctness and concurrency, nine findings, all repaired before the push. The largest: a span taken before its component had a store could unlock a later span, reachable only through the C ABI. Five mistakes that the first tests let through, and two more, now turn the self-test red.
+
+
+    GATES. Once, over the code commits: build 0 warnings, 0 errors; 13 test projects, 2141 total = 2134 passed + 0 failed + 7 skipped; native selftest ALL PASSED; validate --armed exit 0. Live, through the bridge, 5600 ticks: healthy, no mod quarantined, and the needs after 600 ticks are exactly ten steps down.
+
+
+    FRICTION. The first whole chain ran before the review and found a comment pin that had moved; it had to run again after the repairs. Next time the review comes before the chain.
+  cross_references:
+    ledger_rows:
+    - F-107
+    - F-108

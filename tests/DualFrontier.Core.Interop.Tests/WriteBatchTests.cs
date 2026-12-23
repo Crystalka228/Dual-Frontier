@@ -13,6 +13,11 @@ public class WriteBatchTests
         public int Value;
     }
 
+    private struct OtherComponent
+    {
+        public int Value;
+    }
+
     [Fact]
     public void Update_RecordsAndAppliesOnFlush()
     {
@@ -132,6 +137,44 @@ public class WriteBatchTests
         }
 
         world.GetComponent<TestComponent>(entity).Value.Should().Be(50);
+    }
+
+    [Fact]
+    public void Dispose_AppliesUnderASpanOfAnotherComponent()
+    {
+        using var world = new NativeWorld();
+        EntityId entity = world.CreateEntity();
+        world.AddComponent(entity, new TestComponent { Value = 10 });
+        world.AddComponent(entity, new OtherComponent { Value = 1 });
+
+        using (world.AcquireSpan<OtherComponent>())
+        {
+            using WriteBatch<TestComponent> batch = world.BeginBatch<TestComponent>();
+            batch.Update(entity, new TestComponent { Value = 50 });
+        }
+
+        world.GetComponent<TestComponent>(entity).Value.Should().Be(50);
+    }
+
+    [Fact]
+    public void Dispose_ThrowsWhenASpanOfTheSameComponentRefusesTheBatch()
+    {
+        using var world = new NativeWorld();
+        EntityId entity = world.CreateEntity();
+        world.AddComponent(entity, new TestComponent { Value = 10 });
+
+        using (world.AcquireSpan<TestComponent>())
+        {
+            WriteBatch<TestComponent> batch = world.BeginBatch<TestComponent>();
+            batch.Update(entity, new TestComponent { Value = 50 });
+
+            Action close = batch.Dispose;
+
+            close.Should().Throw<InvalidOperationException>().WithMessage("*TestComponent*nothing was applied*");
+            close.Should().NotThrow("the first call released the batch");
+        }
+
+        world.GetComponent<TestComponent>(entity).Value.Should().Be(10);
     }
 
     [Fact]

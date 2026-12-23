@@ -248,7 +248,11 @@ DF_API int32_t df_world_acquire_span(df_world_handle world,
 
 DF_API void df_world_release_span(df_world_handle world, uint32_t type_id) {
     if (!world) return;
-    as_world(world)->release_span(type_id);
+    try {
+        as_world(world)->release_span(type_id);
+    } catch (...) {
+        // Only a lock that cannot be taken throws; there is no way to report it.
+    }
 }
 
 DF_API int32_t df_world_acquire_versions(df_world_handle world,

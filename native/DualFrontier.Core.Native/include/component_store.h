@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -17,15 +18,12 @@ namespace dualfrontier {
 // caller; the native side only tracks the byte size declared on first Add
 // for that type.
 //
-// For the PoC we assume blittable structs on the C# side. Reference-type
-// components (class-based IComponent) are not supported through this store —
-// GCHandle marshalling was rejected and they stay on the managed side
-// (mod-side Path β stores). See docs/architecture/KERNEL_ARCHITECTURE.md
-// Part 0 (K-L3 / K-L3.1 component storage paths) for the rationale.
+// A component here is an unmanaged struct on the C# side. A class component stays on the managed
+// side (K-L3, K-L3.1).
 class RawComponentStore {
 public:
-    explicit RawComponentStore(int32_t component_size)
-        : component_size_(component_size) {
+    explicit RawComponentStore(int32_t component_size, int32_t open_spans = 0)
+        : component_size_(component_size), open_spans_(open_spans) {
         if (component_size <= 0) {
             throw std::invalid_argument(
                 "RawComponentStore: component_size must be > 0");
@@ -125,6 +123,21 @@ public:
         return dense_bytes_.data();
     }
 
+    // Spans open on this store. A write batch is refused while there is one:
+    // it could move the buffer the span points into.
+    void open_span() noexcept { open_spans_.fetch_add(1, std::memory_order_acq_rel); }
+    void close_span() noexcept {
+        // A release without an acquire changes nothing. One step, so that it cannot
+        // undo a span another thread opens meanwhile.
+        int32_t open = open_spans_.load(std::memory_order_acquire);
+        while (open > 0 && !open_spans_.compare_exchange_weak(
+                               open, open - 1, std::memory_order_acq_rel)) {
+        }
+    }
+    [[nodiscard]] bool has_open_span() const noexcept {
+        return open_spans_.load(std::memory_order_acquire) > 0;
+    }
+
 private:
     uint8_t* slot_ptr(int32_t dense_index) noexcept {
         return dense_bytes_.data() +
@@ -147,6 +160,7 @@ private:
     }
 
     int32_t component_size_;
+    std::atomic<int32_t> open_spans_;
     int32_t count_ = 0;
     std::vector<int32_t> sparse_;
     std::vector<int32_t> dense_to_index_;

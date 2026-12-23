@@ -14,7 +14,9 @@ namespace DualFrontier.Contracts.Sdk;
 /// <b>Lifetime — preserved exactly.</b> Use in a <c>using</c> scope. While ANY
 /// batch is live, direct mutations are rejected native-side. If neither flushed
 /// nor cancelled, <see cref="Dispose"/> auto-flushes (mirrors the engine batch
-/// dtor). A <see langword="ref"/> <see langword="struct"/>: cannot escape its scope.
+/// dtor). Release every span of <typeparamref name="T"/> first: while one is held the batch
+/// applies nothing and throws, and in a system that is a fault of the mod. Spans of other
+/// components do not matter. A <see langword="ref"/> <see langword="struct"/>: cannot escape its scope.
 /// </para>
 ///
 /// <para>
@@ -50,11 +52,15 @@ public readonly ref struct WriteScope<T> where T : unmanaged
         => _capability is not null && _capability.Remove<T>(_batch!, entity);
 
     /// <summary>Apply recorded commands atomically; returns the successful count.</summary>
+    /// <exception cref="System.InvalidOperationException">
+    /// A span of <typeparamref name="T"/> is held. Nothing was applied and the commands are gone.
+    /// </exception>
     public int Flush() => _capability is null ? 0 : _capability.Flush<T>(_batch!);
 
     /// <summary>Discard recorded commands without applying.</summary>
     public void Cancel() => _capability?.Cancel<T>(_batch!);
 
     /// <summary>Releases the batch; auto-flushes if not flushed/cancelled. Idempotent.</summary>
+    /// <exception cref="System.InvalidOperationException">As for <see cref="Flush"/>.</exception>
     public void Dispose() => (_batch as IDisposable)?.Dispose();
 }

@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.4
+version: 1.3.5
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Entity Component System (authored rework; version-0 identity defect documented)
 supersedes:
 - DOC-A-ECS
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.3.3 -> 1.3.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'LOST_BATCH 2026-12-23 -- PATCH 1.3.4 -> 1.3.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 ---
@@ -70,9 +70,9 @@ A naive `T[]` per component wastes memory (most entities lack a given component)
 
 ## §4 Span/batch access pattern
 
-`AcquireSpan<T>()` returns a `SpanLease<T>`: `Span` (read-only dense component view, `SpanLease.cs:50`), `Indices` (parallel entity-**index** array — indices only, no versions, `:63`), `Count` (`:44`). `BeginBatch<T>()` returns a `WriteBatch<T>` recording commands (`Update`/`Add`/`Remove`, `WriteBatch.cs:79,93,106`) applied atomically at `Flush` (`:122`) or auto-flushed on `Dispose` (`:163-170`); `Cancel` discards (`:139`).
+`AcquireSpan<T>()` returns a `SpanLease<T>`: `Span` (read-only dense component view, `SpanLease.cs:50`), `Indices` (parallel entity-**index** array — indices only, no versions, `:63`), `Count` (`:44`). `BeginBatch<T>()` returns a `WriteBatch<T>` recording commands (`Update`/`Add`/`Remove`) applied atomically at `Flush` or auto-flushed on `Dispose`; `Cancel` discards.
 
-**Mutation-rejection contract.** While any span or batch is active, direct mutations (`AddComponent`/`RemoveComponent`/`DestroyEntity`/`FlushDestroyedEntities`/`AddComponents`) are silently no-op'd — the native throw is caught at the C ABI boundary (`NativeWorld.cs`; `WriteBatch.cs:39-47`; rejection sites `world.cpp:85-88,96-98,112-115`). Dispose leases before mutating. Recorded batch commands are invisible until `Flush` (`WriteBatch.cs:196`).
+**Mutation-rejection contract.** While any span or batch is active, direct mutations (`AddComponent`/`RemoveComponent`/`DestroyEntity`/`FlushDestroyedEntities`/`AddComponents`) are silently no-op'd — the native throw is caught at the C ABI boundary (`NativeWorld.cs`, `world.cpp`). Dispose leases before mutating. A `WriteBatch<T>` is refused only by a span of `T`; then it applies nothing, and `Flush` or `Dispose` throws. Recorded batch commands are invisible until `Flush`.
 
 The canonical read pattern — **bulk work walks the span without entity identity; per-entity identity operations use ids the world actually issued** (factory returns, event payloads), validated via `TryGetComponent`/`IsAlive`:
 
@@ -184,7 +184,7 @@ W1 (VANILLA_SEPARATION_MIGRATION_PLAN BD-1) added `DualFrontier.Contracts.Sdk.IS
 - **NOT an anti-pattern: holding an `EntityId` across ticks.** The first bullet binds engine OBJECT references — a `NativeWorld`, an `ISystemContext`, anything reached through one. An `EntityId` is WORLD IDENTITY, a value the world resolves, and a mod may legitimately keep one (the W3 Weather mod holds its singleton across ticks). What a held id cannot promise is that the entity is still there, so probe it with `IsEntityAlive` before use. Conflating the two reads this section as forbidding stable identity, which would make persistent mod state impossible.
 - **Calling another system directly.** `GetSystem<T>()` does not exist post-К8.3+К8.4. Cross-system communication routes through the domain buses — `Services.Pawns.Publish(…)` etc. ([CONTRACTS.md](./CONTRACTS.md)).
 - **Logic in a component.** Damage math lives in `DamageSystem`; the component stays data. Post-cutover motivation: Path α components must remain `unmanaged` structs to cross the native boundary.
-- **Recording a write and reading it back in the same scope.** Batch commands are invisible until `Flush` (`WriteBatch.cs:196`) — `TryGetComponent` immediately after `batch.Add(id, …)` reads pre-flush state. Record in this pass, read next pass (or `Flush` first). The predecessor's version of this example called `batch.Set(…)`, which does not exist — the recording surface is `Update`/`Add`/`Remove` (§4).
+- **Recording a write and reading it back in the same scope.** Batch commands are invisible until `Flush` — `TryGetComponent` immediately after `batch.Add(id, …)` reads pre-flush state. Record in this pass, read next pass (or `Flush` first). The predecessor's version of this example called `batch.Set(…)`, which does not exist — the recording surface is `Update`/`Add`/`Remove` (§4).
 
 ## Cross-references
 
@@ -205,6 +205,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.5** | 2026-12-23 | **PATCH -- LOST_BATCH.** §4 says what refuses a write batch. |
 | **1.3.4** | 2026-12-22 | **PATCH -- LEDGER_1.** The examples drop an argument of `[SystemAccess]` that no longer exists and a getter that is gone; the statement on the removed managed surface stands here, not in a code comment. |
 | **1.3.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §1 names `EngineComposer.CreateSession` and `EngineSession` for the world; §6 Creation describes `ScenarioSeeder` in place of the deleted factories. |
 | **1.3.2** | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the citation of F-59, a CLOSED row, names `docs/LEDGER_ARCHIVE.md` where it named ROADMAP. Pointer correction; no rule changes. |

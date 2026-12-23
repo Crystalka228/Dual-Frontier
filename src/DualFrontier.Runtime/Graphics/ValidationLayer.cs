@@ -6,18 +6,15 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// Vulkan debug messenger (VK_EXT_debug_utils). Captures validation layer messages
-/// (WARNING + ERROR severities — per S-LOCK-4 V0.A discipline) into <see cref="ValidationLog"/>.
-/// Single-instance design: static <c>_staticLog</c> shared с <c>[UnmanagedCallersOnly]</c>
-/// callback (callback signature cannot capture instance fields). Multi-instance use would race —
-/// V0.A scope does not exercise multi-ValidationLayer; future V0.B/V0.C may revisit if needed.
+/// Vulkan debug messenger (VK_EXT_debug_utils): writes the warnings and errors of its instance into
+/// <see cref="Log"/>. The callback is static, so it finds the log through the messenger's user data,
+/// and several layers in one process keep their messages apart.
 /// </summary>
 public sealed class ValidationLayer : IDisposable
 {
-    private static ValidationLog? _staticLog;
-
     private readonly IntPtr _instance;
     private IntPtr _messenger;
+    private GCHandle _logHandle;
     private bool _disposed;
 
     public ValidationLog Log { get; } = new();
@@ -28,11 +25,19 @@ public sealed class ValidationLayer : IDisposable
         if (!instance.ValidationLayerEnabled)
         {
             throw new InvalidOperationException(
-                "ValidationLayer requires VulkanInstance constructed с enableValidation: true.");
+                "ValidationLayer requires a VulkanInstance constructed with enableValidation: true.");
         }
         _instance = instance.Handle;
-        _staticLog = Log;
-        CreateMessenger();
+        _logHandle = GCHandle.Alloc(Log);
+        try
+        {
+            CreateMessenger();
+        }
+        catch
+        {
+            _logHandle.Free();
+            throw;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -53,7 +58,8 @@ public sealed class ValidationLayer : IDisposable
                     message = Marshal.PtrToStringUTF8((IntPtr)data->pMessage) ?? "<unknown>";
                 }
             }
-            _staticLog?.Record(ConvertSeverity(messageSeverity), message);
+            if (GCHandle.FromIntPtr(pUserData).Target is ValidationLog log)
+                log.Record(ConvertSeverity(messageSeverity), message);
         }
         catch
         {
@@ -112,7 +118,7 @@ public sealed class ValidationLayer : IDisposable
                 IntPtr,
                 IntPtr,
                 uint>)&DebugCallback,
-            pUserData = IntPtr.Zero,
+            pUserData = GCHandle.ToIntPtr(_logHandle),
         };
 
         VkResult result = createFn(_instance, in createInfo, IntPtr.Zero, out _messenger);
@@ -141,6 +147,8 @@ public sealed class ValidationLayer : IDisposable
                 var destroyFn = Marshal.GetDelegateForFunctionPointer<DestroyDebugUtilsMessengerDelegate>(destroyFnPtr);
 #pragma warning restore DFK001
                 destroyFn(_instance, _messenger, IntPtr.Zero);
+                // Freed only here: a messenger that still exists may still call.
+                _logHandle.Free();
             }
             _messenger = IntPtr.Zero;
         }

@@ -893,6 +893,109 @@ void scenario_batch_mutation_rejection() {
     df_world_destroy(w);
 }
 
+void scenario_batch_under_spans() {
+    std::printf("scenario_batch_under_spans\n");
+    df_world_handle w = df_world_create();
+    const uint32_t kOther = kBatchTypeId + 1;
+    const uint64_t e1 = df_world_create_entity(w);
+    const uint64_t e2 = df_world_create_entity(w);
+    const int32_t zero = 0;
+    for (uint64_t e : {e1, e2}) {
+        df_world_add_component(w, e, kBatchTypeId, &zero, sizeof(int32_t));
+        df_world_add_component(w, e, kOther, &zero, sizeof(int32_t));
+    }
+    auto value = [w](uint64_t e, uint32_t type) {
+        int32_t out = -1;
+        df_world_get_component(w, e, type, &out, sizeof(int32_t));
+        return out;
+    };
+    auto batch_of = [w, e1, e2](uint32_t type, int32_t v) {
+        df_batch_handle batch = df_world_begin_batch(w, type, sizeof(int32_t));
+        df_batch_record_update(batch, e1, &v);
+        df_batch_record_update(batch, e2, &v);
+        return batch;
+    };
+    const void* dense = nullptr;
+    const int32_t* indices = nullptr;
+    int32_t count = 0;
+
+    df_world_acquire_span(w, kOther, &dense, &indices, &count);
+    df_batch_handle flushed = batch_of(kBatchTypeId, 1);
+    DF_CHECK(df_batch_flush(flushed) == 2, "a span of another component does not refuse a flush");
+    df_batch_destroy(flushed);
+    df_batch_destroy(batch_of(kBatchTypeId, 2));
+    DF_CHECK(value(e1, kBatchTypeId) == 2 && value(e2, kBatchTypeId) == 2,
+             "a destroy applies its batch under a span of another component");
+
+    df_batch_handle refused = batch_of(kOther, 3);
+    DF_CHECK(df_batch_flush(refused) == -1, "a span of the same component refuses the flush");
+    df_batch_destroy(refused);
+    DF_CHECK(value(e1, kOther) == 0 && value(e2, kOther) == 0, "a refused batch applies nothing");
+
+    const uint32_t kNoStore = kBatchTypeId + 2;
+    const int32_t v = 4;
+    df_batch_handle first = df_world_begin_batch(w, kNoStore, sizeof(int32_t));
+    df_batch_record_add(first, e1, &v);
+    DF_CHECK(df_batch_flush(first) == -1, "no store is created while a span is open");
+    df_batch_destroy(first);
+    df_batch_handle nothing = batch_of(kNoStore, 4);
+    DF_CHECK(df_batch_flush(nothing) == 0, "an update without a store applies nothing");
+    df_batch_destroy(nothing);
+
+    // A span of a type without a store, then the store, then a span of the store:
+    // the release of the first must not close the second.
+    const uint32_t kLate = kBatchTypeId + 3;
+    df_world_acquire_span(w, kLate, &dense, &indices, &count);
+    DF_CHECK(df_world_register_component_type(w, kLate, sizeof(int32_t)) == 1,
+             "a type is registered under a span");
+    df_world_acquire_span(w, kLate, &dense, &indices, &count);
+    df_world_release_span(w, kLate);
+    auto add_late = [w, e1, &v]() {
+        df_batch_handle batch = df_world_begin_batch(w, kLate, sizeof(int32_t));
+        df_batch_record_add(batch, e1, &v);
+        const int32_t applied = df_batch_flush(batch);
+        df_batch_destroy(batch);
+        return applied;
+    };
+    DF_CHECK(add_late() == -1, "an empty span counts, and one release closes one span");
+    df_world_release_span(w, kLate);
+    df_world_release_span(w, kLate);
+    DF_CHECK(add_late() == 1, "a release too many leaves no debt");
+    df_world_acquire_span(w, kLate, &dense, &indices, &count);
+    DF_CHECK(add_late() == -1, "and the next span counts again");
+    df_world_release_span(w, kLate);
+
+    const int64_t wide = 9;
+    df_batch_handle mixed = df_world_begin_batch(w, kBatchTypeId, sizeof(int64_t));
+    df_batch_record_remove(mixed, e1);
+    df_batch_record_update(mixed, e2, &wide);
+    DF_CHECK(df_batch_flush(mixed) == -1, "another component size is refused");
+    df_batch_destroy(mixed);
+    DF_CHECK(value(e1, kBatchTypeId) == 2, "and the remove before it did not apply");
+
+    df_world_release_span(w, kOther);
+    df_batch_handle after = batch_of(kOther, 5);
+    DF_CHECK(df_batch_flush(after) == 2, "the release opens the component again");
+    df_batch_destroy(after);
+
+    // Three commands with a payload each: a dead entity, a live one, and one
+    // without the component. Only the second applies, and with its own value.
+    const uint64_t dead = df_world_create_entity(w);
+    const uint64_t bare = df_world_create_entity(w);
+    df_world_add_component(w, dead, kOther, &zero, sizeof(int32_t));
+    const int32_t values[] = {6, 7, 8};
+    df_world_destroy_entity(w, dead);
+    df_batch_handle partly = df_world_begin_batch(w, kOther, sizeof(int32_t));
+    df_batch_record_update(partly, dead, &values[0]);
+    df_batch_record_update(partly, e1, &values[1]);
+    df_batch_record_update(partly, bare, &values[2]);
+    DF_CHECK(df_batch_flush(partly) == 1, "one of three commands applies");
+    df_batch_destroy(partly);
+    DF_CHECK(value(e1, kOther) == 7, "it carries its own payload");
+    DF_CHECK(df_world_has_component(w, bare, kOther) == 0, "an update adds nothing");
+    df_world_destroy(w);
+}
+
 void scenario_bootstrap_rollback_on_failure() {
     std::printf("scenario_bootstrap_rollback_on_failure\n");
     using namespace dualfrontier;
@@ -3624,6 +3727,7 @@ int main() {
     scenario_batch_cancel();
     scenario_batch_dead_entity_skipped();
     scenario_batch_mutation_rejection();
+    scenario_batch_under_spans();
     scenario_string_pool();
     scenario_keyed_map();
     scenario_composite();
