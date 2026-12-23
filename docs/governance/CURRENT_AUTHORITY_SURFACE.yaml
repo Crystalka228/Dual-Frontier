@@ -46,7 +46,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.5
+  version: 1.2.6
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
   path: docs/architecture/EXECUTION_AUTHORITY_MATRIX.md
   category: A
@@ -106,7 +106,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.4
+  version: 1.1.5
 - register_id: DOC-A-MOD_OS_ARCHITECTURE
   path: docs/architecture/MOD_OS_ARCHITECTURE.md
   category: A
@@ -373,6 +373,12 @@ documents:
   version: Live
 - register_id: DOC-F-SRC-LAUNCHER
   path: src/DualFrontier.Launcher/README.md
+  category: F
+  tier: 4
+  lifecycle: Live
+  version: Live
+- register_id: DOC-F-SRC-LAUNCHER-MODMENU
+  path: src/DualFrontier.Launcher/ModMenu/MODULE.md
   category: F
   tier: 4
   lifecycle: Live

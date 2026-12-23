@@ -239,6 +239,17 @@ internal sealed class ModChoice
         return paths;
     }
 
+    /// <summary>The id of the mod that the disk holds at a path; what was given when it holds none there.</summary>
+    public string IdAt(string path)
+    {
+        foreach (KeyValuePair<string, DiscoveredModInfo> mod in _onDisk)
+        {
+            if (string.Equals(mod.Value.Path, path, StringComparison.Ordinal))
+                return mod.Key;
+        }
+        return path;
+    }
+
     /// <summary>Whether the mod was at fault when the choice last looked.</summary>
     public bool IsAtFault(string modId) => _atFault.Contains(modId);
 

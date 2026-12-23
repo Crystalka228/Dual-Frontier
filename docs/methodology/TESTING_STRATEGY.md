@@ -80,7 +80,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 | `DualFrontier.Systems.Tests` | Systems smoke and the native-world fixture; thin | section 3.1 |
 | `DualFrontier.Analyzers.Tests` | Per-rule analyzer verifiers plus the census meta-tests | section 3.5, section 3.8 |
 | `DualFrontier.DevBridge.Tests` | The development bridge over a real session and socket (bridge build only); that a normal build has neither its host nor its native export (every build) | section 3.3 |
-| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, six broken copies, an optional mod that goes in and out, a picture | section 3.1, section 3.3 |
+| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, broken copies, an optional mod that goes in and out, the mod menu, pictures | section 3.1, section 3.3 |
 | `DualFrontier.DevBridge.Client.Tests` | The bridge client, the rule of a verdict and the command line, against a fake engine and scripted processes; needs bash, setsid and `/proc`, no display | section 3.1 |
 | `DualFrontier.DevBridge.Mcp.Tests` | The bridge server for agents as a process, spoken to over its pipes, against a fake engine; needs the same | section 3.1 |
 | `DualFrontier.Governance.Tests` | The governance tool: gate failability fixtures, schema and cross-reference gates, authority surface, boundary ratchet | section 3.8 |
@@ -98,9 +98,9 @@ A closure report that says "all tests pass" refers to the section 2.1 projects p
 
 ### §2.3 — Fixture mod projects
 
-The `tests/Fixture.*` projects feed the Modding suite. All are members of `DualFrontier.sln` (`ls -d tests/Fixture.*` is the measure):
+The `tests/Fixture.*` projects feed the Modding suite; `Fixture.FaultyMod` also goes into a copy of the published game. All are members of `DualFrontier.sln` (`ls -d tests/Fixture.*` is the measure):
 
-- the named fixtures: `Fixture.SharedEvents`, `Fixture.PublisherMod`, `Fixture.SubscriberMod`, `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative`;
+- the named fixtures: `Fixture.SharedEvents`, `Fixture.PublisherMod`, `Fixture.SubscriberMod`, `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.FaultyMod` (its system throws), `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative`;
 - the `Fixture.RegularMod_*` family (pulled when `DualFrontier.Modding.Tests` builds): `BadApiVersion`, `CyclicA`, `CyclicB`, `DependedOn`, `DependsOnAnother`, `DependsOnBadApi`, `DepsBadVersion`, `MissingOptional`, `MissingRequired`, `ReplacesCombat`, `ReplacesCombat_Alt`, `ReplacesProtected`, `ReplacesUnknown`.
 
 The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.csproj` references the fixtures and the mods with `<ReferenceOutputAssembly>false</ReferenceOutputAssembly>`, so their binaries are built and copied for the suite to load through real `AssemblyLoadContext` machinery while their types stay out of the test assembly's compile-time graph. This is what makes the isolation tests honest — the test project cannot accidentally hold compile-time references to what the ALC boundary is supposed to block.
@@ -585,7 +585,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39.
+**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks.
 
 **v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2: the pin of `deferred`. Section 2: the suite is a required check.
 

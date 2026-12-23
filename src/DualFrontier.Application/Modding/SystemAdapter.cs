@@ -37,6 +37,8 @@ internal sealed class SystemAdapter<TSystem> : SystemBase where TSystem : class,
 
     internal override TickRateAttribute? TickRateDeclaration => CachedTickRate;
 
+    internal override string ReportedName => typeof(TSystem).FullName ?? typeof(TSystem).Name;
+
     protected override void OnInitialize() => _system.Initialize(_view);
 
     public override void Update(float delta) => _system.Tick(_view);

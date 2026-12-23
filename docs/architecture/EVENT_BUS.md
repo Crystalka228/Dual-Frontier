@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.5
+version: 1.2.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.4 -> 1.2.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.2.5 -> 1.2.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
@@ -90,7 +90,7 @@ What actually routes where, verified on disk:
 
 `DomainEventBus.DeliverSync` and `InvokeDeferred` catch per subscriber and route the exception through `SystemExecutionContext.RouteFault`. A mod-origin fault is reported to the `IModFaultSink` and delivery continues with the next subscriber. A core-origin fault, or one from a subscription without a context, is rethrown; a handler that a mod subscribed through its API always has one (MOD_OS_ARCHITECTURE §4.2).
 
-The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here quarantines the mod like a fault in `Update`; nothing in the game shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
+The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here quarantines the mod like a fault in `Update`; the mod menu shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path)).
 
 ## §6 Capacity truths
 
@@ -158,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.6 | 2026-12-23 | **PATCH -- UI_1.** §5: the mod menu shows a contained fault. |
 | 1.2.5 | 2026-12-23 | **PATCH -- GRAPH_A.** §2: the bus does not read `[Immediate]`. |
 | 1.2.4 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §5 says that a handler of a mod always has a context. |
 | 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. §5 says that a fault contained in delivery quarantines the mod. Line numbers into source files that moved are gone; files and members are named. |

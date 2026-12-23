@@ -339,7 +339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.5
+  version: 1.2.6
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -349,7 +349,7 @@ documents:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.2.4 -> 1.2.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.2.5 -> 1.2.6. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
@@ -512,7 +512,7 @@ documents:
   title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5: B-5 names the optional mods. No lifecycle transition (LOCKED).'
+  last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5: B-5 names the optional mods and the screens of the engine itself. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-GODOT_INTEGRATION
   path: docs/architecture/historical/GODOT_INTEGRATION.md
@@ -821,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.4
+  version: 1.1.5
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -832,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -5390,7 +5390,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas.'
+  last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas; the pictures of the mod menu.'
 - register_id: DOC-F-MODS
   path: mods/README.md
   project: Dual Frontier
@@ -5451,13 +5451,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Vanilla Scenario
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: where a fault shows.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-WEATHER
   path: mods/DualFrontier.Mod.Weather/README.md
@@ -5577,7 +5577,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data.'
+  last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data; the screen that opens it.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5713,7 +5713,24 @@ documents:
   review_cadence: phase-led
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame; the place of a screen in the picture.'
+  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame; the mod menu and its language.'
+- register_id: DOC-F-SRC-LAUNCHER-MODMENU
+  path: src/DualFrontier.Launcher/ModMenu/MODULE.md
+  project: Dual Frontier
+  category: F
+  tier: 4
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: Launcher mod menu module
+  review_cadence: on-source-commit+quarterly
+  reviewer: Crystalka
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: written with the module.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier
@@ -5828,14 +5845,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: DualFrontier.Systems module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: where a fault shows.'
 - register_id: DOC-F-TESTS
   path: tests/README.md
   project: Dual Frontier
@@ -5851,7 +5868,7 @@ documents:
   title: Tests module index
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the shared virtual display; the recording canvas.'
+  last_review_event: 'UI_1 2026-12-23: the shared virtual display; the recording canvas; the tests of the mod menu.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md

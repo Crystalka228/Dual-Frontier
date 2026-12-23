@@ -12,7 +12,9 @@ namespace DualFrontier.Application.Modding;
 /// Whether every mod that was put in is active. A warning does not make a failure, and a commit that puts
 /// nothing in succeeds.
 /// </param>
-/// <param name="Errors">Why the mods that were put in were refused; empty on success.</param>
+/// <param name="Errors">
+/// Why the mods that were put in were refused, each by the id of its mod; empty on success.
+/// </param>
 /// <param name="Warnings">What went wrong without stopping the commit.</param>
 /// <param name="NewlyActiveModIds">
 /// The regular mods that are active now and were not before. Empty on a failure.

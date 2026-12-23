@@ -5,7 +5,10 @@ using DualFrontier.Application.Loop;
 using DualFrontier.Application.Modding;
 using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
+using DualFrontier.Launcher.ModMenu;
 using DualFrontier.Runtime.Graphics;
+using DualFrontier.Runtime.Ui;
+using DualFrontier.Runtime.Window;
 
 namespace DualFrontier.Launcher;
 
@@ -182,7 +185,10 @@ internal static class Program
     {
         Action<bool> focusChanged = FollowFocus(session.Loop);
 #endif
-        var input = new InputRouter(runtime.InputQueue, screen: null, focusChanged);
+        IWindow window = runtime.Window;
+        var menu = new ModMenuScreen(
+            MenuEngine.Of(session), MenuTexts.In(Languages.OfThisComputer()), () => ViewportOf(window));
+        var input = new InputRouter(runtime.InputQueue, menu, focusChanged);
 #if DF_DEVBRIDGE
         devBridge?.Open(runtime, session, input);
 #endif
@@ -197,12 +203,15 @@ internal static class Program
 
             runtime.Window.PumpMessages();
             BetweenFrames(input, session.Controller);
+            menu.Update(deltaSeconds);
 
 #if DF_DEVBRIDGE
             if (devBridge is not null && !devBridge.Serve())
                 break;
 #endif
 
+            // Behind the bridge, whose input can open the menu too.
+            renderer.Screen = menu.View;
             deviceLoss.RunGuarded(frameIndex++, () => renderer.RenderFrame(deltaSeconds));
         }
     }
@@ -219,6 +228,10 @@ internal static class Program
         input.Route();
         mods.Update();
     }
+
+    // A window that is put away can be empty for a while.
+    private static UiViewport ViewportOf(IWindow window)
+        => UiViewport.Fit((uint)Math.Max(1, window.Width), (uint)Math.Max(1, window.Height));
 
     /// <summary>
     /// The simulation stands still while the window has lost the focus. Only a loss pauses: a window that

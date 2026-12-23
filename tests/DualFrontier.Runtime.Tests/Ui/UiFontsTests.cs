@@ -42,6 +42,16 @@ public sealed class UiFontsTests
     }
 
     [Fact]
+    public void A_face_knows_which_characters_it_has()
+    {
+        foreach (UiFont font in Enum.GetValues<UiFont>())
+        {
+            "aЖё«…".ToCharArray().Should().OnlyContain(character => Fonts.Has(character, font));
+            "中\uE000\uFFFF".ToCharArray().Should().OnlyContain(character => !Fonts.Has(character, font));
+        }
+    }
+
+    [Fact]
     public void White_space_no_face_has_is_a_space()
         => Fonts.Measure("a\tb", Text).Should().Be(Fonts.Measure("a b", Text));
 

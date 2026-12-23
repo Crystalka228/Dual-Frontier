@@ -1,0 +1,11 @@
+{
+  "manifestVersion": "3",
+  "id": "tests.faulty",
+  "name": "Faulty Pump",
+  "version": "1.0.0",
+  "author": "Test Suite",
+  "kind": "regular",
+  "hotReload": true,
+  "entryAssembly": "Fixture.FaultyMod.dll",
+  "entryType": "Fixture.FaultyMod.FaultyMod"
+}

@@ -289,14 +289,12 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
         SystemBase system,
         IReadOnlyDictionary<SystemBase, SystemMetadata> metadata)
     {
-        Type systemType = system.GetType();
-
         // Through the SystemBase hook, not the type: SystemAdapter<T> forwards the declaration of
         // the system it wraps.
         SystemAccessAttribute? attr = system.AccessDeclaration;
         if (attr is null)
             throw new InvalidOperationException(
-                $"System '{systemType.FullName}' is missing [SystemAccess]. " +
+                $"System '{system.ReportedName}' is missing [SystemAccess]. " +
                 "The scheduler cannot build an execution context without a declaration.");
 
         SystemOrigin origin = SystemOrigin.Core;
@@ -307,7 +305,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
             modId = meta.ModId;
         }
 
-        return NewContext(systemType.FullName ?? systemType.Name, origin, modId);
+        return NewContext(system.ReportedName, origin, modId);
     }
 
     /// <summary>

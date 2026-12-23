@@ -110,11 +110,11 @@ internal sealed class CommitRun
             applied = _apply.Result!;
         }
 
-        Result = ResultOf(applied, leaving, reloaded, atFault);
+        Result = ResultOf(choice, applied, leaving, reloaded, atFault);
     }
 
     private CommitResult ResultOf(
-        PipelineResult? applied, IReadOnlyList<string> leaving, List<string> reloaded, List<string> atFault)
+        ModChoice choice, PipelineResult? applied, IReadOnlyList<string> leaving, List<string> reloaded, List<string> atFault)
     {
         bool success = applied is null || applied.Success;
         if (applied is not null)
@@ -141,7 +141,7 @@ internal sealed class CommitRun
 
         return new CommitResult(
             success,
-            applied is null || success ? Array.Empty<ValidationError>() : applied.Errors,
+            applied is null || success ? Array.Empty<ValidationError>() : ById(choice, applied.Errors),
             _warnings,
             active,
             inactive)
@@ -149,5 +149,14 @@ internal sealed class CommitRun
             UnloadedAtFault = atFault,
             ReloadedModIds = success ? reloaded : Array.Empty<string>(),
         };
+    }
+
+    // The pipeline is given paths, and what it cannot load it names by the path. A screen knows a mod by its id.
+    private static ValidationError[] ById(ModChoice choice, IReadOnlyList<ValidationError> errors)
+    {
+        var named = new ValidationError[errors.Count];
+        for (int i = 0; i < named.Length; i++)
+            named[i] = errors[i] with { ModId = choice.IdAt(errors[i].ModId) };
+        return named;
     }
 }

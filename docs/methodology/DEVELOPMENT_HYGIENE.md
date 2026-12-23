@@ -101,16 +101,16 @@ README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppPro
 
 ## §2 — Project set truth (sln vs disk)
 
-`DualFrontier.sln` contains **66 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DIST_1:
+`DualFrontier.sln` contains **67 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at UI_1:
 
 ```
-grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 66 projects
+grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 67 projects
 grep '^Project(' DualFrontier.sln | grep -c '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'    # 4 solution folders
-git ls-files '*.csproj' | wc -l                                                         # 66 tracked projects
+git ls-files '*.csproj' | wc -l                                                         # 67 tracked projects
 for p in $(git ls-files '*.csproj'); do grep -q "\"$(basename "$p" .csproj)\"" DualFrontier.sln || echo "missing $p"; done   # prints nothing
 ```
 
-Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 36, tools 6, mods 10, distribution 1):
+Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 37, tools 6, mods 10, distribution 1):
 
 **13 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
 
@@ -128,11 +128,11 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests
 - `DualFrontier.Runtime`
 - `DualFrontier.Systems`
 
-**36 projects under `tests/`**:
+**37 projects under `tests/`**:
 
 - 14 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Distribution.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
 - 2 executables (`grep -l '<OutputType>Exe' tests/*/*.csproj`): `DualFrontier.Core.Benchmarks` (BenchmarkDotNet) and `DualFrontier.Runtime.SmokeTest`;
-- 20 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
+- 21 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.FaultyMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
 
 **6 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.DevBridge.Cli`, `DualFrontier.DevBridge.Client`, `DualFrontier.DevBridge.Mcp`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
 
@@ -326,7 +326,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.3.4 (2026-12-23)** -- UI_1. Sections 1 and 4: shaders are compiled where the compiler is found; the font atlas and its tool. **PATCH** per section 8 rule 3.
+- **v3.3.4 (2026-12-23)** -- UI_1. Sections 1 and 4: shaders are compiled where the compiler is found; the font atlas and its tool. Section 2 counts the fixture of a mod that breaks. **PATCH** per section 8 rule 3.
 - **v3.3.3 (2026-12-23)** -- GRAPH_B. Section 1: `mods/` has a `Directory.Build.props` of its own. Section 3: the suite is a required check. **PATCH** per section 8 rule 3.
 - **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.

@@ -96,7 +96,7 @@ internal sealed class EngineProbe
             {
                 string? modId = graph.Metadata.TryGetValue(system, out SystemMetadata? meta) ? meta.ModId : null;
                 result.Add(new SystemStatus(
-                    NameOf(system), phase, modId is null ? ComponentTypeRegistry.KernelOwner : "mod." + modId));
+                    system.ReportedName, phase, modId is null ? ComponentTypeRegistry.KernelOwner : "mod." + modId));
             }
         }
         return result;
@@ -129,13 +129,5 @@ internal sealed class EngineProbe
         for (int i = 0; i < copy.Length; i++)
             copy[i] = new ModStatus(active[i].ModId, active[i].Manifest.Version, FirstFault: null);
         _activeMods = copy;
-    }
-
-    private static string NameOf(SystemBase system)
-    {
-        Type type = system.GetType();
-        if (type.IsConstructedGenericType && type.GetGenericTypeDefinition() == typeof(SystemAdapter<>))
-            type = type.GetGenericArguments()[0];
-        return type.FullName ?? type.Name;
     }
 }

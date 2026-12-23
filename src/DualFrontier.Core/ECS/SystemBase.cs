@@ -72,6 +72,12 @@ public abstract class SystemBase
         => GetType().GetCustomAttribute<TickRateAttribute>(inherit: false);
 
     /// <summary>
+    /// What a report calls this system: the full name of its type. The adapter gives that of the wrapped type,
+    /// which is the one its author knows.
+    /// </summary>
+    internal virtual string ReportedName => GetType().FullName ?? GetType().Name;
+
+    /// <summary>
     /// The domain bus of the active scheduler context. Throws outside a context,
     /// on the renderer's thread for one, and when the scheduler was built without
     /// services.

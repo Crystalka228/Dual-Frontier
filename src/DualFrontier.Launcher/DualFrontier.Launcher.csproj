@@ -27,8 +27,9 @@
   </ItemGroup>
 
   <!-- The render command dispatcher and the way out of the main loop are internal; their tests stand
-       beside those of the Runtime. -->
+       beside those of the Runtime. The tests of the mod menu stand beside those of the mods. -->
   <ItemGroup>
+    <InternalsVisibleTo Include="DualFrontier.Modding.Tests" />
     <InternalsVisibleTo Include="DualFrontier.Runtime.Tests" />
   </ItemGroup>
 

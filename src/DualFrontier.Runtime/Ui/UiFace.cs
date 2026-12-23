@@ -17,7 +17,7 @@ internal sealed class UiFace
     public const int None = -1;
 
     /// <summary>The empty box that stands for a character the face does not have.</summary>
-    private const int Box = 0;
+    public const int Box = 0;
 
     private readonly UiGlyph[] _glyphs;
     private readonly ushort[] _glyphOf;

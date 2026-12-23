@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5: B-5 names the optional mods. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5: B-5 names the optional mods and the screens of the engine itself. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -79,6 +79,8 @@ L3 libraries, not L1 syscalls.
   not forking the bootstrap. The folder a player starts is assembled by
   `distribution/DualFrontier.Distribution.csproj`, the one project that references the Launcher,
   the root mods, and the optional mods, which are found and not started, for the build order only.
+  The screens of the engine itself, such as the mod menu, belong to the Launcher and are no mods:
+  they have to work when no mod does, and they name none.
 - **B-6 Enforcement is mechanical, not conventional.** The boundary is held by an analyzer
   or build-time dependency test, not by directory convention. Enforcement instrument:
   Planned -- see ROADMAP.md (the Wave-0 ratchet test, then the analyzer rule). Until it

@@ -20,8 +20,8 @@ are placeholders for later game slices. It is game code that still lives in `src
   `JobSystem` handles.
 - Systems that subscribe do it through `SystemBase.Services`, past every record, so unloading
   their mod leaves the handlers on the bus (F-102).
-- They are mod systems: a throw quarantines the whole scenario mod, and only a line on
-  standard error shows it (F-97).
+- They are mod systems: a throw quarantines the whole scenario mod, and the
+  game shows it by a mark and in the mod menu.
 - `MovementSystem` assumes a 200 by 200 map whatever the manifest says (F-104). Its draws come
   from `Services.Random`, keyed by the world seed, the system, the tick and the entity.
 - `HaulSystem` moves a stored stack to another storage as data; no pawn walks. With no storage
@@ -41,12 +41,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: en
 next_review_due: null
 title: DualFrontier.Systems module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: '2026-12-22'
-last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+last_review_date: '2026-12-23'
+last_review_event: 'UI_1 2026-12-23: where a fault shows.'
 ---

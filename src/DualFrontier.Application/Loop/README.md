@@ -56,7 +56,7 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 - What the start did not stop for, warnings and manifests that cannot be read, is written and kept
   (`EngineSession.Start`).
 - `EngineHealth` records a mod at fault until it is unloaded. Only the probe
-  reads it; the player sees the fault on standard error only (LEDGER F-97).
+  reads it; the player sees the fault in the mod menu, which asks `EngineSession.ReadFaults`.
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone
   leaves that folder empty; build the solution, or publish [distribution/](../../../distribution/MODULE.md).
 

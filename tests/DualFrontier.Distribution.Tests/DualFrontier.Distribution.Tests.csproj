@@ -39,6 +39,11 @@
     <!-- Starts the published game with the bridge. It brings two assemblies of the engine and none of the game. -->
     <ProjectReference Include="..\..\tools\DualFrontier.DevBridge.Client\DualFrontier.DevBridge.Client.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.Application\DualFrontier.Application.csproj" />
+    <!-- A mod that is no part of the game: a test puts it into a copy of the published folder. -->
+    <ProjectReference Include="..\Fixture.FaultyMod\Fixture.FaultyMod.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
   </ItemGroup>
 
 </Project>

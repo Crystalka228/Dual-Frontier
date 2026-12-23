@@ -86,6 +86,11 @@ public sealed class PlayerStartTests(VirtualScreen screen) : IClassFixture<Virtu
         "assets");
 
     [PublishedFact(PublishedKind.Player, starts: true)]
+    public Task WithoutTheAtlasOfItsLetters_ItNamesTheFile() => Refuses(
+        folder => File.Delete(Path.Combine(folder, "assets", "fonts", "ui.dfatlas")),
+        "ui.dfatlas");
+
+    [PublishedFact(PublishedKind.Player, starts: true)]
     public Task WithABrokenGameManifest_ItNamesTheManifest() => Refuses(
         folder => File.WriteAllText(Path.Combine(folder, "game.manifest.json"), "{ \"manifestVersion\": "),
         "game.manifest.json");

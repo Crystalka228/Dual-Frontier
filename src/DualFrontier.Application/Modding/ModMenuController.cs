@@ -222,6 +222,18 @@ internal sealed class ModMenuController
         return _choice.Rows(_pipeline.GetLastFault);
     }
 
+    /// <summary>The name of a loaded mod, or the id when it is not loaded or has no name. A session is not needed.</summary>
+    public string NameOf(string modId)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        foreach (ActiveModInfo mod in _pipeline.GetActiveMods())
+        {
+            if (mod.ModId == modId && !string.IsNullOrWhiteSpace(mod.Manifest.Name))
+                return mod.Manifest.Name;
+        }
+        return modId;
+    }
+
     /// <summary>
     /// Begins to make the choice true: unloads what leaves, the mods at fault among it, then applies what comes
     /// as one batch. The unloads are not undone when the batch is refused. <see cref="Update"/> goes on with it,

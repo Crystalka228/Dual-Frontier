@@ -36,8 +36,9 @@ public sealed class InputTests
         int? exitCode = await run.WaitForExitAsync(TimeSpan.FromMinutes(1));
 
         exitCode.Should().Be(0, "it was asked to end");
-        key.Events.Should().Be(2);
-        click.Events.Should().Be(3);
+        // F10 opens the mod menu, which has the keyboard and the mouse from then on.
+        key.Should().Match<InputSent>(sent => sent.Events == 2 && sent.Taken == 2);
+        click.Should().Match<InputSent>(sent => sent.Events == 3 && sent.Taken == 3);
         outside.IsOk.Should().BeFalse();
         outside.Message.Should().Contain("1280 by 720");
         log.Should().HaveCount(2);

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.4
+version: 1.1.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -266,7 +266,7 @@ public sealed class MyFirstMod : IMod
 3. **Write the `IMod` implementation** — as in §9.
 4. **Write `mod.manifest.json`** — `manifestVersion: "3"`, `apiVersion` with a caret range, the shared mod in `dependencies`, and `capabilities.required` naming every event you publish/subscribe under its owner (§7).
 5. **Build and place in `mods/com.example.myfirstmod/`** (and `mods/com.example.myfirstmod.events/` if used) — each directory holds its built `.dll` alongside its `mod.manifest.json`.
-6. **List the ids in `rootMods` of `game.manifest.json` and launch the game.** The Launcher loads that set, the shared mod included, from the distribution root's `mods/` directory once at boot, and refuses to start if one of them fails. No mod menu UI drives `ModMenuController`, so nothing else is loaded (MOD_OS_ARCHITECTURE.md owns the pipeline).
+6. **List the ids in `rootMods` of `game.manifest.json` and launch the game.** The Launcher loads that set, the shared mod included, from the distribution root's `mods/` directory once at boot, and refuses to start if one of them fails. Nothing else is loaded at the start. A mod that lies in `mods/` and is not listed is switched on in the mod menu (F10), until the game is closed; it can be switched off again when its manifest says `hotReload: true` (MOD_OS_ARCHITECTURE.md §9.2).
 
 ## 11. Unload and reload
 
@@ -292,6 +292,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. Line numbers into source files that moved are gone; files and members are named. |

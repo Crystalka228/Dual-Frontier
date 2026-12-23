@@ -11,7 +11,7 @@ mods. A missing root mod, or two directories with one mod id, stops the start.
 The other mods are not started by the game:
 
 - the Weather pair is shipped and switched off. It is found in the folder and is no root mod; the mod menu
-  is there to switch it, and has no screen yet;
+  (F10 in the game) switches it on and off;
 - the Example mod is copied to the test fixtures only.
 
 The domain mods (World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. Each logs
