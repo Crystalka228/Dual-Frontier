@@ -1460,7 +1460,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
@@ -1477,7 +1477,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The F-97 and F-98 lines say what of those rows is left.
+  last_review_event: LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The lines of the rows LEDGER_1 closed are gone; those of F-42, F-97 and F-98 say what is left.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
