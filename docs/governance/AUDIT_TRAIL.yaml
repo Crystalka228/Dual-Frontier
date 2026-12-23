@@ -9002,3 +9002,35 @@ audit_trail:
     ledger_rows:
     - F-11
     - F-105
+- id: EVT-2026-12-23-IMPROVEMENT_1
+  date: 2026-12-23
+  event: >-
+    IMPROVEMENT_1, a small act -- the first reading of the improvement loop (DEVELOPMENT_SYSTEM section
+    10) is answered, and the operator sizes the next waves. Three rules enter DEVELOPMENT_SYSTEM and
+    one CODING_STANDARDS; the plan says what W5 rewrites and that the Mod API lock follows it.
+  event_type: amendment_landing
+  documents_affected:
+  - DOC-B-DEVELOPMENT_SYSTEM
+  - DOC-B-CODING_STANDARDS
+  - DOC-C-ROADMAP
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  commits:
+    range: 27e27f3..(the commit that carries this entry)
+    key_commits: []
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: "I accept, by your recommendations", to the program plan
+    of that day. Accepted: proposals 1 to 5 of the first improvement reading (the sixth is practice
+    already); DIST_1 begins, its merge delegated as for LEDGER_1; W5 rewrites the systems that run and
+    deletes the stubs; no faction mod now; the Mod API lock after W5; F-106 rides DIST_1.
+
+
+    LANDED: proposal 1 (what the old document held), 3 (no figure that Git shows in a commit body), 4
+    (a statement is checked at its source) and 5 (live ledger rows are measured). Proposal 2, a gate
+    for links and line anchors, changes the governance tool and stands in ROADMAP as step 1.
+
+
+    GATES. Document tier: validate --armed exit 0, Governance.Tests 164 of 164.
+  cross_references:
+    ledger_rows:
+    - F-77
+    - F-106
