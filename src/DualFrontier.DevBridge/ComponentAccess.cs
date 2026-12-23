@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Interop.Marshalling;
 
 namespace DualFrontier.DevBridge;
 
@@ -44,7 +45,7 @@ internal static class ComponentAccess
 
     private static ulong[] LivingHoldersOf<T>(NativeWorld world) where T : unmanaged
     {
-        var alive = new List<(int Index, int Version)>();
+        var alive = new List<EntityId>();
         using (SpanLease<T> lease = world.AcquireSpan<T>())
         {
             foreach (int index in lease.Indices)
@@ -52,14 +53,14 @@ internal static class ComponentAccess
                 // Negative: the entity is dead and its row awaits the flush (К-L22).
                 int version = lease.Versions[index];
                 if (version >= 0)
-                    alive.Add((index, version));
+                    alive.Add(new EntityId(index, version));
             }
         }
         alive.Sort((a, b) => a.Index.CompareTo(b.Index));
 
         var packed = new ulong[alive.Count];
         for (int i = 0; i < packed.Length; i++)
-            packed[i] = ((ulong)(uint)alive[i].Version << 32) | (uint)alive[i].Index;
+            packed[i] = EntityIdPacking.Pack(alive[i]);
         return packed;
     }
 

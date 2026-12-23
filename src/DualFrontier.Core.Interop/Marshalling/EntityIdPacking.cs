@@ -3,14 +3,9 @@ using DualFrontier.Contracts.Core;
 namespace DualFrontier.Core.Interop.Marshalling;
 
 /// <summary>
-/// Packing between <see cref="EntityId"/> and the <c>ulong</c> layout used
-/// on the C ABI. The native header (<c>df_capi.h</c>) defines:
-///   high 32 bits = Version, low 32 bits = Index.
-/// Index and Version are signed ints on both sides; the cast through
-/// <c>uint</c> is purely to preserve the bit pattern of negative values
-/// (there shouldn't be any in practice — indices are &gt; 0 and versions
-/// only grow from 0 — but keeping the reinterpret explicit avoids a
-/// silent ABI drift if that ever changes).
+/// Packing between <see cref="EntityId"/> and the <c>ulong</c> of the C ABI (<c>df_capi.h</c>), which the
+/// development bridge uses on its socket as well: the version in the high 32 bits, the index in the low
+/// ones. Both are signed; the casts through <c>uint</c> keep the bits of a negative value.
 /// </summary>
 internal static class EntityIdPacking
 {

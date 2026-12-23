@@ -13,20 +13,13 @@ using Xunit;
 namespace DualFrontier.Core.Tests.Scheduling;
 
 /// <summary>
-/// EQ_A1 / M1 — ExecutePhase per-system catch + origin dispatch + ELT §2.3
-/// quarantine. Before this cascade ExecutePhase had no catch at all, so any system
-/// throw became an AggregateException that unwound to GameLoop.RunLoop and killed
-/// the simulation thread — mod and core alike — and stranded the deferred flush
-/// (recon REC-R2.2). These tests pin the D2 law: a mod-origin fault is reported to
-/// the sink, its mod is quarantined (skipped on later ticks — the immediate half of
-/// the ELT §2.3 split), and the phase completes with siblings and the flush intact;
-/// a core-origin fault fails fast with a recorded cause. No prior test exercised a
-/// system throwing in ExecutePhase (REC-R2.6), so this is first coverage.
+/// What a throw in <c>SystemBase.Update</c> does (CONCURRENCY_AND_MEMORY_MODEL section 7, fault policy).
+/// The fault of a mod is reported to the sink, its systems are skipped on later ticks, and the phase ends
+/// with the other systems and the deferred flush intact. A fault of the core ends the tick with its cause
+/// recorded.
 ///
-/// Managed-only: the scheduler and a per-instance NativeWorld are constructed
-/// exactly as the existing DeferredEventDeliveryTests do — no process-global native
-/// singleton is touched, so no [Collection("SharedNativeSingleton")] is needed
-/// (TESTING_STRATEGY §2.8, verified against the DeferredEventDeliveryTests precedent).
+/// No process-wide native state is touched, so the class need not join the SharedNativeSingleton
+/// collection (TESTING_STRATEGY section 2.8).
 /// </summary>
 public sealed class SchedulerFaultDispatchTests : IDisposable
 {
@@ -158,7 +151,7 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
     }
 
     private static Dictionary<SystemBase, SystemMetadata> Mod(SystemBase system, string modId)
-        => new() { [system] = new SystemMetadata(SystemOrigin.Mod, modId, DualFrontier.Core.Scheduling.TickRates.REALTIME) };
+        => new() { [system] = new SystemMetadata(SystemOrigin.Mod, modId, TickRates.REALTIME) };
 
     private sealed class RecordingFaultSink : IModFaultSink
     {

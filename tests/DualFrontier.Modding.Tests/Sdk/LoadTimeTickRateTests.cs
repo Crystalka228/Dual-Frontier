@@ -11,35 +11,30 @@ using DualFrontier.Modding.Tests.Fixtures;
 using AwesomeAssertions;
 using Xunit;
 
-// TickRates is declared in both Contracts.Attributes and Core.Scheduling with
-// mirrored values; pin the alias to the scheduler-side one these tests assert against.
-using TickRates = DualFrontier.Core.Scheduling.TickRates;
-
 namespace DualFrontier.Modding.Tests.Sdk;
 
 /// <summary>
-/// F60A_TICK_PATH — the per-behaviour pins for load-time tick-rate resolution.
+/// How often a system runs is resolved when the graph is built and stands in the metadata of the scheduler:
+/// a missing or non-positive rate means every tick, an adapter answers with the rate of the system it
+/// wraps, and a system without metadata runs every tick.
 ///
 /// <para>
-/// The cadence used to be resolved lazily on the tick path and memoised into a
-/// <c>ConcurrentDictionary&lt;Type,int&gt;</c> on <c>TickScheduler</c>, whose strong
-/// <see cref="Type"/> keys had no eviction and rooted a ticking mod's collectible ALC for the
-/// session (F-60(a)). It is now resolved once per system per rebuild by
-/// <c>SystemMetadataBuilder</c> and carried in the scheduler's instance-keyed
-/// <c>SystemMetadata</c> table, which is swapped wholesale at every load boundary.
-/// </para>
-///
-/// <para>
-/// These tests pin the SEMANTICS that moved, so the move cannot silently change behaviour:
-/// the normalisation rules (missing / zero / negative -> REALTIME), the adapter forwarding a
-/// wrapped SDK system's inner rate rather than its own bridge placeholder, and the
-/// absent-from-table fall-through the scheduler documents for empty-metadata test paths.
-/// The ALC-release proof itself lives in the Weather wave gate, which runs the production
-/// composition end to end.
+/// That the resolution holds no load context of a mod is proved by <c>WeatherWaveGateTests</c>, which
+/// unloads a mod that has run.
 /// </para>
 /// </summary>
 public sealed class LoadTimeTickRateTests
 {
+    /// <summary>
+    /// A second list in the engine would compile, and its values would agree until somebody changed one.
+    /// </summary>
+    [Fact]
+    public void TheRates_AreDeclaredOnce()
+        => new[] { typeof(TickRates), typeof(TickScheduler), typeof(ModRegistry), typeof(NativeWorld) }
+            .SelectMany(type => type.Assembly.GetTypes())
+            .Where(type => type.Name == nameof(TickRates))
+            .Should().Equal(typeof(TickRates));
+
     // ---- Normalisation: what the builder computes ----
 
     [Fact]
@@ -48,8 +43,7 @@ public sealed class LoadTimeTickRateTests
         SystemMetadata meta = BuildCoreMetadataFor(new NoRateSystem());
 
         meta.TicksPerUpdate.Should().Be(TickRates.REALTIME,
-            "a system that declares no cadence runs every tick -- the same default the old " +
-            "TickScheduler.ResolveTicksPerUpdate applied when TickRateDeclaration was null");
+            "a system that declares no cadence runs every tick");
     }
 
     [Fact]
@@ -80,7 +74,7 @@ public sealed class LoadTimeTickRateTests
             "a positive declared rate passes through untouched");
     }
 
-    // ---- Adapter forwarding: the case that used to leak ----
+    // ---- Adapter forwarding ----
 
     [Fact]
     public void AdapterWrappedSdkSystem_ForwardsItsInnerRate_NotTheBridgePlaceholder()
@@ -96,8 +90,7 @@ public sealed class LoadTimeTickRateTests
             .Single(r => r.Origin == SystemOrigin.Mod).Instance;
 
         adapter.GetType().Name.Should().StartWith("SystemAdapter",
-            "precondition: an ISimulationSystem is registered through the generic adapter -- " +
-            "this is the exact shape whose closed generic Type used to key the leaked cache");
+            "precondition: an ISimulationSystem is registered through the generic adapter");
 
         metadata[adapter].TicksPerUpdate.Should().Be(TickRates.NORMAL,
             "the adapter carries [TickRate(REALTIME)] of its own purely as a DFK013 bridge " +
@@ -128,7 +121,7 @@ public sealed class LoadTimeTickRateTests
             "ParallelSystemScheduler documents that systems absent from the metadata table fall " +
             "through to Core/null defaults, which covers the scheduler tests that pass an empty " +
             "table. The cadence half of that fall-through is REALTIME, so such a system runs on " +
-            "every tick -- exactly as it did when the rate was read from the instance");
+            "every tick");
     }
 
     // ---- helpers ----

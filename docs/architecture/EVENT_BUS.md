@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.4
+version: 1.2.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.4 -> 1.2.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
@@ -54,7 +54,7 @@ Today there is **one `DomainEventBus`** (`src/DualFrontier.Core/Bus/GameServices
 
 - **Synchronous (default).** `Publish` invokes every subscriber inline before returning (`DeliverSync`): subscriber list snapshotted under `lock`, callbacks invoked outside it. A handler must not block — it stalls the phase.
 - **`[Deferred]`.** `Publish` enqueues onto a `ConcurrentQueue<DeferredItem>` instead. Delivery happens at the next `FlushDeferred()` call — in production, the sole call site is `ParallelSystemScheduler.cs`, immediately after the phase's `Parallel.ForEach` barrier. `DeathEvent` is `[Deferred]` so every parallel system has finished reading `HealthComponent` first; the Inventory mutation flow (`ItemAddedEvent`/`ItemRemovedEvent`/`ItemReservedEvent`) works the same way.
-- **`[Immediate]`.** The attribute and its resolver branch exist (`ImmediateAttribute.cs`, `DeliveryMode.Immediate`), but `Publish` routes `Sync` and `Immediate` through the identical `DeliverSync` call — no behavioral difference exists in code today, and no production event type carries the attribute. It is a declared, unused escape hatch, functionally equal to default synchronous delivery.
+- **`[Immediate]`.** The attribute exists (`ImmediateAttribute.cs`), and the bus does not read it: an event that carries it is delivered like one without. No production event type carries it. It is a declared, unused escape hatch, functionally equal to default synchronous delivery.
 
 Delivery mechanics: `Subscribe<T>` captures the calling `SystemExecutionContext` alongside the handler (delegate-value-equality dedupe, since a method-group handler allocates a fresh delegate per conversion). `FlushDeferred` drains a snapshot of the queue; for each event, each subscriber's *captured* context is re-pushed for the handler's duration and popped in `finally` (`InvokeDeferred`) — the handler runs under its own system's identity, not the publisher's. That is why a publisher with `writes: []` can publish `[Deferred] ItemRemovedEvent` and the mutation happens in `InventorySystem`'s own context one phase later. Re-entrancy is bounded: a `[Deferred]` event published from inside a deferred handler delivers on the *next* flush, not the current one.
 
@@ -158,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.5 | 2026-12-23 | **PATCH -- GRAPH_A.** §2: the bus does not read `[Immediate]`. |
 | 1.2.4 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §5 says that a handler of a mod always has a context. |
 | 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. §5 says that a fault contained in delivery quarantines the mod. Line numbers into source files that moved are gone; files and members are named. |
 | 1.2.2 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** §9 names the ledger row that owns the unbuilt lease registry, in place of line numbers. |

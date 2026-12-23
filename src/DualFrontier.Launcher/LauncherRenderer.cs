@@ -19,24 +19,15 @@ namespace DualFrontier.Launcher;
 /// </summary>
 internal sealed class LauncherRenderer : IRenderer, IDisposable
 {
-    /// <summary>
-    /// The map size the camera is fitted to. Nothing tells the renderer the real one, so a map of
-    /// another size is drawn off-centre.
-    /// </summary>
-    private const float AssumedMapWidthTiles = 200f;
-    private const float AssumedMapHeightTiles = 200f;
-
     /// <summary>The clear colour before the ambient modulation of <see cref="RenderFrame"/>.</summary>
     private static readonly Vector4 BaseClearColor = new(0.05f, 0.10f, 0.20f, 1.0f);
-
-    private static readonly Vector2 MapWorldSize =
-        new Vector2(AssumedMapWidthTiles, AssumedMapHeightTiles) * RenderCommandDispatcher.WorldUnitsPerTile;
 
     private readonly Runtime.Runtime _runtime;
     private readonly PresentationBridge _bridge;
     private readonly RenderCommandDispatcher _dispatcher;
     private readonly SceneState _sceneState;
     private readonly SpriteTexture _atlasTexture;
+    private readonly MapView _mapView;
 
     private VulkanCommandBuffer? _commandBuffer;
     private VulkanSemaphore? _imageAvailable;
@@ -51,17 +42,19 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
         PresentationBridge bridge,
         RenderCommandDispatcher dispatcher,
         SceneState sceneState,
-        SpriteTexture atlasTexture)
+        SpriteTexture atlasTexture,
+        MapView mapView)
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _sceneState = sceneState ?? throw new ArgumentNullException(nameof(sceneState));
         _atlasTexture = atlasTexture ?? throw new ArgumentNullException(nameof(atlasTexture));
+        _mapView = mapView ?? throw new ArgumentNullException(nameof(mapView));
     }
 
     /// <summary>
-    /// Centres the camera on the assumed map and creates the synchronization objects, which
+    /// Centres the camera on the map and creates the synchronization objects, which
     /// <see cref="Shutdown"/> releases. The atlas texture stays the caller's.
     /// </summary>
     public void Initialize()
@@ -72,8 +65,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
             throw new InvalidOperationException("LauncherRenderer.Initialize called twice.");
         }
 
-        _runtime.Camera.Position = MapWorldSize * 0.5f;
-        _runtime.Camera.Rotation = 0f;
+        _mapView.Centre(_runtime.Camera);
         FitCameraToSwapchain();
 
         _commandBuffer = _runtime.GraphicsCommandPool.AllocateBuffer();
@@ -180,11 +172,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
     }
 
     private void FitCameraToSwapchain()
-    {
-        var viewport = new Vector2(_runtime.Swapchain.Width, _runtime.Swapchain.Height);
-        _runtime.Camera.ViewportSize = viewport;
-        _runtime.Camera.Zoom = MathF.Min(viewport.X / MapWorldSize.X, viewport.Y / MapWorldSize.Y);
-    }
+        => _mapView.FitTo(_runtime.Camera, new Vector2(_runtime.Swapchain.Width, _runtime.Swapchain.Height));
 
     public void Shutdown()
     {

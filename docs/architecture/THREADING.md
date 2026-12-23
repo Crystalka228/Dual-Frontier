@@ -105,7 +105,7 @@ Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-buildin
 
 ## §6 Tick rates and wakes
 
-`[TickRate]` sets the update period; constants per `src/DualFrontier.Core/Scheduling/TickRates.cs`:
+`[TickRate]` sets the update period; constants per `TickRates` (`src/DualFrontier.Contracts/Attributes/TickRateAttribute.cs`):
 
 | Tick     | Period      | Sample, from `src/DualFrontier.Systems` and `mods/` |
 |----------|-------------|--------------------------------------------------------|
@@ -187,7 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.2 | 2026-12-23 | **PATCH -- GRAPH_A.** The analyzer item names `src/Directory.Build.props` without lines it does not have. |
+| 1.1.2 | 2026-12-23 | **PATCH -- GRAPH_A.** The analyzer item names `src/Directory.Build.props` without lines it does not have. §6: the tick rates stand in Contracts only. |
 | 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. §9 and §10 follow the code: a handler fault quarantines like a system fault, until the unload, and an exception out of the main loop takes the shutdown order. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |

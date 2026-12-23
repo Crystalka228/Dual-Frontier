@@ -39,7 +39,7 @@ presentation bridge.
   before every frame; it closes after the last frame and before the session.
 - The tick command reaches an empty handler. A command type without a dispatch arm throws on
   the render thread.
-- The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
+- The camera shows the whole map; its size comes from the scenario of the manifest (`MapView`). Pawn sprites come from a generated atlas, picked by a hash
   of the entity; the manifest's asset root supplies the compiled shaders. It is looked for from the
   directory of the manifest upwards, and the manifest from that of the program, whatever the working
   directory is. A distribution has both side by side. One that lacks its assets still finds those of a

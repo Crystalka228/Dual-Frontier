@@ -16,7 +16,6 @@ using DualFrontier.Modding.Tests.Sharing;
 using DualFrontier.Modding.Tests.Vanilla;
 using DualFrontier.Modding.Tests.Weather;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 

@@ -339,7 +339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.4
+  version: 1.2.5
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -349,7 +349,7 @@ documents:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.2.4 -> 1.2.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX

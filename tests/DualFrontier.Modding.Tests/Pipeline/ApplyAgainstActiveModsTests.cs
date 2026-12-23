@@ -9,7 +9,6 @@ using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
 using DualFrontier.Modding.Tests.Weather;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 

@@ -19,11 +19,10 @@ using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Fixtures;
 using AwesomeAssertions;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Sdk;
 
-// ---- W1 SDK test doubles (Contracts-only, tests-local) ----
+// ---- Test doubles ----
 
 internal struct SdkTestComponent : IComponent
 {
@@ -56,8 +55,7 @@ public sealed class SdkStubSystemB : SystemBase
 }
 
 /// <summary>
-/// W3/G2 test double for the engine-internal presentation seam: records what a mod asked
-/// for so a test can assert presentation WITHOUT standing up a Vulkan renderer.
+/// Records what a mod asked of the presentation, so that a test needs no renderer.
 /// </summary>
 internal sealed class RecordingPresentationSink : IPresentationSink
 {
@@ -91,11 +89,10 @@ internal sealed class StubPathfinding : IPathfindingService
 }
 
 /// <summary>
-/// W1 C5 — behavioural proofs of the SDK surface: per-tick freshness, the
-/// Contracts-safe access forms against a live world, both factory registration
-/// paths, capability-gated events routed through the live gate, and adapter
-/// fault-route parity (a mod ISimulationSystem's faulted Tick is contained by D2
-/// exactly as a SystemBase mod system).
+/// What a mod system can do through <see cref="ISystemContext"/>: it reads the tick afresh, reaches a live
+/// world in every form of access, is registered with a factory or without one, and publishes through the
+/// capability gate. A fault of it is contained like that of any other mod system
+/// (MOD_OS_ARCHITECTURE section 9.5, the fault path).
 /// </summary>
 public sealed class SdkContextTests
 {
@@ -227,7 +224,7 @@ public sealed class SdkContextTests
         act.Should().NotThrow();
     }
 
-    // ---- Adapter fault-route parity (D2) ----
+    // ---- Fault containment ----
 
     [Fact]
     public void FaultedSdkTick_IsContainedByD2_AndQuarantinesTheMod()
@@ -258,7 +255,7 @@ public sealed class SdkContextTests
             "existing D2 catch exactly as a SystemBase mod system — the mod is quarantined, not fatal");
     }
 
-    // ---- W3 C2: entity lifecycle on the SDK surface (Contracts 2.1.0) ----
+    // ---- Entity lifecycle ----
 
     [Fact]
     public void EntityLifecycle_MintAttachRead_RoundTripsEntirelyThroughTheSdk()
@@ -327,9 +324,8 @@ public sealed class SdkContextTests
     [Fact]
     public void DestroyEntity_WhileASpanIsLive_FailsLoudly_InsteadOfBeingSilentlyRejected()
     {
-        // PR #49 Codex review (P1). The native side silently rejects a destroy while the world is
-        // borrowed. Silent rejection against a contract that promises immediate liveness loss is
-        // the fail-open shape; the SDK turns it into a diagnostic.
+        // The native side refuses a destroy in silence while the world is borrowed, and the contract
+        // promises that the entity is dead at once. So the SDK has to say it.
         using var world = new NativeWorld();
         var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
         var ctx = new SystemExecutionContext(
@@ -381,7 +377,7 @@ public sealed class SdkContextTests
             "every on-disk manifest pins apiVersion ^2.0.0; neither bump must strand them");
     }
 
-    // ---- W3 C3: the presentation primitive (SDK 2.1.0) ----
+    // ---- Presentation ----
 
     [Fact]
     public void SetAmbientTint_RoutesToTheInstalledPresentationSink()

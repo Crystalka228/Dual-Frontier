@@ -12,7 +12,6 @@ using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Fixtures;
 using AwesomeAssertions;
 using Xunit;
-using TickRates = DualFrontier.Contracts.Attributes.TickRates;
 
 namespace DualFrontier.Modding.Tests.Sdk;
 

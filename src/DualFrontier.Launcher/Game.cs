@@ -62,7 +62,8 @@ internal sealed class Game
 
         var sceneState = new SceneState();
         var dispatcher = new RenderCommandDispatcher(sceneState);
-        Renderer = new LauncherRenderer(Runtime, bridge, dispatcher, sceneState, _atlas);
+        var mapView = new MapView(manifest.Scenario.MapWidth, manifest.Scenario.MapHeight);
+        Renderer = new LauncherRenderer(Runtime, bridge, dispatcher, sceneState, _atlas, mapView);
         Renderer.Initialize();
         Runtime.Window.Show();
     }

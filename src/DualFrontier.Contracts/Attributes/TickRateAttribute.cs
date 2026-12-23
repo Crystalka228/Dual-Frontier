@@ -24,11 +24,8 @@ public sealed class TickRateAttribute : Attribute
 }
 
 /// <summary>
-/// Canonical tick-rate constants for <see cref="TickRateAttribute"/>.
-/// Defined here so the attribute can be applied from anywhere without taking
-/// a dependency on <c>DualFrontier.Core.Scheduling</c>. The constants are
-/// duplicated in <c>DualFrontier.Core.Scheduling.TickRates</c> — values must
-/// match. Seconds are at 30 ticks per second.
+/// The tick rates, for <see cref="TickRateAttribute"/> and for the scheduler alike. Seconds are at 30
+/// ticks per second.
 /// </summary>
 public static class TickRates
 {
