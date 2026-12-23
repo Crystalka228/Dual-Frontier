@@ -8055,3 +8055,65 @@ audit_trail:
     monitor F-54 W2). Split proof PROOF OK, 95 = 59 + 36. Dev smoke exit 124 with a clean
     six-line log. The project's local chain holds one smoke, the Launcher dev smoke. Sync after
     the closure edits: no-op.
+- id: EVT-2026-12-22-CI_GOVERNANCE
+  date: 2026-12-22
+  event: >-
+    CI_GOVERNANCE executed -- the first slice of ledger row F-92, landed before REV_4. A pull
+    request and a push to main now run validate --armed, the check that the derived register is
+    what sync writes, and the governance test project. Rehearsing the job in a clean clone found
+    the solution unrestorable outside a warm checkout (a YamlDotNet advisory under
+    TreatWarningsAsErrors; row F-96, found and closed here), and the operator widened the act to
+    the package bundle of row F-46: SDK floor 10.0.405, Roslyn pins 5.9.0, test and benchmark
+    packages refreshed.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: 826fb50..(the closure commit carries this entry)
+    key_commits:
+    - 45097a0
+    - 03b9851
+    - cda079a
+    - a53a72a
+  governance_impact: >
+    RATIFICATION. Operator rulings in chat, 2026-12-22: F-92 before REV_4; the tools are due an
+    update; self-merge by the architect for this slice and for REV_4 to REV_6. Executed by the
+    architect directly, without a brief: the ledger row was the work order.
+
+
+    EARLIER RULINGS ACCEPTED. The architect rulings A-1..A-10 (EVT-2026-11-22-REV_2) and
+    B-1..B-10 (EVT-2026-11-22-REV_3), recorded there as pending operator review, were ACCEPTED by
+    the operator on 2026-12-22, none reversed. Those entries keep their bytes; this is the record
+    of the review.
+
+
+    LEDGER. F-46 CLOSED and relocated; F-92 stays OPEN for the build and the full suite; F-96
+    minted and closed in the same act.
+
+
+    DERIVED REGISTER. YamlDotNet 18 quotes a string whose text is null; four next_review_due
+    lines changed form, matching the sentinel FRAMEWORK 14.4 spells. No frontmatter changed.
+
+
+    RESIDUE ROUTED FORWARD. (a) CONTRACTS, CONCURRENCY_AND_MEMORY_MODEL, PERFORMANCE and
+    IDENTITY_AND_ABI_CONTRACT still say no CI exists: the architecture cascade of
+    CORPUS_REVISION_1. (b) No BenchmarkDotNet job was run on 0.15.8; the operator deferred it to
+    the first code cascade. (c) Making the check required is the operator's repository setting.
+
+
+    GATES. Over 03b9851, the last commit that changes code or build wiring: build 0 warnings, 0
+    errors on SDK 10.0.405; full suite split into 13 processes with complementary filters, 13
+    TRX, 1521 total = 1516 passed + 0 failed + 5 skipped (the five SchedulerExtremeTests guards;
+    the validation-layer test of RuntimeCompositionTests, skipped in earlier baselines, ran and
+    passed); native selftest ALL PASSED; Launcher dev smoke exit 124, clean log; a planted
+    violation still fails the build with DFK005. Over the closure tree: validate --armed exit 0,
+    Governance.Tests 140 of 140.
+  cross_references:
+    ledger_rows:
+    - F-46
+    - F-92
+    - F-96
