@@ -28,7 +28,7 @@ public sealed class CommentLawMetaTests
         { ("campaign", "tests"), (5, 4) },
         { ("commit hash", "src"), (1, 1) },
         { ("commit hash", "tests"), (0, 0) },
-        { ("decision record", "src"), (71, 45) },
+        { ("decision record", "src"), (70, 44) },
         { ("decision record", "tests"), (37, 22) },
         { ("ledger row", "src"), (11, 9) },
         { ("ledger row", "tests"), (21, 19) },
