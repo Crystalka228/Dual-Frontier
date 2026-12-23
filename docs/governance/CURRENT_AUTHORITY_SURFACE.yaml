@@ -202,7 +202,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.3
+  version: 1.1.4
 - register_id: DOC-B-METHODOLOGY
   path: docs/methodology/METHODOLOGY.md
   category: B
@@ -472,7 +472,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.3
+  version: 2.4
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G

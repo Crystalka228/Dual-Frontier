@@ -1319,16 +1319,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-17
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-05-10
   title: Maximum Engineering Refactor — Discipline Escalation Brief
   last_modified_commit: 717641b
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: A'.0.7 methodology rewrite
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.1.3 -> 1.1.4 2026-12-22 (REV_5B (CORPUS_REVISION_1)): four link targets re-pointed; no other word of the body changed except the history entry. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   capa_entries_referenced:
   - CAPA-2026-05-10-A_PRIME_0_7-AUDIENCE-INVERSION
@@ -3717,7 +3717,7 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
-  last_modified: 2026-05-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Architecture Reconnaissance Report
@@ -4840,7 +4840,7 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
-  last_modified: 2026-05-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: M/G/R Namespace Cascade Map
@@ -4890,7 +4890,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Normalization Report
@@ -5681,7 +5681,7 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.3
+  version: 2.4
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -5689,7 +5689,7 @@ documents:
   title: Tools governance module (register tooling)
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
+  last_review_event: 'MINOR 2.3 -> 2.4 2026-12-22 (REV_5B): the run section states the help command, the migrate options and exit codes, the default register version and the CI check of the derived register.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
@@ -5737,9 +5737,10 @@ documents:
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
-  title: Dual Frontier documentation index
-  last_modified_commit: 9b4968a
+  title: Dual Frontier documentation guide
   review_cadence: on-closure+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22: rewritten from a hand-kept index into a one-page guide.'
   reviewer: Crystalka
 - register_id: DOC-G-IDEAS_README
   path: docs/ideas/README.md

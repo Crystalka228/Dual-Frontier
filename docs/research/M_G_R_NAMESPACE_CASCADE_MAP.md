@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-15
-last_modified: 2026-05-15
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: M/G/R Namespace Cascade Map
@@ -171,12 +171,12 @@ Per-file count of `M9.x` runtime references:
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:28` | "Nine implementation milestones (M9.0–M9.8) sequenced." | M9.0–M9.8 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:34` | "During implementation of milestones M9.0 through M9.8, every interface, P/Invoke declaration, struct layout, and lifecycle step traces back to a section here." | M9.0..M9.8 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:51` | "Methodology of the development pipeline — covered by [METHODOLOGY](/docs/methodology/METHODOLOGY.md), with M9.x adjustments noted in §7." | M9.x → TBD |
-| `docs/architecture/RUNTIME_ARCHITECTURE.md:72` | "**Estimated scope:** 4–7 weeks at hobby pace (~1h/day) к full M8.x parity на Vulkan ([ROADMAP](./ROADMAP.md) M8 closure → M9 entry)." | Mixed: M8.x stays as M-K8.x candidate; M9 entry → TBD (Q-R-2) |
+| `docs/architecture/RUNTIME_ARCHITECTURE.md:72` | "**Estimated scope:** 4–7 weeks at hobby pace (~1h/day) к full M8.x parity на Vulkan ([ROADMAP](../ROADMAP.md) M8 closure → M9 entry)." | Mixed: M8.x stays as M-K8.x candidate; M9 entry → TBD (Q-R-2) |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:90` | "L9 | Migration approach | Parallel — keep Godot Presentation functional до M9.5 cutover" | M9.5 → TBD |
-| `docs/architecture/RUNTIME_ARCHITECTURE.md:289` | "Supersedes the Godot `IInputSource` adapter ([VISUAL_ENGINE](./VISUAL_ENGINE.md) §Contracts) once M9.5 cutover lands." | M9.5 → TBD |
+| `docs/architecture/RUNTIME_ARCHITECTURE.md:289` | "Supersedes the Godot `IInputSource` adapter ([VISUAL_ENGINE](../architecture/historical/VISUAL_ENGINE.md) §Contracts) once M9.5 cutover lands." | M9.5 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:450` | "**Recommendation:** start с Option A (direct `LibraryImport`) для M9.0–M9.4. Migrate к canonical procedure-address loading (`vkGetInstanceProcAddr` dispatch) в M9.5+ if profiling demands." | M9.0–M9.4 / M9.5+ → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:503` | "**Goal post-M9.8:** ~520 total tests (472 + new)." | M9.8 → TBD |
-| `docs/architecture/RUNTIME_ARCHITECTURE.md:522` | "The milestones extend [ROADMAP](./ROADMAP.md). The numeric range M9.0–M9.8 is reserved for the Vulkan migration; phases above M10 remain reserved for the post-migration topics in §4." | M9.0–M9.8 → TBD; also calls out M10 (M-cycle) |
+| `docs/architecture/RUNTIME_ARCHITECTURE.md:522` | "The milestones extend [ROADMAP](../ROADMAP.md). The numeric range M9.0–M9.8 is reserved for the Vulkan migration; phases above M10 remain reserved for the post-migration topics in §4." | M9.0–M9.8 → TBD; also calls out M10 (M-cycle) |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:526-534` | Roadmap table rows: "M9.0 \| Foundation: Win32 window + Vulkan clear color" … through "M9.8 \| Migration cutover (delete Godot)" | Eight rows; each M9.x → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:538` | "### 2.2 M9.0 — Foundation: Win32 window + Vulkan clear color" | Subsection header; M9.0 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:564, 574, 584, 594, 604, 614, 624, 634` | Sub-section headers `### 2.3 M9.1`, `### 2.4 M9.2`, ... through `### 2.10 M9.8` | Each M9.x → TBD |
@@ -187,7 +187,7 @@ Per-file count of `M9.x` runtime references:
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:721` | "BMFont — bitmap font generator (M9.6)." | M9.6 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:728` | "## 7. Methodology adjustments для M9.x" | M9.x → TBD (section header) |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:769-770` | "superseded for production by this document at M9.8 ... deprecated at M9.8." | M9.8 → TBD |
-| `docs/architecture/RUNTIME_ARCHITECTURE.md:774` | "[PERFORMANCE](./PERFORMANCE.md) — target metrics; sprite/tile budgets adopted in M9.2 / M9.3." | M9.2 / M9.3 → TBD |
+| `docs/architecture/RUNTIME_ARCHITECTURE.md:774` | "[PERFORMANCE](../architecture/PERFORMANCE.md) — target metrics; sprite/tile budgets adopted in M9.2 / M9.3." | M9.2 / M9.3 → TBD |
 | `docs/architecture/RUNTIME_ARCHITECTURE.md:782` | "This document (RUNTIME): Vulkan rendering layer, M-series milestones (M9.0-M9.8)" | M9.0-M9.8 → TBD; note phrase "M-series" needs corrective rename to "R-series" |
 | `docs/architecture/KERNEL_ARCHITECTURE.md:40` | "**Combined с RUNTIME_ARCHITECTURE.md (M9.0-M9.8) + GPU_COMPUTE.md (К9 + G0–G9)**: **15-25 weeks** для full architectural foundation." | M9.0-M9.8 → TBD |
 | `docs/architecture/KERNEL_ARCHITECTURE.md:611` | "**Combined с RUNTIME_ARCHITECTURE.md M9.0-M9.8 + GPU_COMPUTE.md G0-G9**: 16-25 weeks total для full architectural foundation." | M9.0-M9.8 → TBD |

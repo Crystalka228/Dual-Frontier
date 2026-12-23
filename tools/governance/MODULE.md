@@ -5,7 +5,7 @@ category: F
 tier: 4
 lifecycle: Live
 owner: Crystalka
-version: '2.3'
+version: '2.4'
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: null
 title: Tools governance module (register tooling)
 review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
+last_review_event: 'MINOR 2.3 -> 2.4 2026-12-22 (REV_5B): the run section states the help command, the migrate options and exit codes, the default register version and the CI check of the derived register.'
 reviewer: Crystalka
 ---
 
@@ -68,17 +68,28 @@ This file. Enrolled in the register as `DOC-F-TOOLS-GOVERNANCE`.
 dotnet run --project tools/DualFrontier.Governance -- validate --armed   # read-only; exit 0 is the gate
 dotnet run --project tools/DualFrontier.Governance -- sync               # validate, then regenerate the derived files
 dotnet run --project tools/DualFrontier.Governance -- migrate --target <scratch copy>   # migration dry run
+dotnet run --project tools/DualFrontier.Governance -- help               # usage; also -h, --help, or no command
 ```
 
 | Option | Effect |
 |---|---|
-| `--armed` | semantic gate findings that carry `Report` severity become exit-affecting; without it they are report-only (FRAMEWORK section 14.8) |
+| `--armed` | on `validate` and `sync`, semantic gate findings that carry `Report` severity become exit-affecting; without it they are report-only (FRAMEWORK section 14.8). `migrate` always runs its sync unarmed |
 | `--repo <path>` | operate on an explicit root instead of the repository that holds `DualFrontier.sln` |
-| `--register-version <ver>` | `register_version` stamped into the derived archive (`sync`) |
+| `--register-version <ver>` | `register_version` stamped into the derived archive (`sync`); default `2.0` |
+| `--target <path>` | `migrate` only, required: the root to migrate, which must already hold `docs/governance/REGISTER.yaml` |
+| `--i-understand-this-mutates-the-corpus` | `migrate` only: allows the live repository root as the target, which is refused without it. The `help` text does not list this option |
 
 Exit codes: `0` green, `1` a blocking finding, `2` tooling failure or unknown command. `validate` writes
 nothing; `sync` writes a derived file only when its content changed, and a blocking finding stops it
-before any write. The environment (the user-local SDK, `DOTNET_ROOT`) and the per-commit duty by tier are
+before any write. `migrate` writes into its target; it exits `1` when its sync fails, when a second sync
+does not reproduce the first byte for byte, or when the reconciliation finds deltas, and `2` when
+`--target` or the register under it is missing or the live root is refused.
+
+`validate` does not compare the derived register with its sources. CI
+(`.github/workflows/governance.yml`) therefore runs `sync` after it and fails on any difference
+(`git diff --exit-code`).
+
+The environment (the user-local SDK, `DOTNET_ROOT`) and the per-commit duty by tier are
 in [`DEVELOPMENT_HYGIENE.md`](../../docs/methodology/DEVELOPMENT_HYGIENE.md) sections 3 and 4.
 
 The walk is the filesystem, not the git index, so a `.md` file anywhere under the root is in scope
