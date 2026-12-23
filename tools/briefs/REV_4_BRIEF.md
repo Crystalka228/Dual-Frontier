@@ -3,7 +3,7 @@ register_id: DOC-D-REV_4_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-22'
@@ -12,6 +12,7 @@ content_language: en
 next_review_due: null
 title: 'REV_4 -- the process that runs has a law: DOC-B-DEVELOPMENT_SYSTEM is born, METHODOLOGY 2.0.0 becomes the research narrative of three pipeline eras, the two authoring templates are enrolled Live and rewritten -- the fifth cascade of CORPUS_REVISION_1'
 authored_by: Claude Opus (architect-orchestrator session, CORPUS_REVISION_1)
+last_review_event: 'REV_4 EXECUTED 2026-12-22 (EVT-2026-12-22-REV_4) on claude/rev-4. Ratified by the operator in chat on 2026-12-22, leans L1 to L5 and the four additions of ruling D-11. Lifecycle Draft -> EXECUTED.'
 basis: 'recon R-C (/mnt/Work/Temporal/corpus-revision-1/R-C.md sections 1, 2A, 3) re-read against the tree on 2026-12-22 by the architect; REVISION_SYNTHESIS addenda; operator rulings 2026-11-21 (templates Live; friction table in every closure, loop at the end of a series) and 2026-12-22 (go, writers on Opus, self-merge for the series); the leans L1-L5 of section 2.6'
 ---
 
