@@ -9,7 +9,15 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 ## Boundaries
 
 - The composer builds engine parts and names no game type. A root mod that is missing, duplicated
-  or fails to load is fatal; no partial game starts.
+  or fails to load is fatal; no partial game starts. Files that are missing,
+  unreadable or of the wrong version are a `CannotStartException`. Whatever else keeps a root mod from
+  loading is a defect and an `InvalidOperationException`, which must end the process as one.
+- A session that is refused is released in a `finally`: the host says why in the filter of its catch, before
+  the release.
+- Before the first root mod loads, the composer reads the references of the root mods from their
+  metadata and names every assembly that neither the host, the distribution root nor a shared mod of the
+  set can give (`DistributionAssemblies`). Assemblies of the distribution are followed to their own
+  references. Nothing is loaded for it.
 - The shutdown order is law: K-L20 and
   [RESOURCE_OWNERSHIP_AND_LIFETIME](../../../docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md) section 4.
 
@@ -46,7 +54,7 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 - `EngineHealth` records a quarantined mod until the mod is unloaded. Only the probe
   reads it; the player sees the fault on standard error only (LEDGER F-97).
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone
-  leaves that folder empty; build the solution (LEDGER F-81).
+  leaves that folder empty; build the solution, or publish [distribution/](../../../distribution/MODULE.md).
 
 ## Tests
 

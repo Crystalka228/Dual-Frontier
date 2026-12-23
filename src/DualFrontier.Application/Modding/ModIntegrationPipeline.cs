@@ -349,7 +349,8 @@ internal sealed class ModIntegrationPipeline
             }
             catch (Exception ex)
             {
-                AddLoadError(batch, path, $"Failed to read manifest for '{path}': {ex.Message}");
+                AddLoadError(
+                    batch, path, $"Failed to read manifest for '{path}': {ex.Message}", fileAtFault: true);
                 continue;
             }
 
@@ -468,7 +469,7 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            AddLoadError(batch, path, $"Failed to load shared mod from '{path}': {ex.Message}");
+            AddLoadError(batch, path, $"Failed to load shared mod from '{path}': {ex.Message}", IsOfTheFile(ex));
         }
     }
 
@@ -488,14 +489,19 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            AddLoadError(batch, path, $"Failed to load mod from '{path}': {ex.Message}");
+            AddLoadError(batch, path, $"Failed to load mod from '{path}': {ex.Message}", IsOfTheFile(ex));
         }
     }
 
-    private static void AddLoadError(ApplyBatch batch, string path, string message)
+    // What the constructor of a mod throws is none of them: reflection wraps it.
+    private static bool IsOfTheFile(Exception ex)
+        => ex is IOException or UnauthorizedAccessException or BadImageFormatException;
+
+    private static void AddLoadError(ApplyBatch batch, string path, string message, bool fileAtFault = false)
     {
         batch.FailedPaths.Add(path);
-        batch.LoadErrors.Add(new ValidationError(path, ValidationErrorKind.MissingDependency, message));
+        batch.LoadErrors.Add(
+            new ValidationError(path, ValidationErrorKind.MissingDependency, message) { FileAtFault = fileAtFault });
     }
 
     /// <summary>An active mod in a cycle is not refused: it is named in the errors of the others.</summary>
@@ -1100,7 +1106,7 @@ internal sealed class ModIntegrationPipeline
                         manifest.Id,
                         ValidationErrorKind.MissingDependency,
                         $"Mod '{manifest.Id}' requires dependency '{dep.ModId}' " +
-                        "which is neither active nor in the load batch."));
+                        "which is neither active nor in the load batch.") { FileAtFault = true });
                 }
             }
         }

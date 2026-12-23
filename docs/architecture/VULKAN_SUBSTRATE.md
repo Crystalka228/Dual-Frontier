@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.2.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
 supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -43,8 +43,8 @@ The architectural authority for Dual Frontier's unified Vulkan 1.3 layer — one
 
 The V substrate runs on exactly one hardware tier and refuses to start on anything below it. Per К-L19 (KERNEL_ARCHITECTURE.md Part 0), the mandate is **Vulkan 1.3 API + a compute-capable queue family**, and the enforcement is **fail-fast at startup, not graceful degradation**. Two shipped enforcement sites, both verified at HEAD `35364c2`:
 
-1. **Instance-level version gate** — `VulkanInstance` verifies `vkEnumerateInstanceVersion` ≥ `VK_API_VERSION_1_3` before creating the instance and throws with a driver-upgrade diagnostic otherwise (`src/DualFrontier.Runtime/Graphics/VulkanInstance.cs:26-40`).
-2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs`); it re-checks the 1.3 version (`src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs:23-33`) and requires a resolved async-compute queue family index (`HardwareCapabilityCheck.cs:36-47`), throwing `HardwareCapabilityException` with the named hardware tier (NVIDIA Turing+, AMD RDNA 1+, Intel Arc Alchemist+) when absent. No further substrate composition occurs after a rejection.
+1. **Instance-level version gate** — `VulkanInstance` asks for the Vulkan loader, verifies that `vkEnumerateInstanceVersion` gives at least `VK_API_VERSION_1_3`, and throws `CannotStartException` otherwise (`VulkanInstance.VerifyLoaderVersion`).
+2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs`); it checks the version of the selected device, which is not that of the loader, and requires a compute queue family (`HardwareCapabilityCheck.ShortfallOf`, which the choice of the device asks too), throwing `HardwareCapabilityException`; its message names the device and what it lacks. The choice takes hardware before a driver that draws on the processor, then a device of the tier, then discrete, integrated, virtual, then the order of the driver; so an old card beside a software driver is refused with advice. No further substrate composition occurs after a rejection.
 
 The hardware-tier exclusion is an accepted architectural choice, not an oversight: the corresponding CPU execution story is an equivalence *oracle*, never a runtime fallback (§6). Revisiting the tier floor is an audience-driven decision tracked in [ROADMAP §Hardware tier expansion cascade](../ROADMAP.md); nothing in this document creates a fallback obligation.
 
@@ -146,7 +146,8 @@ src/
 
   // ====== Presentation host ======
   DualFrontier.Launcher/
-    Program.cs                         // Main(): Runtime.Create + EngineComposer + main loop (§2.2, §2.4)
+    Program.cs                         // Main(): the start, the main loop and the release (§2.2, §2.4)
+    Game.cs                            // the parts of a running game: Runtime.Create + EngineComposer + renderer
     LauncherRenderer.cs                // IRenderer impl: bridge drain → dispatch → RecordSpritesFrame (§2.3, §5.3)
     RenderCommandDispatcher.cs / SceneState.cs / LauncherProceduralAtlas.cs / PawnSpriteEntry.cs
 
@@ -173,7 +174,7 @@ assets/
 mods/                                  // strict-v3 skeletons + example (§3.2)
   DualFrontier.Mod.Example/
   DualFrontier.Mod.Vanilla.{Combat,Core,Inventory,Magic,Pawn,World}/
-  Directory.Build.targets              // manifest copy + hotReload Release rewrite — NO shader builds (§1.4)
+  Directory.Build.targets              // copies each mod, rewrites hotReload in Release — NO shader builds (§1.4)
 
 native/
   DualFrontier.Core.Native/            // C++ kernel (CMake)
@@ -220,7 +221,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 | `noop.comp` | V0 empty-dispatch test shader |
 | `diffusion.comp` | V1 substrate shader (one template serving isotropic + anisotropic — §4.3) |
 
-`mods/Directory.Build.targets` performs manifest copy plus the Release `hotReload` rewrite only — **no mod build compiles shaders today** (`mods/Directory.Build.targets:23-26` manifest copy, `:36-45` Release rewrite). The production binary depends on `vulkan-1.dll` + pre-compiled `.spv` files; no shader-compiler dependency ships.
+`mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll` + pre-compiled `.spv` files; no shader-compiler dependency ships.
 
 > **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). A V2 `wave.comp` line joins the `CompileShaders` target when V2 ships. Planned — see [ROADMAP §V substrate](../ROADMAP.md).
 
@@ -228,7 +229,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 Domain tests are untouched by substrate work (L10). The substrate's own suites, verified on disk in `tests/DualFrontier.Runtime.Tests/`:
 
-- **Assets:** `PngDecoderTests`, `PngEncoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; path smart-resolve.
+- **Assets:** `PngDecoderTests`, `PngEncoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; the upward search for the root.
 - **Sprite:** `SpriteRendererTests`, `SpriteDrawPixelTests` (draws off screen and reads the pixels back), `VertexBufferRingTests`, `TileMapTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
 - **Input:** `VirtualKeyMapperTests`.
 - **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, `SwapchainUsageTests` (the create info, without a device), `ImageReadbackTests` (channel order for every readable format), per-wrapper lifecycle suites.
@@ -269,7 +270,7 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 - **Graphics queue** — `GraphicsQueue` / `GraphicsQueueFamilyIndex` (`Graphics/VulkanDevice.cs`). Drives the render path and — via `TextureUploader` — staging uploads (`Graphics/TextureUploader.cs:121` submits to the graphics queue).
 - **Async compute queue** — `AsyncComputeQueue` / `AsyncComputeQueueFamilyIndex` (`VulkanDevice.cs`). Selection prefers a **dedicated compute-only family** and falls back to any compute-capable family (`VulkanDevice.cs`). On hardware without a dedicated compute-only family, the async compute queue **aliases the graphics queue handle** — a single queue create-info is used and Vulkan returns the same `VkQueue` (`VulkanDevice.cs`).
 
-Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.cs:36-47`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
+Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.ShortfallOf`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
 
 **Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` (→ `FrameCapture`, only when `RuntimeOptions.EnableFrameCapture` is set) → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
 
@@ -420,7 +421,7 @@ disk PNG file
   → Sprite instances → SpriteRenderer.Submit   (consumed by the Launcher's SceneState)
 ```
 
-`AssetManager` owns root-directory smart-resolve; `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
+`AssetManager` finds a relative root from the directory of the manifest upwards (`RuntimeOptions.AssetSearchStart`, `ProgramDirectory.FindUpwards`); `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Game.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
 
 ### 2.8 Relationship to the K substrate
 
@@ -749,6 +750,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
+| 2026-12-23 | DIST_1 (v1.2.0 -> v1.2.1 PATCH): section 0.1, the two startup gates read the loader and the device and refuse with a sentence, and hardware of the tier is chosen first; section 1.4, what the mods targets do; the asset root is found from the manifest upwards. |
 | 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |

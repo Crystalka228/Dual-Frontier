@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.3
+version: 1.1.4
 first_authored: 2026-07-18
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. B-1 names the assembly of the development bridge among the engine assemblies. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.3 -> 1.1.4: B-5 names the project that assembles the folder of a player. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -76,7 +76,9 @@ L3 libraries, not L1 syscalls.
   (today's MOD_OS section 3.4 scan behavior is current-truth until Wave 2 amends it).
 - **B-5 Distribution composition.** Launcher/Application know only: kernel, SDK,
   distribution manifest, mod pipeline. Switching the game means switching the manifest,
-  not forking the bootstrap.
+  not forking the bootstrap. The folder a player starts is assembled by
+  `distribution/DualFrontier.Distribution.csproj`, the one project that references the Launcher
+  and the root mods, for the build order only.
 - **B-6 Enforcement is mechanical, not conventional.** The boundary is held by an analyzer
   or build-time dependency test, not by directory convention. Enforcement instrument:
   Planned -- see ROADMAP.md (the Wave-0 ratchet test, then the analyzer rule). Until it

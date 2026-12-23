@@ -106,39 +106,18 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Governance.Tests", "tests\DualFrontier.Governance.Tests\DualFrontier.Governance.Tests.csproj", "{ABE8C164-1530-4E5D-981B-458C0032645A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Core", "mods\DualFrontier.Mod.Vanilla.Core\DualFrontier.Mod.Vanilla.Core.csproj", "{AC5D0717-3553-4156-A7E2-7E2CB1B4251F}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.World", "mods\DualFrontier.Mod.Vanilla.World\DualFrontier.Mod.Vanilla.World.csproj", "{AAE42294-850B-43AD-A9A3-EF88BA5DBE5C}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Pawn", "mods\DualFrontier.Mod.Vanilla.Pawn\DualFrontier.Mod.Vanilla.Pawn.csproj", "{A53B8217-C7F3-4679-9F77-736E0C4219C1}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Inventory", "mods\DualFrontier.Mod.Vanilla.Inventory\DualFrontier.Mod.Vanilla.Inventory.csproj", "{22AFC8F0-A408-44A7-A9FC-0A504AC8D81A}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Combat", "mods\DualFrontier.Mod.Vanilla.Combat\DualFrontier.Mod.Vanilla.Combat.csproj", "{5026659F-6BDD-4A46-A2A8-4DFF5E38213C}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Magic", "mods\DualFrontier.Mod.Vanilla.Magic\DualFrontier.Mod.Vanilla.Magic.csproj", "{6737463C-6992-4E58-B790-CADB271E3E04}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Vanilla.Scenario", "mods\\DualFrontier.Mod.Vanilla.Scenario\\DualFrontier.Mod.Vanilla.Scenario.csproj", "{A7C41E92-5B3D-4F18-9C6A-2D8E7B4F1A03}"
-	ProjectSection(ProjectDependencies) = postProject
-		{B721C8B3-D6E1-4313-AA33-F0324A5E8D31} = {B721C8B3-D6E1-4313-AA33-F0324A5E8D31}
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.Mod.Weather.Contracts", "mods\DualFrontier.Mod.Weather.Contracts\DualFrontier.Mod.Weather.Contracts.csproj", "{3ABC7A90-7DDA-481F-9A66-BFBC574A81D2}"
 EndProject
@@ -159,6 +138,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.DevBridge.Mcp", "tools\DualFrontier.DevBridge.Mcp\DualFrontier.DevBridge.Mcp.csproj", "{7D84F0E2-C3A3-43A9-9ECA-BA3EBBDE173E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DualFrontier.DevBridge.Mcp.Tests", "tests\DualFrontier.DevBridge.Mcp.Tests\DualFrontier.DevBridge.Mcp.Tests.csproj", "{79000E17-5B12-403E-9413-A6CC4224A910}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DualFrontier.Distribution", "distribution\DualFrontier.Distribution.csproj", "{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DualFrontier.Distribution.Tests", "tests\DualFrontier.Distribution.Tests\DualFrontier.Distribution.Tests.csproj", "{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -920,6 +903,30 @@ Global
 		{79000E17-5B12-403E-9413-A6CC4224A910}.Release|x64.Build.0 = Release|Any CPU
 		{79000E17-5B12-403E-9413-A6CC4224A910}.Release|x86.ActiveCfg = Release|Any CPU
 		{79000E17-5B12-403E-9413-A6CC4224A910}.Release|x86.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|x64.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Debug|x86.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|x64.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|x64.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|x86.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F10}.Release|x86.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|x64.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Debug|x86.Build.0 = Debug|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|x64.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|x64.Build.0 = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|x86.ActiveCfg = Release|Any CPU
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -989,5 +996,6 @@ Global
 		{D3B1D6E0-5A0C-4C5B-9E57-6F1E0B7A4C02} = {22222222-2222-2222-2222-222222222222}
 		{7D84F0E2-C3A3-43A9-9ECA-BA3EBBDE173E} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{79000E17-5B12-403E-9413-A6CC4224A910} = {22222222-2222-2222-2222-222222222222}
+		{5F0D3C52-8E0B-4B57-9C1D-2A6B7E4D9F11} = {22222222-2222-2222-2222-222222222222}
 	EndGlobalSection
 EndGlobal

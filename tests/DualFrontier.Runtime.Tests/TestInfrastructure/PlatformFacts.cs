@@ -1,19 +1,16 @@
 using System.Runtime.InteropServices;
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Xcb;
 using Xunit;
 
 namespace DualFrontier.Runtime.Tests;
 
-// ===========================================================================
-// Capability gates. These ask what the HOST can do rather than which OS it is,
-// which is the distinction that matters: a Vulkan-only test needs the loader and
-// a GPU, while a windowing test additionally needs a display server. Both skip at
-// DISCOVERY time (constructor-set Skip), so xunit reports a clean skip and never
-// constructs the class -- the same F09 rationale the OS gate carried.
-// ===========================================================================
-
-/// <summary>Probes for the capabilities the capability gates below are named after.</summary>
+/// <summary>
+/// What this machine can do; the attributes below skip a test by it, before its class is constructed. They
+/// ask for a capability and not for the operating system: some tests need only the Vulkan loader and a
+/// device, and others a display as well.
+/// </summary>
 internal static class HostCapability
 {
     private const string WindowsVulkanLoader = "vulkan-1.dll";
@@ -21,14 +18,8 @@ internal static class HostCapability
     private const string LinuxXcb = "libxcb.so.1";
 
     /// <summary>
-    /// True when this host can actually build the Vulkan objects the gated tests build.
-    ///
-    /// <para>Loading the loader is NOT sufficient evidence. A headless CI image can ship
-    /// <c>libvulkan.so.1</c> with no working ICD, no GPU and no render-node access, and
-    /// <c>TryLoad</c> would happily succeed — enabling every gated test, which would then fail
-    /// inside fixture construction instead of skipping. The gate is documented as "loader plus
-    /// GPU", so it probes for exactly that: a real instance and a real device, once per test
-    /// process.</para>
+    /// True when an instance and a device can be made. The loader alone is no evidence: a machine without a
+    /// screen can have it and no driver, and every test behind the gate would then fail and not skip.
     /// </summary>
     internal static bool HasVulkanLoader() => VulkanDeviceProbe.Value;
 
@@ -39,9 +30,7 @@ internal static class HostCapability
         {
             return false;
         }
-        // Deliberately NOT freed: the loader stays resident for the tests that follow, and
-        // unloading it out from under a live VkInstance would be worse than leaking a handle
-        // for the lifetime of a test run.
+        // Not released: the tests that follow use the library.
         _ = handle;
 
         try
@@ -50,22 +39,14 @@ internal static class HostCapability
             using var device = new VulkanDevice(instance);
             return device.Handle != IntPtr.Zero;
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is CannotStartException or InvalidOperationException)
         {
-            // No usable ICD, no К-L19-tier device, or no render node.
-            return false;
-        }
-        catch (DllNotFoundException)
-        {
+            // No driver, no device, or one that does not work.
             return false;
         }
     });
 
-    /// <summary>
-    /// True when a window can actually be opened here: the Vulkan loader plus a reachable
-    /// display server. On Windows the desktop is always present. On Linux it takes a session
-    /// (DISPLAY for X11/XWayland, or WAYLAND_DISPLAY) and the xcb client library.
-    /// </summary>
+    /// <summary>True when a window can be opened: Vulkan as above, and a display that answers.</summary>
     internal static bool HasDisplay()
     {
         if (!HasVulkanLoader())
@@ -76,14 +57,8 @@ internal static class HostCapability
     }
 
     /// <summary>
-    /// True when an xcb connection can actually be opened here.
-    ///
-    /// <para>Probed by opening one, not inferred from environment variables. <c>WAYLAND_DISPLAY</c>
-    /// being set proves a Wayland session and nothing about X: on a pure Wayland box WITHOUT
-    /// XWayland there is no <c>DISPLAY</c>, and <c>xcb_connect(null, ...)</c> — which is what
-    /// <c>XcbWindow</c> calls — reads <c>DISPLAY</c> and cannot use the Wayland socket. Treating
-    /// a Wayland session as a display would enable every windowing test on such a host and fail
-    /// them all in window construction instead of skipping them.</para>
+    /// True when an xcb connection can be opened. It is opened and not guessed from the environment: a Wayland
+    /// session without XWayland has no display that xcb can reach.
     /// </summary>
     internal static bool HasXcbDisplay() => XcbConnectionProbe.Value;
 
@@ -105,8 +80,7 @@ internal static class HostCapability
         }
         finally
         {
-            // xcb_connect returns a connection object even on failure; it must be released
-            // either way.
+            // A failed connection is an object too.
             XcbApi.xcb_disconnect(connection);
         }
     });
@@ -115,11 +89,8 @@ internal static class HostCapability
         "Requires a working platform Vulkan loader (vulkan-1.dll / libvulkan.so.1); skipped on this host.";
 
     /// <summary>
-    /// Whether a VkInstance can be created WITH the Khronos validation layer. Probed once per
-    /// test process by attempting exactly that, because it is the operational question and no
-    /// cheaper proxy is truthful: the layer is a separately-installed manifest, so its presence
-    /// is independent of both the loader and the display, and a filesystem scan would miss
-    /// VK_LAYER_PATH installations.
+    /// Whether an instance can be made with the validation layer. It is tried, because the layer is installed
+    /// apart from the loader and can lie anywhere the loader looks.
     /// </summary>
     private static readonly Lazy<bool> ValidationLayerProbe = new(() =>
     {
@@ -132,9 +103,8 @@ internal static class HostCapability
             using var instance = new VulkanInstance(enableValidation: true);
             return true;
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is CannotStartException or InvalidOperationException)
         {
-            // VK_ERROR_LAYER_NOT_PRESENT — the layer is not installed on this host.
             return false;
         }
     });
@@ -200,14 +170,8 @@ public sealed class RequiresDisplayFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// A <see cref="FactAttribute"/> skipped unless a window can be opened AND the Khronos
-/// validation layer is installed.
-///
-/// <para>A third capability, not a variant of the other two. The validation layer is an
-/// optional, separately-packaged component: a host can have a perfectly good Vulkan loader, a
-/// GPU and a display and still not have it — which is the case on the reference Linux box,
-/// where only the Mesa and Intel layers ship. Tagging a validation test with the display gate
-/// would make it fail on such a host for a reason that has nothing to do with what it tests.</para>
+/// A <see cref="FactAttribute"/> skipped unless a window can be opened and the Khronos validation layer is
+/// installed. A machine can have everything else and not the layer.
 /// </summary>
 public sealed class RequiresVulkanValidationFactAttribute : FactAttribute
 {
@@ -225,13 +189,8 @@ public sealed class RequiresVulkanValidationFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// A <see cref="FactAttribute"/> skipped unless this host is Linux WITH a reachable X display.
-///
-/// <para>Distinct from <see cref="RequiresDisplayFactAttribute"/>, which asks the
-/// platform-neutral question "can a window be opened here" and is therefore true on Windows.
-/// A test that names <c>XcbWindow</c> is not platform-neutral: on a Windows runner it would
-/// fail loading <c>libxcb.so.1</c>, and a factory assertion would receive <c>Win32Window</c>.
-/// This gate is for suites that exercise the XCB backend specifically.</para>
+/// A <see cref="FactAttribute"/> skipped unless this is Linux with an X display that answers. For tests that
+/// name <c>XcbWindow</c>: <see cref="RequiresDisplayFactAttribute"/> passes on Windows too.
 /// </summary>
 public sealed class RequiresXcbFactAttribute : FactAttribute
 {

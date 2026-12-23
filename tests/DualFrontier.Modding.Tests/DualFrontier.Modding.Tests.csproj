@@ -21,14 +21,40 @@
     <ProjectReference Include="..\..\src\DualFrontier.Systems\DualFrontier.Systems.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.AI\DualFrontier.AI.csproj" />
   </ItemGroup>
-  <!-- The fixture mods are built for their assemblies and manifests, which go to Fixtures/<assembly>/ in the
-       output. Their types stay out of this compilation (ReferenceOutputAssembly=false): the tests load each into a
+  <!-- The mods and fixture mods the tests load. Each copies its assembly and manifest into Fixtures/<assembly>/ of
+       this output after its own build; the reference makes that build happen first, also when this project is built
+       alone. Their types stay out of this compilation (ReferenceOutputAssembly=false): the tests load each into a
        context of its own, and the default context must not hold them. -->
   <ItemGroup>
-    <!-- These copy themselves into Fixtures/ after their own build. The reference makes that build happen before the
-         tests run, also when this project is built alone. -->
-    <!-- As above. Without the reference the suites could pass against a mod of an earlier build. -->
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Example\DualFrontier.Mod.Example.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Combat\DualFrontier.Mod.Vanilla.Combat.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Core\DualFrontier.Mod.Vanilla.Core.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Inventory\DualFrontier.Mod.Vanilla.Inventory.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Magic\DualFrontier.Mod.Vanilla.Magic.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Pawn\DualFrontier.Mod.Vanilla.Pawn.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
     <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.Scenario\DualFrontier.Mod.Vanilla.Scenario.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\..\mods\DualFrontier.Mod.Vanilla.World\DualFrontier.Mod.Vanilla.World.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>
@@ -113,6 +139,13 @@
       <Private>false</Private>
     </ProjectReference>
     <ProjectReference Include="..\Fixture.RegularMod_ReplacesUnknown\Fixture.RegularMod_ReplacesUnknown.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- M74BuildPipelineTests starts a build that runs this tool. Built here, it is up to date by then. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\DualFrontier.Mod.ManifestRewriter\DualFrontier.Mod.ManifestRewriter.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>

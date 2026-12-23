@@ -60,6 +60,8 @@ public sealed class ApplyTransactionTests
         result.FailedModIds.Should().Contain(Rejected);
         if (stage != FailAt.GraphBuild)
             ApplyHarness.Describe(result).Should().Contain(Rejected, "the error names the mod at fault");
+        result.Errors.Should().NotBeEmpty().And.OnlyContain(
+            e => !e.FileAtFault, "no file causes any of these, and a new copy of the game would help against none");
         h.Scheduler.Phases.Should().BeSameAs(before);
         h.ActiveIds().Should().Equal(Incumbent);
     }

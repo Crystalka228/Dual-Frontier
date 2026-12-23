@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.0
+version: 1.4.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -140,7 +140,7 @@ Scope: every `extern "C"` entry point exported by `DualFrontier.Core.Native` (`d
 
 ### 3.1 Versioning and negotiation (shipped)
 
-- `int32_t df_abi_version(void)` returns `(MAJOR << 16) | MINOR`; the shipped version is 1.0 (`DF_ABI_VERSION_MAJOR`, `DF_ABI_VERSION_MINOR` in `df_capi.h`). `Bootstrap.Run` reads it before `df_engine_bootstrap` and throws `BootstrapFailedException` on another MAJOR or on a library without the entry point. MINOR is not compared: at 1.0 there is none to require, and the first managed call of a later entry point adds that check. Only the bootstrap negotiates; `new NativeWorld()`, which tests use, does not.
+- `int32_t df_abi_version(void)` returns `(MAJOR << 16) | MINOR`; the shipped version is 1.0 (`DF_ABI_VERSION_MAJOR`, `DF_ABI_VERSION_MINOR` in `df_capi.h`). `Bootstrap.Run` reads it before `df_engine_bootstrap` and throws `BootstrapFailedException` when the library cannot be loaded, on another MAJOR, or on a library without the entry point. MINOR is not compared: at 1.0 there is none to require, and the first managed call of a later entry point adds that check. Only the bootstrap negotiates; `new NativeWorld()`, which tests use, does not.
 - Evolution rules (semver-ish): **adding** an entry point bumps MINOR. **Changing** the signature or observable semantics of a shipped entry point is forbidden — ship a `_v2` sibling and deprecate the old one in the header comment. **Removing** an entry point, changing a struct layout, or renumbering an enum bumps MAJOR. An entry point that only a build option adds does not move the version: the number says what every library of that version has. A caller of such an entry point reads its absence as "not built in" (section 3.7).
 - Why negotiation matters here: the native binary is not committed, so a checkout can run a library built from older sources. The P/Invoke marshalling pre-flight check catches skew at review time; `df_abi_version` catches at run time a library of another MAJOR, or one older than the entry point. Neither catches a change to the surface that did not move the version.
 
@@ -346,6 +346,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.4.1** | 2026-12-23 | **PATCH -- DIST_1.** §3.1: a library that cannot be loaded is refused like one that does not fit. |
 | **1.4.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §3.7, the development bridge. §3.1: an entry point behind a build option does not move the version. §4 lists the codes the bridge defines. §3.7 names the host, the managed provider, the fate of a late request and what a normal build holds. §3.7 says what of the bridge stays in a normal build. §3.7: a tick that throws gets no reply. |
 | **1.3.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §3.1 ships: `df_abi_version` at 1.0, read by the bootstrap before any other native call. §1 note 3 (a) ships at the native registry: another name on a registered event id is refused. §1 row 3, §3.3, §6 and the single-DLL law follow the check and the suite workflow. Line numbers into source files that moved are gone; files and members are named. |
 | **1.2.4** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |

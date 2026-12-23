@@ -169,7 +169,8 @@ public static class EngineProcess
                         LastLine(Path.Combine(run.Directory, "display.log"))));
                 }
 
-                return (null, new RunFailure(
+                return (null, RunFailures.StillThereAfterRefusal(
+                    run.LogTail(EngineRun.CauseLines), Starting, options.StartTimeout) ?? new RunFailure(
                     FailureCodes.StartFailed,
                     "the engine runs but the bridge did not answer",
                     Starting,

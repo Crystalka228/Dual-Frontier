@@ -1,58 +1,83 @@
 using System.Runtime.InteropServices;
+using DualFrontier.Core.Interop;
+using DualFrontier.Runtime.Native;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkInstance lifecycle. Owns Vulkan 1.3 API version verification (К-L19 hardware tier surface),
-/// validation layer + extension activation (when enableValidation: true). Disposed via vkDestroyInstance.
+/// The VkInstance, with the surface extension of the platform and, when asked for, the validation layer. It
+/// refuses a computer without a Vulkan loader for version 1.3 or without a driver (K-L19).
 /// </summary>
 public sealed class VulkanInstance : IDisposable
 {
+    private const string InstallDriver = "install or update the driver of your graphics card, with Vulkan 1.3";
+
     private IntPtr _instance;
     private bool _disposed;
 
     public IntPtr Handle => _instance;
+
+    /// <summary>The version the instance was created for. A device has one of its own.</summary>
     public uint ApiVersion { get; private set; }
     public bool ValidationLayerEnabled { get; }
 
     public VulkanInstance(bool enableValidation)
     {
         ValidationLayerEnabled = enableValidation;
-        VerifyVulkanApiVersion();
+        SystemLibrary.Require(VulkanLibraryResolver.HostLoader, InstallDriver);
+        VerifyLoaderVersion(ReadLoaderVersion());
         CreateInstance();
     }
 
-    private static void VerifyVulkanApiVersion()
+    private static uint ReadLoaderVersion()
     {
-        var result = VkApi.vkEnumerateInstanceVersion(out uint apiVersion);
-        if (result != VkResult.VK_SUCCESS)
+        VkResult result;
+        uint version;
+        try
         {
-            throw new InvalidOperationException(
-                $"vkEnumerateInstanceVersion failed: {result}");
+            result = VkApi.vkEnumerateInstanceVersion(out version);
         }
-        if (apiVersion < VkConstants.VK_API_VERSION_1_3)
+        catch (EntryPointNotFoundException)
         {
-            throw new InvalidOperationException(
-                $"Vulkan 1.3 required (К-L19 hardware tier). Detected API version: 0x{apiVersion:X}. " +
-                "Upgrade GPU driver or install Vulkan 1.3 capable hardware. " +
-                "See docs/architecture/KERNEL_FULL_NATIVE_SCHEDULER.md К-L19 для architectural rationale.");
+            // The function came with 1.1.
+            return VkConstants.VK_API_VERSION_1_0;
+        }
+        return result == VkResult.VK_SUCCESS
+            ? version
+            : throw new InvalidOperationException($"vkEnumerateInstanceVersion failed: {result}");
+    }
+
+    internal static void VerifyLoaderVersion(uint version)
+    {
+        if (version < VkConstants.VK_API_VERSION_1_3)
+        {
+            throw new CannotStartException(
+                $"the Vulkan of this computer is {HardwareCapabilityCheck.Version(version)} and the game needs 1.3",
+                InstallDriver);
         }
     }
+
+    /// <summary>What a failed creation means for the player.</summary>
+    internal static CannotStartException Refusal(VkResult result, bool validation) => result switch
+    {
+        VkResult.VK_ERROR_INCOMPATIBLE_DRIVER => new(
+            "this computer has no Vulkan driver that can be used", InstallDriver),
+        VkResult.VK_ERROR_EXTENSION_NOT_PRESENT => new(
+            "the Vulkan driver of this computer cannot draw into a window", InstallDriver),
+        VkResult.VK_ERROR_LAYER_NOT_PRESENT when validation => new(
+            "this debug build of the game needs the Vulkan validation layer, and it is not installed",
+            "install the Vulkan validation layers, or use a release build"),
+        _ => new($"Vulkan does not start on this computer (vkCreateInstance failed: {result})", InstallDriver),
+    };
 
     private unsafe void CreateInstance()
     {
         IntPtr appNamePtr = Marshal.StringToCoTaskMemUTF8("Dual Frontier");
         IntPtr engineNamePtr = Marshal.StringToCoTaskMemUTF8("Dual Frontier V Substrate");
 
-        // VK_KHR_surface is the platform-neutral half and is always required; the second
-        // extension is the platform's window-system integration and MUST match the surface
-        // the window will later create (VK_KHR_win32_surface pairs with
-        // vkCreateWin32SurfaceKHR, VK_KHR_xcb_surface with vkCreateXcbSurfaceKHR). Asking for
-        // the wrong one fails vkCreateInstance with VK_ERROR_EXTENSION_NOT_PRESENT before any
-        // surface is ever requested. As on the Windows arm this is asserted rather than
-        // negotiated: no vkEnumerateInstanceExtensionProperties query, so a host that cannot
-        // present fails fast and loudly here instead of degrading silently.
+        // The second extension must fit the surface the window will create. The host is not asked first
+        // whether it has them: one that has not cannot present, and the creation says so.
         var extensionNames = new List<string>
         {
             VkConstants.VK_KHR_SURFACE_EXTENSION_NAME,
@@ -111,11 +136,7 @@ public sealed class VulkanInstance : IDisposable
                 VkResult result = VkApi.vkCreateInstance(in createInfo, IntPtr.Zero, out _instance);
                 if (result != VkResult.VK_SUCCESS)
                 {
-                    string hint = ValidationLayerEnabled
-                        ? " Verify VK_LAYER_KHRONOS_validation manifest available (LunarG Vulkan SDK installed)."
-                        : string.Empty;
-                    throw new InvalidOperationException(
-                        $"vkCreateInstance failed: {result}.{hint}");
+                    throw Refusal(result, ValidationLayerEnabled);
                 }
 
                 ApiVersion = VkConstants.VK_API_VERSION_1_3;

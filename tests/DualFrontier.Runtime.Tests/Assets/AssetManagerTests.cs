@@ -1,17 +1,19 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using DualFrontier.Runtime.Assets;
 using AwesomeAssertions;
+using DualFrontier.Core.Interop;
+using DualFrontier.Runtime.Assets;
+using DualFrontier.Runtime.Graphics;
 using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Assets;
 
 /// <summary>
-/// AssetManager tests. Verifies path resolution + caching + path traversal protection.
-/// PNG decoding tested separately via <see cref="PngDecoderTests"/>; AssetManager tests
-/// use a tiny synthetic PNG to exercise the integration без depending on external assets.
+/// The asset root and the paths in it. The pictures are written here, so that no file of the game is needed.
+/// Alone, because one test moves the working directory of the process.
 /// </summary>
+[Collection(ConsoleErrorCollection.Name)]
 public sealed class AssetManagerTests : IDisposable
 {
     private readonly string _tempRoot;
@@ -35,7 +37,106 @@ public sealed class AssetManagerTests : IDisposable
     {
         string fake = Path.Combine(_tempRoot, "nonexistent");
         Action act = () => new AssetManager(fake);
-        act.Should().Throw<DirectoryNotFoundException>();
+        act.Should().Throw<CannotStartException>().WithMessage($"the game is incomplete*{fake}*; unpack the game again");
+    }
+
+    [Fact]
+    public void ARelativeRoot_IsLookedForFromTheProgramUpwards_AndOnlyTheOneWithShadersCounts()
+    {
+        string program = Directory.CreateDirectory(Path.Combine(_tempRoot, "game", "bin")).FullName;
+        string right = Path.Combine(_tempRoot, "assets");
+        Directory.CreateDirectory(Path.Combine(right, "shaders"));
+        Directory.CreateDirectory(Path.Combine(_tempRoot, "game", "assets"));
+
+        AssetManager.Locate("assets", program).Should().Be(right);
+    }
+
+    [Fact]
+    public void ARelativeRootThatIsNowhere_IsAnsweredWithEveryPlaceThatWasLookedAt()
+    {
+        string program = Directory.CreateDirectory(Path.Combine(_tempRoot, "bin")).FullName;
+        string root = "df-" + Guid.NewGuid().ToString("N");
+
+        Action act = () => AssetManager.Locate(root, program);
+
+        act.Should().Throw<CannotStartException>()
+            .WithMessage($"the game is incomplete: its folder '{Path.Combine(root, "shaders")}' is missing*")
+            .WithMessage($"*{Path.Combine(program, root, "shaders")}, {Path.Combine(_tempRoot, root, "shaders")}, *");
+    }
+
+    [Fact]
+    public void TheWorkingDirectory_IsNotAPlaceToLook()
+    {
+        string root = "df-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(Path.Combine(_tempRoot, root, "shaders"));
+        string before = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = _tempRoot;
+        try
+        {
+            Action act = () => new AssetManager(root);
+
+            act.Should().Throw<CannotStartException>().Which.Message.Should().NotContain(_tempRoot);
+        }
+        finally
+        {
+            Environment.CurrentDirectory = before;
+        }
+    }
+
+    [Fact]
+    public void TheShadersOfTheGame_AreRead()
+    {
+        string shaders = Path.Combine(AssetManager.Locate("assets", from: null), "shaders");
+        string[] files = Directory.GetFiles(shaders, "*.spv");
+
+        files.Should().NotBeEmpty();
+        files.Should().AllSatisfy(file => VulkanShaderModule.ReadShader(file).Should().Equal(File.ReadAllBytes(file)));
+    }
+
+    /// <summary>A cut module is whole words and has its header; only the walk over its instructions shows it.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(19)]
+    [InlineData(20)]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(-4)]
+    [InlineData(-1)]
+    public void ACutShader_IsADamagedGame(int length)
+    {
+        byte[] whole = File.ReadAllBytes(
+            Path.Combine(AssetManager.Locate("assets", from: null), "shaders", "sprite.vert.spv"));
+        string shader = Path.Combine(_tempRoot, "cut.spv");
+        File.WriteAllBytes(shader, whole[..(length < 0 ? whole.Length + length : length)]);
+
+        Action act = () => VulkanShaderModule.ReadShader(shader);
+
+        act.Should().Throw<CannotStartException>().WithMessage($"the game is damaged*{shader}*; unpack the game again");
+    }
+
+    [Fact]
+    public void AFileThatIsNoShader_IsADamagedGame()
+    {
+        // Whole in every other way, so that only the first word tells.
+        byte[] other = File.ReadAllBytes(
+            Path.Combine(AssetManager.Locate("assets", from: null), "shaders", "sprite.vert.spv"));
+        other[0] ^= 0xFF;
+        string shader = Path.Combine(_tempRoot, "other.spv");
+        File.WriteAllBytes(shader, other);
+
+        Action act = () => VulkanShaderModule.ReadShader(shader);
+
+        act.Should().Throw<CannotStartException>().WithMessage("*no shader*");
+    }
+
+    [Fact]
+    public void AMissingShader_IsAMissingFileOfTheGame()
+    {
+        string shader = Path.Combine(_tempRoot, "shaders", "sprite.vert.spv");
+
+        Action act = () => VulkanShaderModule.ReadShader(shader);
+
+        act.Should().Throw<CannotStartException>().WithMessage($"the game is incomplete*{shader}*; unpack the game again");
     }
 
     [Fact]
@@ -85,10 +186,7 @@ public sealed class AssetManagerTests : IDisposable
     [Fact]
     public void ResolvePath_CaseVariantOfRoot_RejectedOnCaseSensitiveHost()
     {
-        // F03: the containment check must track the host filesystem's case sensitivity. A path that
-        // resolves to a case-variant of the root (".../assetroot" vs root ".../AssetRoot") is a
-        // DIFFERENT directory on a case-sensitive filesystem, so it must be rejected there — the old
-        // unconditional OrdinalIgnoreCase check accepted it and let the path escape the root.
+        // Where case matters, ".../assetroot" is another directory than the root ".../AssetRoot".
         string root = Path.Combine(_tempRoot, "AssetRoot");
         Directory.CreateDirectory(root);
         using var assets = new AssetManager(root);
@@ -97,7 +195,6 @@ public sealed class AssetManagerTests : IDisposable
 
         if (OperatingSystem.IsWindows())
         {
-            // Case-insensitive host: "../assetroot" is the same directory as the root — not an escape.
             act.Should().NotThrow();
         }
         else
@@ -142,10 +239,6 @@ public sealed class AssetManagerTests : IDisposable
         Action act = () => assets.LoadPng(new AssetPath("test.png"));
         act.Should().Throw<ObjectDisposedException>();
     }
-
-    // ============================================================
-    // Synthetic PNG file writer
-    // ============================================================
 
     private static void WriteSyntheticPng(string path, int width, int height)
     {

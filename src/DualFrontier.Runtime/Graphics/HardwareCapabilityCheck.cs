@@ -1,48 +1,71 @@
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// К-L19 Item 44: startup fail-fast hardware tier check. Verifies the host satisfies К-L19
-/// hardware tier commitment (Vulkan 1.3 + async compute queue family). Failure throws
-/// <see cref="HardwareCapabilityException"/> с user-facing diagnostic message.
-/// Invoked by <see cref="Runtime.Create"/> immediately after <see cref="VulkanDevice"/>
-/// construction — no further substrate composition occurs if hardware tier rejected.
+/// Refuses at startup a device that cannot run the game: the hardware tier of K-L19 (Vulkan 1.3 and a queue
+/// family that can compute), and a graphics queue that can present to the window.
 /// </summary>
 public static class HardwareCapabilityCheck
 {
-    public static void Verify(VulkanInstance vulkan, VulkanDevice device)
+    /// <exception cref="HardwareCapabilityException">The selected device is below the tier.</exception>
+    public static void Verify(VulkanDevice device)
     {
-        ArgumentNullException.ThrowIfNull(vulkan);
         ArgumentNullException.ThrowIfNull(device);
-        VerifyVulkanApiVersion(vulkan.ApiVersion);
-        VerifyAsyncComputeQueueFamily(device.AsyncComputeQueueFamilyIndex, device.SelectedDevice.DeviceName);
+        Verify(device.SelectedDevice);
     }
 
-    /// <summary>К-L19 sub-check: Vulkan 1.3 API version mandate.</summary>
-    internal static void VerifyVulkanApiVersion(uint apiVersion)
+    internal static void Verify(PhysicalDeviceInfo device)
     {
-        if (apiVersion < VkConstants.VK_API_VERSION_1_3)
+        if (ShortfallOf(device) is { } shortfall)
         {
-            throw new HardwareCapabilityException(
-                "Dual Frontier requires Vulkan 1.3 API version. " +
-                $"Detected version: 0x{apiVersion:X}. " +
-                "Upgrade GPU driver or install Vulkan 1.3 capable hardware. " +
-                "See README.md hardware requirements section.");
+            throw shortfall;
         }
     }
 
-    /// <summary>К-L19 sub-check: async compute queue family mandate.</summary>
-    internal static void VerifyAsyncComputeQueueFamily(uint? asyncComputeQueueFamilyIndex, string deviceName)
+    /// <summary>
+    /// What keeps the device below the tier, or null when it meets it. The one definition of the tier: the
+    /// choice of a device asks here too, so it cannot pass over a device that this check would accept.
+    /// </summary>
+    internal static HardwareCapabilityException? ShortfallOf(PhysicalDeviceInfo device)
     {
-        if (!asyncComputeQueueFamilyIndex.HasValue)
+        // The version is that of the device. The loader has one of its own, and a loader for 1.3 also
+        // offers devices whose driver stops below it.
+        if (device.ApiVersion < VkConstants.VK_API_VERSION_1_3)
         {
-            throw new HardwareCapabilityException(
-                "Dual Frontier requires Vulkan 1.3 hardware с async compute queue family support. " +
-                $"Detected GPU '{deviceName}' does not expose compute-capable queue family. " +
-                "Required hardware tier: NVIDIA Turing+ (GTX 16xx / RTX 20xx и newer), " +
-                "AMD RDNA 1+ (RX 5500 и newer), Intel Arc Alchemist+ (A380 и newer). " +
-                "See README.md hardware requirements section.");
+            return new HardwareCapabilityException(
+                $"the graphics device '{device.DeviceName}' offers Vulkan {Version(device.ApiVersion)} and the " +
+                "game needs Vulkan 1.3",
+                "update its driver, or use a graphics card that has Vulkan 1.3");
+        }
+        if (VulkanDevice.FindAsyncComputeQueueFamilyIndex(device.QueueFamilies) is null)
+        {
+            return new HardwareCapabilityException(
+                $"the graphics device '{device.DeviceName}' has no compute queue, which the game needs",
+                "use a graphics card of these or later: NVIDIA GTX 16xx or RTX 20xx, AMD RX 5500, Intel Arc A380");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Judges the answer to whether the graphics family can present to the window. Vulkan does not promise
+    /// it, and presenting on a family that cannot is invalid use
+    /// (VULKAN_SUBSTRATE section 0.1, startup gates).
+    /// </summary>
+    internal static void VerifyPresentSupport(VkResult result, uint supported, uint queueFamilyIndex)
+    {
+        if (result != VkResult.VK_SUCCESS || supported == 0)
+        {
+            string reason = result != VkResult.VK_SUCCESS
+                ? $"vkGetPhysicalDeviceSurfaceSupportKHR failed: {result}"
+                : $"its graphics queue family {queueFamilyIndex} cannot present to the window";
+            throw new CannotStartException(
+                $"the graphics driver cannot draw into a window of this display ({reason})",
+                "start the game on the display the graphics card drives, or update the graphics driver");
         }
     }
+
+    /// <summary>The two parts of a packed Vulkan version that a reader knows it by.</summary>
+    internal static string Version(uint packed) => $"{(packed >> 22) & 0x7F}.{(packed >> 12) & 0x3FF}";
 }

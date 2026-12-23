@@ -3,12 +3,10 @@
     <AssemblyName>DualFrontier.Mod.Vanilla.World</AssemblyName>
     <RootNamespace>DualFrontier.Mod.Vanilla.World</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RuntimeMod>true</RuntimeMod>
     <IsVanillaMod>true</IsVanillaMod>
-    <!-- Both references resolve from an ALC this mod does NOT own: DualFrontier.Contracts from
-         the default ALC, the vanilla core vocabulary from the SHARED ALC. Suppressing copy-local
-         is hygiene matching DualFrontier.Mod.Weather, not the mechanism that prevents a double
-         identity: ModLoadContext.Load never probes the mod directory, and the deploy carries
-         only the mod assembly and its manifest. -->
+    <!-- No other assembly goes beside the mod. The loader never looks there: shared mods come from the shared
+         load context and everything else from the default one. -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>

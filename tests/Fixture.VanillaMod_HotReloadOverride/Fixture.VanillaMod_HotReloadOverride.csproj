@@ -5,30 +5,14 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <!--
-      M7.4 — D-7 vanilla-mod opt-in. The build-pipeline override target
-      in `mods/Directory.Build.targets` keys on this property.
-    -->
+    <!-- A fixture for the Release rewrite of the manifest, and no mod to play: without RuntimeMod it is copied
+         nowhere. -->
     <IsVanillaMod>true</IsVanillaMod>
-    <!-- This project sets IsVanillaMod to exercise the Release manifest rewrite; it is a TEST
-         FIXTURE, not a shipping mod, so it must not be deployed into the Launcher's runtime
-         mods root where the discoverer would find it at boot. -->
-    <DeployVanillaMod>false</DeployVanillaMod>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DualFrontier.Contracts\DualFrontier.Contracts.csproj">
       <Private>false</Private>
     </ProjectReference>
-    <!--
-      Force the rewriter tool to build before this fixture's Release
-      output runs the `RewriteHotReloadForRelease` target. The
-      ReferenceOutputAssembly=false flag prevents the tool dll from
-      being copied into the fixture's bin so the fixture stays a
-      vanilla-mod-shaped artifact (no leak of build-tool assemblies).
-    -->
-    <ProjectReference Include="..\..\tools\DualFrontier.Mod.ManifestRewriter\DualFrontier.Mod.ManifestRewriter.csproj"
-                      ReferenceOutputAssembly="false"
-                      Private="false" />
   </ItemGroup>
   <Import Project="..\..\mods\Directory.Build.targets" />
 </Project>

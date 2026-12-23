@@ -330,6 +330,24 @@ public sealed class EngineProcessTests
     }
 
     [UnixFact]
+    public async Task AnEngineThatHangsAfterItsRefusal_IsNamedByIt_AndNoAnnouncedRefusalExcusesIt()
+    {
+        using FakeLaunch fake = new();
+
+        EngineStart start = await EngineProcess.StartAsync(fake.Options() with
+        {
+            EngineCommand = ["bash", "-c", "echo '[CANNOT START] a file is missing; unpack it' >&2; exec sleep 600", "--"],
+            StartTimeout = TimeSpan.FromSeconds(10),
+        });
+
+        start.Failure!.What.Should().Be(
+            "the engine said that it cannot start and did not end: a file is missing; unpack it");
+        start.Failure.Why.Should().NotContain("DevBridge=true");
+        new FailureExpectation(FailureCodes.StartFailed, "file is missing").Matches(start.Failure).Should().BeFalse();
+        (await FakeLaunch.GoneAsync(start.Run!.Display, start.Run.Engine, start.Run.Keeper)).Should().BeTrue();
+    }
+
+    [UnixFact]
     public async Task ADisplayThatNeverGetsReady_IsEndedWithEverythingElse()
     {
         using FakeLaunch fake = new();

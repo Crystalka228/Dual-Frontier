@@ -12,7 +12,7 @@
       search of the loader before it reaches the repository root, whose mods/ holds no assemblies.
 
       The mods and the game assemblies are copied here by the build of the mod projects
-      (mods/Directory.Build.targets), so only a build of the solution fills it. This project built or
+      (mods/Directory.Build.targets), so a build of the solution fills it, or a publish of distribution/. This project built or
       published alone gives a manifest without content, and the process refuses to start.
     -->
     <None Include="$(MSBuildThisFileDirectory)..\..\game.manifest.json">

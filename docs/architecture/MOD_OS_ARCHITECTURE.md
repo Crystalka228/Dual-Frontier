@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.7.0
+version: 1.7.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'MOD_HANDLER_FAULT 2026-12-23 -- MINOR 1.6.1 -> 1.7.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.7.0 -> 1.7.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -744,7 +744,7 @@ The realized suites (`tests/DualFrontier.Modding.Tests/`): capability registry e
 
 ## §12 Error kinds — the `ValidationErrorKind` registry
 
-`ValidationErrorKind` (`src/DualFrontier.Application/Modding/ValidationError.cs`) has **exactly sixteen members**. (Resolved: the retired MOD_PIPELINE quoted a 4-member Phase-2-era snapshot of the same file; the listing below is the code truth. The count was fifteen until ID-A added `ComponentRegistrationFailed`.) Carriers: `ValidationError(ModId, Kind, Message, ConflictingModId?, ConflictingComponent?)` — blocking; `ValidationWarning(ModId, Message)` — non-blocking advisory shown alongside success (`ValidationError.cs`).
+`ValidationErrorKind` (`src/DualFrontier.Application/Modding/ValidationError.cs`) has **exactly sixteen members**. (Resolved: the retired MOD_PIPELINE quoted a 4-member Phase-2-era snapshot of the same file; the listing below is the code truth. The count was fifteen until ID-A added `ComponentRegistrationFailed`.) Carriers: `ValidationError(ModId, Kind, Message, ConflictingModId?, ConflictingComponent?)` and the flag `FileAtFault`, which marks an error that a missing, unreadable or unfit file causes; what is not marked is a defect — blocking; `ValidationWarning(ModId, Message)` — non-blocking advisory shown alongside success (`ValidationError.cs`).
 
 | Member | Introduced | Meaning / producing check |
 |---|---|---|
@@ -799,6 +799,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |
 | **1.7.0** | 2026-12-23 | **MINOR -- MOD_HANDLER_FAULT.** §4.2 and §9.5: a handler belongs to the mod whose API subscribed it, so its fault is contained also when `IMod.Initialize` subscribed it. |
 | **1.6.1** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §9.5 names the one reader of `Health`. |
 | **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). The fault path (§9.5, with §8.5, §9.2, §9.4, §10.3 and §11) follows the code: a fault in a system or in an event handler quarantines the mod until it is unloaded, the first one is written to standard error, a core fault is written with its stack, and `UnloadAll` goes in reverse load order. One id names one mod (§1.5); the API accepts registrations while `IMod.Initialize` runs and nothing after the release (§4.1); Phase G judges shared mods too (§7); a replaced bridge holds no write, and one that cannot come back does not keep an unloaded mod running (§6, §9.4); component ids stay once the systems of a batch have begun to initialize (§8.3); and `FailedModIds` names the whole batch (§8.4). Line numbers into source files that moved are gone; files and members are named. Section 12 names the third cause of `ComponentRegistrationFailed`. Section 5.5: a cycle through an active mod is a cycle. |

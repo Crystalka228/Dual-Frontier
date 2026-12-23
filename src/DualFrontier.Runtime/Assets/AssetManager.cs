@@ -1,20 +1,10 @@
+using DualFrontier.Core.Interop;
+
 namespace DualFrontier.Runtime.Assets;
 
 /// <summary>
-/// Centralized asset loading + caching. V0.C.1 scope: PNG loading via <see cref="PngDecoder"/>.
-/// Future asset types (bitmap font, audio, JSON) extend through additional Load* methods or
-/// generic IAssetLoader registration when consumer materializes per Lesson #25.
-///
-/// Path resolution rules:
-/// - All paths are relative to <see cref="_rootDirectory"/> (configured at construction).
-/// - Forward slashes (`/`) accepted as separators; translated to native separator.
-/// - Path traversal protection: combined paths verified to stay inside root directory;
-///   attempts к escape (e.g., `../secret.txt`) throw <see cref="InvalidOperationException"/>.
-///
-/// Caching:
-/// - Decoded PngImage instances cached per AssetPath; subsequent LoadPng для same path returns
-///   the same instance without re-decoding.
-/// - Cache cleared on Dispose; can also be manually cleared via <see cref="ClearCache"/>.
+/// The files under the asset root. A path that leads out of the root is refused, and a decoded picture is
+/// kept until <see cref="ClearCache"/> or the disposal, so equal paths give the same instance.
 /// </summary>
 public sealed class AssetManager : IDisposable
 {
@@ -22,14 +12,22 @@ public sealed class AssetManager : IDisposable
     private readonly Dictionary<AssetPath, PngImage> _pngCache = new();
     private bool _disposed;
 
-    /// <summary>Absolute path к resolved assets root directory (with trailing separator).</summary>
+    /// <summary>The absolute asset root, with a separator at its end.</summary>
     public string RootDirectory => _rootDirectory;
 
-    public AssetManager(string rootDirectory)
+    /// <param name="rootDirectory">
+    /// An absolute path is taken as it is. A relative one is looked for from <paramref name="from"/>
+    /// upwards, and the first that holds <c>shaders/</c> counts: without that mark any directory of the same
+    /// name on the way would do.
+    /// </param>
+    /// <param name="from">Where the search begins; null is the directory of the program.</param>
+    /// <exception cref="CannotStartException">There is no such directory.</exception>
+    public AssetManager(string rootDirectory, string? from = null)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
-        string resolved = ResolveAssetsDirectory(rootDirectory);
-        // Normalize root path (trailing separator + canonical form) для secure traversal check.
+        string resolved = Locate(rootDirectory, from);
+
+        // ResolvePath compares by prefix, so without the separator "assets-old" would lie in "assets".
         _rootDirectory = Path.GetFullPath(resolved);
         if (!_rootDirectory.EndsWith(Path.DirectorySeparatorChar))
         {
@@ -37,52 +35,26 @@ public sealed class AssetManager : IDisposable
         }
     }
 
-    /// <summary>
-    /// Resolve assets directory: if absolute path, use as-is; if relative, first check cwd,
-    /// then walk up from AppContext.BaseDirectory looking for an ancestor directory containing
-    /// the named subdirectory. To avoid false positives на case-insensitive filesystems
-    /// (e.g., test project "Assets" folders), candidates must also contain a "shaders"
-    /// subdirectory (V0.B+ baseline asset layout). Throws DirectoryNotFoundException if not found.
-    /// </summary>
-    private static string ResolveAssetsDirectory(string rootDirectory)
+    internal static string Locate(string rootDirectory, string? from)
     {
         if (Path.IsPathRooted(rootDirectory))
         {
-            if (!Directory.Exists(rootDirectory))
-            {
-                throw new DirectoryNotFoundException($"Asset root directory not found: {rootDirectory}");
-            }
-            return rootDirectory;
+            return Directory.Exists(rootDirectory)
+                ? rootDirectory
+                : throw Missing(rootDirectory, new[] { rootDirectory });
         }
 
-        // 1. Relative к current working directory — verify с shaders subdir too.
-        string cwdCandidate = Path.GetFullPath(rootDirectory);
-        if (IsValidAssetsRoot(cwdCandidate))
-        {
-            return cwdCandidate;
-        }
-
-        // 2. Walk up from AppContext.BaseDirectory looking for ancestor containing the directory.
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            string candidate = Path.Combine(dir.FullName, rootDirectory);
-            if (IsValidAssetsRoot(candidate))
-            {
-                return candidate;
-            }
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException(
-            $"Asset root directory not found: {rootDirectory} (checked cwd + ancestors of AppContext.BaseDirectory). " +
-            "Candidate must exist and contain a 'shaders' subdirectory.");
+        string marker = Path.Combine(rootDirectory, "shaders");
+        string? directory = ProgramDirectory.FindUpwards(
+            marker, Directory.Exists, out IReadOnlyList<string> places, from);
+        return directory is not null ? Path.Combine(directory, rootDirectory) : throw Missing(marker, places);
     }
 
-    private static bool IsValidAssetsRoot(string path) =>
-        Directory.Exists(path) && Directory.Exists(Path.Combine(path, "shaders"));
+    private static CannotStartException Missing(string directory, IReadOnlyList<string> places)
+        => new(
+            $"the game is incomplete: its folder '{directory}' is missing (looked for {string.Join(", ", places)})",
+            CannotStartException.UnpackAgain);
 
-    /// <summary>Load PNG image, cached by path. Subsequent loads return cached instance.</summary>
     public PngImage LoadPng(AssetPath path)
     {
         ThrowIfDisposed();
@@ -103,19 +75,15 @@ public sealed class AssetManager : IDisposable
         return image;
     }
 
-    /// <summary>
-    /// Resolve relative path к absolute filesystem path. Verifies result stays inside root
-    /// directory (path traversal protection).
-    /// </summary>
+    /// <summary>The absolute path of an asset.</summary>
+    /// <exception cref="InvalidOperationException">The path leads out of the root.</exception>
     public string ResolvePath(AssetPath path)
     {
         ThrowIfDisposed();
         string combined = Path.GetFullPath(Path.Combine(_rootDirectory, path.RelativePath));
-        // Path traversal protection — combined must stay inside root. The comparison's case
-        // sensitivity must track the host filesystem: Windows paths are case-insensitive, but on
-        // case-sensitive volumes (Linux, case-sensitive macOS) an unconditional OrdinalIgnoreCase
-        // check treats a case-variant path as inside the root when it actually resolves elsewhere,
-        // letting it escape (F03). Ordinal on non-Windows can only reject more, never admit an escape.
+
+        // The comparison follows the file system. Where case matters, a path that differs from the root only
+        // in case is another directory, and a comparison that ignores case would let it out.
         StringComparison pathComparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
@@ -127,7 +95,6 @@ public sealed class AssetManager : IDisposable
         return combined;
     }
 
-    /// <summary>Clear all cached decoded assets. Subsequent loads re-decode from disk.</summary>
     public void ClearCache()
     {
         ThrowIfDisposed();

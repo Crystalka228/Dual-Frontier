@@ -10,7 +10,8 @@ instead ([MODDING](/docs/architecture/MODDING.md) section 9).
 
 ## What the code does not show
 
-- The game never loads it. Its build copies it to the test fixtures and not to the Launcher.
+- The game never loads it. Its project sets `DeployToLauncher` to false, so its build copies it to
+  the test fixtures and not to the Launcher.
 - Nothing detects a mod that tries to cast `IModApi` to its implementation, and nothing unloads
   a mod for it. The protection is structural: the type is internal to an assembly a mod does not
   reference ([MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 4.5).
@@ -18,7 +19,7 @@ instead ([MODDING](/docs/architecture/MODDING.md) section 9).
 ## Tests
 
 `tests/DualFrontier.Modding.Tests/Sdk` loads it through the real pipeline and pins its
-reference list. The test project has no build edge to this mod, so build the solution first.
+reference list. The test project builds this mod first, also when it is built alone.
 
 ---
 register_id: DOC-F-MODS-EXAMPLE
@@ -29,7 +30,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Mod Example

@@ -9,8 +9,6 @@ section 8. Read section 8 before the first run: piping `dotnet test` can hang th
 - Build the native library first
   ([DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3). Without it the
   managed build succeeds and tests fail with `DllNotFoundException`.
-- Build the whole solution before the Modding suite. It loads some mods that its project has no
-  build edge to, the Example mod and the domain slices among them.
 - The Runtime suite needs a Vulkan loader and, for window tests, a reachable X display. Without
   them those tests skip and do not fail. `DualFrontier.Runtime.SmokeTest` is run by hand.
 - Some classes must not run in parallel. The native singletons are one per process, so a class
@@ -33,7 +31,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Tests module index

@@ -30,15 +30,17 @@ assemblies and leaves the rest to the default context
 
 ## What the code does not show
 
-- A mod reaches the output as a side effect of building its own project. For the vanilla mods
-  the copy is in [Directory.Build.targets](Directory.Build.targets); the Example and Weather
-  projects carry their own targets. Build the solution: building the Launcher alone leaves its
-  `mods/` directory empty ([ledger](/docs/LEDGER.md) F-81).
+- A mod project sets `RuntimeMod` to true, and [Directory.Build.targets](Directory.Build.targets)
+  copies its assembly and manifest to the test fixtures and to the Launcher output after its own
+  build. `DeployToLauncher` set to false keeps it out of the Launcher; the Example mod does that.
+- So building the Launcher alone leaves its `mods/` directory empty. Build the solution,
+  or publish [distribution/](/distribution/MODULE.md).
 - The load context never probes the mod's own directory. A private dependency placed beside a
   mod is not found.
 - A shared mod leaves `entryAssembly` empty, so the loader looks for `<mod id>.dll`. Its
   project must set `AssemblyName` to the mod id.
-- A Release build rewrites `hotReload` to false in the deployed vanilla manifests.
+- A Release build rewrites `hotReload` to false in the deployed manifests of the projects that
+  set `IsVanillaMod`. The Weather pair and the Example mod keep the value of their source.
 
 ## Tests
 
@@ -54,7 +56,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Mods directory index

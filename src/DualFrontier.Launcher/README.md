@@ -15,14 +15,24 @@ presentation bridge.
 
 ## What the code does not show
 - Building or publishing this project alone gives a manifest with no content beside it, and the
-  process refuses to start. Mods and game assemblies arrive by the mod projects' build (F-81).
+  game says that it is incomplete. Mods and game assemblies arrive by the mod projects' build; the
+  folder for a player is made by [distribution/](../../distribution/MODULE.md).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
-  them.
+  them, by the same rule (`DistributionAssemblies.PathFor`) by which the composer looks for them first.
 - Input is drained every frame and thrown away, focus and resize events included.
 - The session is disposed before the renderer: simulation and world go first, GPU after. An
   exception out of the main loop takes the same way: it is written to standard error, the session
   and the renderer are released, and then it ends the process. The atlas and the runtime are left
-  to the process then. An exception before the main loop releases nothing in a ruled order.
+  to the process then.
+- A start that this computer or this folder does not allow (`CannotStartException`) is one line on
+  standard error behind `[CANNOT START]`. In a source tree a second line can hold a hint for a developer.
+  Both are written before anything is released, because a release can hang or end the process:
+  `TryStart` writes them in the filter of its catch, and `Runtime.Create` and `EngineComposer.CreateSession`
+  release in a `finally`. With a `catch` in their place the release would come first. Then the atlas and
+  the runtime go, and the exit code is 1. `TryStart` catches no other exception: a defect before the main loop
+  ends the process as a crash (exit code 134 on Linux), and what .NET still releases then is not promised.
+- Exit code 0 follows the closing of the window. Exit code 2 is a refused command line, in a bridge
+  build only.
 - The command line is not read, except in a build with `-p:DevBridge=true`: there it takes the flags of the
   development bridge and refuses everything else. `LauncherDevBridge` and every `DF_DEVBRIDGE` block in
   `Program` are absent from a normal build. The bridge opens before the loop starts and is served once
@@ -30,11 +40,15 @@ presentation bridge.
 - The tick command reaches an empty handler. A command type without a dispatch arm throws on
   the render thread.
 - The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
-  of the entity; the manifest's asset root supplies the compiled shaders.
+  of the entity; the manifest's asset root supplies the compiled shaders. It is looked for from the
+  directory of the manifest upwards, and the manifest from that of the program, whatever the working
+  directory is. A distribution has both side by side. One that lacks its assets still finds those of a
+  repository around it, so try a distribution outside the repository.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,
-`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`.
+`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`, `StartRefusalTests`,
+and `LauncherStartTests`, which starts the Launcher in a folder of its own.
 `tests/DualFrontier.DevBridge.Tests`: that a normal build has no development bridge.
 
 ---

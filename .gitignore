@@ -8,6 +8,10 @@ obj/
 *.user
 .vs/
 
+# The assembled game (distribution/MODULE.md)
+/dist/
+/dist-devbridge/
+
 # CMake build artifacts (native core experiment)
 native/DualFrontier.Core.Native/build/
 native/DualFrontier.Core.Native/build-devbridge/

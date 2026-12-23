@@ -35,6 +35,10 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
   accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).
 - `FailedModIds` lists the whole refused batch. `Errors` says which mod is at fault.
+  `ValidationError.FileAtFault` marks what a file causes: missing, unreadable, no assembly, a version that
+  does not fit, an absent dependency. The kind does not say it, and what is not marked is a defect. A game
+  assembly that is missing is not marked, because it shows only when code of a mod runs. For the root mods the composer has asked before (see
+  [Loop](../Loop/README.md)); a mod from the menu is not asked for.
 - World seeders run once, outside the graph, after the systems are initialized and before the mods
   count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.

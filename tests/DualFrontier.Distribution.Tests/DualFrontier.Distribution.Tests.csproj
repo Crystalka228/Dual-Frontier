@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No reference to the distribution, the Launcher or a mod: these tests must not build the game. They run single
+       targets of the distribution project, and look at the folders that somebody has published. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same as of the bridge client: /proc, a virtual X display and a shell. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Starts the published game with the bridge. It brings two assemblies of the engine and none of the game. -->
+    <ProjectReference Include="..\..\tools\DualFrontier.DevBridge.Client\DualFrontier.DevBridge.Client.csproj" />
+  </ItemGroup>
+
+</Project>

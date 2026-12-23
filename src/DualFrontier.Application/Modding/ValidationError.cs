@@ -112,7 +112,16 @@ public sealed record ValidationError(
     ValidationErrorKind Kind,
     string Message,
     string? ConflictingModId = null,
-    Type? ConflictingComponent = null);
+    Type? ConflictingComponent = null)
+{
+    /// <summary>
+    /// True when a file causes the error: it is missing, unreadable, no assembly, or of a version that does
+    /// not fit, or the mod it depends on is absent. Everything else is a defect of the mods or the engine,
+    /// and so is whatever nobody has marked: an error in doubt must not pass for a folder that needs
+    /// unpacking.
+    /// </summary>
+    public bool FileAtFault { get; init; }
+}
 
 /// <summary>
 /// Something worth telling about a mod that did not stop the load or the unload.

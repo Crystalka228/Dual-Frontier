@@ -28,7 +28,8 @@ internal sealed class FakeLaunch : IDisposable
             "if [[ -e $d/ignore-term ]]; then trap '' TERM INT; fi\n" +
             "while [[ ! -s $d/exit ]]; do sleep 0.05; done\n" +
             "read -r code <\"$d/exit\"\n" +
-            "if [[ $code != 0 ]]; then echo '[FATAL] the main loop failed: boom' >&2; fi\n" +
+            "if [[ $code == 1 ]]; then echo '[CANNOT START] a file is missing; unpack it' >&2;\n" +
+            "elif [[ $code != 0 ]]; then echo '[FATAL] the main loop failed: boom' >&2; fi\n" +
             "exit \"$code\"\n");
     }
 
@@ -54,12 +55,30 @@ internal sealed class FakeLaunch : IDisposable
     {
         options ??= Options();
         PrivateDirectory.Create(options.RunDirectory);
-        _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s")) { Quit = () => Exit(0) };
-        prepare?.Invoke(_engine);
+        if (!EndsAtOnce)
+        {
+            _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s")) { Quit = () => Exit(0) };
+            prepare?.Invoke(_engine);
+        }
         return await EngineProcess.StartAsync(options);
     }
 
-    public void Exit(int code) => File.WriteAllText(_directory.File("exit"), code + "\n");
+    /// <summary>
+    /// The engine will end as soon as it is started. Such a one never opens its bridge, so no fake may listen
+    /// in its place: a busy computer would let the client in before the end of the engine is on record.
+    /// </summary>
+    public bool EndsAtOnce => File.Exists(_directory.File("exit"));
+
+    /// <summary>
+    /// Ends the engine. The file is moved into place whole: two commands may ask at once, and a second write
+    /// would empty the file while the script reads it.
+    /// </summary>
+    public void Exit(int code)
+    {
+        string partial = _directory.File($"exit.{Guid.NewGuid():N}");
+        File.WriteAllText(partial, code + "\n");
+        File.Move(partial, _directory.File("exit"), overwrite: true);
+    }
 
     /// <summary>The processes of a run still alive, of the display and the engine.</summary>
     public static List<int> Alive(params ProcessIdentity?[] processes)

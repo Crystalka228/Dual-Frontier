@@ -1,11 +1,12 @@
+using System.Runtime.InteropServices;
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkShaderModule wrapper. Loads SPIR-V bytecode from file/byte array, creates module,
-/// disposed via vkDestroyShaderModule. Module можно destroy после graphics/compute pipeline
-/// creation completes (driver retains compiled state).
+/// A VkShaderModule over SPIR-V bytecode. It may be disposed once the pipelines made from it exist: the
+/// driver keeps what it compiled.
 /// </summary>
 public sealed class VulkanShaderModule : IDisposable
 {
@@ -15,16 +16,68 @@ public sealed class VulkanShaderModule : IDisposable
 
     public IntPtr Handle => _module;
 
+    /// <exception cref="CannotStartException">The file is missing or cannot be read.</exception>
     public static VulkanShaderModule LoadFromFile(VulkanDevice device, string spirvPath)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(spirvPath);
-        if (!File.Exists(spirvPath))
+        return new VulkanShaderModule(device, ReadShader(spirvPath));
+    }
+
+    internal static byte[] ReadShader(string spirvPath)
+    {
+        byte[] bytes;
+        try
         {
-            throw new FileNotFoundException($"SPIR-V file not found: {spirvPath}", spirvPath);
+            bytes = File.ReadAllBytes(spirvPath);
         }
-        byte[] bytes = File.ReadAllBytes(spirvPath);
-        return new VulkanShaderModule(device, bytes);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CannotStartException(
+                $"the game is incomplete: its shader '{spirvPath}' is missing or cannot be read",
+                CannotStartException.UnpackAgain, inner: ex);
+        }
+        return IsWholeModule(bytes)
+            ? bytes
+            : throw new CannotStartException(
+                $"the game is damaged: its shader '{spirvPath}' is cut or no shader", CannotStartException.UnpackAgain);
+    }
+
+    /// <summary>
+    /// Whether the bytes are SPIR-V from the first word to the last: the header, then instructions that each
+    /// give their own length, the last of them the end of a function. What the instructions mean is the
+    /// driver's to judge.
+    /// </summary>
+    private static bool IsWholeModule(ReadOnlySpan<byte> bytes)
+    {
+        const uint Magic = 0x07230203;
+        const int HeaderWords = 5;
+        const uint OpFunctionEnd = 56;
+
+        if (bytes.Length % sizeof(uint) != 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<uint> words = MemoryMarshal.Cast<byte, uint>(bytes);
+        if (words.Length <= HeaderWords || words[0] != Magic)
+        {
+            return false;
+        }
+
+        uint last = 0;
+        int at = HeaderWords;
+        while (at < words.Length)
+        {
+            int length = (int)(words[at] >> 16);
+            if (length == 0 || length > words.Length - at)
+            {
+                return false;
+            }
+            last = words[at] & 0xFFFF;
+            at += length;
+        }
+        return last == OpFunctionEnd;
     }
 
     public unsafe VulkanShaderModule(VulkanDevice device, byte[] spirvBytecode)

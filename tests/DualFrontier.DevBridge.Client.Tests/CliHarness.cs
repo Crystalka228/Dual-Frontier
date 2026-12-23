@@ -107,11 +107,14 @@ internal sealed class CliHarness : IDisposable
             Client = options.Client,
         };
         PrivateDirectory.Create(options.RunDirectory);
-        _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s"))
+        if (!Launch.EndsAtOnce)
         {
-            Quit = () => Launch.Exit(0), Paused = options.Paused ? 1 : 0,
-        };
-        _prepare?.Invoke(_engine);
+            _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s"))
+            {
+                Quit = () => Launch.Exit(0), Paused = options.Paused ? 1 : 0,
+            };
+            _prepare?.Invoke(_engine);
+        }
         return Alter?.Invoke(fake) ?? fake;
     }
 }

@@ -1,0 +1,124 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Publishing this project makes the folder a player starts the game from. Building it makes an empty assembly
+    that nothing uses: the project stands in the solution so that a changed reference breaks a build.
+  -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Relative, because the SDK cannot copy to a full path that holds an apostrophe. -->
+    <PublishDir>..\dist\</PublishDir>
+    <PublishDir Condition="'$(DevBridge)' == 'true'">..\dist-devbridge\</PublishDir>
+  </PropertyGroup>
+
+  <!--
+    For the build order only. The Launcher and the mods do not know each other
+    (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY section 2, rule B-5); this project is where they meet. The mods are the
+    root mods of game.manifest.json, held to it by RootModListTests.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\src\DualFrontier.Launcher\DualFrontier.Launcher.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Core\DualFrontier.Mod.Vanilla.Core.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.World\DualFrontier.Mod.Vanilla.World.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Pawn\DualFrontier.Mod.Vanilla.Pawn.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Inventory\DualFrontier.Mod.Vanilla.Inventory.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Combat\DualFrontier.Mod.Vanilla.Combat.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Magic\DualFrontier.Mod.Vanilla.Magic.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Scenario\DualFrontier.Mod.Vanilla.Scenario.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+  </ItemGroup>
+
+  <!-- The assets the game loads. assets/ also holds pictures nothing reads and packs that are not tracked. -->
+  <ItemGroup>
+    <_DistributionAsset Include="..\assets\shaders\*.spv" RelativePath="assets/shaders/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Inside a target, where it wins over a property from the command line: this folder is deleted. -->
+  <Target Name="NameDistributionFolder">
+    <PropertyGroup>
+      <_DistributionFolder>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../dist'))</_DistributionFolder>
+      <_DistributionFolder Condition="'$(DevBridge)' == 'true'">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../dist-devbridge'))</_DistributionFolder>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="RefuseWhatMakesNoDistribution" DependsOnTargets="NameDistributionFolder">
+    <Error Condition="'$(Configuration)' != 'Release'"
+           Text="A distribution is a Release build: only there are the manifests of the vanilla mods written for a player. Publish with -c Release." />
+    <!-- The kernel is built for the system it is built on, whatever the runtime identifier says. -->
+    <Error Condition="'$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != '$(NETCoreSdkPortableRuntimeIdentifier)'"
+           Text="A distribution for $(RuntimeIdentifier) cannot be made here: its native library has to be built on that system. Publish there." />
+    <Error Condition="'$(OutDir)' != '$(OutputPath)'"
+           Text="OutDir is set, and every project would build into that one folder, the mods over each other. Publish without it." />
+    <Error Condition="'$(UseAppHost)' == 'false'"
+           Text="Without its host the folder has no program to start. Publish without UseAppHost=false." />
+    <Error Condition="'$(NoBuild)' == 'true'"
+           Text="A distribution is built by its own publish: what was built before may hold the development bridge. Publish without --no-build." />
+    <Error Condition="'$([MSBuild]::NormalizeDirectory($(PublishDir)))' != '$([MSBuild]::NormalizeDirectory($(_DistributionFolder)))'"
+           Text="A distribution goes to dist/ of the repository (dist-devbridge/ with the development bridge) and nowhere else. Publish without an output folder and copy the result." />
+  </Target>
+
+  <!--
+    The projects say themselves which files they give, and where in the folder each belongs. Their bin/ is no source:
+    it also holds what earlier builds left there. The mods are asked without the runtime identifier, because the
+    build of a library leaves it out too.
+  -->
+  <Target Name="GatherDistribution">
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' != 'true'"
+             Targets="PublishItemsOutputGroup">
+      <Output TaskParameter="TargetOutputs" ItemName="_GivenFile" />
+    </MSBuild>
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' == 'true'"
+             Targets="GetRuntimeModFiles" RemoveProperties="RuntimeIdentifier;SelfContained">
+      <Output TaskParameter="TargetOutputs" ItemName="_GivenFile" />
+    </MSBuild>
+    <ItemGroup>
+      <_GivenFile Include="@(_DistributionAsset)" />
+      <_DistributionFile Include="@(_GivenFile)" Condition="'%(Extension)' != '.pdb' and '%(Extension)' != '.xml'" />
+      <_NativeLibrary Include="@(_DistributionFile)" Condition="'%(Filename)' == 'DualFrontier.Core.Native'" />
+    </ItemGroup>
+    <Error Condition="'@(_NativeLibrary)' == ''"
+           Text="The native library is not built, and this project does not build it. Run in the root of the repository: cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build -G Ninja -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build native/DualFrontier.Core.Native/build" />
+
+    <!-- The builds with and without the bridge share obj/. The dependency file follows the last restore, and the
+         Launcher itself may come from a build of the other kind that ran at the same time. -->
+    <PropertyGroup>
+      <_DependencyFile Condition="'%(_DistributionFile.RelativePath)' == 'DualFrontier.Launcher.deps.json'">%(_DistributionFile.FullPath)</_DependencyFile>
+      <_LauncherFile Condition="'%(_DistributionFile.RelativePath)' == 'DualFrontier.Launcher.dll'">%(_DistributionFile.FullPath)</_LauncherFile>
+      <_WantsTheBridge>false</_WantsTheBridge>
+      <_WantsTheBridge Condition="'$(DevBridge)' == 'true'">true</_WantsTheBridge>
+      <_DependenciesNameTheBridge>$([System.IO.File]::ReadAllText('$(_DependencyFile)').Contains('DualFrontier.DevBridge'))</_DependenciesNameTheBridge>
+      <_LauncherNamesTheBridge>$([System.IO.File]::ReadAllText('$(_LauncherFile)').Contains('DualFrontier.DevBridge'))</_LauncherNamesTheBridge>
+    </PropertyGroup>
+    <Error Condition="'$(_DependenciesNameTheBridge)' != '$(_WantsTheBridge)' or '$(_LauncherNamesTheBridge)' != '$(_WantsTheBridge)'"
+           Text="The Launcher in bin/ is of the other kind of build, with or without the development bridge. Publish without --no-restore and one kind after the other; if it stays, delete bin/ and obj/ of src/DualFrontier.Launcher." />
+  </Target>
+
+  <!--
+    Only when everything is there, so that a failed build leaves the last folder alone. The manifest goes in first,
+    because a folder without it is refused, and a copy that stops halfway must not block the next one.
+  -->
+  <Target Name="EmptyDistributionFolder" DependsOnTargets="NameDistributionFolder">
+    <PropertyGroup>
+      <_FormerFiles></_FormerFiles>
+      <_FormerFiles Condition="Exists('$(_DistributionFolder)')">$([System.IO.Directory]::GetFiles('$(_DistributionFolder)'))</_FormerFiles>
+      <_FormerFolders></_FormerFolders>
+      <_FormerFolders Condition="Exists('$(_DistributionFolder)')">$([System.IO.Directory]::GetDirectories('$(_DistributionFolder)'))</_FormerFolders>
+    </PropertyGroup>
+    <Error Condition="'$(_FormerFiles)$(_FormerFolders)' != '' and !Exists('$(_DistributionFolder)/game.manifest.json')"
+           Text="$(_DistributionFolder) is not emptied: it has no game.manifest.json, so it is no former distribution. Look at what it holds and remove it yourself." />
+    <RemoveDir Directories="$(_DistributionFolder)" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../game.manifest.json" DestinationFolder="$(_DistributionFolder)" />
+  </Target>
+
+  <!-- In front of the first target of a publish that writes. In front of Publish itself it would come too late:
+       the targets it depends on run before the ones that are hooked to it. -->
+  <Target Name="PrepareDistribution" BeforeTargets="PrepareForPublish"
+          DependsOnTargets="RefuseWhatMakesNoDistribution;GatherDistribution;EmptyDistributionFolder" />
+
+  <!-- What the SDK would publish is the empty assembly, and in the self-contained form a runtime that the Launcher
+       brings already. -->
+  <Target Name="PublishDistributionFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" />
+      <ResolvedFileToPublish Include="@(_DistributionFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

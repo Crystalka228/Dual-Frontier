@@ -3,39 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using DualFrontier.Contracts.Distribution;
+using DualFrontier.Core.Interop;
 
 namespace DualFrontier.Application.Distribution;
 
 /// <summary>
-/// Reads <c>game.manifest.json</c> STRICTLY.
-///
-/// <para>
-/// <b>The contrast with <c>ManifestParser</c> is deliberate.</b> The mod manifest parser asks
-/// for the keys it knows and never looks at the rest, so an unknown key is silently dropped —
-/// three shipped mod manifests carry a <c>description</c> the parser has never read. It also
-/// defaults nearly everything: an absent <c>kind</c>, <c>apiVersion</c>, <c>hotReload</c>,
-/// <c>replaces</c> or <c>capabilities</c> all become quiet defaults. That forgiveness is right
-/// for third-party content the host cannot fix.
-/// </para>
-///
-/// <para>
-/// A distribution manifest is not third-party content; it is the shipped definition of the
-/// product, and a typo in it is a build error someone can fix before release. So this loader
-/// demands every field and REFUSES an unknown key, naming it. That refusal has no precedent in
-/// the codebase — nothing here has ever rejected an unrecognised key before — which is exactly
-/// why it is stated here rather than assumed.
-/// </para>
-///
-/// <para>
-/// <b>Resolution never uses the current directory.</b> The Launcher's working directory is not a
-/// property the repository agrees on: a test comment, two mod project comments and the
-/// composition root's own default each imply a different answer, and no code path had ever
-/// exercised it because production never loaded a mod. Rather than pick a winner, this resolves
-/// the way <c>AssetManager</c> already does — an explicit path if given, otherwise a walk upward
-/// from the directory holding the binary. In a published distribution that walk terminates
-/// immediately, because the manifest sits beside the executable; in the repository it climbs to
-/// the root. Both work without anyone having to know the working directory.
-/// </para>
+/// Finds and reads <c>game.manifest.json</c>. It is strict where the parser of a mod manifest is lenient:
+/// every field must be there and a key it does not know is refused. A mod manifest may come from a third
+/// party, whose file the host cannot repair; this file ships with the product, so a slip in it is a defect
+/// to name before release.
 /// </summary>
 internal static class DistributionManifestLoader
 {
@@ -46,56 +22,51 @@ internal static class DistributionManifestLoader
     };
 
     /// <summary>
-    /// Loads the manifest from <paramref name="explicitPath"/>, or finds it by walking upward
-    /// from the directory holding the running assembly when no path is given.
+    /// Loads the manifest from <paramref name="explicitPath"/>, or from where <see cref="Locate"/> finds it.
     /// </summary>
-    /// <exception cref="FileNotFoundException">No manifest could be located.</exception>
-    /// <exception cref="InvalidOperationException">The manifest is malformed, incomplete, or carries an unknown key.</exception>
+    /// <exception cref="CannotStartException">
+    /// The manifest is missing, unreadable, malformed, incomplete, or holds an unknown key.
+    /// </exception>
     internal static DistributionManifest Load(string? explicitPath = null)
     {
         string path = explicitPath ?? Locate();
-        string json = File.ReadAllText(path);
+        string json;
+        try
+        {
+            json = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CannotStartException(
+                $"the manifest of the game '{path}' cannot be read ({ex.Message})",
+                CannotStartException.CheckAccess, inner: ex);
+        }
         return Parse(json, path);
     }
 
     /// <summary>
-    /// The directory the manifest was found in — the DISTRIBUTION ROOT. The composer derives the
-    /// MODS root from it, so the manifest and the mods it names cannot disagree about where they
-    /// live.
-    ///
-    /// <para>
-    /// It does NOT anchor the asset root, and this summary used to claim it did. Assets are
-    /// resolved by the asset manager's own contract — an absolute path is used as given, a
-    /// relative one is looked for beside the working directory and then up the ancestors of the
-    /// binary — and no build step places an assets tree in the distribution root for an anchored
-    /// path to find. Anchoring the declared root here would name a directory that does not exist
-    /// and refuse to start.
-    /// </para>
+    /// The distribution root: the directory of the manifest. The composer looks for the mods in it, so the
+    /// manifest and the mods it names lie together. The assets are not looked for here but by the same
+    /// upward search as the manifest, because a build puts none beside the program.
     /// </summary>
     internal static string RootFor(string manifestPath)
         => Path.GetDirectoryName(Path.GetFullPath(manifestPath))
            ?? throw new InvalidOperationException(
                $"Distribution manifest path '{manifestPath}' has no containing directory.");
 
-    /// <summary>
-    /// Walks upward from <c>AppContext.BaseDirectory</c> looking for the manifest. Returns the
-    /// first hit; throws naming every directory tried, because "manifest not found" with no list
-    /// is the least actionable failure a launcher can produce.
-    /// </summary>
-    internal static string Locate()
+    /// <summary>The manifest that <see cref="ProgramDirectory.FindUpwards"/> finds.</summary>
+    /// <param name="from">Where to begin instead of the directory of the program.</param>
+    /// <exception cref="CannotStartException">There is none; the message names every place.</exception>
+    internal static string Locate(string? from = null)
     {
-        var tried = new List<string>();
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, DistributionManifest.FileName);
-            tried.Add(candidate);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-
-        throw new FileNotFoundException(
-            $"No {DistributionManifest.FileName} found. Tried, in order: {string.Join(", ", tried)}.");
+        string? directory = ProgramDirectory.FindUpwards(
+            DistributionManifest.FileName, File.Exists, out IReadOnlyList<string> places, from);
+        return directory is not null
+            ? Path.Combine(directory, DistributionManifest.FileName)
+            : throw new CannotStartException(
+                $"the game is incomplete: {DistributionManifest.FileName} is missing " +
+                $"(looked for {string.Join(", ", places)})",
+                CannotStartException.UnpackAgain);
     }
 
     internal static DistributionManifest Parse(string json, string sourcePath)
@@ -107,8 +78,7 @@ internal static class DistributionManifestLoader
         }
         catch (JsonException ex)
         {
-            throw new InvalidOperationException(
-                $"Distribution manifest at '{sourcePath}' is not valid JSON: {ex.Message}", ex);
+            throw Damaged(sourcePath, $"is not valid JSON: {ex.Message}", ex);
         }
 
         using (doc)
@@ -116,8 +86,7 @@ internal static class DistributionManifestLoader
             JsonElement root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidOperationException(
-                    $"Distribution manifest at '{sourcePath}' must be a JSON object.");
+                throw Damaged(sourcePath, "must be a JSON object");
             }
 
             RejectUnknownKeys(root, sourcePath, "",
@@ -127,26 +96,23 @@ internal static class DistributionManifestLoader
             string version = RequiredString(root, "manifestVersion", sourcePath, "");
             if (version != DistributionManifest.SupportedVersion)
             {
-                throw new InvalidOperationException(
-                    $"Distribution manifest at '{sourcePath}' declares manifestVersion " +
-                    $"'{version}'; this build supports '{DistributionManifest.SupportedVersion}'.");
+                throw Damaged(
+                    sourcePath,
+                    $"declares manifestVersion '{version}', and this program reads " +
+                    $"'{DistributionManifest.SupportedVersion}'");
             }
 
             IReadOnlyList<string> assetRoots = RequiredStringArray(root, "assetRoots", sourcePath, "");
             if (assetRoots.Count != 1)
             {
-                // The engine resolves assets from ONE root: the asset manager is built over a
-                // single directory and enforces containment within it. Accepting a longer list
-                // would mean silently honouring the first entry and discarding the rest, which is
-                // the kind of quiet half-obedience this loader exists to refuse. The field stays
-                // an array because a future multi-root asset manager is a real possibility and
-                // widening a scalar later is a manifest-version break; refusing a count the engine
-                // cannot honour is not.
-                throw new InvalidOperationException(
-                    $"Distribution manifest at '{sourcePath}' declares {assetRoots.Count} " +
-                    "assetRoots; exactly one is required. The engine resolves assets from a " +
-                    "single root, so declare the one it should use.");
+                // The asset manager works over one directory, so the first entry of a longer list would
+                // count and the others would be dropped without a word.
+                throw Damaged(
+                    sourcePath,
+                    $"declares {assetRoots.Count} assetRoots, and exactly one is required");
             }
+            if (string.IsNullOrWhiteSpace(assetRoots[0]))
+                throw Damaged(sourcePath, "declares an empty path in 'assetRoots'");
 
             return new DistributionManifest(
                 version,
@@ -178,13 +144,8 @@ internal static class DistributionManifestLoader
         RejectUnknownKeys(counts, sourcePath, "scenario.counts.",
             "pawns", "food", "water", "beds", "decorations");
 
-        // Seeds are unconstrained -- any int is a legal seed, including a negative one. Extents
-        // and populations are not: a map with no area and a colony of minus five are not
-        // scenarios the seeder can decline gracefully, they are numbers that turn into an
-        // overflow the moment an array is sized from them. The engine-side spawn factories
-        // guarded their own arguments; those factories are gone, and this is the boundary the
-        // numbers now enter through, so the guard belongs here. A distribution is fixable before
-        // release -- refusing it by name is more useful than any runtime recovery.
+        // Any int is a legal seed, also a negative one. Extents and counts become the sizes of arrays, and a
+        // mod that gets them cannot repair them.
         return new ScenarioConfig(
             RequiredString(scenario, "id", sourcePath, "scenario."),
             RequiredInt(scenario, "worldSeed", sourcePath, "scenario."),
@@ -203,10 +164,8 @@ internal static class DistributionManifestLoader
     }
 
     /// <summary>
-    /// The strict half. Case-SENSITIVE by design: the mod parser matches keys case-insensitively
-    /// because it must tolerate hand-authored third-party files, but a distribution manifest ships
-    /// with the product, so <c>RootMods</c> where <c>rootMods</c> was meant is a defect to name
-    /// rather than a spelling to absorb.
+    /// Case-sensitive, unlike the parser of a mod manifest: <c>RootMods</c> where <c>rootMods</c> was meant
+    /// is a slip to name.
     /// </summary>
     private static void RejectUnknownKeys(
         JsonElement obj, string sourcePath, string prefix, params string[] known)
@@ -225,28 +184,29 @@ internal static class DistributionManifestLoader
 
             if (!recognised)
             {
-                throw new InvalidOperationException(
-                    $"Distribution manifest at '{sourcePath}' has unknown key " +
-                    $"'{prefix}{property.Name}'. Known keys here: {string.Join(", ", known)}. " +
-                    "Unlike a mod manifest, a distribution manifest rejects what it does not " +
-                    "recognise, so a typo is a loud failure rather than a silently ignored field.");
+                throw Damaged(
+                    sourcePath,
+                    $"has unknown key '{prefix}{property.Name}' (known here: {string.Join(", ", known)})");
             }
         }
     }
 
+    private static CannotStartException Damaged(string sourcePath, string reason, Exception? inner = null)
+        => new(
+            $"the game is damaged: its manifest '{sourcePath}' {reason}",
+            CannotStartException.UnpackAgain, inner: inner);
+
     private static JsonElement Require(JsonElement obj, string key, string sourcePath, string prefix)
         => obj.TryGetProperty(key, out JsonElement value)
             ? value
-            : throw new InvalidOperationException(
-                $"Distribution manifest at '{sourcePath}' is missing required field '{prefix}{key}'.");
+            : throw Damaged(sourcePath, $"is missing required field '{prefix}{key}'");
 
     private static string RequiredString(JsonElement obj, string key, string sourcePath, string prefix)
     {
         JsonElement value = Require(obj, key, sourcePath, prefix);
         return value.ValueKind == JsonValueKind.String
             ? value.GetString()!
-            : throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' must be a string.");
+            : throw Damaged(sourcePath, $"has a field '{prefix}{key}' that must be a string");
     }
 
     private static int RequiredInt(JsonElement obj, string key, string sourcePath, string prefix)
@@ -254,8 +214,7 @@ internal static class DistributionManifestLoader
         JsonElement value = Require(obj, key, sourcePath, prefix);
         return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int i)
             ? i
-            : throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' must be a 32-bit integer.");
+            : throw Damaged(sourcePath, $"has a field '{prefix}{key}' that must be a 32-bit integer");
     }
 
     /// <summary>A count: zero is legal, negative is not.</summary>
@@ -264,9 +223,7 @@ internal static class DistributionManifestLoader
         int value = RequiredInt(obj, key, sourcePath, prefix);
         return value >= 0
             ? value
-            : throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' is {value}; " +
-                "a count cannot be negative.");
+            : throw Damaged(sourcePath, $"sets '{prefix}{key}' to {value}, and a count cannot be negative");
     }
 
     /// <summary>An extent: zero leaves nowhere to stand, so it must be at least one.</summary>
@@ -275,9 +232,8 @@ internal static class DistributionManifestLoader
         int value = RequiredInt(obj, key, sourcePath, prefix);
         return value >= 1
             ? value
-            : throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' is {value}; " +
-                "a map extent must be at least one tile.");
+            : throw Damaged(
+                sourcePath, $"sets '{prefix}{key}' to {value}, and a map extent must be at least one tile");
     }
 
     private static JsonElement RequiredObject(JsonElement obj, string key, string sourcePath, string prefix)
@@ -285,8 +241,7 @@ internal static class DistributionManifestLoader
         JsonElement value = Require(obj, key, sourcePath, prefix);
         return value.ValueKind == JsonValueKind.Object
             ? value
-            : throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' must be an object.");
+            : throw Damaged(sourcePath, $"has a field '{prefix}{key}' that must be an object");
     }
 
     private static IReadOnlyList<string> RequiredStringArray(
@@ -295,8 +250,7 @@ internal static class DistributionManifestLoader
         JsonElement value = Require(obj, key, sourcePath, prefix);
         if (value.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidOperationException(
-                $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' must be an array of strings.");
+            throw Damaged(sourcePath, $"has a field '{prefix}{key}' that must be an array of strings");
         }
 
         var list = new List<string>();
@@ -304,9 +258,7 @@ internal static class DistributionManifestLoader
         {
             if (element.ValueKind != JsonValueKind.String)
             {
-                throw new InvalidOperationException(
-                    $"Distribution manifest field '{prefix}{key}' at '{sourcePath}' must contain " +
-                    "only strings.");
+                throw Damaged(sourcePath, $"has a field '{prefix}{key}' that must hold strings only");
             }
             list.Add(element.GetString()!);
         }

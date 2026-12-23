@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.3.1
+version: 3.3.2
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 3.3.0 -> 3.3.1 2026-12-23 (MOD_HANDLER_FAULT). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.3.1 -> 3.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -33,12 +33,16 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
 ```
 .claude/ .vscode/             tracked session hook and editor settings (.vs/ is git-ignored IDE state)
 .github/workflows/            governance.yml (validate --armed and the governance tests), suite.yml (native
-                              kernel, build, headless tests, the development bridge) and gitleaks.yml
+                              kernel, build, tests on the software driver, the development
+                              bridge, the published game) and gitleaks.yml
                               (secret scan)
 assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
 BenchmarkDotNet.Artifacts/    git-ignored benchmark outputs (absent until a benchmark runs)
+dist/ dist-devbridge/         git-ignored: the assembled game, without and with the development bridge
+                              (absent until a publish)
+distribution/                 the project that assembles the game into dist/ (section 3); MODULE.md
 docs/
   architecture/               substrate specs (KERNEL, MOD_OS, VULKAN, ...) + historical/ quarantine
   audit/                      closure reviews
@@ -95,16 +99,16 @@ README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppPro
 
 ## §2 — Project set truth (sln vs disk)
 
-`DualFrontier.sln` contains **64 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DEVBRIDGE_1:
+`DualFrontier.sln` contains **66 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DIST_1:
 
 ```
-grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 64 projects
+grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 66 projects
 grep '^Project(' DualFrontier.sln | grep -c '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'    # 4 solution folders
-git ls-files '*.csproj' | wc -l                                                         # 64 tracked projects
+git ls-files '*.csproj' | wc -l                                                         # 66 tracked projects
 for p in $(git ls-files '*.csproj'); do grep -q "\"$(basename "$p" .csproj)\"" DualFrontier.sln || echo "missing $p"; done   # prints nothing
 ```
 
-Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 35, tools 6, mods 10):
+Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 36, tools 6, mods 10, distribution 1):
 
 **13 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
 
@@ -122,9 +126,9 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests
 - `DualFrontier.Runtime`
 - `DualFrontier.Systems`
 
-**35 projects under `tests/`**:
+**36 projects under `tests/`**:
 
-- 13 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
+- 14 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Distribution.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
 - 2 executables (`grep -l '<OutputType>Exe' tests/*/*.csproj`): `DualFrontier.Core.Benchmarks` (BenchmarkDotNet) and `DualFrontier.Runtime.SmokeTest`;
 - 20 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
 
@@ -132,7 +136,9 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests
 
 **10 mods projects**: `DualFrontier.Mod.Example`, the seven `DualFrontier.Mod.Vanilla.*` mods (`Combat`, `Core`, `Inventory`, `Magic`, `Pawn`, `Scenario`, `World`), `DualFrontier.Mod.Weather` and `DualFrontier.Mod.Weather.Contracts`.
 
-**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
+**1 distribution project**: `DualFrontier.Distribution`, at the root of the solution and in no solution folder. A build of the solution compiles it to an empty assembly and assembles nothing.
+
+**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The mods, the fixtures except `Fixture.VanillaMod_HotReloadOverride` and the manifest tool are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3), so that project can be built alone. **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
 
 ## §3 — Build commands (verified invocations only)
 
@@ -199,6 +205,15 @@ native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
 dotnet build src/DualFrontier.Launcher/DualFrontier.Launcher.csproj -c Release
 ```
 
+A mod, or the mod tests, builds alone on a clean checkout too. A mod says with `RuntimeMod` that it is loaded at run
+time, and `mods/Directory.Build.targets` copies it to the test fixtures and to the Launcher output after its own
+build, so the Launcher built alone has no mods and says so when it is started.
+
+**The game as a folder:** `dotnet publish distribution -c Release` makes `dist/`, which starts wherever it is copied;
+`-r linux-x64 --self-contained` puts a .NET runtime into it; `-p:DevBridge=true` makes `dist-devbridge/`. Forms,
+refusals and limits: `distribution/MODULE.md`. After both publishes, one after the other,
+`dotnet test tests/DualFrontier.Distribution.Tests -c Release` proves the folders.
+
 **Launcher dev smoke** (needs a reachable X display, section 6):
 
 ```
@@ -209,13 +224,15 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 **Tests:** invocation law lives in `TESTING_STRATEGY.md` section 8 -- cited, not restated here.
 
-**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution and runs the headless fast sweep on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
+**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution, runs the fast sweep on the software driver and tests the published game on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
 
 1. native selftest `ALL PASSED` (the built or copied library, above);
-2. `dotnet build DualFrontier.sln -c Release` -- 0 warnings, 0 errors;
-3. the full suite per `TESTING_STRATEGY.md` section 8, its verdict read from the TRX files;
-4. the Launcher dev smoke above -- exit 124 and a clean log;
-5. `dotnet run --project tools/DualFrontier.Governance -- validate --armed` -- exit 0 (section 4).
+2. `dotnet publish distribution -c Release -p:DevBridge=true`, then `dotnet publish distribution -c Release`: without the
+   folders their tests skip in the suite. Before the solution build, which puts the normal kind back into `bin/`;
+3. `dotnet build DualFrontier.sln -c Release` -- 0 warnings, 0 errors;
+4. the full suite per `TESTING_STRATEGY.md` section 8, its verdict read from the TRX files;
+5. the Launcher dev smoke above -- exit 124 and a clean log;
+6. `dotnet run --project tools/DualFrontier.Governance -- validate --armed` -- exit 0 (section 4).
 
 The gates and their pass criteria are `CODING_STANDARDS.md` section 9; this list is their invocation order on the reference host.
 
@@ -306,6 +323,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.

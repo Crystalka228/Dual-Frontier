@@ -1,12 +1,13 @@
 using System.Runtime.InteropServices;
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// The physical device the runtime runs on, preferring a discrete GPU, and its logical device with
-/// the graphics and async-compute queues of К-L19. Selection happens before a surface exists, so it
-/// cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
+/// The physical device the runtime runs on, by the order of <see cref="Choose"/>, and
+/// its logical device with the graphics and async-compute queues. Selection happens before a surface exists,
+/// so it cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
 /// </summary>
 public sealed class VulkanDevice : IDisposable
 {
@@ -62,8 +63,7 @@ public sealed class VulkanDevice : IDisposable
         }
         if (count == 0)
         {
-            throw new InvalidOperationException(
-                "No Vulkan physical devices found. Verify GPU driver installation.");
+            return;
         }
 
         var handles = new IntPtr[count];
@@ -120,38 +120,58 @@ public sealed class VulkanDevice : IDisposable
         AvailableDevices = devices;
     }
 
+    /// <summary>
+    /// The device to draw with. Hardware goes before a driver that draws on the processor, so that an old
+    /// card is refused with advice and not replaced by a slow picture without a word. Among hardware one that
+    /// meets the tier goes first, then a discrete GPU, an integrated and a virtual one, then the order of the
+    /// driver. When none meets the tier one is chosen all the same, so that the refusal of
+    /// <see cref="HardwareCapabilityCheck"/> can name it.
+    /// </summary>
+    /// <exception cref="CannotStartException">No device can draw.</exception>
+    internal static PhysicalDeviceInfo Choose(IReadOnlyList<PhysicalDeviceInfo> devices)
+    {
+        PhysicalDeviceInfo? best = null;
+        int bestRank = -1;
+        foreach (PhysicalDeviceInfo device in devices)
+        {
+            if (!HasGraphicsQueueFamily(device))
+            {
+                continue;
+            }
+
+            int rank = RankOf(device);
+            if (rank > bestRank)
+            {
+                best = device;
+                bestRank = rank;
+            }
+        }
+
+        return best ?? throw new CannotStartException(
+            devices.Count == 0
+                ? "this computer has no graphics device with a Vulkan driver"
+                : "no Vulkan device of this computer can draw",
+            "install or update the driver of your graphics card, with Vulkan 1.3");
+    }
+
+    // The steps are wide enough that a lower rule never outweighs a higher one.
+    private static int RankOf(PhysicalDeviceInfo device)
+    {
+        int kind = device.DeviceType switch
+        {
+            PhysicalDeviceType.DiscreteGpu => 3,
+            PhysicalDeviceType.IntegratedGpu => 2,
+            PhysicalDeviceType.VirtualGpu => 1,
+            _ => 0,
+        };
+        return (device.DeviceType == PhysicalDeviceType.Cpu ? 0 : 20)
+            + (HardwareCapabilityCheck.ShortfallOf(device) is null ? 10 : 0)
+            + kind;
+    }
+
     private void SelectPhysicalDevice()
     {
-        PhysicalDeviceInfo? selected = null;
-
-        foreach (PhysicalDeviceInfo device in AvailableDevices)
-        {
-            if (device.DeviceType == PhysicalDeviceType.DiscreteGpu
-                && HasGraphicsQueueFamily(device))
-            {
-                selected = device;
-                break;
-            }
-        }
-
-        if (selected is null)
-        {
-            foreach (PhysicalDeviceInfo device in AvailableDevices)
-            {
-                if (HasGraphicsQueueFamily(device))
-                {
-                    selected = device;
-                    break;
-                }
-            }
-        }
-
-        if (selected is null)
-        {
-            throw new InvalidOperationException(
-                "No suitable Vulkan physical device found. Graphics queue family required.");
-        }
-
+        PhysicalDeviceInfo selected = Choose(AvailableDevices);
         SelectedDevice = selected;
         _physicalDevice = selected.Handle;
 

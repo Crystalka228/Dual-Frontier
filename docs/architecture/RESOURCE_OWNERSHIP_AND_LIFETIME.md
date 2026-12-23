@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.3
+version: 2.0.4
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'LOST_BATCH 2026-12-23 -- PATCH 2.0.2 -> 2.0.3. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 2.0.3 -> 2.0.4. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -93,7 +93,7 @@ Four laws define the tree:
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
-| R15 | `EngineSession` | `Program.Main` (`using`); `EngineComposer.CreateSession` | main thread; workers call `ReportDegraded`; any thread reads through `EngineProbe` | `Dispose`: S1-S5, S7 | §4.2; no-op, the flag is set first | `EngineSessionTransactionTests`; `EngineComposerIntegrationTests` (refusals, not disposal) |
+| R15 | `EngineSession` | `Program.Main`; `EngineComposer.CreateSession` | main thread; workers call `ReportDegraded`; any thread reads through `EngineProbe` | `Dispose`: S1-S5, S7 | §4.2; no-op, the flag is set first | `EngineSessionTransactionTests`; `EngineComposerIntegrationTests` (refusals, not disposal) |
 | R16 | `SimulationLoop` thread, its `CancellationTokenSource` and the queue of posted work | `GameLoop`; `Start` | main thread | thread joined at S2, the queue closed at S1; the source is never disposed, `GameLoop.Dispose` has no caller | never started counts as joined; `TryStop` repeats | `Dispose_OnFenceTimeout_AbortsWithoutTeardown` (fence overridden); `GameLoopCancelTests`; `SimulationWorkTests`; `WorkThatWaitsAtTheShutdown_IsRefusedBeforeTheFencePasses` |
 | R6 | `DependencyGraph` phases, `ParallelSystemScheduler` | `GameLoop`; composer, rebuilt by `Apply` and unload 4 | sim thread; main thread only while no tick runs | garbage collection; the core system set is empty | nothing held; nothing to release | `UnloadMod_RebuildsSchedulerWithoutModSystems_Step4_5` |
 | R8 | deferred domain events | `GameServices` (`DomainEventBus`) | systems publish; the scheduler flushes after each phase | delivered by the flush, or dropped at S3 | none; a second drop returns 0 | `DropDeferredTests` |
@@ -136,10 +136,10 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
-| R10 | Vulkan instance, device, swapchain, pipelines, memory | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; no failed-`Create` test |
+| R10 | Vulkan instance, device, swapchain, pipelines, memory | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; `StartRefusalTests.ARefusedRuntime_IsReleasedAfterTheCallerHasHeardWhy` (needs a display) |
 | R10 | renderer semaphores, fence, command buffer | `LauncherRenderer`; `Initialize` | main thread | S6, `Shutdown` | a partial `Initialize` releases nothing; no-op | none |
 | R24 | window: Win32 class and `GCHandle`, or XCB connection | `Runtime`; `PlatformWindow.Create` | main thread | S8, last in `Runtime.Dispose` | the constructor rolls back; guarded by zeroed handles | `RuntimeCompositionTests` (needs a display) |
-| R25 | atlas texture | `Program.Main` (`using`) | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
+| R25 | atlas texture | `Program.Main` | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
 | R11 | pipeline slots | native process singleton | nobody: `PipelineSlotInterop.Init` has no production caller | never | none; none | `PipelineSlotInteropTests.IsQuiescent_K_L18_Precondition` |
 | R5 | native system graph, wake subscriptions, managed callback | process singletons; the composer registers into the first two | the composer | S5; the graph and the wake registry are cleared again at the next composition | left for the next composition; clearing repeats | `Dispose_RunsTeardownStepsInReverseAcquisitionOrder` (step order only) |
 | R23 | other native singletons: scheduling policies, shared memory, trace, intrinsics, state-change filter, event-type registry, pipeline slots | the process | - | never, neither by managed shutdown nor by a mod unload | none; none | none |
@@ -184,7 +184,7 @@ A build with the development bridge closes it before S1, so no tool can post wor
 - **S4 -- Unload mods.** `Pause` first: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in reverse load order, through: unsubscribe what `RestrictedModApi` recorded (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Each warning is written to standard error. The world is alive during `OnDispose`.
 - **S5 -- Clear the native scheduler and bus.** `SystemGraphInterop.Clear`, `WakeRegistryInterop.Clear`, `SchedulerAdapter.ClearCallback`, then `ManagedBusBridge.Shutdown`: `df_bus_clear` takes the tier locks fast, normal, background, and every tracked `GCHandle` is freed. **Q2: no native path calls back into managed code.**
 - **S7 -- Destroy the native world.** `NativeWorld.DisposeChecked`, once, on the thread that observed quiescence (§6.2). Then the closing line goes to standard error: deferred events dropped, mods unloaded, warnings. An aborted transaction does not write it.
-- **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdleForTeardown`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then the `using` blocks unwind: atlas texture, then `Runtime.Dispose` in reverse construction order. A failed wait other than device loss is written to standard error and the release goes on.
+- **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdleForTeardown`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then `Main` releases the atlas texture and calls `Runtime.Dispose`, which goes in reverse construction order. A failed wait other than device loss is written to standard error and the release goes on.
 - **S8 -- Window, then process.** The window is released last inside `Runtime.Dispose`. `Main` returns 0. The exit code does not reflect the closing line of S7.
 
 **Why the world goes before the GPU.** `World::~World` releases the world's compute pipelines and dispatch resources through the Vulkan device it was attached to, so the device has to be alive. The device belongs to the host and outlives the session.
@@ -193,10 +193,10 @@ A step that throws inside `Dispose` leaves the later steps unrun, and there is n
 
 ### §4.2 Paths other than the normal one
 
-- **Composition.** `Runtime.Create` disposes what it built. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session and rethrows.
+- **Composition.** `Runtime.Create` disposes what it built, in a `finally`. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session, in a `finally` too. So the caller can say why in the filter of its catch before the release begins. For an exception that nobody catches nothing is promised: the runtime writes the exception first, and may then run the `finally` blocks on the way, so parts may be released, or a release may hang.
 - **A failed `Apply`.** At every stage the graph from before is put back and the batch is taken out by the steps of the unload chain, in reverse load order (MOD_OS_ARCHITECTURE §8.3). Component rows are withdrawn unless the systems of the batch have begun to initialize: from then on its code can have written the world. The mods join the active set only after the seeders.
 - **Device loss.** Inside `RenderFrame`, `DeviceLossBoundary.RunGuarded` fails fast, so no release step runs. `LauncherRenderer.Shutdown` and `Runtime.Dispose` sit outside that boundary: a loss reported by their `WaitIdleForTeardown` propagates, and they release nothing.
-- **An exception out of the main loop.** `Program.RunThenRelease` writes it to standard error with its stack, runs `EngineSession.Dispose` and `LauncherRenderer.Shutdown` in that order, and rethrows it. It is written first because S2 can end the process. The atlas and the runtime are left to the process. An exception between composition and the main loop has no ruled order: `Main` has no `catch`, and .NET does not guarantee that the `using` blocks run (F-98).
+- **An exception out of the main loop.** `Program.RunThenRelease` writes it to standard error with its stack, runs `EngineSession.Dispose` and `LauncherRenderer.Shutdown` in that order, and rethrows it. It is written first because S2 can end the process. The atlas and the runtime are left to the process. Before the main loop `Program.TryStart` catches `CannotStartException` only: it writes one line before any release, and then the session, the atlas and the runtime go in this order, and `Main` returns 1. Any other exception there ends the process, and no order is promised for it.
 
 ### §4.3 What is never released
 
@@ -265,6 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |
 | 2.0.3 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused only by a span of its own component, and the refusal throws. |
 | 2.0.2 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rows R15 and R16 and S1 name the queue of posted work; the order does not change. Row R27 and section 4.1: the host of the development bridge. |
 | 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. §2.3 and §4.2 follow the transaction of `Apply`: a refused batch leaves nothing registered. §1, §2.1, §4 and §7 follow the shutdown as built: reverse load order, a cancel before every tick, one deadline for the fence, the warnings and the closing line on standard error, and the ruled order for an exception out of the main loop. §2.2 and §4.2: the component rows of a refused batch stay once its systems have begun to initialize. |

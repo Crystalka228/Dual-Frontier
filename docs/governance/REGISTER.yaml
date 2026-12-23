@@ -32,9 +32,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.5
+  version: 1.1.6
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Analyzer rules (authored rework; single family authority as shipped — retires the DF_TS program, resolves schism N-13)
@@ -44,8 +44,8 @@ documents:
   - DOC-A-MAX_ENG_REFACTOR_TRACK_B
   last_modified_commit: edb267a
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.1.5 -> 1.1.6. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -91,7 +91,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.4
+  version: 1.1.5
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -102,7 +102,7 @@ documents:
   last_modified_commit: f5c5e97
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: IMPROVEMENT_1 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 - register_id: DOC-A-A_PRIME_0_7_AMENDMENT_PLAN
@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.2
+  version: 1.2.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: LOST_BATCH 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- MINOR 1.1.3 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -359,16 +359,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.2
+  version: 1.3.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Execution Authority Matrix — sole-authority map, cutover gates, deletion triggers (the A0 contract)
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: DIST_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -479,9 +479,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.0
+  version: 2.4.1
   first_authored: 2026-05-12
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-11-22
   title: Document Control Register — Governance Framework
@@ -489,8 +489,8 @@ documents:
   meta_role: register_specification
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): six checks land; the 2.4.0 row of the history lists them. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-23
+  last_review_event: 'PATCH 2.4.0 -> 2.4.1 2026-12-23 (DIST_1): 3.2.4 names the module document of distribution/. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -504,7 +504,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-18
   last_modified: 2026-12-23
   content_language: en
@@ -512,7 +512,7 @@ documents:
   title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. B-1 names the assembly of the development bridge among the engine assemblies. No lifecycle transition (LOCKED).
+  last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.3 -> 1.1.4: B-5 names the project that assembles the folder of a player. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-GODOT_INTEGRATION
   path: docs/architecture/historical/GODOT_INTEGRATION.md
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.0
+  version: 1.4.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.6
+  version: 1.4.7
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- PATCH 1.4.5 -> 1.4.6. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.4.6 -> 1.4.7. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.7.0
+  version: 1.7.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- MINOR 1.6.1 -> 1.7.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.7.0 -> 1.7.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.3
+  version: 2.0.4
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: LOST_BATCH 2026-12-23 -- PATCH 2.0.2 -> 2.0.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: DIST_1 2026-12-23 -- PATCH 2.0.3 -> 2.0.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1228,17 +1228,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
   supersedes:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.3.1
+  version: 4.3.2
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 4.3.0 -> 4.3.1 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.3.1
+  version: 3.3.2
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 3.3.0 -> 3.3.1 2026-12-23 (MOD_HANDLER_FAULT). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 3.3.1 -> 3.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.2
+  version: 2.4.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.1 -> 2.4.2 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.2 -> 2.4.3 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.1.0
+  version: 2.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: IMPROVEMENT_1 2026-12-23 -- MINOR 2.0.1 -> 2.1.0. The answers of the operator on the order, on W5 and on the Mod API lock.
+  last_review_event: DIST_1 2026-12-23 -- MINOR 2.1.0 -> 2.2.0. DIST_1 is done; PROJECT_GRAPH enters the order before UI_1 (operator, 2026-12-23).
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -2095,6 +2095,21 @@ documents:
   title: 'DEVBRIDGE_1 -- a development bridge: one C ABI contract with two providers, a client, a command line and an MCP server, so that an agent can start the engine, see a frame, step the simulation and read its state without a person at the screen'
   authored_by: Claude Opus (architect session)
   basis: operator request of 2026-12-22 (rulings H-7 to H-10 and H-14 in /mnt/Work/Temporal/ledger1-run/RULINGS.md); recon B1 and B2 of 2026-12-22 (/mnt/Work/Temporal/devbridge1-run/recon/); architect rulings J-1 to J-8 (/mnt/Work/Temporal/devbridge1-run/RULINGS.md)
+- register_id: DOC-D-DIST_1_BRIEF
+  path: tools/briefs/DIST_1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.2
+  first_authored: 2026-09-01
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'DIST_1 -- the game is assembled on purpose: one command makes a folder that runs outside the repository, a start that fails says why in one sentence, and a gate starts what was assembled and looks at its picture'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23: DIST_1 begins, its merge delegated as for LEDGER_1 (rulings K-1 to K-6, /mnt/Work/Temporal/dist1-run/RULINGS_v12.md); recon D1 and D2 of 2026-12-23 at 27e27f37 (/mnt/Work/Temporal/dist1-run/recon12/); versions 1.0 and 1.1 of 2026-09-01 and 2026-11-21, which this version replaces whole'
 - register_id: DOC-D-DOC_DRIFT_RECONNAISSANCE_BRIEF
   path: tools/briefs/DOCUMENTATION_DUAL_LOAD_DRIFT_RECONNAISSANCE_BRIEF.md
   project: Dual Frontier
@@ -4285,6 +4300,36 @@ documents:
   reviewer: Crystalka
   last_review_date: 2026-12-22
   last_review_event: Record of the C++ kernel branch discovery of 2026-05-07, closed by REV_6.
+- register_id: DOC-E-DIST_1_H0_MARGIN_VERIFICATION
+  path: docs/reports/DIST_1_H0_MARGIN_VERIFICATION.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-09-01
+  last_modified: 2026-09-01
+  content_language: en
+  next_review_due: 
+  review_cadence: none-historical-record
+  title: "DIST_1 H0 MARGIN VERIFICATION — 2026-09-01 — mechanical row-by-row rider-safety ruling at HEAD 4d8ad86 (Haiku subagent, read-only) over the nine disputed quick-win candidates from the two independent ledger triages: RIDER-SAFE = F-63 (IntentBatcher deletion, its OWN inertness-proof commit per the row's recorded discipline), F-76 (inert SystemBase.Context deletion), F-85 (the four stale module-README banners already discharge the obligation), F-89 (EAM R13 doc update only), plus the F-57 severity-column anomaly fix ('native-switch' -> 'S2' at ROADMAP :1117) and the Core->Systems InternalsVisibleTo cut (100% dead — zero of Core's internal symbols referenced from Systems; ratchet InternalsVisibleToBaseline shrinks 1 -> 0 under the ratified shrink protocol); NOT-RIDER, each needing a decision the rider must not improvise = F-68 (Resizable design), F-73 (new API surface), F-74 (shared-mod export rule), F-75 (rebuild re-subscribe semantics), F-84 (38-43 GameBootstrap anchors SURVIVE in LOCKED docs -> doc cascade, not a rider edit)"
+  provenance_note: 'Durable-report recon enrolled DOC-E Tier 3 per the docs/reports/ convention. Companion instrument to DOC-E-DIST_1_PACKAGING_RECON_REPORT: pins the H0 residue-rider payload the DIST_1 brief mandates, resolving the disagreement between the two independent F-ledger triage passes of 2026-09-01. Read-only; UNTRACKED at authoring — enrolls at the charter cascade C1.'
+- register_id: DOC-E-DIST_1_PACKAGING_RECON_REPORT
+  path: docs/reports/DIST_1_PACKAGING_RECON_REPORT.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-09-01
+  last_modified: 2026-09-01
+  content_language: en
+  next_review_due: 
+  review_cadence: none-historical-record
+  title: 'DIST_1 PACKAGING RECON REPORT — 2026-09-01 — F-81 wave foundation at HEAD 4d8ad86 (Sonnet subagent, read-only, failure chains derived by READING build files, never by executing): exit 134 is TWO distinct deaths, both unhandled in Program.Main (zero try/catch -> CLR abort 128+6) — a truly fresh clone dies DllNotFound at Bootstrap.Run (EngineComposer.cs:82, native build outputs gitignored, Exists-guarded csproj items add nothing) BEFORE mods matter, while a native-built tree without a solution build dies at LoadRootMods 0-discovered with the composer already naming the remedy; the deploy graph is mod-side only (mods/Directory.Build.targets:41-115 centralizes the 7 vanilla mods, the Weather pair HAND-DUPLICATES near-identical targets, the Launcher has ZERO build-graph edge to any mod); no publish surface exists repo-wide (zero PublishDir/RuntimeIdentifier/pubxml hits); assets = 19 tracked files, cinzel/kenney bulk gitignored local-only, AssetManager.ResolveAssetsDirectory requires a shaders sibling and survives only because CWD=repo root; the proven in-repo primitive for an L4 orchestrator is ReferenceOutputAssembly=false + Private=false build-order edges (13+ uses in Modding.Tests csproj:68-123); EAM has NO packaging/deploy ownership row at all — genuinely vacant; W8 DoD item 9 expects three integration profiles; the build-script option is house-hostile (DEVELOPMENT_HYGIENE change history records a PHANTOM tools/build-all claim purged at the Standing-Law cascade — verified invocations are dotnet build and cmake only); three shape options measured (MSBuild orchestration project / Launcher publish profile / script) with what exists and what breaks for each'
+  provenance_note: 'Durable-report recon enrolled DOC-E Tier 3 per the docs/reports/ convention (precedents: DOC-E-W4_COMPOSITION_ROOT_RECON_REPORT, DOC-E-LINUX_PRESENT_1_RECON_REPORT). Charter grounding for the DIST_1 wave (program order DIST_1 -> UI_1 -> W5 operator-ratified 2026-09-01), executed by a read-only Sonnet subagent within the operator-mandated model-tiered recon pattern. Read-only: zero repository mutations besides this file, sync never run, zero builds/publishes/runs executed — the failure chains were derived by reading the build files. UNTRACKED at authoring — enrolls at the charter cascade C1.'
 - register_id: DOC-E-DOCUMENTATION_DRIFT_AUDIT_REPORT
   path: docs/audit/DOCUMENTATION_DRIFT_AUDIT_REPORT.md
   project: Dual Frontier
@@ -5284,6 +5329,23 @@ documents:
   review_cadence: none-historical-record
   title: 'W4 COMPOSITION ROOT + SCENARIO RECON REPORT — 2026-08-30 (A-H) — measurement at HEAD 34bc221 by a read-only Opus subagent for the W4 charter (BD-4 + BD-8): PRODUCTION LOADS ZERO MODS (CreateSession never calls Apply; the sole Apply site sits behind the mod menu the Launcher never opens — the boot-time mod-load path must be CREATED); the W4 gate as the plan words it is ALREADY GREEN at class level (EngineSession.cs has zero game-namespace references since EQ_A2/B-5) so the falsifiable gate is ASSEMBLY-scoped — the 4 ProjectReference edges at DualFrontier.Application.csproj:11,14,15,16; the forbidden-namespace footprint in Application is SURGICAL (6 files / 24 usings / 0 fully-qualified: GameBootstrap, VanillaComponentRegistration, RandomPawnFactory, ItemFactory, PawnStateCommand needing SkillKind only, ItemSpawnedCommand needing ItemKind only) so cutting the 4 edges is compiler-enforceable with NO new csproj and the W0 ratchet baseline shrinks 4->0 by its own ratified protocol; ISimulationSystem.Initialize is a live-world hook that fires PER GRAPH BUILD (ctor + every Apply-driven Rebuild) not once per session — the Weather lazy read-then-mint Tick seed is the re-entry-safe precedent; ModRegistry ALREADY supports mod registration of SystemBase types (the F60A-measured bridge path) so the 10 real systems can be mod-registered without moving files (W5 territory); IModApi exposes NO world access; the BD-8 orphan cluster is ~295 lines / 11 files (the whole Scene/ folder + ScenarioDef + the never-called ScenarioLoader) — 4x the named scope; 11 consts at GameBootstrap.cs:65-75 (the BD-8 :58-68 anchor is stale by 7); ScenarioDef.WorldSeed is the only modelled world seed (F-42 coordination); ManifestParser silently ignores unknown keys; DefaultModDiscoverer has NO ordering semantics; dead edge Systems->AI; GameServices genre nouns live in engine Core.Bus (invisible to a namespace gate — vocabulary clause is future scope); MOD_OS_ARCHITECTURE.md:570 stale (claims F-60 open, cites two renamed tests); EAM/plan anchor drift at 8+ sites; blast radius = 18 GameBootstrap integration tests + 8 EngineSession transaction tests; 9 discrepancies + 10 surprises enumerated'
   provenance_note: 'Durable-report recon enrolled DOC-E Tier 3 per the docs/reports/ convention (precedents: DOC-E-LINUX_PRESENT_1_RECON_REPORT, DOC-E-F60A_TICK_PATH_RECON_REPORT). Operator-requested subagent recon (2026-08-30) for the W4_COMPOSITION_ROOT charter, executed by a fresh read-only Opus subagent at HEAD 34bc221. Read-only: zero repository mutations besides this file, sync never run, zero builds/tests by the subagent. UNTRACKED at authoring — enrolls at the charter cascade C1.'
+- register_id: DOC-F-DISTRIBUTION
+  path: distribution/MODULE.md
+  project: Dual Frontier
+  category: F
+  tier: 4
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: DualFrontier.Distribution module
+  review_cadence: on-source-commit+quarterly
+  reviewer: Crystalka
+  last_review_date: 2026-12-23
+  last_review_event: 'DIST_1 2026-12-23: written with the module.'
 - register_id: DOC-F-MODS
   path: mods/README.md
   project: Dual Frontier
@@ -5293,7 +5355,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mods directory index
@@ -5310,7 +5372,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Example
@@ -5327,7 +5389,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-03
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Vanilla Core
@@ -5738,7 +5800,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Tests module index
@@ -5893,7 +5955,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-10
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Dual Frontier — root README
@@ -6503,10 +6565,10 @@ requirements:
     test_method: Hardware requirements section (V0.B amendment)
     verification_type: spec_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanDevice.cs
-    test_method: FindAsyncComputeQueueFamilyIndex + SelectPhysicalDevice integration — async compute QF selection с distinct-family preference
+    test_method: FindAsyncComputeQueueFamilyIndex + Choose + SelectPhysicalDevice integration — async compute QF selection с distinct-family preference
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs
-    test_method: Verify(VulkanInstance, VulkanDevice) — VerifyVulkanApiVersion + VerifyAsyncComputeQueueFamily fail-fast at Runtime.Create
+    test_method: Verify(VulkanDevice) — ShortfallOf (own version of the device below 1.3, or no compute queue family) fail-fast at Runtime.Create
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Runtime.cs
     test_method: Runtime.Create invokes HardwareCapabilityCheck.Verify after VulkanDevice construction
@@ -6515,7 +6577,7 @@ requirements:
     test_method: Algorithm tests (4 mock scenarios) + integration test verifies AMD RX 7600S exposes QF 1 dedicated compute
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.Tests/Graphics/HardwareCapabilityCheckTests.cs
-    test_method: Vulkan 1.0 below 1.3 throws; null async compute QF throws с GPU name + hardware tier message; integration on real К-L19 hardware succeeds (5 scenarios)
+    test_method: device of version 1.2 refused by name; device without a compute queue family refused by name; loader below 1.3 refused; the order of the device choice; integration on real К-L19 hardware succeeds
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.Tests/Compute/ComputePipelineRegistrationTests.cs
     test_method: noop.comp register + ExecuteSync round-trip уpon async compute queue (К-L19 hardware baseline exercised live)
@@ -6893,7 +6955,7 @@ requirements:
     test_method: vkCreateInstance + vkDestroyInstance + vkEnumerateInstanceVersion + vkGetInstanceProcAddr P/Invoke surface
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanInstance.cs
-    test_method: VerifyVulkanApiVersion (К-L19 partial enforcement) + CreateInstance (UTF-8 marshalling + extension/layer activation + memory cleanup) + idempotent Dispose
+    test_method: VerifyLoaderVersion (К-L19 partial enforcement) + CreateInstance (UTF-8 marshalling + extension/layer activation + memory cleanup) + idempotent Dispose
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.Tests/Graphics/VulkanInstanceMarshallingTests.cs
     test_method: VkApplicationInfo 48 bytes + VkInstanceCreateInfo 64 bytes + UTF-8 roundtrip + VK_API_VERSION_1_3 == 0x403000 (4 scenarios)
@@ -6921,9 +6983,9 @@ requirements:
 
     mapped к public PhysicalDeviceType enum per Rule 5 — Native.Vulkan types stay internal).
 
-    SelectPhysicalDevice prefers discrete GPU c graphics queue family; fallback к first
+    Choose takes, among devices c graphics queue family, hardware before a CPU driver, then the K-L19
 
-    device c graphics. LINQ-free foreach implementation per project «no LINQ в src/» rule.
+    tier, then discrete, integrated, virtual, then the order of the driver. LINQ-free foreach implementation per project «no LINQ в src/» rule.
 
     CreateLogicalDevice creates VkDevice с single graphics queue (priority 1.0, count 1).
 
@@ -6944,7 +7006,7 @@ requirements:
     test_method: VkPhysicalDeviceProperties с explicit padding (_padBeforeLimits[4] + _padTrailing[4]) к 824 bytes total per MSVC x64 ABI
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanDevice.cs
-    test_method: EnumeratePhysicalDevices two-pass + SelectPhysicalDevice (foreach, prefer discrete + graphics; fallback к first c graphics) + CreateLogicalDevice + idempotent Dispose
+    test_method: EnumeratePhysicalDevices two-pass + Choose (foreach, by rank of hardware, K-L19 tier, kind of the device, order of the driver) + CreateLogicalDevice + idempotent Dispose
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/PhysicalDeviceInfo.cs
     test_method: Public record с DeviceType wrapped в public PhysicalDeviceType enum (Native.Vulkan internal accessibility preserved per Rule 5)
@@ -7242,17 +7304,17 @@ requirements:
   source_document: DOC-A-KERNEL
   source_section: Part 0 K-L19; V0.B brief Commit 5
   requirement_text: >
-    HardwareCapabilityCheck.Verify(VulkanInstance, VulkanDevice) invoked by Runtime.Create
+    HardwareCapabilityCheck.Verify(VulkanDevice) invoked by Runtime.Create
 
-    after VulkanDevice construction. Two sub-checks expose internal entry points (VerifyVulkanApiVersion +
+    after VulkanDevice construction. The internal ShortfallOf(PhysicalDeviceInfo) is the one definition
 
-    VerifyAsyncComputeQueueFamily) for unit-testing failure paths без mocking Vulkan handles.
+    of the tier, asked by the check and by the choice of the device; it needs no Vulkan handle, so the
+
+    failure paths are unit-tested. The version of the loader is VulkanInstance.VerifyLoaderVersion.
 
     Failures throw HardwareCapabilityException с user-facing diagnostic message containing
 
-    target hardware tier requirements (NVIDIA Turing+ / AMD RDNA 1+ / Intel Arc Alchemist+)
-
-    и pointer к README hardware requirements section. Defense-in-depth integration via
+    what the device lacks and what to do (update the driver, or the first cards of the tier). Defense-in-depth integration via
 
     FieldStorageBinding.Attach (additional throw if AsyncComputeQueueFamilyIndex null
 
@@ -16608,3 +16670,67 @@ audit_trail:
     ledger_rows:
     - F-107
     - F-108
+- id: EVT-2026-12-23-DIST_1
+  date: 2026-12-23
+  event: DIST_1 executed -- the game is assembled on purpose. One command makes a folder that starts wherever it is copied, with or without a .NET runtime of its own; a start that cannot succeed says why in one sentence and ends with exit code 1; and every pull request publishes the game, starts it, breaks six copies of it and compares a picture.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-DISTRIBUTION
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-MODS
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-E-DIST_1_H0_MARGIN_VERIFICATION
+  - DOC-E-DIST_1_PACKAGING_RECON_REPORT
+  - DOC-D-DIST_1_BRIEF
+  commits:
+    range: fc6f305..(the closure commit carries this entry)
+    key_commits:
+    - e9f28c8
+    - 213748b
+    - 7b4dd33
+    - 05897e2
+    - c55070e
+    - 526d58b
+    - 64b85d3
+    - 4d47875
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: DIST_1 begins, its merge delegated as for LEDGER_1; a distribution in two forms; on that day the architect merges alone. Rulings K-1 to K-17 and D-1 to D-12 are in the run home. PROJECT_GRAPH, one graph with four layers, enters ROADMAP before UI_1 on the operator's word, and the rule on the completeness of [SystemAccess] no longer waits for the lock of the Mod API.
+
+
+    LEDGER. F-81 and F-106 closed. The defect of a mod that asked a player to unpack the game again was made and repaired inside the cascade.
+
+
+    REVIEW. Three lenses. The first two gave 21 findings over the start, the folder and the record; all are repaired but one, figures in three commit bodies. The third read the repairs and the gate, ran the workflow in a copy of the hosted runner and gave three more; the largest: a game that shows a player nothing passed the gate.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 2292 total = 2285 passed + 0 failed + 7 skipped; native selftest ALL PASSED; validate --armed exit 0. Live, a copy of the folder with the bridge under a path with a space and Cyrillic letters: 3000 ticks, healthy, a clean stop.
+
+
+    FRICTION. A unit may run git only in the worktree the harness gives it, so the dispatches named places that could not be used. A planted fault proved nothing until it was checked that the planted build existed.
+  cross_references:
+    ledger_rows:
+    - F-81
+    - F-98
+    - F-106
