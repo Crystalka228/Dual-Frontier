@@ -1159,15 +1159,15 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 1.5.2
+  version: 1.6.0
   first_authored: 2026-07-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
   review_cadence: on-change
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.5.1 -> 1.5.2. The section 2 baseline carries the date it was measured; the BD-6 measured context is corrected. BD-6 stays open.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.
   reviewer: Crystalka
 - register_id: DOC-A-VISUAL_ENGINE
   path: docs/architecture/historical/VISUAL_ENGINE.md
@@ -1441,15 +1441,15 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 0.1.1
+  version: 0.1.2
   first_authored: 2026-05-06
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: Ideas Reservoir (index for docs/ideas/ Category I bank)
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION C8 (F-39 rider): three dangling "METHODOLOGY §7.1 determinism" citations re-anchored to TIME_AND_CONSISTENCY_MODEL §5 (ratified LOCKED this cascade). PATCH 0.1 → 0.1.1.'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: the statements about ROADMAP and the old phase numbers follow the new plan, and claims of mechanisms that do not exist are corrected.'
   reviewer: Crystalka
   provenance_note: Post-A'.4.5 functions as index for Category I docs/ideas/ folder; existing content preserved verbatim; individual ideas grow as separate files in docs/ideas/ over time
 - register_id: DOC-C-LEDGER
@@ -1491,17 +1491,18 @@ documents:
   project: Dual Frontier
   category: C
   tier: 2
-  lifecycle: Live
+  lifecycle: DEPRECATED
+  deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
   version: Live
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Native Migration — Progress Tracker
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the scope list names the current K-L range and the next-milestone row names the Mod API law K-L21.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: retired; the plan of what is next is docs/ROADMAP.md.'
   reviewer: Crystalka
 - register_id: DOC-C-ROADMAP
   path: docs/ROADMAP.md
@@ -1510,17 +1511,17 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: Live
+  version: 2.0.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Roadmap
   supersedes:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the deferred analyzer family of the Mod API law carries its current numbers, K-L21 and DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: rewritten as the plan of what is next; the old body is kept whole in docs/reports/ROADMAP_HISTORY_REPORT.md.'
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md

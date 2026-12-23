@@ -3,21 +3,27 @@ register_id: DOC-C-MIGRATION_PROGRESS
 project: Dual Frontier
 category: C
 tier: 2
-lifecycle: Live
+lifecycle: DEPRECATED
+deprecated_by: DOC-C-ROADMAP
 owner: Crystalka
 version: Live
 first_authored: 2026-07-02
 last_modified: 2026-12-22
 content_language: mixed
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Native Migration — Progress Tracker
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the scope list names the current K-L range and the next-milestone row names the Mod API law K-L21.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: retired; the plan of what is next is docs/ROADMAP.md.'
 reviewer: Crystalka
 ---
 
 # Native Migration — Progress Tracker
+
+> **Retired.** This is the history of the migration to 2026-07. Its status lines and tables are
+> not current. What is next: [ROADMAP](/docs/ROADMAP.md).
+> One rule here is still cited: decision D3, native organicity. It stays the citable text of that
+> rule until the work of ledger row F-99 gives it a home.
 
 **Status**: LIVE document (не LOCKED) — обновляется при каждом milestone closure
 **Created**: 2026-05-07

@@ -160,7 +160,7 @@ documents:
   category: A
   tier: 2
   lifecycle: Live
-  version: 1.5.2
+  version: 1.6.0
 - register_id: DOC-A-VULKAN_SUBSTRATE_V2
   path: docs/architecture/VULKAN_SUBSTRATE.md
   category: A
@@ -232,7 +232,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 0.1.1
+  version: 0.1.2
 - register_id: DOC-C-LEDGER
   path: docs/LEDGER.md
   category: C
@@ -245,18 +245,12 @@ documents:
   tier: 2
   lifecycle: Live
   version: Live
-- register_id: DOC-C-MIGRATION_PROGRESS
-  path: docs/MIGRATION_PROGRESS.md
-  category: C
-  tier: 2
-  lifecycle: Live
-  version: Live
 - register_id: DOC-C-ROADMAP
   path: docs/ROADMAP.md
   category: C
   tier: 2
   lifecycle: Live
-  version: Live
+  version: 2.0.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C
