@@ -12,6 +12,7 @@ using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Replies;
+using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Verdicts;
 
 namespace DualFrontier.DevBridge.Cli;
@@ -30,14 +31,7 @@ internal sealed partial class CliApp
             }
 
             EngineStatus status = read.Value!;
-            attachment.State.Tick = status.Tick;
-            if (status.Degraded)
-            {
-                attachment.State.Add(RunFailures.Degraded(status, $"seen by `{_commandLine}`"));
-            }
-
-            Store().Save(attachment.State);
-
+            RunVerdict health = attachment.Tracked.Health(status, _commandLine);
             StringBuilder text = new();
             text.Append($"tick {status.Tick}, {(status.Paused ? "paused" : "running")}, health {status.Health}\n");
             foreach (HealthReason reason in status.Reasons)
@@ -59,9 +53,7 @@ internal sealed partial class CliApp
 
             return new Outcome
             {
-                Verdict = status.Degraded
-                    ? Judged(attachment.State, attachment.Run, RunFailures.Degraded(status, $"seen by `{_commandLine}`"))
-                    : Judged(attachment, "the engine is healthy", $"tick {status.Tick}"),
+                Verdict = health,
                 Text = text.ToString(),
                 Result = JsonSerializer.SerializeToNode(status, JsonOptions),
             };
@@ -84,12 +76,12 @@ internal sealed partial class CliApp
                 ? Path.GetFullPath(named, _context.CurrentDirectory)
                 : Path.Combine(attachment.Run.Directory, $"shot-t{frame.Tick}-f{frame.FrameIndex}.png");
             frame.SavePng(path);
-            KeepAsLast(attachment, frame);
+            attachment.Tracked.Keep(frame);
             attachment.State.Tick = frame.Tick;
-            Store().Save(attachment.State);
+            attachment.Tracked.Save();
             return new Outcome
             {
-                Verdict = Judged(attachment, "a picture was taken", $"tick {frame.Tick}"),
+                Verdict = attachment.Tracked.AsIntended("a picture was taken", $"tick {frame.Tick}"),
                 Text = $"{path}\n{frame.Width}x{frame.Height}, tick {frame.Tick}, frame {frame.FrameIndex}\n",
                 Result = new JsonObject
                 {
@@ -125,7 +117,7 @@ internal sealed partial class CliApp
 
         SimState sim = answer.Value!;
         attachment.State.Tick = sim.Tick;
-        Store().Save(attachment.State);
+        attachment.Tracked.Save();
         List<string> owners = new();
         if ((sim.PauseOwners & DevBridgeContract.PausedByBridge) != 0)
         {
@@ -141,7 +133,7 @@ internal sealed partial class CliApp
         string ran = sim.TicksRun == 0 ? "" : $"ran {sim.TicksRun} ticks, ";
         return new Outcome
         {
-            Verdict = Judged(attachment, $"{did}: {ran}tick {sim.Tick}, {pause}", $"tick {sim.Tick}"),
+            Verdict = attachment.Tracked.AsIntended($"{did}: {ran}tick {sim.Tick}, {pause}", $"tick {sim.Tick}"),
             Result = new JsonObject
             {
                 ["tick"] = sim.Tick, ["pauseOwners"] = sim.PauseOwners, ["ticksRun"] = sim.TicksRun,
@@ -170,9 +162,10 @@ internal sealed partial class CliApp
             }
 
             CameraView view = camera.Value!;
+            string did = (x ?? y ?? zoom) is null ? "read" : "moved";
             return new Outcome
             {
-                Verdict = Judged(attachment, "the camera was read", "camera"),
+                Verdict = attachment.Tracked.AsIntended($"the camera was {did}", "camera"),
                 Text = string.Create(
                     CultureInfo.InvariantCulture,
                     $"x {view.X}, y {view.Y}, zoom {view.Zoom}, window {view.ViewportWidth}x{view.ViewportHeight}\n"),
@@ -201,7 +194,7 @@ internal sealed partial class CliApp
 
             return new Outcome
             {
-                Verdict = Judged(attachment, $"{list.Value.Count} component types", "components"),
+                Verdict = attachment.Tracked.AsIntended($"{list.Value.Count} component types", "components"),
                 Text = text.ToString(),
                 Result = JsonSerializer.SerializeToNode(list.Value, JsonOptions),
             };
@@ -232,7 +225,7 @@ internal sealed partial class CliApp
 
             return new Outcome
             {
-                Verdict = Judged(attachment, $"{page.Value.Total} entities hold {name}", "entities"),
+                Verdict = attachment.Tracked.AsIntended($"{page.Value.Total} entities hold {name}", "entities"),
                 Text = entities.Length == 0 ? "" : string.Join('\n', entities) + "\n",
                 Result = new JsonObject { ["total"] = page.Value.Total, ["entities"] = array },
             };
@@ -261,7 +254,7 @@ internal sealed partial class CliApp
             string fields = JsonSerializer.Serialize(component.Fields, new JsonSerializerOptions { WriteIndented = true });
             return new Outcome
             {
-                Verdict = Judged(attachment, $"read {component.Component} of {component.Entity}", "read"),
+                Verdict = attachment.Tracked.AsIntended($"read {component.Component} of {component.Entity}", "read"),
                 Text = $"{component.Component} of {component.Entity} ({component.Owner})\n{fields}\n",
                 Result = new JsonObject
                 {
@@ -278,15 +271,15 @@ internal sealed partial class CliApp
         int lines = _args.Int("lines", 1) ?? 40;
         string? filter = _args.Value("filter");
         DevBridgeClientOptions clientOptions = ClientOptions();
-        StateStore store = Store();
-        SessionState state = store.Load() ?? throw NoEngine();
-        EngineRun run = EngineRun.Open(state.RunDirectory, new ProcessIdentity(state.KeeperPid, state.KeeperStart));
+        RunStore store = Store();
+        TrackedRun tracked = TrackedRun.Open(store.Load() ?? throw NoEngine(), store);
 
         // A dead engine, or one that does not answer, still has its log file.
-        if (run.EngineAlive)
+        if (tracked.Run.EngineAlive)
         {
-            BridgeResult<DevBridgeClient> connected =
-                await DevBridgeClient.ConnectAsync(run.SocketPath, clientOptions, run).ConfigureAwait(false);
+            BridgeResult<DevBridgeClient> connected = await DevBridgeClient
+                .ConnectAsync(tracked.Run.SocketPath, clientOptions, tracked.Run)
+                .ConfigureAwait(false);
             if (connected.IsOk)
             {
                 await using DevBridgeClient client = connected.Value!;
@@ -294,17 +287,15 @@ internal sealed partial class CliApp
                 if (tail.IsOk)
                 {
                     return LogOutcome(
-                        Judged(new Attachment(state, run), $"{tail.Value!.Count} lines from the engine", "log"),
-                        tail.Value);
+                        tracked.AsIntended($"{tail.Value!.Count} lines from the engine", "log"), tail.Value);
                 }
             }
         }
 
-        IReadOnlyList<string> file = run.LogTail(lines, filter);
-        RunVerdict verdict = run.EngineAlive
-            ? Judged(new Attachment(state, run), $"{file.Count} lines from the log file", "log")
-            : Judged(state, run, await DeathAsync(state, run, "before `log`").ConfigureAwait(false));
-        store.Save(state);
+        IReadOnlyList<string> file = tracked.Run.LogTail(lines, filter);
+        RunVerdict verdict = tracked.Run.EngineAlive
+            ? tracked.AsIntended($"{file.Count} lines from the log file", "log")
+            : await tracked.DiedAsync("before `log`").ConfigureAwait(false);
         return LogOutcome(verdict, file);
     }
 

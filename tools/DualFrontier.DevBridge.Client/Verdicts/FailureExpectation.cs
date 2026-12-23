@@ -27,6 +27,21 @@ public sealed record FailureExpectation(string Code, string? Text)
         return false;
     }
 
+    /// <summary>What a caller announced, or null when nothing was.</summary>
+    /// <exception cref="UsageException">The text names no failure.</exception>
+    public static FailureExpectation? Parse(string? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        return TryParse(value, out FailureExpectation? expected)
+            ? expected
+            : throw new UsageException(
+                $"\"{value}\" names no failure; the codes are {string.Join(", ", FailureCodes.All)}");
+    }
+
     public bool Matches(RunFailure failure, IReadOnlyList<string> logTail)
     {
         if (failure.Code != Code)

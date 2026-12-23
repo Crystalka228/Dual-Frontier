@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.2.2
+version: 4.2.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'PATCH 4.2.1 -> 4.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'PATCH 4.2.2 -> 4.2.3 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -279,11 +279,11 @@ lives in `METHODOLOGY.md` — cite it, do not restate it.
 
 ## §4 — Project & Build Organization
 
-### §4.1 — The twelve managed src projects
+### §4.1 — The managed src projects
 
-The managed substrate is twelve `src/` projects: **AI, Application, Components,
-Contracts, Core, Core.Interop, Crypto.Future, Events, Launcher, Persistence,
-Runtime, Systems**. Project-to-layer assignment is immutable structure (see
+The managed substrate is thirteen `src/` projects: **AI, Application, Components,
+Contracts, Core, Core.Interop, Crypto.Future, DevBridge, Events, Launcher,
+Persistence, Runtime, Systems**. Project-to-layer assignment is immutable structure (see
 RESERVED_SURFACE_MUTABILITY.md); symbol names and file layout below the project
 level are mutable surface.
 
@@ -320,7 +320,7 @@ SDK at or above that floor (`DEVELOPMENT_HYGIENE.md` section 6, environment
 notes, names the installed SDK).
 
 The `src/`-scoped `Directory.Build.props` imports the root, then wires the
-analyzer to all twelve src projects:
+analyzer to all src projects:
 
 ```xml
 <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
@@ -353,6 +353,7 @@ package versions live in exactly one file. The pinned packages:
 | AwesomeAssertions | 9.6.0 | assertion library (Apache-2.0 community fork replacing FluentAssertions 6.12.1 — the FluentAssertions id is never bumped, its 8.x line is paid-commercial) |
 | BenchmarkDotNet | 0.15.8 | benchmark harness |
 | YamlDotNet | 18.1.2 | governance tool |
+| ModelContextProtocol.Core | 2.5.0 | protocol types and stdio transport of the bridge server (`tools/DualFrontier.DevBridge.Mcp`); Apache-2.0 |
 
 The three `Microsoft.CodeAnalysis.*` 5.x pins never exceed the Roslyn that ships
 in the SDK floor of `global.json`: a compiler refuses an analyzer built against a
@@ -831,7 +832,7 @@ and section 4 (tooling reality); test law and the test invocation live in
   (`FRAMEWORK.md` section 14.1); derived files are never hand-edited.
 
 **Analyzer enforcement: live.** The DualFrontier.Analyzers project is wired to
-all twelve src projects (section 4.2) and ships **18 rules** (9 Architecture /
+all src projects (section 4.2) and ships **18 rules** (9 Architecture /
 3 Discipline / 6 NativeBoundary) at the severity each descriptor declares: 12
 Error + 5 Warning -- both build-breaking under `TreatWarningsAsErrors` -- plus
 DFL025_B at descriptor Info (`.editorconfig` `suggestion`, IDE-only).
@@ -889,6 +890,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.2.3** | 2026-12-23 | DEVBRIDGE_1. Section 4.1 lists the assembly of the development bridge; section 4.3 the package of its server. **PATCH.** |
 | **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **Section 5.1** pin 34/13 -> 32/13. **Section 5.2** live pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. **Section 5.2** live pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. **Section 5.2** live pins: `deferred` 77/47 -> 74/44. **Section 5.2** live pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. **Section 5.2** live pins: `deferred` 65/43 -> 64/42. **Section 5.2** live pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 5.2 and 6.2 name the test that holds the measurable part of the marker form and of the comment law. **PATCH.** |
 | **4.2.1** | 2026-12-22 | REV_6 (CORPUS_REVISION_1). **Section 5.2** cites `docs/reports/ROADMAP_HISTORY_REPORT.md` for the dissolved Phase 6, in place of the status overview that left `docs/ROADMAP.md`. Pointer correction; no rule changes. **PATCH.** |
 | **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED cascade, small act or series, and the closure event quotes the word; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. The architect does the integrator's part in a small act and where no agent can work in the cascade worktree (section 8.4). **Section 8.1** gives the subject of a merge of `main` into a work branch. **Section 9** points at `DEVELOPMENT_HYGIENE.md` section 3 for what a change owes. **MINOR** per section 10.1 rule 3 (a new rule, additive). |

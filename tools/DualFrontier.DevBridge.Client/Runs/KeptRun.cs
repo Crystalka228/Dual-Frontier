@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using DualFrontier.DevBridge.Client.Verdicts;
 
-namespace DualFrontier.DevBridge.Cli;
+namespace DualFrontier.DevBridge.Client.Runs;
 
 /// <summary>The run that is kept between calls.</summary>
-internal sealed record SessionState
+public sealed record KeptRun
 {
     public required string RunDirectory { get; init; }
 

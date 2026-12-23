@@ -4,14 +4,17 @@ using System.Linq;
 using System.Text.Json;
 using DualFrontier.DevBridge.Client.Engine;
 
-namespace DualFrontier.DevBridge.Cli;
+namespace DualFrontier.DevBridge.Client.Runs;
 
 /// <summary>
-/// The private directory of the command line: <c>engine.json</c> names the run that goes on, and
-/// <c>runs/</c> keeps the logs and pictures of the last runs.
+/// The private state directory of the tools: <c>engine.json</c> names the run that is kept between calls,
+/// and <c>runs/</c> keeps the logs and pictures of the last runs.
 /// </summary>
-internal sealed class StateStore
+public sealed class RunStore
 {
+    /// <summary>The environment variable that names the state directory.</summary>
+    public const string DirectoryVariable = "DF_DEVBRIDGE_STATE";
+
     private const int RunsKept = 10;
 
     private const UnixFileMode OthersWrite = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
@@ -20,7 +23,7 @@ internal sealed class StateStore
     /// An existing directory is left as it is, and refused when others may write into it; a new one is
     /// private.
     /// </summary>
-    public StateStore(string directory)
+    public RunStore(string directory)
     {
         Directory = Path.GetFullPath(directory);
         if (!System.IO.Directory.Exists(Directory))
@@ -34,6 +37,24 @@ internal sealed class StateStore
     }
 
     public string Directory { get; }
+
+    /// <summary>
+    /// What <see cref="DirectoryVariable"/> names, else a directory of this tool under
+    /// <c>XDG_RUNTIME_DIR</c>, else under <c>~/.cache</c>.
+    /// </summary>
+    public static string DefaultDirectory()
+    {
+        string? state = Environment.GetEnvironmentVariable(DirectoryVariable);
+        if (!string.IsNullOrEmpty(state))
+        {
+            return state;
+        }
+
+        string? runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        return !string.IsNullOrEmpty(runtime)
+            ? Path.Combine(runtime, "df-devbridge")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "df-devbridge");
+    }
 
     private string File_ => Path.Combine(Directory, "engine.json");
 
@@ -51,7 +72,7 @@ internal sealed class StateStore
         }
     }
 
-    public SessionState? Load()
+    public KeptRun? Load()
     {
         if (!File.Exists(File_))
         {
@@ -60,7 +81,7 @@ internal sealed class StateStore
 
         try
         {
-            return JsonSerializer.Deserialize<SessionState>(File.ReadAllText(File_))
+            return JsonSerializer.Deserialize<KeptRun>(File.ReadAllText(File_))
                 ?? throw new UsageException($"{File_} is empty; remove it");
         }
         catch (JsonException ex)
@@ -69,7 +90,7 @@ internal sealed class StateStore
         }
     }
 
-    public void Save(SessionState state)
+    public void Save(KeptRun state)
     {
         string partial = File_ + ".partial";
         File.WriteAllText(partial, JsonSerializer.Serialize(state));

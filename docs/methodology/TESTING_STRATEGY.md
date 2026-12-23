@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.0
+version: 2.4.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.3.5 -> 2.4.0 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'PATCH 2.4.0 -> 2.4.1 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -79,6 +79,9 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 | `DualFrontier.Persistence.Tests` | Persistence encoders; thin | section 3.1 |
 | `DualFrontier.Systems.Tests` | Systems smoke and the native-world fixture; thin | section 3.1 |
 | `DualFrontier.Analyzers.Tests` | Per-rule analyzer verifiers plus the census meta-tests | section 3.5, section 3.8 |
+| `DualFrontier.DevBridge.Tests` | The development bridge over a real session and socket (bridge build only); that a normal build has none of it (every build) | section 3.3 |
+| `DualFrontier.DevBridge.Client.Tests` | The bridge client, the rule of a verdict and the command line, against a fake engine and scripted processes; needs bash, setsid and `/proc`, no display | section 3.1 |
+| `DualFrontier.DevBridge.Mcp.Tests` | The bridge server for agents as a process, spoken to over its pipes, against a fake engine; needs the same | section 3.1 |
 | `DualFrontier.Governance.Tests` | The governance tool: gate failability fixtures, schema and cross-reference gates, authority surface, boundary ratchet | section 3.8 |
 
 Run-reported totals exceed attribute-site counts where `[Theory]` rows expand and where host-gated attributes (section 2.6 item 3) replace `[Fact]`.
@@ -569,6 +572,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.1 -- 2026-12-23 -- DEVBRIDGE_1 (PATCH).** Section 2.1 lists the three test projects of the development bridge.
 
 **v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 

@@ -1,11 +1,10 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Imaging;
-using DualFrontier.DevBridge.Client.Verdicts;
+using DualFrontier.DevBridge.Client.Runs;
 
 namespace DualFrontier.DevBridge.Cli;
 
@@ -36,10 +35,11 @@ internal sealed partial class CliApp
                 throw new UsageException($"there is no picture {actualPath}");
             }
 
-            StateStore files = Store();
-            SessionState? running = files.Load();
+            RunStore files = Store();
+            KeptRun? running = files.Load();
             return Verdict(
-                reference, FrameImage.LoadPng(actualPath), actualPath, running, files,
+                reference, FrameImage.LoadPng(actualPath), actualPath,
+                running is null ? null : TrackedRun.Open(running, files),
                 Path.Combine(running?.RunDirectory ?? files.Directory, "difference.png"));
         }
 
@@ -51,18 +51,16 @@ internal sealed partial class CliApp
                 return Problem(attachment, shot, _commandLine);
             }
 
-            KeepAsLast(attachment, shot.Value!);
+            string kept = attachment.Tracked.Keep(shot.Value!);
             return Verdict(
-                reference, shot.Value!, attachment.State.LastFrame!, attachment.State, Store(),
+                reference, shot.Value!, kept, attachment.Tracked,
                 Path.Combine(attachment.Run.Directory, "difference.png"));
         }).ConfigureAwait(false);
 
         Outcome Verdict(
-            FrameImage expected, FrameImage actual, string actualName, SessionState? state, StateStore store,
-            string defaultDiff)
+            FrameImage expected, FrameImage actual, string actualName, TrackedRun? tracked, string defaultDiff)
         {
             ImageComparison result = ImageComparison.Compare(expected, actual, tolerance);
-            bool same = result.Matches(maxDifferent);
             string? diffPath = null;
             if (result.Difference is not null)
             {
@@ -72,35 +70,15 @@ internal sealed partial class CliApp
                 result.Difference.SavePng(diffPath);
             }
 
-            RunFailure failure = new(
-                FailureCodes.ImagesDiffer, "the picture differs from the reference",
-                $"comparing {actualName} with {referencePath}",
-                result.Summary + (diffPath is null ? "" : $"; the difference is drawn in {diffPath}"));
-            bool announced = _args.Has("expect-difference");
-            FailureExpectation? expectation = announced
-                ? new FailureExpectation(FailureCodes.ImagesDiffer, null)
-                : Expectation(state?.Expect);
-            IReadOnlyList<string> log = state is null
-                ? []
-                : LogFile.Tail(Path.Combine(state.RunDirectory, "engine.log"), 40);
-            RunVerdict verdict = RunVerdict.Judge(
-                same ? [] : [failure], expectation, runEnded: announced,
-                $"the pictures match: {result.Summary}", $"comparing {actualName} with {referencePath}",
-                actualName, log);
-
-            // A difference that was announced here is confirmed and does not count against the run.
-            if (state is not null && !same && !announced)
-            {
-                state.Add(failure);
-                store.Save(state);
-            }
-
+            PictureVerdict picture = TrackedRun.JudgePictures(
+                tracked, result, maxDifferent, _args.Has("expect-difference"), actualName, referencePath, diffPath,
+                actualName);
             return new Outcome
             {
-                Verdict = verdict,
+                Verdict = picture.Verdict,
                 Result = new JsonObject
                 {
-                    ["match"] = same, ["differentPixels"] = result.DifferentPixels,
+                    ["match"] = picture.Same, ["differentPixels"] = result.DifferentPixels,
                     ["greatestDifference"] = result.GreatestDifference, ["sizesDiffer"] = result.SizesDiffer,
                     ["difference"] = diffPath, ["actual"] = actualName,
                 },

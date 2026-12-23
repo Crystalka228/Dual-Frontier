@@ -54,8 +54,10 @@ public sealed class CliTests
 
         (await cli.RunAsync("resume")).Output.Should().Contain("released the pause: tick 37, running");
         (await cli.RunAsync("pause")).Output.Should().Contain("paused by the bridge");
-        (await cli.RunAsync("camera")).Output.Should().Contain("zoom 2, window 1280x720");
-        (await cli.RunAsync("camera", "--x", "-3.5")).Output.Should().Contain("x -3.5, y 20, zoom 2");
+        (await cli.RunAsync("camera")).Output.Should().StartWith("AS INTENDED: the camera was read")
+            .And.Contain("zoom 2, window 1280x720");
+        (await cli.RunAsync("camera", "--x", "-3.5")).Output.Should().StartWith("AS INTENDED: the camera was moved")
+            .And.Contain("x -3.5, y 20, zoom 2");
         (await cli.RunAsync("components")).Output.Should().Contain("Game.PositionComponent");
         (await cli.RunAsync("entities", "Position", "--limit", "2")).Output.Should()
             .Contain("12 entities hold Position").And.Contain("5:3");
@@ -164,11 +166,29 @@ public sealed class CliTests
         File.Exists(cli.File("d.png")).Should().BeTrue();
 
         (exit, output) = await cli.RunAsync("compare", "black.png", "--expect-difference");
-        exit.Should().Be(3, output);
+        exit.Should().Be(0, output);
+        First(output).Should().StartWith("AS INTENDED: the pictures differ, as announced: 4 pixels differ");
 
         (exit, output) = await cli.RunAsync("stop");
         exit.Should().Be(1, output);
         First(output).Should().Be("BREAKAGE: the picture differs from the reference");
+    }
+
+    [UnixFact]
+    public async Task AnAnnouncedChange_IsAsIntendedWhenItComes_AndStaysABreakageWhenItDoesNot()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        FrameImage.FromRgb(2, 2, new byte[12]).SavePng(cli.File("black.png"));
+        (await cli.RunAsync("shot", "--out", "now.png")).Exit.Should().Be(0);
+
+        (await cli.RunAsync("compare", "black.png", "--expect-difference")).Exit.Should().Be(0);
+        (await cli.RunAsync("status")).Exit.Should().Be(0);
+        (await cli.RunAsync("compare", "now.png", "--expect-difference")).Exit.Should().Be(1);
+        (int exit, string output) = await cli.RunAsync("stop");
+
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the picture stayed the same although a change was announced");
     }
 
     [Fact]
@@ -182,10 +202,12 @@ public sealed class CliTests
         (await cli.RunAsync("compare", "a.png", "b.png")).Exit.Should().Be(1);
         (await cli.RunAsync("compare", "a.png", "b.png", "--tolerance", "6")).Exit.Should().Be(0);
         (await cli.RunAsync("compare", "a.png", "b.png", "--max-different=1")).Exit.Should().Be(0);
-        (await cli.RunAsync("compare", "a.png", "b.png", "--expect-difference")).Exit.Should().Be(3);
-        (int exit, string output) = await cli.RunAsync("compare", "a.png", "a.png", "--expect-difference");
+        (int exit, string output) = await cli.RunAsync("compare", "a.png", "b.png", "--expect-difference");
+        exit.Should().Be(0, output);
+        First(output).Should().StartWith("AS INTENDED: the pictures differ, as announced: 1 pixels differ");
+        (exit, output) = await cli.RunAsync("compare", "a.png", "a.png", "--expect-difference");
         exit.Should().Be(1, output);
-        First(output).Should().Contain("did not happen");
+        First(output).Should().Be("BREAKAGE: the picture stayed the same although a change was announced");
         (await cli.RunAsync("compare", "a.png", "none.png")).Exit.Should().Be(2);
     }
 
@@ -299,7 +321,7 @@ public sealed class CliTests
     public async Task AStartWhileAnotherStarts_IsRefused()
     {
         using CliHarness cli = new();
-        using FileStream held = new Cli.StateStore(cli.State).LockStarts();
+        using FileStream held = new Runs.RunStore(cli.State).LockStarts();
 
         (int exit, string output) = await cli.RunAsync("start");
 

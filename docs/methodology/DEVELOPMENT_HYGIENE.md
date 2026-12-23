@@ -88,18 +88,18 @@ README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppPro
 
 ## §2 — Project set truth (sln vs disk)
 
-`DualFrontier.sln` contains **57 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured at `54a9577`:
+`DualFrontier.sln` contains **64 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DEVBRIDGE_1:
 
 ```
-grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 57 projects
+grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 64 projects
 grep '^Project(' DualFrontier.sln | grep -c '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'    # 4 solution folders
-git ls-files '*.csproj' | wc -l                                                         # 57 tracked projects
+git ls-files '*.csproj' | wc -l                                                         # 64 tracked projects
 for p in $(git ls-files '*.csproj'); do grep -q "\"$(basename "$p" .csproj)\"" DualFrontier.sln || echo "missing $p"; done   # prints nothing
 ```
 
-Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 12, tests 32, tools 3, mods 10):
+Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 35, tools 6, mods 10):
 
-**12 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
+**13 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
 
 - `DualFrontier.AI`
 - `DualFrontier.Application`
@@ -108,23 +108,24 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 12, tests
 - `DualFrontier.Core`
 - `DualFrontier.Core.Interop`
 - `DualFrontier.Crypto.Future`
+- `DualFrontier.DevBridge`
 - `DualFrontier.Events`
 - `DualFrontier.Launcher`
 - `DualFrontier.Persistence`
 - `DualFrontier.Runtime`
 - `DualFrontier.Systems`
 
-**32 projects under `tests/`**:
+**35 projects under `tests/`**:
 
-- 10 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
+- 13 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
 - 2 executables (`grep -l '<OutputType>Exe' tests/*/*.csproj`): `DualFrontier.Core.Benchmarks` (BenchmarkDotNet) and `DualFrontier.Runtime.SmokeTest`;
 - 20 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
 
-**3 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
+**6 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.DevBridge.Cli`, `DualFrontier.DevBridge.Client`, `DualFrontier.DevBridge.Mcp`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
 
 **10 mods projects**: `DualFrontier.Mod.Example`, the seven `DualFrontier.Mod.Vanilla.*` mods (`Combat`, `Core`, `Inventory`, `Magic`, `Pawn`, `Scenario`, `World`), `DualFrontier.Mod.Weather` and `DualFrontier.Mod.Weather.Contracts`.
 
-**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3.
+**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
 
 ## §3 — Build commands (verified invocations only)
 
@@ -159,7 +160,14 @@ normal one stays as it is:
 cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
 cmake --build native/DualFrontier.Core.Native/build-devbridge
 dotnet build DualFrontier.sln -c Release -p:DevBridge=true
+dotnet test tests/DualFrontier.DevBridge.Tests -c Release -p:DevBridge=true
 ```
+
+- **A normal build does not compile the bridge.** A change to `GameLoop`, `EngineProbe`, `EngineSession`, the frame capture
+  or the Launcher owes the test run above. In a normal build the same test project proves that the outputs hold
+  nothing of the bridge.
+- How to start the game with it, look at it and step it, from a shell or as an agent:
+  `tools/DualFrontier.DevBridge.Client/MODULE.md`.
 
 - Its `df_native_selftest` has the bridge scenarios as well.
 - `DevBridge=true` makes the Launcher and the test projects take this library. Without the tree the build stops with
@@ -171,7 +179,7 @@ dotnet build DualFrontier.sln -c Release -p:DevBridge=true
 **How the native library reaches managed output (Launcher and tests):**
 
 - The Launcher (`src/DualFrontier.Launcher/DualFrontier.Launcher.csproj`) and each native-dependent test project carry **two sibling `<None>` items** with `CopyToOutputDirectory=PreserveNewest`: the Windows one at `build\Release\DualFrontier.Core.Native.dll`, the Linux one at `build\DualFrontier.Core.Native.so`. Both are `Exists(...)`-guarded, so exactly one applies on a given host and no OS condition is needed (MSBuild normalises the backslash separators on Linux).
-- The 8 test projects carrying this pair: `DualFrontier.Modding.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Systems.Tests`, `DualFrontier.Core.Benchmarks`, `DualFrontier.Runtime.SmokeTest`.
+- The 8 projects under `tests/` carrying this pair (`DualFrontier.DevBridge.Tests` carries the Linux item only): `DualFrontier.Modding.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Systems.Tests`, `DualFrontier.Core.Benchmarks`, `DualFrontier.Runtime.SmokeTest`.
 - `DllImport` uses the bare name `"DualFrontier.Core.Native"` (`NativeMethods.cs`), which default .NET probing resolves to `<name>.so` on Linux -- no managed rename is needed.
 - Build the native tree BEFORE the managed solution: a missing library makes the `Exists` guard skip the copy silently, and the failure surfaces as `DllNotFoundException` at test time, not as a build error.
 - A git worktree carries none of the git-ignored build outputs. When the worktree's native inputs are identical to the donor checkout's (`git diff --quiet <donor-commit> <worktree-commit> -- native/` exits 0), copy the donor's built `DualFrontier.Core.Native.so` (and `df_native_selftest` where the selftest is to run) into the same relative path of the worktree instead of rebuilding. When they differ -- the work under review changes `native/` -- build the worktree's own native tree with the canonical commands above: a copied library would exercise the donor's code, not the change, and the suite and selftest would pass without testing it. A count taken in a worktree without the library is not a measurement.
@@ -281,7 +289,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.2.3 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. **PATCH** per section 8 rule 3.
+- **v3.2.3 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. **PATCH** per section 8 rule 3.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.

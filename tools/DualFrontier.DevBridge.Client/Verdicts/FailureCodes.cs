@@ -13,10 +13,11 @@ public static class FailureCodes
     public const string BridgeFailed = "bridge-failed";
     public const string Degraded = "degraded";
     public const string ImagesDiffer = "images-differ";
+    public const string ImagesUnchanged = "images-unchanged";
 
     public static IReadOnlyList<string> All { get; } =
     [
         StartFailed, EngineCrashed, EngineExited, EngineHung, EngineKilled,
-        ConnectionLost, BridgeFailed, Degraded, ImagesDiffer,
+        ConnectionLost, BridgeFailed, Degraded, ImagesDiffer, ImagesUnchanged,
     ];
 }

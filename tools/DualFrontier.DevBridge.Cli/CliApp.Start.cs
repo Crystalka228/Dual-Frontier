@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Replies;
+using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Verdicts;
 
 namespace DualFrontier.DevBridge.Cli;
@@ -15,17 +16,16 @@ internal sealed partial class CliApp
     private async Task<Outcome> StartAsync()
     {
         _args.Allow(0, 0, "paused", "gpu", "launcher", "expect-failure", "start-timeout");
-        FailureExpectation? expected = Expectation(_args.Value("expect-failure"));
+        FailureExpectation? expected = FailureExpectation.Parse(_args.Value("expect-failure"));
         int? startTimeout = _args.Int("start-timeout", 1);
         DevBridgeClientOptions clientOptions = ClientOptions();
-        StateStore store = Store();
+        RunStore store = Store();
 
         // Two starts at once would both find no run, and the engine of the first would be forgotten.
         using FileStream gate = store.LockStarts();
-        if (store.Load() is SessionState old)
+        if (store.Load() is KeptRun old)
         {
-            EngineRun oldRun = EngineRun.Open(old.RunDirectory, new ProcessIdentity(old.KeeperPid, old.KeeperStart));
-            return Outcome.Wrong(oldRun.EngineAlive
+            return Outcome.Wrong(TrackedRun.Open(old).Run.EngineAlive
                 ? $"an engine is already running (run {old.RunDirectory}); `stop` it first"
                 : $"the last run was never closed (run {old.RunDirectory}); `stop` gives its verdict");
         }
@@ -59,9 +59,8 @@ internal sealed partial class CliApp
         EngineRun run = start.Run!;
         if (start.Failure is not null)
         {
-            RunVerdict failed = RunVerdict.Judge(
-                [start.Failure], expected, runEnded: true, "started", "starting the engine", null, run.LogTail(40));
-            File.WriteAllText(Path.Combine(run.Directory, "verdict.txt"), failed.Describe());
+            RunVerdict failed = TrackedRun.NeverStarted(run, start.Failure, expected, "starting the engine");
+            TrackedRun.WriteVerdict(run, failed);
             return new Outcome
             {
                 Verdict = failed, Full = true, Text = $"run: {run.Directory}",
@@ -72,14 +71,7 @@ internal sealed partial class CliApp
         await using (run)
         await using (DevBridgeClient client = start.Client!)
         {
-            SessionState state = new()
-            {
-                RunDirectory = run.Directory,
-                KeeperPid = run.Keeper.Pid,
-                KeeperStart = run.Keeper.StartTime,
-                Expect = expected?.ToString(),
-            };
-            Attachment attachment = new(state, run);
+            TrackedRun tracked = TrackedRun.Begin(run, expected, store);
             SimState? sim = null;
             if (options.Paused)
             {
@@ -87,18 +79,17 @@ internal sealed partial class CliApp
                 if (RunFailures.Of(read, "reading the state after the start") is RunFailure failure)
                 {
                     // Not released: the run ends with this process.
-                    RunVerdict broken = RunVerdict.Judge(
-                        [failure], expected, runEnded: true, "started", failure.Where, null, run.LogTail(40));
+                    RunVerdict broken = TrackedRun.NeverStarted(run, failure, expected, failure.Where);
                     return new Outcome { Verdict = broken, Full = true };
                 }
 
                 sim = read.Value;
-                state.Tick = sim?.Tick;
+                tracked.State.Tick = sim?.Tick;
             }
 
             // Saved before the release: a crash in between leaves a state without processes, never the
             // reverse.
-            store.Save(state);
+            tracked.Save();
             run.Release();
 
             EngineHello engine = client.Engine;
@@ -111,8 +102,7 @@ internal sealed partial class CliApp
             text.Append($"run: {run.Directory}\n");
             return new Outcome
             {
-                Verdict = Judged(
-                    attachment, $"the engine runs on a virtual display{paused}", "after the start"),
+                Verdict = tracked.AsIntended($"the engine runs on a virtual display{paused}", "after the start"),
                 Text = text.ToString(),
                 Result = new JsonObject
                 {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using DualFrontier.DevBridge.Client;
 
 namespace DualFrontier.DevBridge.Cli;
 

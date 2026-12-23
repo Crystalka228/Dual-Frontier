@@ -26,7 +26,8 @@ internal static class Help
                                    the last lines the engine logged; works after it died
           compare REFERENCE.png [ACTUAL.png] [--tolerance 0..255] [--max-different N]
                   [--diff FILE.png] [--expect-difference]
-                                   compare with a picture of now, or two files
+                                   compare with a picture of now, or two files; with --expect-difference
+                           a difference is as intended and equality a breakage
           stop [--force] [--quit-timeout SECONDS]
                                    end the game and judge the run
 

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\DualFrontier.DevBridge.Client\DualFrontier.DevBridge.Client.csproj" />
+    <!-- The tests start the built server as a process; the reference puts it beside them. -->
+    <ProjectReference Include="..\..\tools\DualFrontier.DevBridge.Mcp\DualFrontier.DevBridge.Mcp.csproj" />
+  </ItemGroup>
+
+  <!-- The fake engine and the scripted processes of the client's tests. -->
+  <ItemGroup>
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeConnection.cs" Link="Fakes\FakeConnection.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeEngine.cs" Link="Fakes\FakeEngine.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeLaunch.cs" Link="Fakes\FakeLaunch.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeRequest.cs" Link="Fakes\FakeRequest.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\TempDirectory.cs" Link="Fakes\TempDirectory.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\UnixFactAttribute.cs" Link="Fakes\UnixFactAttribute.cs" />
+  </ItemGroup>
+
+</Project>
