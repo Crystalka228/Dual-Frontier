@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.4
+version: 1.4.5
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.4.3 -> 1.4.4. The cross-reference table sends the K-series record to the ROADMAP history report.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.4.4 -> 1.4.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -462,7 +462,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 
 **Implementation artifacts**: the additive native pair `df_world_acquire_versions` / `df_world_release_versions` over the per-slot `versions_` table, with its own `active_version_views_` counter refusing table-GROWING `create_entity` calls plus `destroy_entity` / `flush_destroyed` while a view is held, the pending-destroy tombstone that keeps a not-yet-issued pair from reading alive, and the mutex serializing that family (`native/DualFrontier.Core.Native/{include/df_capi.h,include/world.h,src/world.cpp,src/capi.cpp}`); `SpanLease<T>.Versions` and the three pair-iterators that reconstruct through it — `SpanLease<T>.Pairs`, the `WriteBatch<T>` enumerator, `Sdk/SpanScope<T>.Pairs` (`src/DualFrontier.Core.Interop/{NativeWorld,SpanLease,WriteBatch}.cs`, `src/DualFrontier.Contracts/Sdk/SpanScope.cs`); the `EntityId.IsValid => Index > 0` alignment and its native mirror `entity_id.h::is_valid` (`src/DualFrontier.Contracts/Core/EntityId.cs`); the recycled-index round-trip proofs (`tests/DualFrontier.Modding.Tests/Sdk/SpanWriteRoundTripTests.cs`, `tests/DualFrontier.Core.Interop.Tests/SpanLeaseTests.cs`, `native/.../test/selftest.cpp` `scenario_versions_view_*`).
 
-**DF rule**: **DFK022** — Error, enforcing (`tools/DualFrontier.Analyzers/Rules/NativeBoundary/DFK022EntityIdentityAnalyzer.cs`; `AnalyzerReleases.Unshipped.md`, transitions at the next release roll). Flags an integer literal in the `Version` position of `new EntityId(...)`; `DualFrontier.Core.Interop` internals and test namespaces exempt; `EntityId.Invalid` / `default` unreachable by construction. Suppression census: exactly 1 DFK022 waiver, `src/DualFrontier.Persistence/Compression/EntityEncoder.cs` (persisted index ranges; version truth is the A7 contract's, which is the waiver's retirement trigger), census-pinned by meta-test.
+**DF rule**: **DFK022** — Error, enforcing (`tools/DualFrontier.Analyzers/Rules/NativeBoundary/DFK022EntityIdentityAnalyzer.cs`; `AnalyzerReleases.Unshipped.md`, transitions at the next release roll). Flags a compile-time constant in the `Version` position of `new EntityId(...)`; `DualFrontier.Core.Interop` internals and test namespaces exempt; `EntityId.Invalid` / `default` unreachable by construction. Suppression census: exactly 1 DFK022 waiver, `src/DualFrontier.Persistence/Compression/EntityEncoder.cs` (persisted index ranges; version truth is the A7 contract's, which is the waiver's retirement trigger), census-pinned by meta-test.
 
 ### Part 0 summary table
 
@@ -661,6 +661,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. |
 | 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
 | 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |
 | 1.4.2 | 2026-08-31 | **PATCH — W4_COMPOSITION_ROOT.** К-L5 implementation artifacts: `Loop/GameBootstrap.cs` → `Loop/EngineComposer.cs`. The invariant text is UNCHANGED — it forbids managed bootstrap FRAGMENTS duplicating the native graph, and one composer is still one entry. Recorded alongside it: the successor deliberately carries no `Bootstrap` suffix, because DFK005 permitted exactly one such name outside `DualFrontier.Core.Interop` and W4 retired that permission rather than transferring it. |

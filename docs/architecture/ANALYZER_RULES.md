@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.4
+version: 1.1.5
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -18,7 +18,7 @@ supersedes:
 last_modified_commit: edb267a
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.3 -> 1.1.4. Citations of finished phases point at the ROADMAP history report. No rule, severity or shipped ID changes.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -75,7 +75,7 @@ This document, not scattered mentions elsewhere, is the current-truth surface fo
 | DFK007_1 | К-L7.1 | GPU pipeline slot. Flags a call to `PipelineSlotInterop.GetSlot` (the raw slot pointer) from outside `DualFrontier.Core.Interop` — `ReadSlotTail` is the sanctioned managed read. | Error | enforcing |
 | DFK015_1 | К-L15.1 | Three-tier mutex managed facade. Flags `new Mutex(...)` / `new Semaphore(...)` — raw OS synchronization primitives bypassing the three-tier facade. | Error | enforcing |
 | DFK019_A | К-L19 (static API surface half of the Q-L-8 split) | Static Vulkan API surface. Flags a `using` directive rooted at an alternate-graphics namespace (`OpenGL`/`OpenTK`/`DirectX`/`Direct3D`/`SharpDX`/`Vortice`/`Metal`); the 871-occurrence `Runtime.Native.Vulkan` interop surface is silent by construction. Hardware-tier runtime capability probing is DFK019_B — deferred (§4). | Warning | enforcing |
-| DFK022 | К-L22 | Entity identity honesty. Flags an integer LITERAL in the `Version` position of `new EntityId(...)` — any literal, not only 0 — outside `DualFrontier.Core.Interop` internals and namespaces containing `Test`. Detection is by parameter NAME, so a named out-of-order `Version:` argument is caught while a literal `Index` with a real version is not. `EntityId.Invalid` / `default` are unreachable by the rule (no constructor call). | Error | enforcing (unshipped-tracked) |
+| DFK022 | К-L22 | Entity identity honesty. Flags a compile-time constant in the `Version` position of `new EntityId(...)` outside `DualFrontier.Core.Interop` internals and namespaces containing `Test`. Detection is by parameter NAME, so a named out-of-order `Version:` argument is caught while a literal `Index` with a real version is not. `EntityId.Invalid` / `default` are unreachable by the rule (no constructor call). | Error | enforcing (unshipped-tracked) |
 | DFL025_A | Lesson #25 (refined 3rd extension) | `[ReservedStub]` behavior-invocation discipline. Flags a `[Fact]`/`[Theory]` test method that touches a `[ReservedStub]`-tagged type without `[Trait("Category","ReservedStub")]` on the method or its class. | Warning | enforcing |
 | DFL025_B | Lesson #25 (refined 3rd extension) | Standalone-test Skip discipline. Flags the same touch pattern on a `[Fact]`/`[Theory]` lacking a non-empty `Skip` argument — edge-case discipline, informational only. | Info (`.editorconfig` `suggestion`) | detecting, IDE-only |
 | DF999 | self-policing (Q-L-18 default) | Solution-wide suppression ban. Flags `[assembly: SuppressMessage]` and any file named `GlobalSuppressions.cs`. | Warning | enforcing |
@@ -184,7 +184,7 @@ One idea survives the retirement: a `[SystemAccess]`-completeness check — veri
 
 ## §6 — DFK002 federated interop model
 
-Per the Phase β §8 ratification (2026-07-01; recorded in the KERNEL_ARCHITECTURE.md chronicle), the sanctioned P/Invoke surface is federated across two namespace roots, defined once in `tools/DualFrontier.Analyzers/Rules/NativeBoundary/SanctionedInteropSurface.cs:30-34` and shared by DFK001 (dynamic-interop bypass, §1.1) and DFK002 (`[DllImport]`/`[LibraryImport]` placement): `DualFrontier.Core.Interop` (the C++23 kernel boundary, К-L1/К-L3) and `DualFrontier.Runtime.Native` (the native runtime boundary — `Runtime.Native.Vulkan` GPU substrate К-L19, `Runtime.Native.Win32` Launcher OS surface), including nested namespaces under either root. At the Phase β triage, the one genuine DFK002 violation on record — a 13-`DllImport` block in `ManagedBusBridge.cs` (`DualFrontier.Application.Bus`, outside both roots) — was relocated into `Core.Interop` (now `NativeMethods.Bus.cs`). A repo-wide re-check at HEAD `35364c2` (every `.cs` file under `src/` declaring `[DllImport]`/`[LibraryImport]`, filtered against both sanctioned roots) finds **zero** declarations outside the federated surface today. `SanctionedInteropSurface.cs:24`'s own in-code comment still names `ManagedBusBridge` in the present tense as "the one genuine DFK002 violation" — that phrasing is stale, describing a state the same Phase β triage already resolved by relocation, not a live finding.
+Per the Phase β §8 ratification (2026-07-01; recorded in the KERNEL_ARCHITECTURE.md chronicle), the sanctioned P/Invoke surface is federated across two namespace roots, defined once in `tools/DualFrontier.Analyzers/Rules/NativeBoundary/SanctionedInteropSurface.cs:17-21` and shared by DFK001 (dynamic-interop bypass, §1.1) and DFK002 (`[DllImport]`/`[LibraryImport]` placement): `DualFrontier.Core.Interop` (the C++23 kernel boundary, К-L1/К-L3) and `DualFrontier.Runtime.Native` (the native runtime boundary — `Runtime.Native.Vulkan` GPU substrate К-L19, `Runtime.Native.Win32` Launcher OS surface), including nested namespaces under either root. At the Phase β triage, the one genuine DFK002 violation on record — a 13-`DllImport` block in `ManagedBusBridge.cs` (`DualFrontier.Application.Bus`, outside both roots) — was relocated into `Core.Interop` (now `NativeMethods.Bus.cs`). A repo-wide re-check at HEAD `35364c2` (every `.cs` file under `src/` declaring `[DllImport]`/`[LibraryImport]`, filtered against both sanctioned roots) finds **zero** declarations outside the federated surface today.
 
 ---
 
@@ -217,6 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. |
 | 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 says that ROADMAP lists the per-rule detail pages as a candidate, not as scheduled work. No rule, severity or shipped ID changes. |
 | 1.1.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 2, 4 and 5 name the Mod API law К-L21 and its reserved analyzer family DFK021, as KERNEL_ARCHITECTURE Part 0 does; К-L20 is the shutdown-quiescence law. No rule, severity or shipped ID changes. |
 | 1.1.2 | 2026-11-22 | **PATCH -- REV_2.** The build-breaking claims are scoped to where the analyzer runs: section 1 and section 3 now say 17 of the 18 rules break the build in the `src/` projects (the analyzer is wired by `src/Directory.Build.props` only, section 1.2), and the section 3 `GlobalSuppressions.cs` bullet says `DF999` enforces the ban at `Warning` in `src/` while outside `src/` the ban is held by review. The section 3 waiver-census bullet states the live pin, 3, instead of 2 (it contradicted section 1.4). Frontmatter: the `special_case_rationale` key is renamed `provenance_note` (the text is provenance for the LOCKED enrollment, not an exemption from any gate). No rule, severity or ID changes. |

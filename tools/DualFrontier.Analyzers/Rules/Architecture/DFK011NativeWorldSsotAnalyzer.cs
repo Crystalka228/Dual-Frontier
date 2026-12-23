@@ -6,28 +6,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK011 — К-L11 NativeWorld single source of truth. One NativeWorld instance
-/// is authoritative for world state per process; managed code observes through
-/// the canonical handle, not via shadow world surfaces.
+/// DFK011: reports <c>new ManagedWorld(...)</c>, matched by type name, in a
+/// namespace that does not contain <c>Test</c>: a second world beside
+/// <c>NativeWorld</c>. A second <c>NativeWorld</c> is not detected.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// Anchor file (Phase β empirical target): <c>src/DualFrontier.Application/Loop/GameBootstrap.cs</c>
-/// (L76 NativeWorld instantiation site per Phase 0 closure report §3.10).
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L11 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L11; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK011NativeWorldSsotAnalyzer : DiagnosticAnalyzer
@@ -43,7 +27,7 @@ public sealed class DFK011NativeWorldSsotAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Per К-L11, NativeWorld is instantiated once per process at bootstrap; managed " +
         "consumers observe through the canonical handle. Repeated instantiation, shadow " +
-        "world types, or per-system world caches violate К-L11. Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "world types, or per-system world caches violate К-L11.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -65,9 +49,6 @@ public sealed class DFK011NativeWorldSsotAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // ManagedWorld is the retired managed storage backbone (test-fixture-only per
-        // К-L11); NativeWorld is the process SSoT. A `new ManagedWorld(...)` in non-test
-        // production code is the shadow-world / dual-backbone reintroduction.
         context.RegisterOperationAction(AnalyzeObjectCreation, OperationKind.ObjectCreation);
     }
 

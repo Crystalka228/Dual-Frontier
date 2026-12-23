@@ -6,30 +6,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DualFrontier.Analyzers.Rules.NativeBoundary;
 
 /// <summary>
-/// DFK001 — К-L1 native language discipline. C++20 dialect on the native side;
-/// managed side bridges via canonical P/Invoke surface. No language-mixing
-/// patterns (e.g., raw C# Interop binding to non-canonical native symbols).
+/// DFK001: reports <c>NativeLibrary</c> load and export lookups and
+/// <c>Marshal.GetDelegateForFunctionPointer</c> outside the sanctioned interop
+/// surface. The native dialect is out of a Roslyn analyzer's reach.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// S-LOCK-2 scope note: managed-side detection only. Native-side C++20 dialect
-/// enforced by CMake / clang-tidy / pre-commit hook (outside Roslyn scope per Q-L-5).
-/// Managed-side DFK001 detects bridges that bypass canonical P/Invoke surface
-/// or mix language dialects through unsanctioned interop.
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L1 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L1; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK001NativeLanguageAnalyzer : DiagnosticAnalyzer
@@ -43,10 +25,10 @@ public sealed class DFK001NativeLanguageAnalyzer : DiagnosticAnalyzer
         "Managed/native boundary violates К-L1 language discipline: {0}";
 
     private static readonly LocalizableString Description =
-        "Per К-L1, native side uses C++20 dialect with canonical P/Invoke binding " +
+        "Per К-L1, native side uses C++23 with canonical P/Invoke binding " +
         "к managed side. Managed code must not bypass canonical surface (e.g., via " +
         "alternate interop libraries, unsanctioned DllImport, or non-canonical native " +
-        "symbol bindings). Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "symbol bindings).";
 
     private const string Category = "DualFrontier.NativeBoundary";
 
@@ -68,11 +50,6 @@ public sealed class DFK001NativeLanguageAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L1 managed-side complement of DFK002 (native C++20 is outside Roslyn per
-        // S-LOCK-2): a managed→native bridge mechanism OTHER than static P/Invoke —
-        // dynamic loading (NativeLibrary.*) or function-pointer marshalling
-        // (Marshal.GetDelegateForFunctionPointer) — outside the §8 sanctioned interop
-        // surface (SanctionedInteropSurface).
         context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
     }
 

@@ -7,33 +7,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DualFrontier.Analyzers.Rules.NativeBoundary;
 
 /// <summary>
-/// DFK007_1 — К-L7.1 GPU pipeline slot invariant (К-L7 sub-invariant established
-/// at К10.3 v2 closure). Managed access к GPU pipeline slot ring goes through
-/// <c>PipelineSlotInterop</c> ReadSlotTail API; no direct slot indexing.
+/// DFK007_1: reports a call to <c>PipelineSlotInterop.GetSlot</c>, which returns
+/// the raw slot pointer, outside <c>DualFrontier.Core.Interop</c>. Managed
+/// consumers read through <c>ReadSlotTail</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.2.
-/// </para>
-/// <para>
-/// Anchor file (Phase β empirical target): <c>src/DualFrontier.Core.Interop/PipelineSlotInterop.cs</c>
-/// (ReadSlotTail К-L7.1 API per Phase 0 closure report §2.1).
-/// </para>
-/// <para>
-/// Descriptor ID and class name both use the underscore form (DFK007_1). A
-/// dotted or hyphenated diagnostic ID is rejected by Roslyn ReportDiagnostic
-/// as an invalid identifier — adjudicated 2026-07-01 (ANALYZER_RULES §4.1).
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L7.1 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L7.1; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK007_1GpuPipelineSlotAnalyzer : DiagnosticAnalyzer
@@ -49,8 +28,7 @@ public sealed class DFK007_1GpuPipelineSlotAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Per К-L7.1, managed access к GPU pipeline slot ring flows through " +
         "PipelineSlotInterop.ReadSlotTail API. Direct slot indexing, alternate ring " +
-        "buffer surfaces, или raw slot pointer arithmetic violate К-L7.1. " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "buffer surfaces, или raw slot pointer arithmetic violate К-L7.1.";
 
     private const string Category = "DualFrontier.NativeBoundary";
 
@@ -72,9 +50,6 @@ public sealed class DFK007_1GpuPipelineSlotAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L7.1: ReadSlotTail is the sanctioned managed read of the GPU pipeline slot
-        // ring. GetSlot returns a raw slot pointer; a managed consumer outside the
-        // interop layer calling it is the direct-slot-indexing bypass.
         context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
     }
 

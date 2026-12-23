@@ -7,30 +7,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DualFrontier.Analyzers.Rules.Discipline;
 
 /// <summary>
-/// DFL025_B — Lesson #25 (refined 3rd extension) standalone test Skip discipline.
-/// Standalone test methods against reserved-stub modules SHOULD use
-/// <c>[Fact(Skip="...")]</c> to avoid false-pass at xUnit collection time
-/// (edge case discipline).
+/// DFL025_B: reports a <c>[Fact]</c> or <c>[Theory]</c> method with no
+/// <c>Skip</c> that refers to a <c>[ReservedStub]</c> type or its members, so a
+/// test of an unbuilt module does not pass as evidence. Informational only.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.4.
-/// </para>
-/// <para>
-/// Suggestion severity (not Warning) — edge case discipline distinct от
-/// DFL025_A behavior invocation discipline. Phase γ promotion target:
-/// Suggestion (informational only).
-/// </para>
-/// <para>
-/// Canonical Lesson source: METHODOLOGY.md Lesson #25 refined 3rd extension
-/// (FORMALIZED at A'.8 closure 2026-05-23).
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFL025_BStandaloneSkipAnalyzer : DiagnosticAnalyzer
@@ -47,7 +29,7 @@ public sealed class DFL025_BStandaloneSkipAnalyzer : DiagnosticAnalyzer
         "Per Lesson #25 refined 3rd extension edge case discipline, standalone test methods " +
         "against modules tagged with [ReservedStub] should declare [Fact(Skip=\"<reason>\")] " +
         "rather than relying on closure-protocol filter exclusion. Suggestion severity — " +
-        "informational only. Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "informational only.";
 
     private const string Category = "DualFrontier.Discipline";
 
@@ -69,10 +51,6 @@ public sealed class DFL025_BStandaloneSkipAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // A [Fact]/[Theory] test method (without a Skip) whose body exercises a
-        // [ReservedStub]-tagged type should declare [Fact(Skip="...")] rather than
-        // rely on the closure-protocol category filter. Reserved-stub identity is
-        // shared with DFL025_A via ReservedStubAnalysis (Lesson #N19 FQN matching).
         context.RegisterSyntaxNodeAction(AnalyzeTestMethod, SyntaxKind.MethodDeclaration);
     }
 

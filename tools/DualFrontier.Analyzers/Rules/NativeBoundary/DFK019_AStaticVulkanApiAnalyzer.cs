@@ -7,35 +7,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DualFrontier.Analyzers.Rules.NativeBoundary;
 
 /// <summary>
-/// DFK019_A — К-L19 static Vulkan API surface (split per Q-L-8: DFK019_A ships
-/// A'.9.1 — static API surface; DFK019.B hardware-tier runtime capability check
-/// deferred к hardware tier expansion cascade).
+/// DFK019_A: reports a <c>using</c> directive rooted at another graphics API.
+/// Vulkan version constants, vendor extensions, fully qualified names and the
+/// hardware itself are not checked.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.2.
-/// </para>
-/// <para>
-/// S-LOCK-2 scope note: managed-side detection. Hardware capability runtime
-/// probe (Vulkan extension query, GPU memory tier) deferred к DFK019.B
-/// (hardware tier expansion cascade — multi-tier audience absent per
-/// Lesson #N17 candidate audience-driven deferral).
-/// </para>
-/// <para>
-/// Descriptor ID and class name both use the underscore form (DFK019_A). A
-/// dotted or hyphenated diagnostic ID is rejected by Roslyn ReportDiagnostic
-/// as an invalid identifier — adjudicated 2026-07-01 (ANALYZER_RULES §4.1).
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L19 row
-/// (Vulkan 1.3 + async compute baseline).
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L19; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK019_AStaticVulkanApiAnalyzer : DiagnosticAnalyzer
@@ -52,8 +29,7 @@ public sealed class DFK019_AStaticVulkanApiAnalyzer : DiagnosticAnalyzer
         "Per К-L19, GPU baseline = Vulkan 1.3 + async compute (single tier at " +
         "current cascade). Managed code referencing Vulkan API versions older than 1.3, " +
         "vendor-specific extensions outside Vulkan core, или alternate graphics APIs " +
-        "violate К-L19. Detection shipped at A'.9.1 (Phase beta); severity per " +
-        "Release 1.0. Hardware-tier runtime capability check deferred к " +
+        "violate К-L19. Hardware-tier runtime capability check deferred к " +
         "DFK019.B (hardware tier expansion cascade).";
 
     private const string Category = "DualFrontier.NativeBoundary";
@@ -76,11 +52,6 @@ public sealed class DFK019_AStaticVulkanApiAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L19: Vulkan 1.3 is the sole sanctioned graphics substrate. A `using` of an
-        // alternate-graphics-API root namespace is the static-surface violation. The
-        // 871-occurrence Vulkan 1.3 interop surface (Runtime.Native.Vulkan) is SILENT.
-        // (Pre-1.3 Vulkan-version-constant usage is a documented refinement — the
-        // VkConstants definition of VK_API_VERSION_1_0 must not be flagged.)
         context.RegisterSyntaxNodeAction(AnalyzeUsingDirective, SyntaxKind.UsingDirective);
     }
 
