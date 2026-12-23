@@ -3,17 +3,19 @@ register_id: DOC-H-TRANSLATION_PLAN
 project: Dual Frontier
 category: H
 tier: 2
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
 version: Live
 first_authored: 2026-04-26
-last_modified: 2026-05-16
+last_modified: 2026-12-22
 content_language: mixed
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Dual Frontier translation plan (Russian → English)
 last_modified_commit: 8ee27fe
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 reviewer: Crystalka
+last_review_date: 2026-12-22
+last_review_event: 'Plan of the Russian to English translation campaign, which ended with Pass 4; closed by REV_6.'
 ---
 
 ---

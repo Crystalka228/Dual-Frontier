@@ -3,17 +3,17 @@ register_id: DOC-E-Q_K_1_REPORT
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-16
-last_modified: 2026-05-16
+last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: Q-K-1 Execution Report — Verbatim Reconciliation Findings
 review_cadence: on-status-transition
-last_review_date: 2026-05-16
-last_review_event: Report shipped 2026-05-16 — verbatim findings for Q-K-1 retroactive lock per COMPOSITE_NAMESPACE_DELIBERATION_STATE.md §5; awaiting subsequent deliberation ratification
+last_review_date: 2026-12-22
+last_review_event: 'Record of the Q-K-1 verbatim reconciliation findings of 2026-05-16, closed by REV_6.'
 reviewer: Crystalka
 ---
 

@@ -3,18 +3,18 @@ register_id: DOC-A-K_CLOSURE_REPORT
 project: Dual Frontier
 category: A
 tier: 1
-lifecycle: AUTHORED
+lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0.2
 first_authored: 2026-06-12
 last_modified: 2026-12-22
 content_language: mixed
-next_review_due: 2027-05-23
+next_review_due: 'null'
 title: DualFrontier К-Series Formal Closure Report
 last_modified_commit: 3fc90c5
-review_cadence: on-change+annual
+review_cadence: on-status-transition
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): one dated note under the title marks the report as the record of the A-prime.8 closure and points at KERNEL_ARCHITECTURE Part 0. The body is unchanged.'
+last_review_event: 'Dated record of the K-series formal closure at A''.8 (2026-05-23), closed as a record by REV_6.'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L14
@@ -26,7 +26,6 @@ requirements_authored:
 - REQ-K-L16
 - REQ-K-L17
 - REQ-K-L18
-special_case_rationale: "Tier 1 AUTHORED override per Q-N-8-4 LOCKED 2026-05-23 amendment к Meta-Q1 Session 1 LOCKED commitment. К-closure report carries load-bearing material (К-L14 canonical text §1.2 + К-Lxx invariants enumeration §2 + К-L14 evidence baseline 9 verifications §3 + К-extensions designation §4.3 + Lessons promotion §6 + Roslyn rules §7 + forward sequencing §9) = architectural authority surface, NOT pure history. Tier 1 appropriate per FRAMEWORK §3.4 hierarchy. Initial lifecycle AUTHORED (not LOCKED); LOCKED transition deferred к downstream review when forward evidence accumulates (e.g., 6 months post-closure across К-extensions cascades + V substrate evolution + A'.9 Roslyn analyzer milestone + Mod API lock). К-L14 canonical text content (per Q-N-8-2 verbatim) is LOCKED within AUTHORED document body — sub-element LOCK within parent AUTHORED parallel к К-L7+К-L7.1 / К-L15+К-L15.1 sub-invariant precedent. Canon-carrier update per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [2]): the К-Lxx canonical texts now live in DOC-A-KERNEL_ARCHITECTURE Part 0 (LOCKED v1.0.0, sole carrier — resolves session finding N-1); this report remains the К-closure evidence record and the ratified home of the К-L14 full thesis (§1.2, Q-N-8-2 exception)."
 ---
 
 # DualFrontier К-Series Formal Closure Report

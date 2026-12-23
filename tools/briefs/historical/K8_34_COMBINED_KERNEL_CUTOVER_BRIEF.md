@@ -7,14 +7,14 @@ lifecycle: SUPERSEDED
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-14
-last_modified: 2026-05-14
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: K8.3+K8.4 Combined Kernel Cutover (v1.0) — SUPERSEDED
 superseded_by: DOC-D-K8_34_COMBINED_V2
 last_modified_commit: 54c6658
 review_cadence: on-status-transition
-last_review_date: 2026-05-14
+last_review_date: 2026-12-22
 last_review_event: Brief v1.0 superseded by v2.0 at A'.5 closure — Phases 0-3 executed correctly on disk; Phase 4+5 design replaced by v2.0's atomic single-commit cutover
 reviewer: Crystalka
 risks_referenced:

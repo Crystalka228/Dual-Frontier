@@ -3,24 +3,25 @@ register_id: DOC-D-K10_EXECUTION
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: AUTHORED-SKELETON
+lifecycle: SUPERSEDED
 owner: Crystalka
 version: 0.1
 first_authored: 2026-05-17
-last_modified: 2026-05-17
+last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: К10 Native Kernel Scheduler — Execution (SKELETON)
 last_modified_commit: 07551df
 review_cadence: on-status-transition
-last_review_date: 2026-05-17
-last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+last_review_date: 2026-12-22
+last_review_event: 'Skeleton of the K10 execution brief, replaced by the K10.1 to K10.3 briefs and closed by REV_6.'
 reviewer: Crystalka
 risks_referenced:
 - RISK-003
 - RISK-004
 - RISK-013
 provenance_note: Skeleton brief awaiting full brief authoring at Opus deliberation session post-К8.5 closure. Captures 10 expected sub-milestones (K10.A through K10.J), 4 halt classes, 5 Q-N seeds. К10 specification authority at DOC-A-KERNEL_FULL_NATIVE_SCHEDULER v2.0 LOCKED.
+superseded_by: DOC-D-K10_1
 ---
 
 # К10 Native Kernel Scheduler — Execution Brief (SKELETON)

@@ -269,54 +269,6 @@ documents:
   tier: 2
   lifecycle: Live
   version: Live
-- register_id: DOC-E-ARCHITECTURE_RECON_REPORT
-  path: docs/reports/ARCHITECTURE_RECON_REPORT.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: 1.0
-- register_id: DOC-E-CPP_KERNEL_BRANCH_REPORT
-  path: docs/reports/CPP_KERNEL_BRANCH_REPORT.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: Live
-- register_id: DOC-E-DOC_DRIFT_REFACTOR_PROGRESS
-  path: docs/reports/DOCUMENTATION_DUAL_LOAD_DRIFT_REFACTOR_PROGRESS.md
-  category: E
-  tier: 2
-  lifecycle: Live
-  version: Live
-- register_id: DOC-E-NAMESPACE_CASCADE_MAP
-  path: docs/research/M_G_R_NAMESPACE_CASCADE_MAP.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: 1.0
-- register_id: DOC-E-NATIVE_CORE_EXPERIMENT
-  path: docs/reports/NATIVE_CORE_EXPERIMENT.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: Live
-- register_id: DOC-E-NORMALIZATION_REPORT
-  path: docs/reports/NORMALIZATION_REPORT.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: Live
-- register_id: DOC-E-PERFORMANCE_REPORT_K7
-  path: docs/reports/PERFORMANCE_REPORT_K7.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: Live
-- register_id: DOC-E-Q_K_1_REPORT
-  path: docs/scratch/RATIFICATION_EXECUTION/Q_K_1_REPORT.md
-  category: E
-  tier: 3
-  lifecycle: Live
-  version: 1.0
 - register_id: DOC-F-MODS
   path: mods/README.md
   category: F
@@ -509,9 +461,3 @@ documents:
   tier: 2
   lifecycle: Live
   version: 1.0
-- register_id: DOC-H-TRANSLATION_PLAN
-  path: docs/TRANSLATION_PLAN.md
-  category: H
-  tier: 2
-  lifecycle: Live
-  version: Live

@@ -3,22 +3,23 @@ register_id: DOC-D-K10_CROSS_DOC_AMENDMENTS_CASCADE
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: AUTHORED-SKELETON
+lifecycle: SUPERSEDED
 owner: Crystalka
 version: 0.1
 first_authored: 2026-05-17
-last_modified: 2026-05-17
+last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: К10 Cross-Document Amendments Cascade (SKELETON)
 last_modified_commit: 30bd613
 review_cadence: on-status-transition
-last_review_date: 2026-05-17
-last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+last_review_date: 2026-12-22
+last_review_event: 'Skeleton of the K10 cross-document amendments brief, replaced by the K10 closures (its persistence item goes to the persistence milestone) and closed by REV_6.'
 reviewer: Crystalka
 risks_referenced:
 - RISK-004
 provenance_note: Skeleton brief for К10 architectural propagation across 8 dependent documents per KERNEL_FULL_NATIVE_SCHEDULER.md v2.0 Part 7. Awaits full brief authoring at К10 execution closure (А'.7) timing or earlier per Crystalka prioritization.
+superseded_by: DOC-D-K10_3
 ---
 
 # К10 Cross-Document Amendments Cascade — Execution Brief (SKELETON)

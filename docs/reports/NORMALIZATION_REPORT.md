@@ -3,17 +3,18 @@ register_id: DOC-E-NORMALIZATION_REPORT
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
 version: Live
 first_authored: 2026-04-26
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Normalization Report
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 reviewer: Crystalka
-provenance_note: E + Tier 2 Live override per Pass 2 §2.2 (live closure report; mutable while series open)
+last_review_date: 2026-12-22
+last_review_event: 'Record of Pass 1 of the translation campaign (2026-04-26), closed by REV_6.'
 ---
 
 ---
