@@ -55,10 +55,19 @@ internal sealed class FakeLaunch : IDisposable
     {
         options ??= Options();
         PrivateDirectory.Create(options.RunDirectory);
-        _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s")) { Quit = () => Exit(0) };
-        prepare?.Invoke(_engine);
+        if (!EndsAtOnce)
+        {
+            _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s")) { Quit = () => Exit(0) };
+            prepare?.Invoke(_engine);
+        }
         return await EngineProcess.StartAsync(options);
     }
+
+    /// <summary>
+    /// The engine will end as soon as it is started. Such a one never opens its bridge, so no fake may listen
+    /// in its place: a busy computer would let the client in before the end of the engine is on record.
+    /// </summary>
+    public bool EndsAtOnce => File.Exists(_directory.File("exit"));
 
     /// <summary>
     /// Ends the engine. The file is moved into place whole: two commands may ask at once, and a second write
