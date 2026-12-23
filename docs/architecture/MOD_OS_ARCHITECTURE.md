@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.9.0
+version: 1.10.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 1.8.0 -> 1.9.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.9.0 -> 1.10.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -492,14 +492,14 @@ Implicit replacement was rejected in Phase 0: a user investigating "why is comba
 | `RestrictedModApi` | The `IModApi` v3 implementation handed to `IMod.Initialize` (§4) | `RestrictedModApi.cs` |
 | `IModContractStore` / `ModContractStore` | Inter-mod contracts, revocable per mod | `IModContractStore.cs`, `ModContractStore.cs` |
 | `ModFaultHandler` | Thread-safe faulted-mod accumulator drained by `Apply` (§9.5) | `ModFaultHandler.cs` |
-| `ModMenuController` | Menu editing session: `BeginEditing`/`Toggle`/`Commit`/`Cancel` over pipeline snapshots (§9.2) | `ModMenuController.cs` |
+| `ModMenuController` | Menu editing session: what is chosen, what stands against a switch, and a commit in steps (§9.2) | `ModMenuController.cs` |
 | `KernelCapabilityRegistry` | Kernel-provided capability set (§3.4) | `KernelCapabilityRegistry.cs` |
 
 Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHandler` before the scheduler so the scheduler ctor takes it as an immutable `IModFaultSink`, and installs it into the loader (`EngineComposer.cs`); the pipeline receives all collaborators by injection (`ModIntegrationPipeline.cs`) and owns the singleton shared ALC.
 
 ### §8.2 `Apply` — the stages as coded
 
-`public PipelineResult Apply(IReadOnlyList<string> modPaths)` (`ModIntegrationPipeline.Apply`). The composer calls it for the root mod set at boot and `ModMenuController.Commit` for mods added later; the pipeline must be paused — a running pipeline throws `InvalidOperationException("Pause the scheduler before applying mods")` (§9.3).
+`public PipelineResult Apply(IReadOnlyList<string> modPaths)` (`ModIntegrationPipeline.Apply`). The composer calls it for the root mod set at boot. A commit of the mod menu runs the same stages a step at a time (`BeginApply`, §9.2). The pipeline must be paused — a running pipeline throws `InvalidOperationException("Pause the scheduler before applying mods")` (§9.3).
 
 | Stage | What happens | Anchor |
 |---|---|---|
@@ -516,7 +516,7 @@ Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHand
 | [9] Seed | The world seeders the batch queued run once, outside the graph; a throw ⇒ the graph from before is put back and the batch is refused | `RunPendingWorldSeeders` |
 | [10] Commit | `_activeMods` and `_activeShared` are extended. Nothing after this can fail | `RunApplyStages` |
 
-A fault of a mod never leaves `Apply` as an exception: it is a result with `Success = false`. `Apply` throws only for a null argument or a running pipeline.
+A fault of a mod never leaves `Apply` as an exception: it is a result with `Success = false`. `Apply` throws only for a null argument, a running pipeline, or another change of the mods that has not ended.
 
 Error-kind note (code truth): stage [0]/[1]/[2] load failures and throws at stages [4], [8] and [9] are reported under `ValidationErrorKind.MissingDependency` with a descriptive message — the enum has no dedicated "load failed"/"init threw" kinds; the message, not the kind, carries the diagnosis.
 
@@ -555,6 +555,7 @@ public sealed record PipelineResult(
     IReadOnlyList<string> FailedModIds)          // every mod of a refused batch, by id or path
 {
     public IReadOnlyList<ValidationWarning> Warnings { get; init; }  // both paths
+    public IReadOnlyList<string> UnloadedAtFault { get; init; }      // both paths: what stage [-1] unloaded
 }
 ```
 
@@ -566,7 +567,7 @@ public sealed record PipelineResult(
 
 ### §8.5 `UnloadAll`
 
-`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, the last loaded first, so that a dependent leaves before what it depends on (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it; `ModMenuController.Commit` unloads removed mods individually and applies additions.
+`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, the last loaded first, so that a dependent leaves before what it depends on (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it: a commit unloads what leaves mod by mod and applies what comes.
 
 ---
 
@@ -587,16 +588,16 @@ The predecessor stated both "transitions between states are atomic; failure mid-
 
 Hot reload is supported **only** via the mod menu with the simulation paused. Flow (menu implementation: `ModMenuController`, `ModMenuController.cs`):
 
-1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs`) and pauses via `Pause()` (run flag false). A mod id that more than one directory declares has no row, and neither has a manifest that cannot be read; `DiscoveryProblems` names them. The start refuses a folder with a repeated id.
-2. The user toggles mods (`Toggle`/`CanToggle`, honoring §9.7 restrictions); `GetEditableState` renders the §9.1 boolean flags.
-3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs` region). `Cancel` discards the pending set. When `Apply` refuses, the session stays open and paused. What was unloaded stays unloaded, and the controller reads the active set again, so a mod that was taken out can be put back.
+1. `BeginEditing` takes the hold of the engine on the loop and returns. The session opens in the `Update` that finds the simulation standing still: the running tick has ended and none begins (`LoopHold`). Then the mods folder is read. If the disk cannot be read, the hold is released, no session opens, and `OpenFailure` says why. A mod id that more than one directory declares has no row, and neither has a manifest that cannot be read; `DiscoveryProblems` names them. The start refuses a folder with a repeated id.
+2. `Toggle` puts a mod into the choice or takes it out; `EditableModInfo.Switch` holds the obstacles and the mods that have to change with it. Taking a mod out and putting it back is no change. `Reload` marks a mod for a reload.
+3. `BeginCommit` starts the commit, and `Update` does one step of it in each frame, on the main thread; `Commit` does all at once. Mods leave in reverse load order (those taken out, those marked for a reload, those at fault), then what comes is applied as one batch. Nothing else can change the mod set meanwhile. A refusal leaves the session open and the simulation held; what was unloaded stays unloaded. A step runs whole: the code of a mod in it, such as its `Initialize`, holds the frame for as long as it takes.
 4. The simulation continues from the current world state against the new graph.
 
-Reloading a mod (same id, possibly different version) is unload-then-load in one session. Version lineage warnings per §7 axis 2.
+Reloading a mod (same id, possibly another version) is asked for by name (`ModMenuController.Reload`) and is unload-then-load in one commit; the mods that need it are loaded anew with it. Version lineage warnings per §7 axis 2.
 
 ### §9.3 No live-tick reload ✓ LOCKED
 
-Reloading during a tick is forbidden. `Apply`, `UnloadMod`, and `UnloadAll` all throw `InvalidOperationException("Pause the scheduler before …")` while the run flag is up (`ModIntegrationPipeline.cs`). The flag lives on the pipeline rather than the scheduler — a recorded M7.1 interpretation; its default `false` ("paused") is load-bearing for every construct-then-Apply flow.
+Reloading during a tick is forbidden. `Apply`, `UnloadMod`, `UnloadAll` and their forms in steps all throw `InvalidOperationException("Pause the scheduler before …")` while the run flag is up, and `"Another change of the mods must end before …"` while a change in steps has not ended (`ModIntegrationPipeline.cs`). The flag lives on the pipeline rather than the scheduler — a recorded M7.1 interpretation; its default `false` ("paused") is load-bearing for every construct-then-Apply flow.
 
 ### §9.4 THE unload chain — single, code-verified
 
@@ -615,7 +616,7 @@ One chain exists: `ModIntegrationPipeline.UnloadMod(modId)` (`ModIntegrationPipe
 | 6 | `ModLoader.UnloadMod(modId)`: `mod.Instance.Unload()` inside a swallowed try/catch (**no timeout, no abort** — the M0-era discipline), then removal from the loader map, then `ModLoadContext.Unload()` (asynchronous, collaborative). The context comes last because a handler of its `Unloading` event can throw, and the id must be free for a retry all the same | `ModLoader.cs` |
 | — | `WeakReference` to the mod's ALC captured in a non-inlined frame; the mod is removed from `_activeMods` — **this is the desired-state commit**: it happens regardless of any step's outcome | `ModIntegrationPipeline.cs` |
 | — | The fault of the mod ends: `ParallelSystemScheduler.ReleaseQuarantine`, `ModFaultHandler.ClearFault`, then `OnModReleased`, which the composer wires to `EngineSession.ClearDegradedForMod`. It comes after the steps that run code of the mod, and it runs for an id that is not active too: a handler that outlived its mod (F-102) can have faulted | `ModIntegrationPipeline.ForgetFault` |
-| 7 | Reclamation verification: spin on `WeakReference.IsAlive`, each iteration running the mandatory GC pump bracket `GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()` (the double collect restores monotonic progress because `WaitForPendingFinalizers` can resurrect finalizable graph nodes); cadence 100 × 100 ms = 10 s (`Step7TimeoutMs`). On timeout a `ModUnloadTimeout` warning is appended — "the mod has been removed from the active set; restart the game to fully reclaim memory" — i.e. **leaked ⇒ advise restart** | `ModIntegrationPipeline.cs` |
+| 7 | Reclamation verification: poll `WeakReference.IsAlive`, each poll after one `GC.Collect()`. The finalizers run in the pause before the next poll, 5 ms before the second one and 100 ms before each further one, so no poll waits for a finalizer; what they let go of is taken by the next collection. 100 polls, about 10 s (`Step7TimeoutMs`). In a commit of the menu each poll is a step of its own, and frames are drawn between them. On timeout a `ModUnloadTimeout` warning is appended — "the mod has been removed from the active set; restart the game to fully reclaim memory" — i.e. **leaked ⇒ advise restart** | `ModIntegrationPipeline.cs` |
 
 **Reloading a mod that depends on a shared vendor (W3).** A shared mod never leaves the session — the shared ALC is non-collectible (§5.1) — so on any later `Apply` its entry is REUSED (`ModLoader.TryGetLoadedShared`) rather than reloaded. The vendor need not be named again: the dependency-presence check and the capability check count active shared mods (§8.2). Reuse is also what keeps SHARED type identity correct: every regular mod in the batch resolves the shared types to the same `Type` instances already-loaded mods hold.
 
@@ -623,7 +624,7 @@ One chain exists: `ModIntegrationPipeline.UnloadMod(modId)` (`ModIntegrationPipe
 
 **Failure semantics (per-step best-effort).** Steps 1–3.6 (including 2.5) and 4 and 6 are each wrapped by `TryUnloadStep`: on exception the loader records a non-blocking `ValidationWarning` carrying `(modId, stepNumber)` and the message, and continues to the next step. The chain is structured so each step is a no-op if its predecessor failed (removing systems from a mod that registered none is harmless). Step 7 is timeout-based, not exception-based, and runs even after a step-6 failure. A native step-3.5 rejection (e.g. the К-L18 precondition, §9.6) surfaces through the same warning pipeline and the chain **continues** — the shipped behavior matches the predecessor's §9.5.1 wording, and tightening it to abort-on-quiesce-failure is the lifecycle draft's proposal, fenced above. The discard of a refused batch runs the same steps through the same method (`ReleaseRegistrations`). There is no atomic-unload guarantee: subscriptions removed in step 1 cannot be re-attached without re-running `Subscribe`.
 
-Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, the WR capture, and the active-set removal all run in `NoInlining` helpers so no stack frame or lambda display class roots the `LoadedMod`/`ModLoadContext` during the spin; the spin helper takes only `(modId, WR, warnings)` (the same pattern in `UnloadAll`'s id snapshot).
+Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, the WR capture, and the active-set removal all run in `NoInlining` helpers so no stack frame or lambda display class roots the `LoadedMod`/`ModLoadContext` during the polls, which know the id and the weak reference only (the same pattern in `UnloadAll`'s id snapshot).
 
 **Resolved (was N-9 — the three-document step-order conflict):** the coded order above — *unsubscribe first*, then contracts, then registry removal — is the truth; the retired MOD_PIPELINE listing (RemoveSystems first, `IMod.Unload` as its own step 4, ClearManagedStores as its own step 5, a trailing `ModDisabledEvent` publish) does not match the code: `IMod.Unload` lives *inside* step 6 via `ModLoader.UnloadMod`, Path β reclamation lives *inside* step 3 via `ModRegistry.RemoveMod`, spec-steps 4 and 5 are fused into one coded step, and **no `ModDisabledEvent` type exists in the codebase** (repo-wide grep at HEAD).
 
@@ -632,9 +633,9 @@ Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, th
 What happens when a mod faults:
 
 1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that has a context; one that a mod subscribed through its API always has (§4.2). A core-origin fault is written to standard error with its stack, in every build and once for each context, and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
-2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` keeps the first message of each mod and counts the later ones (`GetFault`). The message names the system, what it was running, the exception type and the text, with those of its causes; it is one line of bounded length. The first one is also written to standard error. The write runs on a thread of its own and the reporter waits for it at most 100 ms, so an output that nobody reads cannot hold a tick.
-3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler only and does not quarantine.
-4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded.
+2. **Recording.** `ModFaultHandler.ReportFault(ModFaultReport)` keeps the first report of each mod with its tick, the last tick and the count (`ModFault`). A report is text and numbers: the mod, the system, what it was doing, the event of a handler, the type of the exception and the text with that of its causes, each of bounded length. The fault of an unloaded mod stays readable until the mod is active again; `EngineSession.ReadFaults` gives both kinds. The first report is also written to standard error through the engine log, and the reporter waits for that at most 100 ms, so an output that nobody reads cannot hold a tick.
+3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler and degrades the session; it does not quarantine.
+4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. A commit of the menu unloads the mods at fault, with or without a mod that comes in, and `CommitResult.UnloadedAtFault` and `PipelineResult.UnloadedAtFault` name them. The mods that need one of them stay. After boot nothing else applies, and no production code opens a session of the menu: in the shipped composition a faulted mod is not unloaded.
 
 **What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` has no consumer in `src/`, and `Health` only the development probe (`EngineProbe`) ([docs/LEDGER.md](../LEDGER.md) F-97).
 
@@ -654,7 +655,7 @@ Per К-L18 (KERNEL_ARCHITECTURE.md Part 0): mod load/unload operations require *
 
 ### §9.7 Hot-reload-disabled mods ✓ LOCKED (D-7)
 
-A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: the menu grays the toggle (`EditableModInfo.CanToggle`) and `Toggle` rejects defensively (`ModMenuController.cs`); the user restarts instead.
+A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: `Toggle` refuses it, and `EditableModInfo.Switch`, from which `CanToggle` follows, says why (`ModMenuController.cs`); the user restarts instead. One that left at fault comes back only after a restart. The menu never takes out a root mod, whatever its manifest says, nor a loaded shared mod. A mod at fault leaves with the next commit all the same (§9.5), a root mod too.
 
 > **✓ LOCKED (D-7).** Hybrid by build flavor: vanilla mods declare `hotReload: true` in source; the shipping build pipeline rewrites this to `false` in release manifests — development gets free hot-reload testing of vanilla mechanics, shipped builds get session stability.
 
@@ -800,6 +801,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. |
 | **1.9.0** | 2026-12-23 | **MINOR -- GRAPH_B.** §10.1: a system of a mod is refused a component it does not declare; what that check does not see. §11: the row for it. §10.1 and §10.4: the build checks the same over `src/` and `mods/` (`DFK012_A`, `DFK012_B`). §10.1: the limits that come from threads; the context of a seeder ends with the seeding. |
 | **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. §5.3: a regular mod with types that do not load is refused unless an optional dependency is absent, and then a warning names them; a shared mod holds no `IMod`, exported or not. §9.5: the fault text gives the causes. |
 | **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |

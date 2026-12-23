@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
+using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop.DevBridge;
 using Xunit;
 
@@ -72,8 +73,8 @@ public sealed class ModUnloadTests
         using ToolClient tool = engine.Attach();
 
         JsonElement healthy = tool.Ask(DevBridgeOp.Status).Json;
-        FaultHandlerOf(engine).ReportFault(Weather, "first");
-        FaultHandlerOf(engine).ReportFault(Weather, "second");
+        FaultHandlerOf(engine).ReportFault(Fault("first"));
+        FaultHandlerOf(engine).ReportFault(Fault("second"));
         JsonElement faulted = tool.Ask(DevBridgeOp.Status).Json;
 
         healthy.GetProperty("mods").GetRawText().Should().Be(
@@ -83,8 +84,11 @@ public sealed class ModUnloadTests
         healthy.GetProperty("systems")[0].GetProperty("phase").GetInt32().Should().Be(0);
         healthy.GetProperty("systems")[0].GetProperty("owner").GetString().Should().Be("mod." + Weather);
         faulted.GetProperty("mods")[0].GetProperty("state").GetString().Should().Be("faulted");
-        faulted.GetProperty("mods")[0].GetProperty("fault").GetString().Should().Be("first");
+        faulted.GetProperty("mods")[0].GetProperty("fault").GetString().Should().Be("system 'Tests.System' in Update: Tests.Exception: first");
     }
+
+    private static ModFaultReport Fault(string text)
+        => new(Weather, "Tests.System", ModActivity.Update, EventType: null, "Tests.Exception", text);
 
     private static void LoadWeather(EngineFixture engine)
     {

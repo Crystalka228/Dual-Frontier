@@ -1,0 +1,174 @@
+using System.Linq;
+using AwesomeAssertions;
+using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
+using DualFrontier.Modding.Tests.Weather;
+using Xunit;
+
+namespace DualFrontier.Modding.Tests.Menu;
+
+/// <summary>
+/// What the menu can switch and why not the rest (MOD_OS_ARCHITECTURE sections 9.2 and 9.7), as data that a
+/// screen puts into words.
+/// </summary>
+[Collection("GameLoopSerial")]
+public sealed class SwitchRulesTests
+{
+    private const string Mod = "tests.rules.mod";
+    private const string Base = "tests.rules.base";
+
+    [Fact]
+    public void ARootMod_StaysIn_AlsoWhereItMayBeReloaded()
+    {
+        using var menu = new MenuHarness(rootMods: Mod);
+        menu.Start(MenuHarness.Manifest(Mod, hotReload: true));
+        menu.Controller.BeginEditing();
+
+        EditableModInfo row = menu.Row(Mod);
+
+        row.IsRoot.Should().BeTrue();
+        row.CanToggle.Should().BeFalse();
+        row.Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.RootMod));
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.RejectedRootMod);
+        row.Reload!.IsPossible.Should().BeTrue("a build for development reloads the mods of the game");
+    }
+
+    [Fact]
+    public void AModWithoutHotReload_NeedsARestart()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Mod, hotReload: false));
+        menu.Controller.BeginEditing();
+
+        EditableModInfo row = menu.Row(Mod);
+
+        row.Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsRestart));
+        row.Reload!.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsRestart));
+        menu.Controller.Reload(Mod).Should().Be(ToggleResult.RejectedHotReloadDisabled);
+    }
+
+    /// <summary>
+    /// The shared mod is a real one, because only its load tells what stays: nothing takes a shared mod out before
+    /// the game ends (MOD_OS_ARCHITECTURE section 5.2, the shared ALC).
+    /// </summary>
+    [Fact]
+    public void ALoadedSharedMod_IsActive_AndCannotBeSwitched()
+    {
+        using var weather = new WeatherHarness();
+        weather.ApplyWeatherPair().Success.Should().BeTrue();
+        var controller = new ModMenuController(weather.Pipeline, new WeatherOnDisk());
+        controller.BeginEditing();
+
+        EditableModInfo contracts = controller.GetEditableState().Single(row => row.ModId == WeatherOnDisk.Contracts);
+
+        contracts.IsCurrentlyActive.Should().BeTrue();
+        contracts.IsPendingActive.Should().BeTrue();
+        contracts.CanToggle.Should().BeFalse();
+        contracts.Reload.Should().BeNull();
+        contracts.Switch.Obstacles.Should().Equal(
+            new SwitchObstacle(SwitchObstacleKind.SharedBase),
+            new SwitchObstacle(SwitchObstacleKind.NeededByMod, WeatherOnDisk.Weather));
+        controller.CanToggle(WeatherOnDisk.Contracts).Should().BeFalse();
+        controller.Toggle(WeatherOnDisk.Contracts).Should().Be(ToggleResult.RejectedSharedBase);
+
+        controller.Toggle(WeatherOnDisk.Weather).Should().Be(ToggleResult.Toggled);
+        controller.Commit().Success.Should().BeTrue();
+        controller.BeginEditing();
+        controller.GetEditableState().Single(row => row.ModId == WeatherOnDisk.Contracts).Switch.Obstacles
+            .Should().Equal(new SwitchObstacle(SwitchObstacleKind.SharedBase));
+    }
+
+    [Fact]
+    public void AModWhoseDependencyIsOff_SaysSo_AndBothGoOnTogether()
+    {
+        using var weather = new WeatherHarness();
+        var controller = new ModMenuController(weather.Pipeline, new WeatherOnDisk());
+        controller.BeginEditing();
+
+        EditableModInfo row = controller.GetEditableState().Single(mod => mod.ModId == WeatherOnDisk.Weather);
+        row.CanToggle.Should().BeTrue();
+        row.Switch.Others.Should().Equal(WeatherOnDisk.Contracts);
+        controller.Toggle(WeatherOnDisk.Weather).Should().Be(ToggleResult.NeedsOthers);
+        controller.GetEditableState().Should().OnlyContain(mod => !mod.IsPendingActive, "nothing was chosen");
+
+        controller.Toggle(WeatherOnDisk.Weather, withOthers: true).Should().Be(ToggleResult.Toggled);
+        controller.GetEditableState().Should().OnlyContain(mod => mod.IsPendingActive && mod.Change == ModChange.PutIn);
+        CommitResult result = controller.Commit();
+
+        result.Success.Should().BeTrue();
+        result.NewlyActiveModIds.Should().Equal(WeatherOnDisk.Weather);
+    }
+
+    [Fact]
+    public void AModWhoseDependencyIsNowhere_CannotBePutIn()
+    {
+        using var menu = new MenuHarness();
+        menu.PutManifest(MenuHarness.Manifest(Mod, needs: ModDependency.Required(Base)));
+        menu.Controller.BeginEditing();
+
+        menu.Row(Mod).Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsMod, Base));
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.RejectedNeedsMod);
+        menu.Controller.Toggle(Mod, withOthers: true).Should().Be(ToggleResult.RejectedNeedsMod);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AModWhoseDependencyIsOfAnotherVersion_CannotBePutIn(bool dependencyRuns)
+    {
+        using var menu = new MenuHarness();
+        ModManifest old = MenuHarness.Manifest(Base, version: "1.4.0");
+        if (dependencyRuns)
+            menu.Start(old);
+        else
+            menu.PutManifest(old);
+        menu.PutManifest(MenuHarness.Manifest(Mod, needs: ModDependency.Required(Base, VersionConstraint.Parse("^2.0.0"))));
+        menu.Controller.BeginEditing();
+
+        menu.Row(Mod).Switch.Obstacles.Should().Equal(
+            new SwitchObstacle(SwitchObstacleKind.NeedsOtherVersion, Base, VersionConstraint.Parse("^2.0.0").ToString()));
+    }
+
+    [Fact]
+    public void AnAbsentOptionalDependency_IsNoObstacle()
+    {
+        using var menu = new MenuHarness();
+        menu.PutManifest(MenuHarness.Manifest(Mod, needs: ModDependency.Optional(Base)));
+        menu.Controller.BeginEditing();
+
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.Toggled);
+    }
+
+    /// <summary>
+    /// The one that needs the other leaves first: it can hold what the other gave it, and the memory of the other
+    /// would not come back while it does.
+    /// </summary>
+    [Fact]
+    public void AModThatAnotherOneNeeds_LeavesTogetherWithIt_AndAfterIt()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Base), MenuHarness.Manifest(Mod, needs: ModDependency.Required(Base)));
+        menu.Controller.BeginEditing();
+
+        menu.Row(Base).Switch.Others.Should().Equal(Mod);
+        menu.Controller.Toggle(Base).Should().Be(ToggleResult.NeedsOthers);
+        menu.Controller.Toggle(Base, withOthers: true).Should().Be(ToggleResult.Toggled);
+        CommitResult result = menu.Controller.Commit();
+
+        result.NewlyInactiveModIds.Should().Equal(Mod, Base);
+        menu.Engine.ActiveIds().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AModThatAnotherOneNeeds_StaysWhenThatOneCannotLeave()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(
+            MenuHarness.Manifest(Base), MenuHarness.Manifest(Mod, hotReload: false, needs: ModDependency.Required(Base)));
+        menu.Controller.BeginEditing();
+
+        menu.Row(Base).Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeededByMod, Mod));
+        menu.Controller.Toggle(Base, withOthers: true).Should().Be(ToggleResult.RejectedNeededByMod);
+        menu.Controller.Reload(Base, withOthers: true).Should().Be(ToggleResult.RejectedNeededByMod);
+    }
+}

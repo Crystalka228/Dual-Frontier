@@ -298,7 +298,7 @@ public sealed class ApplyAgainstActiveModsTests
         bystander.Ticks.Should().Be(2);
 
         // The graph must still know whose systems it holds, or a fault would stop nothing.
-        ((IModFaultSink)h.Scheduler).ReportFault(Bystander, "deliberate fault");
+        ((IModFaultSink)h.Scheduler).ReportFault(Faults.Report(Bystander, "deliberate fault"));
         h.Tick();
         bystander.Ticks.Should().Be(2);
     }

@@ -189,7 +189,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
             }
             catch (Exception ex)
             {
-                if (ctx.RouteFault(ex, out _, "Update") == FaultDisposition.RethrowCore)
+                if (ctx.RouteFault(ex, out _, ModActivity.Update) == FaultDisposition.RethrowCore)
                     throw;
             }
             finally
@@ -205,11 +205,11 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
     /// <summary>
     /// Passes the fault on and skips the systems of the mod from the next system start on.
     /// </summary>
-    void IModFaultSink.ReportFault(string modId, string message)
+    void IModFaultSink.ReportFault(ModFaultReport report)
     {
-        _faultSink.ReportFault(modId, message);
-        if (_quarantine.Quarantine(modId))
-            OnModQuarantined?.Invoke(modId, (long)_ticks.CurrentTick);
+        _faultSink.ReportFault(report);
+        if (_quarantine.Quarantine(report.ModId))
+            OnModQuarantined?.Invoke(report.ModId, _ticks.CurrentTick);
     }
 
     /// <summary>Lets the systems of a mod run again. The pipeline calls it when a mod is unloaded.</summary>

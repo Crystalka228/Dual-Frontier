@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AwesomeAssertions;
 using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Core;
@@ -42,6 +43,9 @@ public sealed class FaultRecordTests : IDisposable
 
         _sink.Messages.Should().Equal(
             $"system '{typeof(Faulty).FullName}' in Update: System.InvalidOperationException: update boom");
+        _sink.Reports.Should().Equal(new ModFaultReport(
+            "tests.mod", typeof(Faulty).FullName, ModActivity.Update, EventType: null,
+            "System.InvalidOperationException", "update boom"));
         _written.ToString().Should().BeEmpty("the sink decides what is written about a mod");
     }
 
@@ -77,6 +81,11 @@ public sealed class FaultRecordTests : IDisposable
         _sink.Messages.Should().HaveCount(2).And.AllBe(
             $"system '{typeof(Faulty).FullName}' in its handler of {(deferred ? typeof(DeferredSignal) : typeof(SyncSignal))}: " +
             "System.InvalidOperationException: handler boom");
+        _sink.Reports.Should().AllSatisfy(report =>
+        {
+            report.Activity.Should().Be(ModActivity.EventHandler);
+            report.EventType.Should().Be((deferred ? typeof(DeferredSignal) : typeof(SyncSignal)).ToString());
+        });
 
         scheduler.ReleaseQuarantine("tests.mod");
         scheduler.ExecuteTick(0.1f);
@@ -138,9 +147,11 @@ public sealed class FaultRecordTests : IDisposable
 
     private sealed class RecordingSink : IModFaultSink
     {
-        public List<string> Messages { get; } = new();
+        public List<ModFaultReport> Reports { get; } = new();
 
-        public void ReportFault(string modId, string message) => Messages.Add(message);
+        public IEnumerable<string> Messages => Reports.Select(report => report.Describe());
+
+        public void ReportFault(ModFaultReport report) => Reports.Add(report);
     }
 
     private sealed class BrokenText : Exception

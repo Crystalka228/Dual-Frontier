@@ -1,0 +1,22 @@
+using DualFrontier.Core.Diagnostics;
+using DualFrontier.Core.ECS;
+
+namespace DualFrontier.Application.Modding;
+
+/// <summary>What is known about the faults of one mod between its load and its unload. Text and numbers only.</summary>
+/// <param name="First">The first fault: the ones after it often follow from it.</param>
+/// <param name="FirstTick">The tick of the first fault.</param>
+/// <param name="LastTick">
+/// The tick of the last one. The systems of a mod at fault are skipped and its event handlers are not, so the
+/// count can go on rising.
+/// </param>
+/// <param name="Count">All faults, the first one included.</param>
+/// <param name="IsCounted">
+/// Whether another fault would still be counted here: true while the mod is loaded, false once it is unloaded.
+/// </param>
+internal sealed record ModFault(
+    ModFaultReport First, long FirstTick, long LastTick, long Count, bool IsCounted = true)
+{
+    /// <summary>The first fault on one line of bounded length.</summary>
+    public string FirstMessage => EngineLog.OneLine(First.Describe(), ModFaultHandler.MaxMessageLength);
+}

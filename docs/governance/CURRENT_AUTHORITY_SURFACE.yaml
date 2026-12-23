@@ -40,7 +40,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.0
+  version: 1.2.1
 - register_id: DOC-A-EVENT_BUS_V2
   path: docs/architecture/EVENT_BUS.md
   category: A
@@ -112,7 +112,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.9.0
+  version: 1.10.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.0.5
+  version: 2.0.6
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
   path: docs/architecture/SCHEDULER_ARCHITECTURE.md
   category: A
@@ -178,7 +178,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.2.3
+  version: 4.3.4
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B

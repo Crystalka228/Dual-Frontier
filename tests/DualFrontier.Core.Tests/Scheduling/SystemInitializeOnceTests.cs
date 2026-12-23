@@ -12,35 +12,12 @@ using Xunit;
 namespace DualFrontier.Core.Tests.Scheduling;
 
 /// <summary>
-/// W4 / D12 — <c>SystemBase.Initialize</c> is once-per-instance.
+/// <c>SystemBase.Initialize</c> runs once for each instance. The scheduler calls it at every rebuild of the
+/// graph, and a change of the mod set is one, so a system that stays would otherwise subscribe again. The guard
+/// must not go too far either: a system that enters at a rebuild has to be initialized.
 ///
-/// <para>
-/// <c>ParallelSystemScheduler.InitializeAllSystems</c> runs from the constructor AND from every
-/// <c>Rebuild</c>, and a rebuild happens on every mod-set change, so before this guard a system
-/// that survived a rebuild had <c>OnInitialize</c> invoked again. The scheduler's own doc claimed
-/// "exactly once", which the code never implemented.
-/// </para>
-///
-/// <para>
-/// The defect had ZERO production exposure at the time it was fixed, because the only paths to
-/// <c>Rebuild</c> run through <c>ModMenuController.Commit</c> and production never opened the mod
-/// menu. W4 creates the exposure by loading a root mod set at boot, so the wave that makes it
-/// reachable is the wave that fixes it. It was survivable in tests only because
-/// <c>DomainEventBus.Subscribe</c> de-duplicates by delegate value equality — an unrelated
-/// invariant in another class, which does not cover a lambda handler and covers no
-/// non-subscription work at all.
-/// </para>
-///
-/// <para>
-/// No test anywhere asserted an <c>Initialize</c>/<c>OnInitialize</c> invocation count before this
-/// file, so the guard shipped with no oracle. These two facts are that oracle: the first pins the
-/// guard, the second pins that the guard did not turn into a blanket "never initialize again" —
-/// a system entering the graph for the first time at a rebuild must still be initialized.
-/// </para>
-///
-/// Managed-only: a per-instance <c>NativeWorld</c>, exactly as
-/// <c>SchedulerFaultDispatchTests</c> does — no process-global native singleton is touched, so no
-/// <c>[Collection("SharedNativeSingleton")]</c> is needed (TESTING_STRATEGY §2.8).
+/// No process-wide native state is touched, so the class need not join the SharedNativeSingleton
+/// collection (TESTING_STRATEGY section 2.8).
 /// </summary>
 public sealed class SystemInitializeOnceTests : IDisposable
 {
@@ -63,7 +40,7 @@ public sealed class SystemInitializeOnceTests : IDisposable
         survivor.Initialised.Should().Be(1, "the scheduler constructor initialises the graph once");
 
         // The shape ModIntegrationPipeline.Apply produces: a fresh graph that still contains the
-        // same instance, handed to Rebuild. Before the guard this drove Initialised to 2.
+        // same instance, handed to Rebuild.
         scheduler.Rebuild(GraphOf(survivor).GetPhases(), new Dictionary<SystemBase, SystemMetadata>());
 
         survivor.Initialised.Should().Be(1,
@@ -113,7 +90,7 @@ public sealed class SystemInitializeOnceTests : IDisposable
 
     private sealed class NullFaultSink : IModFaultSink
     {
-        public void ReportFault(string modId, string message) { }
+        public void ReportFault(ModFaultReport report) { }
     }
 
     public struct InitMarker : IComponent { }

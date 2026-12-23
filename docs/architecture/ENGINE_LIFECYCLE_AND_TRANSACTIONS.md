@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.2.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- MINOR 1.1.3 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -75,10 +75,10 @@ Corollaries:
 
 | Transition | Stages present today | Missing stages | Today's contradictions |
 |---|---|---|---|
-| Mod Apply (menu) | prepare, validate, quiesce (crude flag), commit, reclaim (departing mods), resume | acknowledged quiesce; recover | none — the conformant example (§2.1) |
+| Mod Apply (menu) | prepare, validate, quiesce (acknowledged by the loop), commit, reclaim (departing mods), resume | recover | none — the conformant example (§2.1) |
 | Mod unload / disable | quiesce (К-L18 at step 3.5), commit (fused into chain), reclaim | prepare/validate (n/a); recover; *separated* commit vs reclaim state variables | §9 vs §9.5.1 "atomic" vs "irreversible" (§1.1); chain continues after quiesce rejection (§6-5) |
 | Mod fault handling | commit (quarantine), reclaim (at the next `Apply`) | recover | nothing in the game shows a fault to the user (§2.3; ledger F-97) |
-| Scheduler graph rebuild | prepare, validate, commit | acknowledged quiesce (three unfused pause booleans) | none doc-side; enforcement is a flag check |
+| Scheduler graph rebuild | prepare, validate, commit | a quiesce of its own (three unfused pause surfaces, §2.4) | none doc-side; enforcement is a flag check |
 | Swapchain recreation | quiesce (`WaitIdle`), prepare, commit, reclaim, resume | recover | none (§2.5) |
 | World shutdown | commit (the session's disposed flag), quiesce (the fence), reclaim | prepare/validate (n/a); recover; a session state value | a throwing teardown step leaves the rest unrun (§2.6; ledger F-98) |
 | Save snapshot | quiesce (К-L16 drain) | everything else | deferred to PERSISTENCE_SNAPSHOT_CONTRACT.md draft (§2.7) |
@@ -99,7 +99,7 @@ Corollaries:
 
 Quiesce is the `_isRunning` guard — `Apply` throws `InvalidOperationException("Pause the scheduler before applying mods")` (`ModIntegrationPipeline.cs`, MOD_OS_ARCHITECTURE §9.3 (pause-before-apply)). Reclaim is `ALC.Unload()` on every departing mod (MOD_OS_ARCHITECTURE §9.2) plus the faulted-set drain (`ModIntegrationPipeline.cs`). Resume is `ModIntegrationPipeline.Resume()`. The regular mods of a batch become active all or none; only a shared mod outlives a refused batch (MOD_OS_ARCHITECTURE §8.4 (pipeline result)). The commit guarantee is stated (MOD_OS_ARCHITECTURE §8.3: "After a refused `Apply`, whatever the stage, every mod that was active before still runs, in the same graph, and nothing the batch registered is left") and tested (`ApplyTransactionTests`, `Pipeline_build_failure_leaves_old_scheduler_intact`).
 
-Caveat (residual): step [3] mutates the *live* `ModRegistry` before commit, and the systems' `Initialize` and the seeders write the live world. The registry is compensated for each mod of the batch by the steps of the unload chain (MOD_OS_ARCHITECTURE §8.3 (the commit guarantee)); the world is not (ledger F-58). Acceptable today; a candidate-scoped registry is the eventual clean shape. Quiesce is a flag, not an acknowledged boundary — Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs`).
+Caveat (residual): step [3] mutates the *live* `ModRegistry` before commit, and the systems' `Initialize` and the seeders write the live world. The registry is compensated for each mod of the batch by the steps of the unload chain (MOD_OS_ARCHITECTURE §8.3 (the commit guarantee)); the world is not (ledger F-58). Acceptable today; a candidate-scoped registry is the eventual clean shape. Quiesce is a flag for the pipeline: it cannot tell whether the loop stands still. The mod menu sees to that before it clears the flag (§2.4). Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs`).
 
 ### 2.2 Mod unload / disable — commit vs reclamation, separated
 
@@ -120,9 +120,9 @@ The same event — "a mod system throws at runtime" — was specified three inco
 2. **`historical/MOD_PIPELINE.md` §ModFaultHandler** (retired): the chain runs **now**, but "Step [7] (DependencyGraph rebuild) is deferred… the mod's systems are marked `Disabled` in the scheduler, and the graph is rebuilt the next time the mod menu is opened."
 3. **`historical/ISOLATION.md` §"ModFaultHandler — lifecycle on a mod fault"** (retired): an **immediate** "strict sequence" of all six steps — log, unsubscribe, evict from scheduler, `IMod.Unload` with timeout ("the call is aborted when the timeout elapses"), ALC unload, publish `ModDisabledEvent`.
 
-Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is written to standard error and rethrown, which ends the process. `DomainEventBus` delivery routes a subscriber fault through the same method, under the context the subscriber captured. A mod-origin fault from either site goes to the scheduler, the sink of every context it builds: it reports to `ModFaultHandler.ReportFault`, which keeps the first message, counts the rest and writes one line to standard error, and it adds the mod to `ModQuarantine`, so its systems are skipped until the mod is unloaded and the session has a Degraded reason (§4.1). A throw from a system's `Initialize` or from a world seeder during `Apply` refuses the batch (§2.1).
+Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is written to standard error and rethrown, which ends the process. `DomainEventBus` delivery routes a subscriber fault through the same method, under the context the subscriber captured. A mod-origin fault from either site goes to the scheduler, the sink of every context it builds: it reports to `ModFaultHandler.ReportFault`, which keeps the first report, counts the rest and writes one line to standard error, and it adds the mod to `ModQuarantine`, so its systems are skipped until the mod is unloaded and the session has a Degraded reason (§4.1). A throw from a system's `Initialize` or from a world seeder during `Apply` refuses the batch (§2.1).
 
-The reported set is drained by the next `ModIntegrationPipeline.Apply`, which unloads each mod in it; the unload ends the quarantine, the fault and the Degraded reason. After boot only `ModMenuController.Commit` calls `Apply`, and no production code drives the controller. `ModLoader.HandleModFault` has no caller in `src/`. Nothing in the game shows a fault to the user (ledger F-97).
+The reported set is drained by the next `ModIntegrationPipeline.Apply`, which unloads each mod in it; the unload ends the quarantine, the fault and the Degraded reason. After boot only a commit of the mod menu applies, and it does so for the mods at fault alone too; no production code opens a session of the menu. `ModLoader.HandleModFault` has no caller in `src/`; it reports the fault and degrades the session without a quarantine. Nothing in the game shows a fault to the user (ledger F-97).
 
 **The resolution** (stage-split, like §2.2):
 
@@ -133,7 +133,7 @@ The reported set is drained by the next `ModIntegrationPipeline.Apply`, which un
 
 ### 2.4 Scheduler graph rebuild
 
-The shared sub-transition of Apply, unload, and fault-drain. Prepare/validate/commit are exemplary (§2.1; MOD_OS_ARCHITECTURE §8.3 (graph-rebuild atomicity)). Gap: quiesce. Three pause surfaces exist and are not fused — `ModIntegrationPipeline._isRunning` (menu flag), the hold of the engine on the pause of `GameLoop` (`SetPaused`, a bit the sim thread checks between ticks, set without waiting for the in-flight tick), and the К-L18 `SimulationStateController` sim-paused flag + slot poll. Only the third is an *acknowledged* boundary. Contract: rebuild's quiesce = К-L18 helper; the boolean flags become implementation details behind it.
+The shared sub-transition of Apply, unload, and fault-drain. Prepare/validate/commit are exemplary (§2.1; MOD_OS_ARCHITECTURE §8.3 (graph-rebuild atomicity)). Gap: quiesce. Three pause surfaces exist and are not fused — `ModIntegrationPipeline._isRunning` (menu flag), the hold of the engine on the pause of `GameLoop` (`SetPaused`, a bit the sim thread checks between ticks; `LoopHold` posts work behind it, and once that has run the in-flight tick has ended), and the К-L18 `SimulationStateController` sim-paused flag + slot poll. The menu opens its session only behind the acknowledgement of the second; the third alone looks at the pipeline slots. Contract: rebuild's quiesce = К-L18 helper; the boolean flags become implementation details behind it.
 
 ### 2.5 Swapchain recreation — prepare before reclaim
 
@@ -187,7 +187,7 @@ Reclamation axis (monotonic, best-effort), entered on any leave-Active commit:
                               ReclaimFailed(leaked)  → engine session gains Degraded(reason)
 ```
 
-Rules: the desired axis never waits for the reclamation axis ("removed from the active set regardless", MOD_OS_ARCHITECTURE §9.4). `Recover` may retry the ALC pump a bounded number of times before `ReclaimFailed`. A mod may not re-enter `Pending` (re-enable) while its reclamation state is `Reclaiming`; re-enable from `ReclaimFailed` is refused with "restart required" (same user surface as today's `ModUnloadTimeout` advice, MOD_OS_ARCHITECTURE §9.4). **Degraded** is not a sixth desired state — it is the session-level annotation produced by `ReclaimFailed` (and by §4 class 4 generally). `EngineHealth` represents it (§4.1); its one producer today is a mod quarantine, and `ReclaimFailed` is not built.
+Rules: the desired axis never waits for the reclamation axis ("removed from the active set regardless", MOD_OS_ARCHITECTURE §9.4). `Recover` may retry the ALC pump a bounded number of times before `ReclaimFailed`. A mod may not re-enter `Pending` (re-enable) while its reclamation state is `Reclaiming`; re-enable from `ReclaimFailed` is refused with "restart required" (same user surface as today's `ModUnloadTimeout` advice, MOD_OS_ARCHITECTURE §9.4). **Degraded** is not a sixth desired state — it is the session-level annotation produced by `ReclaimFailed` (and by §4 class 4 generally). `EngineHealth` represents it (§4.1); its producers today are faults of mods, and `ReclaimFailed` is not built.
 
 ### 3.2 Engine session lifecycle
 
@@ -218,7 +218,7 @@ Mod transitions (§2.1-§2.3 reclaim phase) are legal **only** in `Paused` (ackn
 | 1 | Contract violation (a bug) | core system throws; illegal lifecycle transition; teardown under a live thread | origin dispatch (MOD_OS_ARCHITECTURE §10 (fault origin split); predecessor table at `historical/ISOLATION.md`) | core origin → **crash** (fail-fast); mod origin → class 3 | crash report / mod banner |
 | 2 | Transient resource failure | swapchain out-of-date; file lock; allocation hiccup | owning subsystem | declared bounded **retry policy** (count + backoff), then escalate to class 4; out-of-date swapchain retries via §2.5 protocol | none if retry wins; Degraded reason otherwise |
 | 3 | Mod fault | unhandled exception from a mod ALC (MOD_OS_ARCHITECTURE §10); isolation breach report | `ModFaultHandler` | **quarantine (commit) + queued reclaim** per §2.3 | target: a banner, and disabled on next start (MOD_OS_ARCHITECTURE §9.5, fenced); today one line on standard error (ledger F-97) |
-| 4 | Subsystem degradation | `ReclaimFailed(leaked)` ALC; background drain starved; retry budget exhausted | engine session | enter **Degraded(reason)** — the queryable `EngineHealth` annotation (§4.1); only a mod quarantine produces it today | persistent status indicator; restart advice |
+| 4 | Subsystem degradation | `ReclaimFailed(leaked)` ALC; background drain starved; retry budget exhausted | engine session | enter **Degraded(reason)** — the queryable `EngineHealth` annotation (§4.1); only a fault of a mod produces it today | persistent status indicator; restart advice |
 | 5 | Process-fatal kernel corruption | native invariant breach — cycle despite Kahn check, RT-class quota violation (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` §panic path) | native kernel | **fail-fast** — no best-effort continuation over corrupt state | crash with native diagnostic |
 | 6 | Device-lost / platform | `VK_ERROR_DEVICE_LOST` (defined `src/DualFrontier.Runtime/Native/Vulkan/VkEnums.cs:14`; classified at the 5 wrapper sites by `DeviceLost.ThrowIfLost`, EQ_A4) | **RESOLVED by D1 (EQ_A4; §6 OQ-3 CLOSED)** | fail-fast v1: a detected loss throws `DeviceLostException`, caught at the render-loop boundary (`DeviceLossBoundary`) → `Environment.FailFast` with a structured diagnostic; NO recovery in v1 (device re-creation is a separate epic) | crash with diagnostic (v1) |
 | 7 | Quota exceedance | `[CpuQuota]` budget exceeded (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 7 (CpuQuota)) | native scheduler → configured handler | mod system → class 3 ("ModFaultHandler invoked, system unloaded per existing pipeline"); core system → logged/throttled = a class-4 Degraded reason, never silent | mod banner / Degraded indicator |
@@ -235,7 +235,7 @@ Classes 2, 4 and 7 all terminate in "enter Degraded". The contract:
 
 This is deliberately *not* a sixth mod state or a sixth session state — it is an annotation, so the LOCKED five-state diagrams survive ratification untouched.
 
-**Realized — EQ_A2 / Cascade B (2026-07-18).** `EngineHealth` (`Normal | Degraded(reasons)`, each reason `(source, faultClass, tickId, advice)`) is `src/DualFrontier.Application/Loop/EngineHealth.cs`, owned by `EngineSession` — `Health` (queryable snapshot), `HealthChanged` (the entry/exit lifecycle event), `ReportDegraded` / `ClearDegradedForMod`. A quarantined mod (the EQ_A1 skip-set) is linked in as a structured Degraded reason via `ParallelSystemScheduler.OnModQuarantined` → `EngineSession.ReportDegraded`. The transition-REFUSAL clause depends on the §3.2 session state machine (not yet built); this cascade lands the queryable annotation, the quarantine link, and the lifecycle event (no UI). The reason ends when the mod is unloaded (`ModIntegrationPipeline.OnModReleased` → `ClearDegradedForMod`), which is what its advice says.
+**Realized — EQ_A2 / Cascade B (2026-07-18).** `EngineHealth` (`Normal | Degraded(reasons)`, each reason `(source, faultClass, tickId, advice)`) is `src/DualFrontier.Application/Loop/EngineHealth.cs`, owned by `EngineSession` — `Health` (queryable snapshot), `HealthChanged` (the entry/exit lifecycle event), `ReportDegraded` / `ClearDegradedForMod`. A quarantined mod (the EQ_A1 skip-set) is linked in as a structured Degraded reason via `ParallelSystemScheduler.OnModQuarantined` → `EngineSession.ReportDegraded`, and so is a mod whose fault a host reported (`ModLoader.OnModFaultReported`). The transition-REFUSAL clause depends on the §3.2 session state machine (not yet built); this cascade lands the queryable annotation, the quarantine link, and the lifecycle event (no UI). The reason ends when the mod is unloaded (`ModIntegrationPipeline.OnModReleased` → `ClearDegradedForMod`), which is what its advice says.
 
 ---
 
@@ -295,6 +295,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.1 | 2026-12-23 | **PATCH -- UI_1.** §2, §2.1, §2.3, §2.4, §3.1 and §4: the mod menu waits for the tick in progress before it changes the mods, and a commit takes out the mods at fault. A reported fault degrades the session. |
 | 1.2.0 | 2026-12-23 | **MINOR -- DIST_1.** §2.6 and §3.2: a start that cannot succeed has an order, a line and an exit code. |
 | 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. §2.6: the development bridge closes first. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. §2.1, §2.3 and §5 follow `Apply` as one transaction: the graph is installed after every system has initialized, and the commit is the entry into the active set. §2, §2.3, §2.6, §4, §4.1, §5 and §6 follow the fault path and the shutdown as built: a handler fault quarantines like a system fault, the unload ends the quarantine, the fence shares one deadline, an exception out of the main loop takes the ruled order, and shutdown reports on standard error. §1.1 and §2.1 quote MOD_OS_ARCHITECTURE §8.3 as it stands and call a batch all or nothing. Line numbers into source files that moved are gone; files and members are named. |

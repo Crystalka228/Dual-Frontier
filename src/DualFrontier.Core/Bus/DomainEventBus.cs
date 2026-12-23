@@ -188,7 +188,7 @@ internal sealed class DomainEventBus
                 // of the core, or of a handler that captured no context, ends the delivery
                 // (CONCURRENCY_AND_MEMORY_MODEL section 7, exception and fault crossing).
                 SystemExecutionContext? ctx = sub.CapturedContext;
-                if (ctx is not null && ctx.RouteFault(ex, out _, $"its handler of {eventType}") == FaultDisposition.ContainedMod)
+                if (ctx is not null && ctx.RouteFault(ex, out _, ModActivity.EventHandler, eventType.ToString()) == FaultDisposition.ContainedMod)
                     continue;
                 throw;
             }
@@ -211,7 +211,7 @@ internal sealed class DomainEventBus
         catch (Exception ex)
         {
             // The same rule as in DeliverSync.
-            if (ctx is not null && ctx.RouteFault(ex, out _, $"its handler of {evt.GetType()}") == FaultDisposition.ContainedMod)
+            if (ctx is not null && ctx.RouteFault(ex, out _, ModActivity.EventHandler, evt.GetType().ToString()) == FaultDisposition.ContainedMod)
                 return;
             throw;
         }

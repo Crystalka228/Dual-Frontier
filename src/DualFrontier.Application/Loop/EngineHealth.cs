@@ -34,6 +34,12 @@ internal sealed record DegradedReason(
             TickId: tickId,
             Advice: $"reload or remove mod '{modId}'",
             ModId: modId);
+
+    /// <summary>
+    /// The reason of a mod whose fault a host reported on <paramref name="tickId"/>. Its systems still run.
+    /// </summary>
+    public static DegradedReason ForReportedMod(string modId, long tickId) =>
+        ForQuarantinedMod(modId, tickId) with { FaultClass = "mod fault (reported)" };
 }
 
 /// <summary>Whether the session has a Degraded reason. It is an annotation and not a session state.</summary>

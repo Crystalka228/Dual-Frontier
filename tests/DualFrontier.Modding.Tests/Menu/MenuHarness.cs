@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AwesomeAssertions;
+using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
+using DualFrontier.Modding.Tests.Pipeline;
+using Xunit;
+
+namespace DualFrontier.Modding.Tests.Menu;
+
+/// <summary>
+/// A mod menu over a real pipeline, and a disk that the test fills. A mod on the disk is one of memory: it loads
+/// once for each time the test puts its code there.
+/// </summary>
+internal sealed class MenuHarness : IDisposable
+{
+    private readonly Dictionary<string, ModManifest> _disk = new(StringComparer.Ordinal);
+
+    internal MenuHarness(params string[] rootMods)
+        => Controller = new ModMenuController(Engine.Pipeline, new Disk(this), rootMods: rootMods);
+
+    internal ApplyHarness Engine { get; } = new();
+    internal ModMenuController Controller { get; }
+
+    /// <summary>What the disk answers with instead of its mods; null while it can be read.</summary>
+    internal Exception? DiskFailure { get; set; }
+
+    internal static ModManifest Manifest(
+        string id, bool hotReload = true, string version = "1.0.0", ModKind kind = ModKind.Regular, params ModDependency[] needs)
+        => new() { Id = id, Name = id, Version = version, HotReload = hotReload, Kind = kind, Dependencies = needs };
+
+    /// <summary>Puts a mod on the disk, with code that can be loaded once.</summary>
+    internal void Put(ModManifest manifest, Action<IModApi>? initialize = null)
+    {
+        PutManifest(manifest);
+        PutCode(manifest, initialize);
+    }
+
+    internal void PutManifest(ModManifest manifest) => _disk[manifest.Id] = manifest;
+
+    internal void PutCode(ModManifest manifest, Action<IModApi>? initialize = null)
+        => Engine.Add(manifest.Id, initialize ?? (_ => { }), manifest: manifest);
+
+    /// <summary>Puts mods on the disk and makes them active, as the start of the game does.</summary>
+    internal void Start(params ModManifest[] manifests)
+    {
+        foreach (ModManifest manifest in manifests)
+            Put(manifest);
+        PipelineResult result = Engine.Apply(manifests.Select(manifest => manifest.Id).ToArray());
+        result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+    }
+
+    internal EditableModInfo Row(string modId)
+        => Controller.GetEditableState().Should().ContainSingle(row => row.ModId == modId).Subject;
+
+    internal void Fault(string modId)
+        => Engine.Faults.ReportFault(Pipeline.Faults.Report(modId, "deliberate fault"));
+
+    public void Dispose() => Engine.Dispose();
+
+    private sealed class Disk(MenuHarness menu) : IModDiscoverer
+    {
+        public ModDiscovery Discover() => menu.DiskFailure is { } failure
+            ? throw failure
+            : ModDiscovery.Of(menu._disk.Select(mod => new DiscoveredModInfo(mod.Key, mod.Value)).ToList());
+    }
+}

@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
 using DualFrontier.Core.Diagnostics;
+using DualFrontier.Core.ECS;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
@@ -20,54 +22,85 @@ public sealed class ModFaultLogTests
 
     private readonly StringWriter _written = new();
     private readonly EngineLog _log;
+    private long _tick;
 
     public ModFaultLogTests() => _log = new EngineLog(() => TextWriter.Null, () => _written);
 
     [Fact]
     public void TheFirstFaultIsWritten_AndTheLaterOnesAreCounted()
     {
-        var handler = new ModFaultHandler(_log);
+        ModFaultHandler handler = Handler();
+        ModFaultReport first = Faults.Report(Mod, "first", system: "A");
 
-        handler.ReportFault(Mod, "system 'A': System.Exception: first");
-        handler.ReportFault(Mod, "system 'B': System.Exception: second");
-        handler.ReportFault(Mod, "system 'B': System.Exception: third");
+        _tick = 7;
+        handler.ReportFault(first);
+        _tick = 8;
+        handler.ReportFault(Faults.Report(Mod, "second", system: "B"));
+        _tick = 11;
+        handler.ReportFault(Faults.Report(Mod, "third", system: "B"));
 
-        handler.GetFault(Mod).Should().Be(new ModFault("system 'A': System.Exception: first", Count: 3));
+        handler.GetFault(Mod).Should().Be(new ModFault(first, FirstTick: 7, LastTick: 11, Count: 3, IsCounted: true));
+        handler.GetFault(Mod)!.FirstMessage.Should().Be($"system 'A' in Update: {Faults.Kind}: first");
         Lines().Should().ContainSingle()
-            .Which.Should().StartWith($"[FAULT][{Mod}] system 'A': System.Exception: first ");
+            .Which.Should().StartWith($"[FAULT][{Mod}] system 'A' in Update: {Faults.Kind}: first -- contained: ");
     }
 
     /// <summary>The line is out when the reporter goes on, because the next thing can be the end of the process.</summary>
     [Fact]
     public void TheLineOfAFault_IsOutBeforeTheReporterGoesOn()
     {
-        new ModFaultHandler(_log).ReportFault(Mod, "boom");
+        Handler().ReportFault(Faults.Report(Mod, "boom"));
 
         _written.ToString().Should().Contain("boom");
+    }
+
+    /// <summary>What a player sees of a fault is that the mod is gone, and then he asks why.</summary>
+    [Fact]
+    public void TheFaultOfAnUnloadedMod_StaysReadable_AndIsNoLongerCounted()
+    {
+        ModFaultHandler handler = Handler();
+        handler.ReportFault(Faults.Report(Mod, "first load"));
+        long before = handler.Revision;
+
+        handler.ClearFault(Mod);
+
+        handler.GetFault(Mod).Should().BeNull();
+        handler.GetFaultedMods().Should().BeEmpty();
+        ModFault ended = handler.GetLastFault(Mod)!;
+        ended.First.Text.Should().Be("first load");
+        ended.IsCounted.Should().BeFalse();
+        handler.ReadFaults().Should().Equal(ended);
+        handler.Revision.Should().BeGreaterThan(before);
+
+        handler.ForgetEndedFault(Mod);
+        handler.GetLastFault(Mod).Should().BeNull();
+        handler.ReadFaults().Should().BeEmpty();
     }
 
     [Fact]
     public void AClearedFault_StartsAgain()
     {
-        var handler = new ModFaultHandler(_log);
-        handler.ReportFault(Mod, "first load");
+        ModFaultHandler handler = Handler();
+        handler.ReportFault(Faults.Report(Mod, "first load"));
 
         handler.ClearFault(Mod);
-        handler.GetFault(Mod).Should().BeNull();
-        handler.ReportFault(Mod, "second load");
+        handler.ReportFault(Faults.Report(Mod, "second load"));
 
-        handler.GetFault(Mod).Should().Be(new ModFault("second load", Count: 1));
+        handler.GetFault(Mod)!.Count.Should().Be(1);
+        handler.ReadFaults().Should().ContainSingle().Which.First.Text.Should().Be("second load");
         Lines().Should().HaveCount(2);
     }
 
     [Fact]
     public void ALongMessageOfManyLines_BecomesOneBoundedLine()
     {
-        var handler = new ModFaultHandler(_log);
+        ModFaultHandler handler = Handler();
 
-        handler.ReportFault(Mod, "a\r\nb\nc" + new string('x', 1_000_000));
+        handler.ReportFault(Faults.Report(Mod, "a\r\nb\nc" + new string('x', 1_000_000), system: new string('s', 1_000_000)));
 
-        handler.GetFault(Mod)!.FirstMessage.Should().StartWith("a b cx").And.EndWith("x...");
+        ModFault fault = handler.GetFault(Mod)!;
+        fault.First.Text.Should().StartWith("a b cx").And.EndWith("x...");
+        fault.FirstMessage.Length.Should().BeLessThan(ModFaultHandler.MaxMessageLength + 10);
         Lines().Should().ContainSingle()
             .Which.Length.Should().BeLessThan(ModFaultHandler.MaxMessageLength + 300);
     }
@@ -75,9 +108,9 @@ public sealed class ModFaultLogTests
     [Fact]
     public void ManyThreadsReportingOneMod_WriteOneLineAndLoseNoCount()
     {
-        var handler = new ModFaultHandler(_log);
+        ModFaultHandler handler = Handler();
 
-        Parallel.For(0, 1000, _ => handler.ReportFault(Mod, "boom"));
+        Parallel.For(0, 1000, _ => handler.ReportFault(Faults.Report(Mod, "boom")));
 
         handler.GetFault(Mod)!.Count.Should().Be(1000);
         Lines().Should().ContainSingle();
@@ -89,7 +122,7 @@ public sealed class ModFaultLogTests
         using var pipe = new BlockedWriter();
         var handler = new ModFaultHandler(new EngineLog(() => TextWriter.Null, () => pipe));
 
-        Task report = Task.Run(() => handler.ReportFault(Mod, "boom"));
+        Task report = Task.Run(() => handler.ReportFault(Faults.Report(Mod, "boom")));
         Task finished = await Task.WhenAny(report, Task.Delay(TimeSpan.FromSeconds(60)));
 
         finished.Should().BeSameAs(report);
@@ -101,18 +134,20 @@ public sealed class ModFaultLogTests
     public void ALogThatThrows_DoesNotReachTheReporter()
     {
         _written.Dispose();
-        var handler = new ModFaultHandler(_log);
+        ModFaultHandler handler = Handler();
 
-        Action report = () => handler.ReportFault(Mod, "boom");
+        Action report = () => handler.ReportFault(Faults.Report(Mod, "boom"));
 
         report.Should().NotThrow();
         handler.GetFaultedMods().Should().Equal(Mod);
     }
 
+    private ModFaultHandler Handler() => new(_log, () => _tick);
+
     private string[] Lines()
     {
         _log.FlushBeforeTheEnd().Should().BeTrue();
-        return _written.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        return _written.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).ToArray();
     }
 
     /// <summary>A pipe that nobody reads: a write does not come back until the end of the test.</summary>

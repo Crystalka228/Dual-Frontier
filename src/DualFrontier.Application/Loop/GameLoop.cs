@@ -84,6 +84,12 @@ namespace DualFrontier.Application.Loop
         }
 
         /// <summary>
+        /// Whether <see cref="Start"/> was called. Before that no tick can run, and posted work waits. It is
+        /// for the thread that starts the loop.
+        /// </summary>
+        public bool HasStarted => _thread is not null;
+
+        /// <summary>
         /// Refuses the work that waits, cancels the loop and waits for its thread. The loop ends
         /// after the tick or the work item in progress, even when it is catching up. False means that
         /// the thread still runs: the caller must not dismantle anything the simulation can reach

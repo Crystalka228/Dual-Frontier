@@ -38,7 +38,8 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   batch. Work that waits then is refused, and so is everything posted later.
 - The pause has two owners, the engine (the mod menu) and the development bridge. The simulation
   runs only while neither holds it. `SetPaused` is the hold of the engine: it returns at once and
-  does not wait for the tick in progress. The bridge pauses from posted work, so its answer means
+  does not wait for the tick in progress. `LoopHold`, through which the mod menu takes it, knows when that
+  tick has ended, by work it posts behind the pause. The bridge pauses from posted work, so its answer means
   that no tick is running.
 - `GameLoop.Post` runs work on the simulation thread between two ticks, paused or not. After about
   a third of a step of such work the loop goes on to the next tick. The loop looks for work and for a
@@ -51,7 +52,9 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   is true at once.
 - An exception that escapes the scheduler ends the process, also out of a step; `TickThrew` tells
   the work that asked for the step. A throw of posted work goes to its sender and the loop goes on.
-- `EngineHealth` records a quarantined mod until the mod is unloaded. Only the probe
+- What the start did not stop for, warnings and manifests that cannot be read, is written and kept
+  (`EngineSession.Start`).
+- `EngineHealth` records a mod at fault until it is unloaded. Only the probe
   reads it; the player sees the fault on standard error only (LEDGER F-97).
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone
   leaves that folder empty; build the solution, or publish [distribution/](../../../distribution/MODULE.md).
@@ -77,5 +80,5 @@ title: Application Loop submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23: posted work, the two owners of the pause, the step and the probe.'
+last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found.'
 ---

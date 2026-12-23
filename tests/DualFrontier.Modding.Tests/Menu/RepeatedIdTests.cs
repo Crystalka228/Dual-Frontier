@@ -75,7 +75,7 @@ public sealed class RepeatedIdTests
         h.Add(Other, _ => throw new InvalidOperationException("deliberate failure"));
         var controller = new ModMenuController(h.Pipeline, new Found("first", "second"));
         controller.BeginEditing();
-        h.Pipeline.GetFaultHandlerForTests().ReportFault(Twin, "deliberate fault");
+        h.Pipeline.GetFaultHandlerForTests().ReportFault(Faults.Report(Twin, "deliberate fault"));
         controller.Toggle(Other);
         controller.Commit().Success.Should().BeFalse();
         controller.Toggle(Other);

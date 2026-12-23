@@ -217,6 +217,12 @@ public sealed class ModLoader
     }
 
     /// <summary>
+    /// Called with the id of the mod after <see cref="HandleModFault"/> has recorded a fault, on the thread of the
+    /// caller. Such a fault passes the scheduler by, so whoever keeps the health of the session hears of it here.
+    /// </summary>
+    internal Action<string>? OnModFaultReported { get; set; }
+
+    /// <summary>
     /// Reports a fault of a mod to the installed handler, so that the next <c>Apply</c> unloads the
     /// mod. Unlike a fault that the scheduler contains, it does not stop the mod's systems until
     /// then (MOD_OS_ARCHITECTURE section 9.5, the fault path).
@@ -226,7 +232,8 @@ public sealed class ModLoader
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (exception is null) throw new ArgumentNullException(nameof(exception));
 
-        _faultHandler?.ReportFault(modId, ExceptionText.Describe(exception));
+        _faultHandler?.ReportFault(ModFaultReport.Of(modId, system: null, ModActivity.Other, eventType: null, exception));
+        OnModFaultReported?.Invoke(modId);
     }
 
     /// <summary>

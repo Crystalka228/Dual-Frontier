@@ -160,6 +160,21 @@ internal sealed class EngineSession : IDisposable
     /// <summary>The editing session of the mod menu.</summary>
     public ModMenuController Controller => _controller;
 
+    /// <summary>What the start did not stop for. The composer sets it once the root mods are loaded.</summary>
+    public StartReport Start { get; private set; } = StartReport.Empty;
+
+    /// <summary>
+    /// The faults of the loaded mods, then those with which mods were unloaded in this run of the game. Any
+    /// thread may read them.
+    /// </summary>
+    public IReadOnlyList<ModFault> ReadFaults() => _faultHandler.ReadFaults();
+
+    /// <summary>
+    /// Grows when a mod faults for the first time or a fault ends. One read without an allocation, for a frame
+    /// that asks whether <see cref="ReadFaults"/> has something new.
+    /// </summary>
+    public long FaultRevision => _faultHandler.Revision;
+
     /// <summary>
     /// The read-only view of this session for a development tool; the same one at every call. Until
     /// the first call nothing is kept for it. For the main thread, like the changes of the mod set.
@@ -172,6 +187,18 @@ internal sealed class EngineSession : IDisposable
     /// on which the mod set changes.
     /// </summary>
     internal void NoteModSetChanged() => _probe?.RefreshMods();
+
+    /// <summary>
+    /// Keeps what the start found, and writes it: nobody may be there to ask for it.
+    /// </summary>
+    internal void NoteStart(StartReport report)
+    {
+        Start = report;
+        foreach (ValidationWarning warning in report.Warnings)
+            _log.Write(EngineLogLevel.Warning, warning.ModId, warning.Message, mark: $"[START][WARNING][{warning.ModId}]");
+        foreach (ModDiscoveryProblem problem in report.Problems)
+            _log.Write(EngineLogLevel.Warning, "mods", problem.Message, mark: "[START][WARNING][mods]");
+    }
 
     /// <summary>
     /// Raised when a Degraded reason comes or goes, on the thread that caused it. For a faulting mod
@@ -284,11 +311,15 @@ internal sealed class EngineSession : IDisposable
         int droppedEvents = _services.DropDeferred();
         Step(ShutdownStep.DeferredDropped);
 
-        // S4. The pipeline refuses to unload while its running flag is set, and the mod menu sets
+        // S4. A commit of the mod menu can be half done, because the window can close between two of its
+        // steps. What it had begun to load is no active mod yet, so it has to leave first.
+        var warnings = new List<ValidationWarning>(_controller.Abandon());
+
+        // The pipeline refuses to unload while its running flag is set, and the mod menu sets
         // that flag whenever it closes. Behind the fence nothing runs, whatever the flag says.
         _pipeline.Pause();
         int unloadedMods = _pipeline.GetActiveMods().Count;
-        IReadOnlyList<ValidationWarning> warnings = _pipeline.UnloadAll();
+        warnings.AddRange(_pipeline.UnloadAll());
         foreach (ValidationWarning warning in warnings)
             WriteLog(EngineLogLevel.Warning, $"[SHUTDOWN][WARNING][{warning.ModId}]", warning.Message);
         Step(ShutdownStep.ModsUnloaded);

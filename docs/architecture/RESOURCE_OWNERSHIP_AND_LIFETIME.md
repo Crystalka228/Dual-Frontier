@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.5
+version: 2.0.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 2.0.4 -> 2.0.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 2.0.5 -> 2.0.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -181,7 +181,7 @@ A build with the development bridge closes it before S1, so no tool can post wor
 - **S1 -- Stop intake.** `GameLoop.TryStop` closes the queue of posted work, answers what waits as refused, and cancels the loop. The loop reads the token before every tick, also inside a step, so at most the tick or the work item in progress still runs; S2 waits for it. The main loop has ended, so the main thread admits nothing more.
 - **S2 -- The fence: bounded and checked.** Join the sim thread, then poll until the pipeline slots are quiescent (vacuously true while no pipeline is initialised). The deadline, `EngineSession.DefaultFenceDeadline` (5 s), covers both waits: the second gets what the first left, and the pipeline is asked at least once. A missed wait **aborts**: `Environment.FailFast` ends the process with the report as its message and no teardown. **Q1: the simulation is stopped.**
 - **S3 -- Drop deferred events.** `GameServices.DropDeferred`; no handler runs after Q1. К-L20 lists deferred work under quiesce; the code clears it here, behind the fence. The count goes to the closing line (S7). Pending native events are cleared at S5 without a count; the presentation queue is left alone.
-- **S4 -- Unload mods.** `Pause` first: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in reverse load order, through: unsubscribe what `RestrictedModApi` recorded (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Each warning is written to standard error. The world is alive during `OnDispose`.
+- **S4 -- Unload mods.** The window can close between two steps of a commit of the mod menu, so that one is given up first and what it had begun to load leaves (`ModMenuController.Abandon`). Then `Pause`: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in reverse load order, through: unsubscribe what `RestrictedModApi` recorded (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Each warning is written to standard error. The world is alive during `OnDispose`.
 - **S5 -- Clear the native scheduler and bus.** `SystemGraphInterop.Clear`, `WakeRegistryInterop.Clear`, `SchedulerAdapter.ClearCallback`, then `ManagedBusBridge.Shutdown`: `df_bus_clear` takes the tier locks fast, normal, background, and every tracked `GCHandle` is freed. **Q2: no native path calls back into managed code.**
 - **S7 -- Destroy the native world.** `NativeWorld.DisposeChecked`, once, on the thread that observed quiescence (§6.2). Then the closing line goes to standard error: deferred events dropped, mods unloaded, warnings. An aborted transaction does not write it.
 - **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdleForTeardown`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then `Main` releases the atlas texture and calls `Runtime.Dispose`, which goes in reverse construction order. A failed wait other than device loss is written to standard error and the release goes on.
@@ -265,6 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |
 | 2.0.3 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused only by a span of its own component, and the refusal throws. |

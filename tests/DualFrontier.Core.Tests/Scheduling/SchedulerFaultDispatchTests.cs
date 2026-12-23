@@ -155,9 +155,9 @@ public sealed class SchedulerFaultDispatchTests : IDisposable
 
     private sealed class RecordingFaultSink : IModFaultSink
     {
-        public readonly List<(string ModId, string Message)> Reports = new();
+        public readonly List<ModFaultReport> Reports = new();
 
-        public void ReportFault(string modId, string message) => Reports.Add((modId, message));
+        public void ReportFault(ModFaultReport report) => Reports.Add(report);
     }
 
     // ── Test systems (disjoint writes -> a single concurrent phase) ───────────

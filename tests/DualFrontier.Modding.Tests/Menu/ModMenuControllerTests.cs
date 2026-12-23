@@ -303,8 +303,7 @@ public sealed class ModMenuControllerTests
     public void Commit_ApplyValidationFailure_StaysPaused_SessionOpen_ReturnsErrors()
     {
         using var h = new Harness();
-        var bad = TestMod.BuildWithMissingDep(
-            id: "tests.menu.bad", missingDepId: "tests.menu.absent");
+        var bad = TestMod.BuildThrowing("tests.menu.bad");
         h.Discoverer.Mods.Add(new DiscoveredModInfo(bad.Manifest.Id, bad.Manifest));
         h.Loader.RegisterLoaded(bad);
 
@@ -337,8 +336,7 @@ public sealed class ModMenuControllerTests
     public void Commit_PostFailureRetry_AfterFixingPending_Succeeds()
     {
         using var h = new Harness();
-        var bad = TestMod.BuildWithMissingDep(
-            id: "tests.menu.bad", missingDepId: "tests.menu.absent");
+        var bad = TestMod.BuildThrowing("tests.menu.bad");
         h.Discoverer.Mods.Add(new DiscoveredModInfo(bad.Manifest.Id, bad.Manifest));
         h.Loader.RegisterLoaded(bad);
 
@@ -403,20 +401,15 @@ public sealed class ModMenuControllerTests
             return new LoadedMod(id, manifest, new EmptyMod(), context, Array.Empty<Type>());
         }
 
-        public static LoadedMod BuildWithMissingDep(string id, string missingDepId)
-        {
-            var manifest = new ModManifest
-            {
-                Id = id,
-                Name = id,
-                Version = "1.0.0",
-                Author = "Test",
-                HotReload = true,
-                Dependencies = new[] { ModDependency.Required(missingDepId) },
-            };
-            var context = new ModLoadContext(id);
-            return new LoadedMod(id, manifest, new EmptyMod(), context, Array.Empty<Type>());
-        }
+        /// <summary>A mod whose manifest is all right, so only an apply finds out that it cannot run.</summary>
+        public static LoadedMod BuildThrowing(string id)
+            => Build(id, hotReload: true) with { Instance = new ThrowingMod() };
+    }
+
+    private sealed class ThrowingMod : IMod
+    {
+        public void Initialize(IModApi api) => throw new InvalidOperationException("deliberate failure");
+        public void Unload() { }
     }
 
     private sealed class EmptyMod : IMod

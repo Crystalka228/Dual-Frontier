@@ -65,7 +65,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 
 - **Phase-legal context** — a T3 worker executing a system whose `[SystemAccess]` declaration covers the touched component/field/bus (THREADING §4 (SystemAccess declaration law)), with its `SystemExecutionContext` pushed. The declaration graph, not a lock, is what makes two simultaneous phase-legal writers safe (K-L11: they can never target the same component type).
 - **Driver context** -- T2 between phases and between ticks: the only context allowed to run `FlushDeferred`, `TickScheduler.Advance`, the Background drain, and slot acquisition. Work posted through `GameLoop.Post` runs here, in the gap between two ticks, also while the loop is paused. It releases every span and batch before it returns, and it does not touch the world while the engine holds the pause.
-- **Menu path** -- T1 while the engine holds the pause, taken by the `ModMenuController` hooks (`EngineComposer.CreateSession`): the context that runs mod load/unload and `Rebuild` during play. The world is T1's for that time. The boot path runs `Apply` once, on T1, before the loop thread is started, and the shutdown transaction runs the unload chain on T1 after the fence (§6).
+- **Menu path** -- T1 while the engine holds the pause and the tick in progress has ended: the context that runs mod load/unload and `Rebuild` during play. `ModMenuController` takes the hold and opens no session before `LoopHold.IsStill`, which work posted behind the pause makes true (§4 edge 13). A commit is done in steps between frames, and the hold lasts over all of them. The world is T1's for that time. The boot path runs `Apply` once, on T1, before the loop thread is started, and the shutdown transaction runs the unload chain on T1 after the fence (§6).
 - **Render context** — T1 inside the frame loop: bridge drain, `SceneState`, all graphics-queue Vulkan calls.
 
 ## §2 Owner-thread table
@@ -89,7 +89,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 |---|---|---|
 | `SpanLease<T>` | The acquiring system's T3 worker | Nobody. The pointer is valid only until `Dispose`; the lease must not escape its phase (KERNEL_ARCHITECTURE §1.7; FIELDS §5 states the same window for field spans) |
 | `WriteBatch<T>` | The opening system's T3 worker | Nobody; record and `Flush` on the owner thread only. Managed guards throw on misuse (`WriteBatch<T>.ThrowIfNotActive`) |
-| `DependencyGraph` / installed phase list | T1 at composition (`EngineComposer.CreateSession`, empty since W4) and at the boot `Apply`; menu path for later `Rebuild` | T2 reads `_graph` every tick (`ParallelSystemScheduler.ExecuteTick`). `Rebuild` is legal **only** while the loop is paused (`ModMenuController` hooks), before it starts, or after the shutdown fence. ⚠ Convention only; no runtime check |
+| `DependencyGraph` / installed phase list | T1 at composition (`EngineComposer.CreateSession`, empty since W4) and at the boot `Apply`; menu path for later `Rebuild` | T2 reads `_graph` every tick (`ParallelSystemScheduler.ExecuteTick`). `Rebuild` is legal **only** while the loop stands still under the hold of the engine (`ModMenuController`), before it starts, or after the shutdown fence. ⚠ Convention only; no runtime check |
 | `TickScheduler` | T2 (`Advance` after the last phase) | T3 workers call `ShouldRun` inside phases (read-only: one counter that only `Advance` writes) |
 | `GameServices` + its one `DomainEventBus` | Constructed on T1 in `EngineComposer.CreateSession`; held by `EngineSession` | Subscriber lists guarded by `lock (list)` (`Subscribe`, `Unsubscribe`, `DeliverSync`, `FlushDeferred`); `Publish` from any in-phase T3 worker; `FlushDeferred` from T2 only, at the phase boundary (`ParallelSystemScheduler.ExecutePhase` → `GameServices.FlushDeferred`); `DropDeferred` from T1 after the shutdown fence |
 | Deferred queue (one, in the single bus) | — (MPSC by convention) | `ConcurrentQueue<DeferredItem>` (`DomainEventBus`): many T3 producers, single T2 consumer. ⚠ Unbounded |
@@ -113,7 +113,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 
 | Object | Owner | Who else may touch it, and how |
 |---|---|---|
-| ALCs (shared + per-mod collectible) | T1: menu path and shutdown | Load/unload only under K-L18 quiescence (К-L18); unload chain per MOD_OS_ARCHITECTURE §9.4 (`ModIntegrationPipeline.cs`); step 7 observes finalization via a `WeakReference` spin |
+| ALCs (shared + per-mod collectible) | T1: menu path and shutdown | Load/unload only under K-L18 quiescence (К-L18); unload chain per MOD_OS_ARCHITECTURE §9.4 (`ModIntegrationPipeline.cs`); step 7 observes finalization by polling a `WeakReference` |
 | `ModRegistry`, `ModSubScheduler`, recorded mod subscriptions | T1: menu path and shutdown | Read by scheduler/buses during play; mutation while un-paused is a violation (same rule as `Rebuild`) |
 | `ManagedBusBridge` (GCHandles, reverse-P/Invoke callback registrations) | T1 at construction (`EngineComposer.CreateSession`); `EngineSession` owns it and `GameLoop` borrows it | `DrainBackgroundBatch` called from T2 (`GameLoop.RunTick`); `Shutdown` (`df_bus_clear`, then the `GCHandle`s are freed) called from T1 by `EngineSession.Dispose` after the fence |
 | `DevBridgeHost` queues and connection | -- | One lock. T2 and T1 begin a request and leave its reply under it; neither writes to the socket |
@@ -294,7 +294,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
-| 1.4.0 | 2026-12-23 | **MINOR -- UI_1.** §1 T7, §2.4 and §5.1: one engine log, with one thread and a leaf lock, puts out every line. §7: the record of a core fault is two lines of it. |
+| 1.4.0 | 2026-12-23 | **MINOR -- UI_1.** §1 T7, §2.4 and §5.1: one engine log, with one thread and a leaf lock, puts out every line. §7: the record of a core fault is two lines of it. §1.1, §2.2 and §2.4: the menu path begins only when the tick in progress has ended, and runs in steps between frames. |
 | 1.3.0 | 2026-12-23 | **MINOR -- GRAPH_B.** §3.1, §4, §5.1, §8: strings, and the tables of maps, sets and composites, may be used from any thread; the elements of one object belong to the component that holds it. §8 counts no rules. |
 | 1.2.4 | 2026-12-23 | **PATCH -- GRAPH_A.** The snapshot item drops a line anchor that named no file. |
 | 1.2.3 | 2026-12-23 | **PATCH -- DIST_1.** §6: `Main` releases the runtime by name; a refused start has an order. |
