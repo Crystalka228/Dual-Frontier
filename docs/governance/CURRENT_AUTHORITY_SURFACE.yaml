@@ -106,13 +106,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.3
+  version: 1.1.4
 - register_id: DOC-A-MOD_OS_ARCHITECTURE
   path: docs/architecture/MOD_OS_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.8.0
+  version: 1.9.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
@@ -148,7 +148,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.2
+  version: 1.1.3
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL
   path: docs/architecture/TIME_AND_CONSISTENCY_MODEL.md
   category: A

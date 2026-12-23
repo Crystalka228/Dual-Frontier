@@ -3,8 +3,8 @@ using System;
 namespace DualFrontier.Contracts.Modding;
 
 /// <summary>
-/// Thrown when a mod attempts to publish or subscribe to an event type
-/// without declaring the corresponding capability in its manifest.
+/// Thrown when a mod does what it has not declared: an event or a field without the capability in its
+/// manifest, or a component that the <c>[SystemAccess]</c> of its system does not name.
 /// </summary>
 public sealed class CapabilityViolationException : Exception
 {

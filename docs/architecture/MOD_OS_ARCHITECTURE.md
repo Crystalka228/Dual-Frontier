@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.8.0
+version: 1.9.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- MINOR 1.7.1 -> 1.8.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 1.8.0 -> 1.9.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -673,7 +673,7 @@ A save records `(modId, modVersion)` for every active mod. On load: a missing re
 
 A silent isolation violation is worse than a crash: corrupted state surfaces an hour into play as an inexplicable bug. Dual Frontier declares system isolation at **compile time** and enforces it structurally.
 
-### §10.1 The three mechanisms
+### §10.1 The mechanisms
 
 1. **Compile-time declarations.** Every `SystemBase` subclass carries `[SystemAccess(reads, writes)]` — the single source of truth for what the system reads and writes. Registration without it (or without `[TickRate]`) is rejected (`ModRegistry.RegisterSystem`; the scheduler independently refuses to build a context for an undeclared system — `ParallelSystemScheduler.cs`).
 2. **DependencyGraph edge-building.** The scheduler consumes `[SystemAccess]` to compute writer-vs-reader edges and phase ordering: systems with no edge run on parallel scheduler threads; conflicting systems run sequentially. Detailed model in [THREADING.md](./THREADING.md).
@@ -681,7 +681,9 @@ A silent isolation violation is worse than a crash: corrupted state surfaces an 
 
 > **FENCED (target / planned — not current truth):** the *specific* call-site completeness rule ISOLATION promised — flag any `NativeWorld.AcquireSpan<T>()`/`BeginBatch<T>()` whose `T` is undeclared in the enclosing `[SystemAccess]` — is **not** among the 18 (the shipped set encodes К-L invariants; the access-completeness family is registered in ANALYZER_RULES.md §5 as an unassigned-ID DEFERRED candidate scoped to the К-L21 LOCK cascade, alongside the deferred DFK009/012/015/018/021 groups, and [docs/ROADMAP.md](../ROADMAP.md) §Analyzer track). Until it lands, undeclared component access is caught by manual review and scheduler integration tests, not by the build.
 
-The runtime guard methods that previously threw `IsolationViolationException` from `SystemExecutionContext.GetComponent/SetComponent` were **deleted at the К8.3+К8.4 cutover (2026-05-14)**; systems reach component storage exclusively through `NativeWorld` span/batch APIs (Path α — see [ECS.md](./ECS.md)) or `SystemBase.ManagedStore<T>()` (Path β). The compile-time + structural model replaced the runtime check; the enforcement-gap window until the call-site analyzer lands is stated above, not hidden.
+4. **The border of the SDK.** Every component access of an `ISimulationSystem` goes through `SystemContextView`, which knows the component type and what the system declared. A read needs the component in `reads` or `writes`, `BeginBatch` needs it in `writes`; anything else throws `CapabilityViolationException`, which names the system, the component and the list, and is a contained fault of the mod (§10.3). It holds for a tick and for an event handler, in the code of a stranger as in ours. A world seeder runs alone before the first tick and is not held to a declaration.
+
+What the border does not see. A system derived from `SystemBase` reaches component storage directly, through the `NativeWorld` span and batch APIs (Path α — see [ECS.md](./ECS.md)) or `SystemBase.ManagedStore<T>()` (Path β). And the elements of a map, a set or a composite are reached through a handle that a component holds: changing them is a write of that component, which the author has to declare.
 
 ### §10.2 SystemExecutionContext
 
@@ -721,6 +723,7 @@ The mod system is not a sandbox. A mod runs in-process with full .NET access. Is
 | Mod registers a system conflicting with another mod's writes | `ContractValidator` Phase B `WriteWriteConflict`, naming both mods and the component. |
 | Two mods replace the same system | Phase H `BridgeReplacementConflict` (§6.2). |
 | Mod requires a capability nobody provides | Phase C `MissingCapability` (§3.5). |
+| Mod system touches a component its `[SystemAccess]` does not declare | `CapabilityViolationException` from `SystemContextView` → contained mod fault (§10.1, §10.3) |
 | Mod publishes/subscribes without the declared capability | `CapabilityViolationException` from `EnforceCapability` (empty-capability manifests short-circuit with a warning — §3.6). |
 | Mod defines contract/event types in a regular assembly | Phase E `ContractTypeInRegularMod` (D-4, §5.7). |
 
@@ -799,6 +802,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.9.0** | 2026-12-23 | **MINOR -- GRAPH_B.** §10.1: a system of a mod is refused a component it does not declare; what that check does not see. §11: the row for it. |
 | **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. §5.3: a regular mod with types that do not load is refused unless an optional dependency is absent, and then a warning names them; a shared mod holds no `IMod`, exported or not. §9.5: the fault text gives the causes. |
 | **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |
 | **1.7.0** | 2026-12-23 | **MINOR -- MOD_HANDLER_FAULT.** §4.2 and §9.5: a handler belongs to the mod whose API subscribed it, so its fault is contained also when `IMod.Initialize` subscribed it. |

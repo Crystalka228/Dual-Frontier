@@ -116,7 +116,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// context is pushed.
     /// </summary>
     internal ISystemContext CreateContextView(string modId)
-        => new SystemContextView(this, modId, _tickSource);
+        => new SystemContextView(this, modId, _tickSource, system: null);
 
     /// <summary>
     /// Installs the scenario of the distribution, which a mod reads through

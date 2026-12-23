@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: ff24980
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 ---
@@ -101,7 +101,7 @@ The attribute is read once via reflection at registration — no runtime reparse
 
 Each system runs under its own `SystemExecutionContext`, pushed before `Update` and popped in `finally` (`ExecutePhase`, `:149-164`), held in a `ThreadLocal<T>` slot per scheduler thread. It carries the active `NativeWorld`, the `IGameServices` aggregator, the system's `SystemOrigin`/`ModId`, the fault sink, and the Path β managed-storage resolver (MOD_OS_ARCHITECTURE.md, Path β section).
 
-Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-building in `DependencyGraph` at registration — real and current. No shipped analyzer rule cross-checks a system's *actual* `NativeWorld` calls against its *declared* reads/writes — the 18 shipped rules cover other invariants entirely (§8) — so `[SystemAccess]` completeness is unenforced. The runtime guard that once gated each call site was removed in К8.3+К8.4 (A'.5 closure 2026-05-14) with the entire `GetComponent`/`SetComponent` surface — systems read/write through `NativeWorld.AcquireSpan<T>()` / `BeginBatch<T>()` directly, and nothing at the call site checks that against the declaration.
+Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-building in `DependencyGraph` at registration — real and current. No shipped analyzer rule cross-checks a system's *actual* `NativeWorld` calls against its *declared* reads/writes — the 18 shipped rules cover other invariants entirely (§8) — so nothing checks a system derived from `SystemBase`, which reads and writes through `NativeWorld` directly. A system written against the SDK is held to its declaration at the border, `SystemContextView` (MOD_OS_ARCHITECTURE.md §10.1).
 
 ## §6 Tick rates and wakes
 
@@ -187,6 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.3 | 2026-12-23 | **PATCH -- GRAPH_B.** §5: a system written against the SDK is held to its declaration at the border. |
 | 1.1.2 | 2026-12-23 | **PATCH -- GRAPH_A.** The analyzer item names `src/Directory.Build.props` without lines it does not have. §6: the tick rates stand in Contracts only. The analyzer item says every managed `src/` project where it gave a wrong number. |
 | 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. §9 and §10 follow the code: a handler fault quarantines like a system fault, until the unload, and an exception out of the main loop takes the shutdown order. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
