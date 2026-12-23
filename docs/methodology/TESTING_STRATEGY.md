@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.4
+version: 2.4.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.3 -> 2.4.4 2026-12-23 (GRAPH_A). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -47,7 +47,7 @@ When execution encounters a testing question this document does not answer, the 
 
 The managed test stack is **xUnit 2.9.3 + AwesomeAssertions 9.6.0 + Microsoft.NET.Test.Sdk 18.13.0 + xunit.runner.visualstudio 4.0.2** (AwesomeAssertions is the Apache-2.0 community fork that replaced FluentAssertions 6.12.1 at the 2026-07-17 STACK_UPDATE cascade — the FluentAssertions package id is never used again; its 8.x line is paid-commercial), all version-resolved through Central Package Management (`Directory.Packages.props` at repo root). The analyzer-test project additionally references **Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit 1.1.2** plus an explicit **Microsoft.CodeAnalysis.CSharp.Workspaces 5.9.0** override (the override forces the CPM-pinned Workspaces to win over the testing package's transitive 1.0.1 — without it MEF composition fails at first run; recorded in `tests/DualFrontier.Analyzers.Tests/DualFrontier.Analyzers.Tests.csproj`). The native test stack is a standalone C++ selftest executable built by CMake (§2.5).
 
-CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the tests that need the validation layer and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
+CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is a required check for `main`, and no CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the tests that need the validation layer and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
 
 ### §1.4 — Authority chain
 
@@ -349,7 +349,7 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
 | `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 37 / 17 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 61 / 40 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 63 / 41 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 8 / 7 |
@@ -361,13 +361,15 @@ The meta-test still asserts the exact pin (no direction, as in section 4.1 rule 
 
 ### §4.3 — DFK-WAIVER census
 
+The census covers `src/` and `mods/`, where the analyzer runs.
+
 **Baseline: 0** (2026-06-11). **Current pin: 3** since ID_B_ENTITY_VERSIONS (2026-08-22); it was 2 from the A'.9.1 Phase β triage — the two DFK001 waivers in `src/DualFrontier.Runtime/Graphics/ValidationLayer.cs` (К-L19-sanctioned Vulkan debug-messenger interop) — and ID_B added the third, a DFK022 waiver on `src/DualFrontier.Persistence/Compression/EntityEncoder.cs`'s `DecodeRanges` loop, which decodes persisted INDEX ranges where no world exists to supply a generation; the waiver names the A7 persistence contract as its retirement trigger, so the pin is expected to return to 2. All three are asserted by `CensusMetaTests.DfkWaiverCensus_MatchesPin`. The 2026-06-11 verification record:
 
 - `rg '#pragma warning disable (DFK|DFL|DF9)'` over `.cs` → 0 matches;
 - `[SuppressMessage]` over `src/` and `tests/` → 0 matches;
 - no `GlobalSuppressions.cs` exists anywhere in the repository.
 
-(Since Phase β the `tests/` tree contains `SuppressMessage` as string literals inside analyzer-test fixtures, so the `tests/` half of the second bullet no longer holds. What the compiled meta-test asserts is narrower than this record: `CensusMetaTests.SuppressMessageCensus_IsZero` requires the literal `SuppressMessage` to occur 0 times across the tracked `.cs` files under `src/` -- it looks nowhere else and does not check for a file named `GlobalSuppressions.cs`. The ban on that file is held by `DF999` in the `src/` projects (`ANALYZER_RULES.md` section 3) and by review elsewhere.)
+(Since Phase β the `tests/` tree contains `SuppressMessage` as string literals inside analyzer-test fixtures, so the `tests/` half of the second bullet no longer holds. What the compiled meta-test asserts is narrower than this record: `CensusMetaTests.SuppressMessageCensus_IsZero` requires the literal `SuppressMessage` to occur 0 times across the tracked `.cs` files under `src/` and `mods/` -- it looks nowhere else and does not check for a file named `GlobalSuppressions.cs`. The ban on that file is held by `DF999` in the `src/` and `mods/` projects (`ANALYZER_RULES.md` section 3) and by review elsewhere.)
 
 Every increase requires the full waiver form and authority citation of `CODING_STANDARDS.md` section 5.3 (the waiver comment with that authority citation, immediately preceding a minimally-scoped disable/restore pair). The census runs at every cascade closure (§7); a waiver appearing without its §5.3 citation fails the closure audit. Phase β surfaced real diagnostics and moved the census exactly as designed — 0 → 2, both waivers carrying their §5.3 citations (the recorded-decision discipline held). ID_B moved it 2 → 3 the same way, with one difference worth noting: that waiver was ratified in the brief BEFORE the rule shipped, so the movement was a planned pin change rather than a triage discovery.
 
@@ -402,7 +404,7 @@ Worked examples from the surveyed tree (real artifacts, all verified on disk 202
 
 К-Lxx invariants split by verification mode, and the split is stated explicitly — no fake coverage claims:
 
-- **Machine-checkable (live since A'.9.1 Phase β/γ):** invariants with a specified analyzer rule in `docs/architecture/ANALYZER_RULES.md` section 1.1 (rule registry). Current truth: every rule in that registry detects and is **enforced at its shipped severity** over `src/` -- Error and Warning fail the build under `TreatWarningsAsErrors`; DFL025_A and DFL025_B, whose subject is a test method, reach no real test (section 5.3 item 2); DFL025_B is IDE-only (descriptor Info / `.editorconfig` `suggestion`). `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md` record the releases; the root `.editorconfig` restates the same severities; per-rule positive/negative verifier tests run in `tests/DualFrontier.Analyzers.Tests` (§3.5, severity-transparent). Meta-test census contracts (§4) are the second machine-checkable channel — the compiled census meta-tests assert the pins from inside the suite.
+- **Machine-checkable (live since A'.9.1 Phase β/γ):** invariants with a specified analyzer rule in `docs/architecture/ANALYZER_RULES.md` section 1.1 (rule registry). Current truth: every rule in that registry detects and is **enforced at its shipped severity** over `src/` and `mods/` -- Error and Warning fail the build under `TreatWarningsAsErrors`; DFL025_A and DFL025_B, whose subject is a test method, reach no real test (section 5.3 item 2); DFL025_B is IDE-only (descriptor Info / `.editorconfig` `suggestion`). `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md` record the releases; the root `.editorconfig` restates the same severities; per-rule positive/negative verifier tests run in `tests/DualFrontier.Analyzers.Tests` (§3.5, severity-transparent). Meta-test census contracts (§4) are the second machine-checkable channel — the compiled census meta-tests assert the pins from inside the suite.
 - **Architect-audited (now):** invariants not machine-checkable are verified by explicit architect audit with recorded evidence. The exemplar is `docs/architecture/K_L14_EVIDENCE_DASHBOARD.md` — К-L14 holds because each verification event is individually recorded with its outcome (including honest soft-halts), not because a test claims it. A document that says an invariant «is enforced» must name either the artifact (rule + verifier test, meta-test, build property) or the audit record; otherwise the claim is removed.
 
 ### §5.3 — The lying-stub law (Lesson #25 / Lesson #N12)
@@ -582,6 +584,8 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
+**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2: the pin of `deferred`. Section 2: the suite is a required check.
+
 **v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 
 **v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures. Section 2.1 lists the tests of the distribution. Sections 1.3, 2.6 and 8: the hosted run draws on the software driver and tests the published game; what still skips.
@@ -589,6 +593,8 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 **v2.4.2 -- 2026-12-23 -- LOST_BATCH (PATCH).** Section 4.2 pins: `deferred` 63/41 -> 61/40.
 
 **v2.4.1 -- 2026-12-23 -- DEVBRIDGE_1 (PATCH).** Section 2.1 lists the three test projects of the development bridge. Section 1.3: the suite workflow tests the bridge too.
+
+**v2.4.1 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 4.2 pins: `deferred` 62/41 -> 63/41.
 
 **v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 

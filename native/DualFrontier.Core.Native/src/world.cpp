@@ -578,6 +578,7 @@ KeyedMap* World::get_or_create_keyed_map(uint32_t map_id,
     if (map_id == 0) {
         return nullptr;
     }
+    const std::lock_guard<std::mutex> guard(primitives_mutex_);
     auto it = keyed_maps_.find(map_id);
     if (it != keyed_maps_.end()) {
         if (it->second->key_size() != key_size ||
@@ -597,6 +598,7 @@ Composite* World::get_or_create_composite(uint32_t composite_id,
     if (composite_id == 0) {
         return nullptr;
     }
+    const std::lock_guard<std::mutex> guard(primitives_mutex_);
     auto it = composites_.find(composite_id);
     if (it != composites_.end()) {
         if (it->second->element_size() != element_size) {
@@ -615,6 +617,7 @@ SetPrimitive* World::get_or_create_set(uint32_t set_id,
     if (set_id == 0) {
         return nullptr;
     }
+    const std::lock_guard<std::mutex> guard(primitives_mutex_);
     auto it = sets_.find(set_id);
     if (it != sets_.end()) {
         if (it->second->element_size() != element_size) {

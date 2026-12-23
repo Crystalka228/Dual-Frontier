@@ -638,9 +638,16 @@ internal sealed class ModIntegrationPipeline
         foreach ((string modId, Action<ISystemContext> seed) in _registry.TakePendingSeeders())
         {
             batch.SeedingModId = modId;
-            ISystemContext view = _registry.CreateContextView(modId);
-            _scheduler.RunOutsideGraph($"{modId}.worldSeeder", SystemOrigin.Mod, modId,
-                () => seed(view));
+            SystemContextView view = _registry.CreateSeederView(modId);
+            try
+            {
+                _scheduler.RunOutsideGraph($"{modId}.worldSeeder", SystemOrigin.Mod, modId,
+                    () => seed(view));
+            }
+            finally
+            {
+                view.CloseWorld();
+            }
         }
     }
 

@@ -5,7 +5,7 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.3.0
+version: 2.4.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- MINOR 2.2.0 -> 2.3.0. Stage A of PROJECT_GRAPH is done and its map is taken back; stages B and C lean on no map.'
+last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.'
 reviewer: Crystalka
 ---
 
@@ -35,12 +35,11 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | PROJECT_GRAPH, stage B: resources and order, in the analyzer | nothing |
-| 2 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
-| 3 | W5 | UI_1, and the answer to its open question |
-| 4 | W6 | W5, and the K-L17 layer framework |
-| 5 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
-| 6 | W8 | W6 and W7 |
+| 1 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
+| 2 | W5 | UI_1, and the answer to its open question |
+| 3 | W6 | W5, and the K-L17 layer framework |
+| 4 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
+| 5 | W8 | W6 and W7 |
 
 Stage C of PROJECT_GRAPH (tests) goes beside UI_1.
 
@@ -55,15 +54,16 @@ change owes. Stage A, the structure, is done: the link gate stands, and the rule
 home. Its map of the modules was built, measured and taken back: twelve fixed questions cost an agent the same with it and
 without it (event GRAPH_A in `AUDIT_TRAIL.yaml`). So nothing below may lean on a map or on a list that people keep.
 
-- **Stage B, resources and order.** A rule that a system reads and writes what its `[SystemAccess]` declares, and that names what
-  it declares and never uses. A pair of systems of one phase that meets in shared state outside the components is named. The
-  rules of the analyzer get one base class. How state that exists once in a process is guarded, and whether the phases can be
-  asked for, is designed in its brief.
-- **Stage C, tests.** A test that reaches serial state stands in its collection; the tests that only read source move to the
-  analyzer or to `validate`. Which tests a change owes stays the rule of DEVELOPMENT_HYGIENE section 3 until a way without a map
-  is found.
+Stage B, resources and order, is done: a system touches the components it declares. The build holds `src/` and `mods/` to it, the border
+of the SDK holds every mod to it, and strings and composites, which no declaration can name, have a lock.
 
-It comes before W5 because W5 rewrites the ten running systems, and stage B then watches each from its first line.
+- **Left of stage B, before W5.** The handler of an event without `[Deferred]` is seen by no declaration: F-112 asks for a rule. The
+  entity table and the table of component stores are F-61 and F-111.
+- **Stage C, tests.** A test that reaches serial state stands in its collection; the tests that only read source move to the
+  analyzer or to `validate`. The selftest of the kernel runs with ThreadSanitizer in the hosted run, because most locks show in no
+  other way. Which tests a change owes stays the rule of DEVELOPMENT_HYGIENE section 3 until a way without a map is found.
+
+W5 rewrites the ten running systems, and each is held to its declaration from its first line.
 
 ## UI_1
 
@@ -176,8 +176,7 @@ Design authority: [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md). V0
 ## Analyzer track
 
 The shipped rules are specified in [ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md). What
-follows is not built. The completeness of `[SystemAccess]` left this track for
-[PROJECT_GRAPH](#project_graph), stage B: the attribute is stable, so its rule waits for no lock.
+follows is not built.
 
 **The K-L21 lock family.** DFK009, DFK012, DFK015, DFK018, the DFK021 family, DFC001.A and DFC001.B
 (the table is in ANALYZER_RULES section 4). It waits for the lock of the Mod API (K-L21): a rule

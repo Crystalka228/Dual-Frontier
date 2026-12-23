@@ -17,18 +17,9 @@ public struct RoundTripComponent : IComponent
 }
 
 /// <summary>
-/// W3 defect regression (D-2). The canonical mod loop is: acquire a span, iterate
-/// <c>Pairs</c>, and write the entities back through a batch. Before W3 the pair iterators
-/// reconstructed <see cref="EntityId"/> with <c>Version=1</c> — a version NO freshly created
-/// entity has (versions start at 0 and only grow). A batch keyed on such an id RECORDED
-/// successfully and was then rejected by the flush-time version check, silently, so the loop
-/// wrote nothing at all.
-///
-/// <para>
-/// Nothing caught it because every existing batch test writes an id obtained from
-/// <c>CreateEntity</c> rather than one obtained from a span. These tests close that gap by
-/// asserting the ROUND TRIP: the id a span hands back must be usable as a write key.
-/// </para>
+/// The usual loop of a mod: read entities from a span and write them back through a batch. The id that a
+/// span gives has to be the entity itself, version included. A batch takes an id with another version and
+/// drops it only at the flush, without a word, so the loop would write nothing.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class SpanWriteRoundTripTests
@@ -56,7 +47,7 @@ public sealed class SpanWriteRoundTripTests
     public void SdkLoop_ReadSpanThenWriteBatch_ActuallyPersists()
     {
         using var world = new NativeWorld();
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 
@@ -118,12 +109,7 @@ public sealed class SpanWriteRoundTripTests
             "WriteBatch's own snapshot enumerator reconstructs ids the same way and must agree");
     }
 
-    // ── ID-B: the recycled-index round trip (F-59) ───────────────────────────
-    //
-    // W3 narrowed the defect from "no entity has this version" to "no RECYCLED
-    // entity has this version" by aligning the pair iterators on Version = 0.
-    // The tests above pin the narrowed case; these pin the case W3 could not
-    // express, because expressing it needs a slot that has actually been reused.
+    // A slot that was used before: its version is not the one a fresh slot starts with.
 
     [Fact]
     public void RecycledIndex_SpanYieldsTheLiveGeneration_NotTheStaleOne()
@@ -206,7 +192,7 @@ public sealed class SpanWriteRoundTripTests
     public void SdkRecycledIndex_ModLoopStillPersists_ThroughSpanScope()
     {
         using var world = new NativeWorld();
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 

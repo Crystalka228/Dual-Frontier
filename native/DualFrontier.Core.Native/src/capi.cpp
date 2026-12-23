@@ -479,17 +479,8 @@ DF_API int32_t df_world_resolve_string(df_world_handle world,
                                         int32_t out_buffer_size) {
     if (!world || !out_buffer || out_buffer_size <= 0) return 0;
     try {
-        const std::string* content =
-            as_world(world)->string_pool().resolve(string_id, generation);
-        if (!content) {
-            return 0;
-        }
-        const int32_t to_copy =
-            (static_cast<int32_t>(content->size()) < out_buffer_size)
-                ? static_cast<int32_t>(content->size())
-                : out_buffer_size;
-        std::memcpy(out_buffer, content->data(), static_cast<size_t>(to_copy));
-        return to_copy;
+        return as_world(world)->string_pool().resolve(
+            string_id, generation, out_buffer, out_buffer_size);
     } catch (...) {
         return 0;
     }

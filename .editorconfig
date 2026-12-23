@@ -4,13 +4,11 @@ root = true
 charset = utf-8
 
 [*.cs]
-# DualFrontier analyzer shipped severities — Release 1.0 (A'.9.1 Phase γ; F-12
-# ratified 2026-07-01) plus DFK022 (unshipped; ID_B_ENTITY_VERSIONS, 2026-08-22).
-# Explicit restatement of the 18 descriptor defaultSeverity
-# values (descriptor-as-truth; no override semantics — a key differing from its
-# descriptor is a defect). Registry: ANALYZER_RULES §4.1 (rule registry); release
-# record: tools/DualFrontier.Analyzers/AnalyzerReleases.Shipped.md.
-# `suggestion` here == DiagnosticSeverity.Info (DFL025_B — IDE-only).
+# The severity of each DualFrontier analyzer rule, stated again. The descriptor in the
+# rule decides; a key that differs from it is a defect. Registry: ANALYZER_RULES
+# section 1.1 (rule registry); release record: AnalyzerReleases.*.md of
+# tools/DualFrontier.Analyzers.
+# `suggestion` is DiagnosticSeverity.Info: it shows in an editor and breaks no build.
 # DualFrontier.Architecture
 dotnet_diagnostic.DFK003.severity = error
 dotnet_diagnostic.DFK003_1.severity = error
@@ -18,6 +16,8 @@ dotnet_diagnostic.DFK004.severity = error
 dotnet_diagnostic.DFK005.severity = error
 dotnet_diagnostic.DFK007.severity = error
 dotnet_diagnostic.DFK011.severity = error
+dotnet_diagnostic.DFK012_A.severity = error
+dotnet_diagnostic.DFK012_B.severity = warning
 dotnet_diagnostic.DFK013.severity = warning
 dotnet_diagnostic.DFK016.severity = warning
 dotnet_diagnostic.DFK017.severity = error

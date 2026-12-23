@@ -291,6 +291,8 @@ public sealed class MarkdownProse
         }
     }
 
+    private const int LongestRendered = 2000;
+
     private static readonly Regex InlineLink = new(@"!?\[(?<text>(?:[^\[\]]|\[[^\[\]]*\])*)\](?:\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])");
     private static readonly Regex HtmlTag = new(@"</?[A-Za-z][^>]*>");
     private static readonly Regex Emphasis = new(@"(?<![\p{L}\p{N}_])(_{1,2})(?=\S)(?<text>.+?)(?<=\S)\1(?![\p{L}\p{N}_])");
@@ -314,10 +316,15 @@ public sealed class MarkdownProse
         }
 
         rendered.Append(heading, after, heading.Length - after);
-        string text = InlineLink.Replace(rendered.ToString(), m => m.Value[0] == '!' ? string.Empty : m.Groups["text"].Value);
-        text = HtmlTag.Replace(text, string.Empty);
-        text = WebUtility.HtmlDecode(Emphasis.Replace(text, "${text}"));
-        text = Regex.Replace(text, "\u0001(\\d+)\u0001", m => code[int.Parse(m.Groups[1].Value)]);
+        // The patterns look ahead from every bracket and underscore, so their time grows with the square of
+        // the length. A longer heading keeps its marks; a link to it is then reported and not missed.
+        string text = rendered.ToString();
+        if (text.Length <= LongestRendered)
+        {
+            text = RenderInline(text);
+        }
+
+        text = Regex.Replace(WebUtility.HtmlDecode(text), "\u0001(\\d+)\u0001", m => code[int.Parse(m.Groups[1].Value)]);
 
         var slug = new StringBuilder();
         foreach (Rune rune in text.Trim().ToLowerInvariant().EnumerateRunes())
@@ -333,6 +340,13 @@ public sealed class MarkdownProse
         }
 
         return slug.ToString();
+    }
+
+    private static string RenderInline(string text)
+    {
+        text = InlineLink.Replace(text, m => m.Value[0] == '!' ? string.Empty : m.Groups["text"].Value);
+        text = HtmlTag.Replace(text, string.Empty);
+        return Emphasis.Replace(text, "${text}");
     }
 
     private static bool IsWord(Rune rune) => Rune.GetUnicodeCategory(rune) is

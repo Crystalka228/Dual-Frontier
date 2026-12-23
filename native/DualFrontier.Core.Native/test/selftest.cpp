@@ -4,12 +4,16 @@
 // runner below and need no test framework (TESTING_STRATEGY section 3.6).
 
 #include <atomic>
+#include <barrier>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "background_queue.h"
@@ -1085,9 +1089,7 @@ void scenario_string_pool() {
              "current_generation advanced after reclaim");
 
     // 6. Empty-string sentinel: intern returns 0, resolve returns 0 bytes,
-    //    pool count unchanged. The sentinel path is hand-written in
-    //    string_pool.cpp::intern; this scenario guards against accidental
-    //    refactors of that branch.
+    //    pool count unchanged.
     const int32_t count_before_empty = df_world_string_pool_count(w);
     uint32_t id_empty = df_world_intern_string(w, "", 0);
     DF_CHECK(id_empty == 0, "intern of empty content returns id 0 sentinel");
@@ -1250,6 +1252,169 @@ void scenario_set_primitive() {
     DF_CHECK(n == 3, "iterate count == 3 after remove");
     DF_CHECK(buf[0] == 1 && buf[1] == 3 && buf[2] == 4,
              "remaining elements still sorted");
+
+    df_world_destroy(w);
+}
+
+// Runs body(index) on every thread at once and returns when all are done.
+template <typename Body>
+void run_together(int32_t thread_count, Body body) {
+    std::barrier start(thread_count);
+    std::vector<std::thread> threads;
+    for (int32_t t = 0; t < thread_count; ++t) {
+        threads.emplace_back([&, t]() {
+            start.arrive_and_wait();
+            body(t);
+        });
+    }
+    for (std::thread& thread : threads) thread.join();
+}
+
+// Systems of one phase intern and resolve at the same time. Every other call of the
+// pool runs beside them; the cleared scope gives slots back that are issued again.
+// DF_CHECK is not for threads, so they count what went wrong.
+void scenario_string_pool_concurrent_use() {
+    std::printf("scenario_string_pool_concurrent_use\n");
+    constexpr int32_t kThreads = 8;
+    constexpr int32_t kRounds = 1000;
+    constexpr int32_t kReclaimed = 256;
+    df_world_handle w = df_world_create();
+
+    struct Interned {
+        std::string content;
+        uint32_t id;
+        uint32_t generation;
+    };
+    const auto intern = [w](std::string content) {
+        const uint32_t id = df_world_intern_string(
+            w, content.data(), static_cast<int32_t>(content.size()));
+        return Interned{std::move(content), id, df_world_string_generation(w, id)};
+    };
+    const auto resolves = [w](const Interned& s) {
+        char out[64];
+        const int32_t n = df_world_resolve_string(w, s.id, s.generation, out, sizeof(out));
+        return std::string(out, static_cast<std::size_t>(n)) == s.content;
+    };
+
+    std::vector<Interned> reclaimed;
+    df_world_begin_mod_scope(w, "ModGone");
+    for (int32_t i = 0; i < kReclaimed; ++i) {
+        reclaimed.push_back(intern("gone." + std::to_string(i)));
+    }
+    df_world_end_mod_scope(w, "ModGone");
+
+    std::vector<std::vector<Interned>> shared(kThreads);
+    std::vector<std::vector<Interned>> own(kThreads);
+    std::atomic<int32_t> wrong_text{0};
+    run_together(kThreads, [&](int32_t t) {
+        for (int32_t i = 0; i < kRounds; ++i) {
+            // Longer than a string keeps inside itself, so its text is on the heap.
+            shared[t].push_back(intern("shared.text.of.every.thread." + std::to_string(i)));
+            own[t].push_back(intern("text.of.thread." + std::to_string(t) + "." +
+                                    std::to_string(i)));
+            if (!resolves(shared[t].back())) ++wrong_text;
+            if (!resolves(own[t][static_cast<std::size_t>(i) / 2])) ++wrong_text;
+            if (t == 0 && i == kRounds / 4) df_world_clear_mod_scope(w, "ModGone");
+            if (t == 1) {
+                df_world_begin_mod_scope(w, "ModBeside");
+                df_world_end_mod_scope(w, "ModBeside");
+            }
+            if (df_world_string_pool_count(w) <= 0 ||
+                df_world_string_pool_current_generation(w) == 0) {
+                ++wrong_text;
+            }
+        }
+    });
+    DF_CHECK(wrong_text.load() == 0, "every thread read the text it had interned");
+
+    std::set<uint32_t> ids;
+    int32_t not_shared = 0;
+    int32_t lost = 0;
+    for (int32_t t = 0; t < kThreads; ++t) {
+        for (std::size_t i = 0; i < shared[t].size(); ++i) {
+            if (shared[t][i].id != shared[0][i].id) ++not_shared;
+            if (!resolves(shared[t][i]) || !resolves(own[t][i])) ++lost;
+            ids.insert(shared[t][i].id);
+            ids.insert(own[t][i].id);
+        }
+    }
+    DF_CHECK(not_shared == 0, "equal text has one id in every thread");
+    DF_CHECK(lost == 0, "every text is still there after the threads");
+    DF_CHECK(ids.size() == static_cast<std::size_t>((kThreads + 1) * kRounds),
+             "different text has different ids");
+    DF_CHECK(df_world_string_pool_count(w) == (kThreads + 1) * kRounds,
+             "the pool holds each text once and nothing of the cleared scope");
+
+    int32_t still_there = 0;
+    for (const Interned& s : reclaimed) {
+        if (resolves(s)) ++still_there;
+    }
+    DF_CHECK(still_there == 0, "a text of the cleared scope is not found any more");
+
+    df_world_destroy(w);
+}
+
+// Systems of one phase ask for maps, composites and sets by id at the same time.
+// Each thread writes only into the objects of its own ids: the table is safe to
+// share, the elements of one object are not.
+void scenario_primitive_tables_concurrent_use() {
+    std::printf("scenario_primitive_tables_concurrent_use\n");
+    constexpr int32_t kThreads = 8;
+    constexpr int32_t kRounds = 1000;
+    df_world_handle w = df_world_create();
+
+    struct Handles {
+        df_keyed_map_handle map;
+        df_composite_handle composite;
+        df_set_handle set;
+        bool operator==(const Handles&) const = default;
+    };
+    const auto get = [w](uint32_t id) {
+        return Handles{df_world_get_keyed_map(w, id, sizeof(uint32_t), sizeof(uint32_t)),
+                       df_world_get_composite(w, id, sizeof(uint32_t)),
+                       df_world_get_set(w, id, sizeof(uint32_t))};
+    };
+    const auto shared_id = [](int32_t i) { return static_cast<uint32_t>(i + 1); };
+    const auto own_id = [](int32_t t, int32_t i) {
+        return static_cast<uint32_t>((t + 1) * kRounds + i + 1);
+    };
+
+    std::vector<std::vector<Handles>> shared(kThreads);
+    std::vector<std::vector<Handles>> own(kThreads);
+    run_together(kThreads, [&](int32_t t) {
+        for (int32_t i = 0; i < kRounds; ++i) {
+            shared[t].push_back(get(shared_id(i)));
+            const uint32_t id = own_id(t, i);
+            const Handles mine = get(id);
+            df_keyed_map_set(mine.map, &id, &id);
+            df_composite_add(mine.composite, id, &id);
+            df_set_add(mine.set, &id);
+            own[t].push_back(mine);
+        }
+    });
+
+    int32_t not_shared = 0;
+    int32_t moved = 0;
+    int32_t lost = 0;
+    for (int32_t t = 0; t < kThreads; ++t) {
+        for (int32_t i = 0; i < kRounds; ++i) {
+            if (shared[t][i] != shared[0][i]) ++not_shared;
+            const uint32_t id = own_id(t, i);
+            // The handle was taken before the tables grew around the object.
+            const Handles mine = own[t][i];
+            if (shared[t][i] != get(shared_id(i)) || mine != get(id)) ++moved;
+            uint32_t in_map = 0;
+            uint32_t in_composite = 0;
+            df_keyed_map_get(mine.map, &id, &in_map);
+            df_composite_get_at(mine.composite, id, 0, &in_composite);
+            if (in_map != id || in_composite != id || df_set_contains(mine.set, &id) != 1) {
+                ++lost;
+            }
+        }
+    }
+    DF_CHECK(not_shared == 0, "one id is one object in every thread");
+    DF_CHECK(moved == 0, "an object keeps its address while others are created");
+    DF_CHECK(lost == 0, "every object still holds what was written through its handle");
 
     df_world_destroy(w);
 }
@@ -3732,6 +3897,8 @@ int main() {
     scenario_keyed_map();
     scenario_composite();
     scenario_set_primitive();
+    scenario_string_pool_concurrent_use();
+    scenario_primitive_tables_concurrent_use();
     scenario_field_register_and_read();
     scenario_field_write_and_read_roundtrip();
     scenario_field_span_lifecycle();

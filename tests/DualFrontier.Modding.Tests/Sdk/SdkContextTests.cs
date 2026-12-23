@@ -71,7 +71,7 @@ public sealed class SdkContextTests
     public void CurrentTick_ReadsTheLiveSource_NotACachedValue()
     {
         long tick = 0;
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => tick);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => tick, system: null);
 
         view.CurrentTick.Should().Be(0);
         tick = 42;
@@ -87,7 +87,7 @@ public sealed class SdkContextTests
         EntityId e1 = world.CreateEntity();
         world.AddComponent(e1, new SdkTestComponent { Value = 20 });
 
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 
@@ -138,7 +138,7 @@ public sealed class SdkContextTests
     [Fact]
     public void AccessForm_OutsideAContext_FailsLoudly()
     {
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         Action act = () => view.HasComponent<SdkTestComponent>(new EntityId(1, 1));
         act.Should().Throw<InvalidOperationException>("world access outside an active scheduler context must fail loudly");
     }
@@ -162,7 +162,7 @@ public sealed class SdkContextTests
     {
         var registry = new ModRegistry();
         RegisterModApi(registry, subscribeOnly: true);   // declares subscribe but NOT publish
-        var view = new SystemContextView(registry, "test.mod", () => 0L);
+        var view = new SystemContextView(registry, "test.mod", () => 0L, system: null);
 
         Action act = () => view.Publish(new SdkTestEvent(1));
 
@@ -175,7 +175,7 @@ public sealed class SdkContextTests
     {
         var registry = new ModRegistry();
         RegisterModApi(registry, subscribeOnly: false);  // declares publish
-        var view = new SystemContextView(registry, "test.mod", () => 0L);
+        var view = new SystemContextView(registry, "test.mod", () => 0L, system: null);
 
         Action act = () => view.Publish(new SdkTestEvent(1));
 
@@ -215,7 +215,7 @@ public sealed class SdkContextTests
     public void EntityLifecycle_MintAttachRead_RoundTripsEntirelyThroughTheSdk()
     {
         using var world = new NativeWorld();
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 
@@ -231,8 +231,7 @@ public sealed class SdkContextTests
             }
 
             view.GetComponent<SdkTestComponent>(minted).Value.Should().Be(5,
-                "G1 closed: a mod can mint an entity AND attach its own component without " +
-                "ever naming an engine assembly — before W3 there was no way to obtain an id");
+                "a mod can make an entity and give it a component of its own without naming an engine assembly");
         }
         finally
         {
@@ -244,7 +243,7 @@ public sealed class SdkContextTests
     public void DestroyEntity_EndsLivenessAtOnce_AndReclaimsStorageOnTheEngineFlush()
     {
         using var world = new NativeWorld();
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 
@@ -281,7 +280,7 @@ public sealed class SdkContextTests
         // The native side ignores a destroy while the world is borrowed. The contract promises that the entity is
         // dead at once, so the SDK throws instead.
         using var world = new NativeWorld();
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var ctx = new SystemExecutionContext(
             "T", SystemOrigin.Mod, "test.mod", new NullModFaultSink(), world);
 
@@ -312,7 +311,7 @@ public sealed class SdkContextTests
     [Fact]
     public void EntityLifecycle_OutsideAContext_FailsLoudly()
     {
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
         var stale = new EntityId(1, 1);
 
         ((Action)(() => view.CreateEntity())).Should()
@@ -337,7 +336,7 @@ public sealed class SdkContextTests
         var registry = new ModRegistry();
         var sink = new RecordingPresentationSink();
         registry.SetPresentationSink(sink);
-        var view = new SystemContextView(registry, "test.mod", () => 0L);
+        var view = new SystemContextView(registry, "test.mod", () => 0L, system: null);
 
         view.SetAmbientTint(0.2f, 0.3f, 0.9f, 0.5f);
 
@@ -347,7 +346,7 @@ public sealed class SdkContextTests
     [Fact]
     public void SetAmbientTint_WithNoSinkInstalled_ThrowsLoudly_NeverSilentlyNoOps()
     {
-        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
+        var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L, system: null);
 
         Action act = () => view.SetAmbientTint(1f, 0f, 0f, 1f);
 
@@ -365,7 +364,7 @@ public sealed class SdkContextTests
         var registry = new ModRegistry();
         var sink = new RecordingPresentationSink();
         registry.SetPresentationSink(sink);
-        var view = new SystemContextView(registry, "test.mod", () => 0L);
+        var view = new SystemContextView(registry, "test.mod", () => 0L, system: null);
 
         SystemExecutionContext.Current.Should().BeNull("no context is pushed in this test");
         Action act = () => view.SetAmbientTint(0f, 0f, 1f, 1f);

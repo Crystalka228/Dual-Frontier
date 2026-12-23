@@ -72,7 +72,8 @@ public sealed class DFK013WakeTypeDisciplineAnalyzer : DiagnosticAnalyzer
         }
 
         bool isSystem = false;
-        for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+        foreach (INamedTypeSymbol baseType in
+            Walk.Chain(type.BaseType, static type => type.BaseType, context.CancellationToken))
         {
             if (baseType.ToDisplayString() == SystemBaseFqn)
             {

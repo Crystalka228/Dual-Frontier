@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Every project under mods/ is analyzed by DualFrontier.Analyzers, as those under src/ are
+    (CODING_STANDARDS section 4.2, the Directory.Build.props chain). The analyzer runs in the build
+    and is no reference of the mod: neither its output nor the distribution holds it. MSBuild takes
+    the nearest Directory.Build.props only, so this one imports the one of the repository root.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
+
+  <ItemGroup>
+    <ProjectReference
+      Include="$(MSBuildThisFileDirectory)..\tools\DualFrontier.Analyzers\DualFrontier.Analyzers.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

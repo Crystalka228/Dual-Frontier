@@ -32,7 +32,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.7
+  version: 1.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -45,7 +45,7 @@ documents:
   last_modified_commit: edb267a
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.1.6 -> 1.1.7. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- MINOR 1.1.7 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.4
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -245,7 +245,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.3
+  version: 2.2.4
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -255,7 +255,7 @@ documents:
   - DOC-A-CONTRACTS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 2.2.2 -> 2.2.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 2.2.3 -> 2.2.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 - register_id: DOC-A-ECS
@@ -283,7 +283,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.6
+  version: 1.3.7
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -293,7 +293,7 @@ documents:
   - DOC-A-ECS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.3.5 -> 1.3.6. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.3.6 -> 1.3.7. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.2
+  version: 1.4.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.4.2 -> 1.4.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.8
+  version: 1.4.9
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.4.7 -> 1.4.8. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.4.8 -> 1.4.9. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -821,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -832,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.8.0
+  version: 1.9.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- MINOR 1.7.1 -> 1.8.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- MINOR 1.8.0 -> 1.9.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.4
+  version: 2.0.5
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DIST_1 2026-12-23 -- PATCH 2.0.3 -> 2.0.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 2.0.4 -> 2.0.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1118,7 +1118,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.2
+  version: 1.1.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1129,7 +1129,7 @@ documents:
   last_modified_commit: ff24980
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL
@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.3.2
+  version: 4.2.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.3 -> 4.2.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.3.2
+  version: 3.3.3
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 3.3.1 -> 3.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 3.3.2 -> 3.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.4
+  version: 2.4.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.3 -> 2.4.4 2026-12-23 (GRAPH_A). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'GRAPH_A 2026-12-23: F-109 and F-110 enter; F-43, F-57 and F-97 take what the inventory of duplicated rules left to them.'
+  last_review_event: 'GRAPH_B 2026-12-23: F-111 and F-112 enter; F-43 takes a stale native library, F-61 the state of the declarations.'
   last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.3.0
+  version: 2.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- MINOR 2.2.0 -> 2.3.0. Stage A of PROJECT_GRAPH is done and its map is taken back; stages B and C lean on no map.
+  last_review_event: GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -2483,6 +2483,21 @@ documents:
   title: 'GRAPH_A -- the structural layer of the project graph: a module says what it can do, a program derives who depends on whom, and rules that were written twice get one home'
   authored_by: Claude Opus (architect session)
   basis: 'operator, chat, 2026-12-23: rulings K-7 to K-11, K-16, K-17 (/mnt/Work/Temporal/modmap1-run/RULINGS_SOURCE.md); designs DESIGN.md and DESIGN_GRAPH.md and recon E1 to E4 in the same place; facts re-measured on 2026-12-23 at 88545251'
+- register_id: DOC-D-GRAPH_B_BRIEF
+  path: tools/briefs/GRAPH_B_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'GRAPH_B -- a system touches what it declares: the border of the mods refuses the rest, the build sees it earlier, and what no declaration can name gets a lock'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23: rulings K-17 and K-18; design DESIGN.md, recon recon/B1.md and measurement PROTOTYPE.md in /mnt/Work/Temporal/graph-b-run/; facts measured at d16e459b'
 - register_id: DOC-D-ID_A_COMPONENT_IDENTITY_BRIEF
   path: tools/briefs/ID_A_COMPONENT_IDENTITY_BRIEF.md
   project: Dual Frontier
@@ -5614,8 +5629,8 @@ documents:
   title: DualFrontier.Core.Interop module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+  last_review_date: 2026-12-23
+  last_review_event: 'GRAPH_B 2026-12-23: what of NativeWorld may be used from several threads.'
 - register_id: DOC-F-SRC-CRYPTO-FUTURE
   path: src/DualFrontier.Crypto.Future/README.md
   project: Dual Frontier
@@ -5864,7 +5879,7 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.5
+  version: 2.6
   first_authored: 2026-05-12
   last_modified: 2026-12-23
   content_language: en
@@ -5872,7 +5887,7 @@ documents:
   title: Tools governance module (register tooling)
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'MINOR 2.4 -> 2.5 2026-12-23 (GRAPH_A): what the gate G-LINK reads.'
+  last_review_event: 'MINOR 2.5 -> 2.6 2026-12-23 (GRAPH_B): no walk enters a symbolic link to a directory.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
@@ -16806,3 +16821,59 @@ audit_trail:
     - F-97
     - F-109
     - F-110
+- id: EVT-2026-12-23-GRAPH_B
+  date: 2026-12-23
+  event: GRAPH_B executed -- a system touches what it declares. A mod system that reaches for an undeclared component is a contained fault that names both, the same mistake does not build in src/ and mods/, and strings and composites have a lock. No walk of the analyzer, of the governance tool or of its link check runs without end.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS
+  - DOC-A-ECS
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-THREADING
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-D-GRAPH_B_BRIEF
+  commits:
+    range: d16e459..(the closure commit carries this entry)
+    key_commits:
+    - 7123abd
+    - cccc963
+    - 66911ae
+    - a64ae51
+    - 32fa3f2
+    - e209f90
+    - 9c7bbfe
+    - 02a1f4c
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: the border check for mods with a stop at two percent of a tick, the lock in the kernel, the suite as a required check of main (K-18); limits for every walk of the analyzer (K-19) and of the documents and their links (K-20). Rulings B-1 to B-9 are in the run home.
+
+
+    MEASUREMENT. The border check costs at most 3.3 ns a read, 0.6 percent of a tick if every read of the game went through it. The kernel without the lock crashed in each run of the new scenarios. A copy of the documents with one link back into itself held 615 documents instead of 15, and with two links the walk did not end.
+
+
+    LEDGER. F-111 (the table of component stores) and F-112 (the handler of a synchronous event) enter; F-43 takes a stale native library, F-61 the state of the declarations.
+
+
+    REVIEW. Three lenses. The first two gave twenty findings over the code and the record; one of them, the context of a seeder that a mod could keep, went past the check for good. The third read the repairs and gave four more, repaired as well.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 2633 total = 2626 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 118 passed and 4 skipped, Core.Interop.Tests 274 passed. Live, the assembled folder: 3000 ticks, healthy, a clean stop, the first picture the same as before the cascade.
+
+
+    FRICTION. A native build copied from another checkout was older than its own fixes, and the first measurement counted nothing. A commit went in over two red meta-tests until the landing script ran them too.
+  cross_references:
+    ledger_rows:
+    - F-43
+    - F-61
+    - F-111
+    - F-112

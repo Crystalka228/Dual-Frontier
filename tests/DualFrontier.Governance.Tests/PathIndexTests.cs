@@ -85,4 +85,17 @@ public sealed class PathIndexTests
         inside.Should().OnlyContain(f => index.ContainsFile(f));
         outside.Should().OnlyContain(f => !index.ContainsFile(f));
     }
+
+    /// <summary>One link back to the root repeats the whole tree at each level; two of them never end.</summary>
+    [Fact]
+    public void NoWalk_EntersALinkToADirectory()
+    {
+        using var root = new TempRoot();
+        root.Write("tools/governance/SCOPE_EXCLUSIONS.yaml", "excluded_paths: []\n");
+        root.Write("docs/a.md", "x\n");
+        System.IO.Directory.CreateSymbolicLink(System.IO.Path.Combine(root.Path, "docs", "loop"), "..");
+
+        CorpusWalker.MarkdownRelPaths(root.Path).Should().Equal("docs/a.md");
+        PathIndex.Walk(root.Path).ContainsFile("docs/loop/docs/a.md").Should().BeFalse();
+    }
 }

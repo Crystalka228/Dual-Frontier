@@ -1,6 +1,7 @@
 #include "string_pool.h"
 
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace dualfrontier {
@@ -15,6 +16,7 @@ uint32_t StringPool::intern(const std::string& content) {
         return kEmptyId;
     }
 
+    const std::lock_guard<std::mutex> guard(mutex_);
     auto it = lookup_.find(content);
     if (it != lookup_.end()) {
         const uint32_t id = it->second;
@@ -41,18 +43,24 @@ uint32_t StringPool::intern(const std::string& content) {
     return id;
 }
 
-const std::string* StringPool::resolve(uint32_t id,
-                                        uint32_t expected_generation) const noexcept {
+int32_t StringPool::resolve(uint32_t id, uint32_t expected_generation,
+                            char* out_buffer, int32_t out_buffer_size) const {
+    const std::lock_guard<std::mutex> guard(mutex_);
     if (id == kEmptyId || id >= contents_.size()) {
-        return nullptr;
+        return 0;
     }
     if (generation_per_id_[id] != expected_generation) {
-        return nullptr;
+        return 0;
     }
-    return &contents_[id];
+    const std::string& content = contents_[id];
+    const int32_t size = static_cast<int32_t>(content.size());
+    const int32_t to_copy = size < out_buffer_size ? size : out_buffer_size;
+    std::memcpy(out_buffer, content.data(), static_cast<size_t>(to_copy));
+    return to_copy;
 }
 
-uint32_t StringPool::generation_for(uint32_t id) const noexcept {
+uint32_t StringPool::generation_for(uint32_t id) const {
+    const std::lock_guard<std::mutex> guard(mutex_);
     if (id == kEmptyId || id >= generation_per_id_.size()) {
         return kUninitializedGeneration;
     }
@@ -60,11 +68,13 @@ uint32_t StringPool::generation_for(uint32_t id) const noexcept {
 }
 
 void StringPool::begin_mod_scope(const std::string& mod_id) {
+    const std::lock_guard<std::mutex> guard(mutex_);
     current_mod_scope_ = mod_id;
     ids_by_mod_.try_emplace(mod_id);
 }
 
 void StringPool::end_mod_scope(const std::string& mod_id) {
+    const std::lock_guard<std::mutex> guard(mutex_);
     if (current_mod_scope_ != mod_id) {
         throw std::logic_error("StringPool::end_mod_scope: mod_id != current scope");
     }
@@ -72,17 +82,13 @@ void StringPool::end_mod_scope(const std::string& mod_id) {
 }
 
 void StringPool::clear_mod_scope(const std::string& mod_id) {
+    const std::lock_guard<std::mutex> guard(mutex_);
     auto it = ids_by_mod_.find(mod_id);
     if (it == ids_by_mod_.end()) {
         return;
     }
 
-    // Snapshot the IDs to reclaim — we mutate ids_by_mod_ while iterating
-    // (the entry for mod_id is erased at the end), so we cannot rely on
-    // `it` after the loop body if it triggers any rehash. Take a copy.
-    const std::vector<uint32_t> ids_to_check = it->second;
-
-    for (const uint32_t id : ids_to_check) {
+    for (const uint32_t id : it->second) {
         bool referenced_elsewhere = false;
         for (const auto& [other_mod, other_ids] : ids_by_mod_) {
             if (other_mod == mod_id) {
@@ -97,7 +103,7 @@ void StringPool::clear_mod_scope(const std::string& mod_id) {
             reclaim_id(id);
         }
     }
-    ids_by_mod_.erase(mod_id);
+    ids_by_mod_.erase(it);
 }
 
 void StringPool::reclaim_id(uint32_t id) {
@@ -111,8 +117,14 @@ void StringPool::reclaim_id(uint32_t id) {
     free_ids_.push_back(id);
 }
 
-int32_t StringPool::count() const noexcept {
+int32_t StringPool::count() const {
+    const std::lock_guard<std::mutex> guard(mutex_);
     return static_cast<int32_t>(contents_.size() - 1 - free_ids_.size());
+}
+
+uint32_t StringPool::current_generation() const {
+    const std::lock_guard<std::mutex> guard(mutex_);
+    return current_generation_;
 }
 
 } // namespace dualfrontier

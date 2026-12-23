@@ -74,7 +74,7 @@ public sealed class PathIndex
         {
             string directory = pending.Pop();
             files.AddRange(Directory.GetFiles(directory).Select(f => CorpusWalker.ToPosixRelative(root, f)));
-            foreach (string sub in Directory.GetDirectories(directory))
+            foreach (string sub in CorpusWalker.SubdirectoriesOf(directory))
             {
                 string relative = CorpusWalker.ToPosixRelative(root, sub);
                 if (!CorpusWalker.SkipDirs.Contains(Path.GetFileName(sub)) && !outside.Any(rx => rx.IsMatch(relative)))

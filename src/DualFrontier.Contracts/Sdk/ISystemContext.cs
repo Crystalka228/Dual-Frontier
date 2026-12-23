@@ -9,8 +9,8 @@ namespace DualFrontier.Contracts.Sdk;
 /// it exposes exactly the measured system-to-world capability union
 /// — component access, events, and simulation time — through Contracts-safe
 /// forms, and NOTHING ELSE. No concrete <c>NativeWorld</c>, no
-/// <c>Core.Interop</c> type, ever crosses this surface (audit A4: Contracts must
-/// stay reference-free).
+/// <c>Core.Interop</c> type, ever crosses this surface (Contracts
+/// references no project).
 ///
 /// <para>
 /// <b>Freshness (per-tick).</b> A system receives the context anew each tick;
@@ -19,6 +19,14 @@ namespace DualFrontier.Contracts.Sdk;
 /// reference survives graph rebuilds and mod hot-reloads that invalidate it
 /// (ECS.md §8, the "no engine references across ticks" anti-pattern). Values
 /// read this tick are valid this tick.
+/// </para>
+///
+/// <para>
+/// <b>Declared components only.</b> A system reaches the components its <c>[SystemAccess]</c> declares: a read
+/// needs one of the two lists, <see cref="BeginBatch{T}"/> needs <c>writes</c>. Anything else throws
+/// <see cref="Modding.CapabilityViolationException"/> and is a fault of the mod. A handler that touches a
+/// component belongs to a <c>[Deferred]</c> event: any other is delivered on the thread of the publisher, while
+/// the other systems of the phase run (MOD_OS_ARCHITECTURE section 10.1, the mechanisms).
 /// </para>
 ///
 /// <para>

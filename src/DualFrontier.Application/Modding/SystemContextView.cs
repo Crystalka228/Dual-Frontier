@@ -1,6 +1,8 @@
 using System;
+using DualFrontier.Contracts.Attributes;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Contracts.Core;
+using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
@@ -28,19 +30,48 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     // next mod loaded under the id.
     private readonly RestrictedModApi? _api;
 
-    internal SystemContextView(ModRegistry registry, string modId, Func<long> currentTick)
+    private readonly string? _systemName;
+    private readonly SystemAccessAttribute? _declared;
+
+    private volatile bool _worldClosed;
+
+    /// <param name="registry">Finds the API and the presentation of the mod.</param>
+    /// <param name="modId">The mod that gets the view.</param>
+    /// <param name="currentTick">The tick of the simulation.</param>
+    /// <param name="system">
+    /// The system the view is for; it may touch what its <see cref="SystemAccessAttribute"/> declares. Null
+    /// for a seeder, which runs alone before the first tick and declares nothing.
+    /// </param>
+    internal SystemContextView(ModRegistry registry, string modId, Func<long> currentTick, Type? system)
     {
+        if (system is not null)
+        {
+            _systemName = system.FullName;
+            _declared = (SystemAccessAttribute?)Attribute.GetCustomAttribute(
+                    system, typeof(SystemAccessAttribute), inherit: false)
+                ?? throw new ArgumentException($"System '{_systemName}' carries no [SystemAccess].", nameof(system));
+        }
+
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _currentTick = currentTick ?? throw new ArgumentNullException(nameof(currentTick));
         _api = registry.GetModApi(modId);
     }
 
-    private static NativeWorld World
-        => (SystemExecutionContext.Current
-            ?? throw new InvalidOperationException(
-                "ISystemContext world access outside an active scheduler context."))
-            .NativeWorld;
+    private NativeWorld World
+        => _worldClosed
+            ? throw new InvalidOperationException(
+                $"The context a world seeder of mod '{_modId}' was given ends with the seeding. A system uses its own.")
+            : (SystemExecutionContext.Current
+                ?? throw new InvalidOperationException(
+                    "ISystemContext world access outside an active scheduler context."))
+                .NativeWorld;
+
+    /// <summary>
+    /// Ends the world access of a view that is held to no declaration. Kept by the mod, it would take a system
+    /// past the check.
+    /// </summary>
+    internal void CloseWorld() => _worldClosed = true;
 
     public long CurrentTick => _currentTick();
 
@@ -68,21 +99,60 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
 
     public bool IsEntityAlive(EntityId id) => World.IsAlive(id);
 
+    // ---- What the system declared ----
+
+    // The scheduler puts two systems into one phase, on two threads, because of what they declare. An access
+    // that is not declared is a race with a system that does declare it.
+    private void RequireRead<T>()
+    {
+        if (_declared is not null && !Holds(_declared.Writes, typeof(T)) && !Holds(_declared.Reads, typeof(T)))
+            throw Undeclared("reads", typeof(T));
+    }
+
+    private void RequireWrite<T>()
+    {
+        if (_declared is not null && !Holds(_declared.Writes, typeof(T)))
+            throw Undeclared("writes", typeof(T));
+    }
+
+    private static bool Holds(Type[] declared, Type component)
+    {
+        foreach (Type type in declared)
+        {
+            if (ReferenceEquals(type, component)) return true;
+        }
+        return false;
+    }
+
+    private CapabilityViolationException Undeclared(string does, Type component)
+        => new($"System '{_systemName}' of mod '{_modId}' {does} '{component.FullName}', and its [SystemAccess] " +
+               $"does not declare that. Add the component to '{does}'.");
+
     // ---- Component access: per-id ----
 
     public bool TryGetComponent<T>(EntityId id, out T value) where T : unmanaged, IComponent
-        => World.TryGetComponent<T>(id, out value);
+    {
+        RequireRead<T>();
+        return World.TryGetComponent<T>(id, out value);
+    }
 
     public bool HasComponent<T>(EntityId id) where T : unmanaged, IComponent
-        => World.HasComponent<T>(id);
+    {
+        RequireRead<T>();
+        return World.HasComponent<T>(id);
+    }
 
     public T GetComponent<T>(EntityId id) where T : unmanaged, IComponent
-        => World.GetComponent<T>(id);
+    {
+        RequireRead<T>();
+        return World.GetComponent<T>(id);
+    }
 
     // ---- Component access: bulk (allocation-free scopes) ----
 
     public SpanScope<T> AcquireSpan<T>() where T : unmanaged, IComponent
     {
+        RequireRead<T>();
         SpanLease<T> lease = World.AcquireSpan<T>();
         // Versions is indexed by entity, not in step with Span and Indices; the enumerator of
         // SpanScope looks it up through the index (K-L22).
@@ -90,7 +160,10 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     }
 
     public WriteScope<T> BeginBatch<T>() where T : unmanaged, IComponent
-        => new WriteScope<T>(this, World.BeginBatch<T>());
+    {
+        RequireWrite<T>();
+        return new WriteScope<T>(this, World.BeginBatch<T>());
+    }
 
     // ---- String interning ----
 

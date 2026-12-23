@@ -112,11 +112,11 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// The world as <paramref name="modId"/> sees it. Its world members throw unless an execution
-    /// context is pushed.
+    /// The world as a seeder of <paramref name="modId"/> sees it, held to no declaration. Its world members
+    /// throw unless an execution context is pushed, and once the caller has closed it after the seeding.
     /// </summary>
-    internal ISystemContext CreateContextView(string modId)
-        => new SystemContextView(this, modId, _tickSource);
+    internal SystemContextView CreateSeederView(string modId)
+        => new SystemContextView(this, modId, _tickSource, system: null);
 
     /// <summary>
     /// Installs the scenario of the distribution, which a mod reads through

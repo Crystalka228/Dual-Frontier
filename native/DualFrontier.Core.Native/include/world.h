@@ -110,8 +110,12 @@ public:
     // One string pool per world; the others are created on the first use of their
     // id. Id 0 gives nullptr; another size for a known id throws
     // std::invalid_argument.
+    //
+    // Any thread may call these. An object is never removed or moved, so
+    // its pointer is good for the life of the world. Its elements have no lock: they
+    // belong to the component that holds the id, and are read and written as that
+    // component is (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage).
     StringPool& string_pool() noexcept { return string_pool_; }
-    [[nodiscard]] const StringPool& string_pool() const noexcept { return string_pool_; }
     KeyedMap*     get_or_create_keyed_map(uint32_t map_id, int32_t key_size, int32_t value_size);
     Composite*    get_or_create_composite(uint32_t composite_id, int32_t element_size);
     SetPrimitive* get_or_create_set(uint32_t set_id, int32_t element_size);
@@ -201,8 +205,11 @@ private:
     std::atomic<int32_t> active_version_views_{0};
     std::atomic<bool> bootstrapped_{false};
 
-    // Reference primitives, by caller-chosen id.
-    StringPool string_pool_;
+    StringPool string_pool_;  // Has a mutex of its own.
+
+    // Guards the three tables, not the objects in them. A leaf: never held together
+    // with another lock.
+    std::mutex primitives_mutex_;
     std::unordered_map<uint32_t, std::unique_ptr<KeyedMap>> keyed_maps_;
     std::unordered_map<uint32_t, std::unique_ptr<Composite>> composites_;
     std::unordered_map<uint32_t, std::unique_ptr<SetPrimitive>> sets_;

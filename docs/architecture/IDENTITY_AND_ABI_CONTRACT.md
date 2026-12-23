@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.2
+version: 1.4.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.4.2 -> 1.4.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -186,7 +186,9 @@ Every entry point declares exactly one of: **main-thread-only** | **sim-thread-o
 
 | Surface group | Declaration | Basis |
 |---|---|---|
-| world entity/component mutation, span acquire/release, batches, fields | sim-thread-only | the world's only internal synchronization is the atomic span/batch counters (`world.cpp:85-87`); everything else is unguarded |
+| world entity/component mutation, span acquire/release, batches, fields | sim-thread-only | the atomic span and batch counters, and `mutation_mutex_` over create, destroy, flush and the versions view; component stores and fields are unguarded |
+| string pool, `df_world_get_keyed_map`, `_composite`, `_set` | internally-synchronized | one mutex for the pool and one for the tables. Begin, end and clear of a mod scope belong where no system runs (CONCURRENCY_AND_MEMORY_MODEL §3.1) |
+| calls that take a map, composite or set handle | any-thread + external-sync | the declaration of the component that holds the id |
 | scheduler graph / wake registry / policies / trace / intrinsics / shm / state filter (process-global singletons) | internally-synchronized | per-singleton mutexes; the unload primitive touches none of them (SCHEDULER_ARCHITECTURE §4.3 (native unload primitive)) |
 | bus publish/subscribe/drain | internally-synchronized | per-tier mutexes with fixed fast→normal→background acquisition order (EVENT_BUS §3 (К-L15.1 lock order)) |
 | `df_world_attach_vulkan`, compute pipeline registration | main-thread-only | pending the render-thread contract; Vulkan handle ownership per VULKAN §3.4 |
@@ -346,6 +348,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.4.3** | 2026-12-23 | **PATCH -- GRAPH_B.** §3.6: the rows for the string pool and for maps, sets and composites; the basis of the first row. |
 | **1.4.2** | 2026-12-23 | **PATCH -- GRAPH_A.** The defect account names `GameBootstrap` as removed where it gave a line of it. §1: which mod ids are rejected at parse. |
 | **1.4.1** | 2026-12-23 | **PATCH -- DIST_1.** §3.1: a library that cannot be loaded is refused like one that does not fit. |
 | **1.4.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §3.7, the development bridge. §3.1: an entry point behind a build option does not move the version. §4 lists the codes the bridge defines. §3.7 names the host, the managed provider, the fate of a late request and what a normal build holds. §3.7 says what of the bridge stays in a normal build. §3.7: a tick that throws gets no reply. |

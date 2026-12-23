@@ -10,7 +10,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.7
+  version: 1.2.0
 - register_id: DOC-A-ARCHITECTURE_V2
   path: docs/architecture/ARCHITECTURE.md
   category: A
@@ -22,19 +22,19 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.4
+  version: 1.3.0
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.2.3
+  version: 2.2.4
 - register_id: DOC-A-ECS_V2
   path: docs/architecture/ECS.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.3.6
+  version: 1.3.7
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
   path: docs/architecture/ENGINE_LIFECYCLE_AND_TRANSACTIONS.md
   category: A
@@ -82,13 +82,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.2
+  version: 1.4.3
 - register_id: DOC-A-KERNEL_ARCHITECTURE
   path: docs/architecture/KERNEL_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.8
+  version: 1.4.9
 - register_id: DOC-A-K_EXTENSIONS_LEDGER
   path: docs/architecture/K_EXTENSIONS_LEDGER.md
   category: A
@@ -106,13 +106,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.3
+  version: 1.1.4
 - register_id: DOC-A-MOD_OS_ARCHITECTURE
   path: docs/architecture/MOD_OS_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.8.0
+  version: 1.9.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.0.4
+  version: 2.0.5
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
   path: docs/architecture/SCHEDULER_ARCHITECTURE.md
   category: A
@@ -148,7 +148,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.2
+  version: 1.1.3
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL
   path: docs/architecture/TIME_AND_CONSISTENCY_MODEL.md
   category: A
@@ -178,13 +178,13 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.3.2
+  version: 4.2.3
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.3.2
+  version: 3.3.3
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B
@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.4
+  version: 2.4.1
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
@@ -250,7 +250,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 2.3.0
+  version: 2.4.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C
@@ -430,7 +430,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.5
+  version: 2.6
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G
