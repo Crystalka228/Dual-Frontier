@@ -184,7 +184,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.2.3
+  version: 3.3.0
 - register_id: DOC-B-DEVELOPMENT_SYSTEM
   path: docs/methodology/DEVELOPMENT_SYSTEM.md
   category: B

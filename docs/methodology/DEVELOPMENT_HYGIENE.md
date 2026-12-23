@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.2.3
+version: 3.3.0
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 3.2.2 -> 3.2.3 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 3.2.2 -> 3.3.0 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -33,7 +33,8 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
 ```
 .claude/ .vscode/             tracked session hook and editor settings (.vs/ is git-ignored IDE state)
 .github/workflows/            governance.yml (validate --armed and the governance tests), suite.yml (native
-                              kernel, build, headless tests) and gitleaks.yml (secret scan)
+                              kernel, build, headless tests, the development bridge) and gitleaks.yml
+                              (secret scan)
 assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
@@ -62,7 +63,8 @@ mods/                         the mod projects (Example, Vanilla.*, Weather, Wea
                               members + Directory.Build.targets
 native/
   DualFrontier.Core.Native/   C++ kernel: CMakeLists.txt, src/, include/, test/;
-                              build/ (canonical Ninja tree, git-ignored); out/ (git-ignored residue, not a build tree)
+                              build/ (canonical Ninja tree, git-ignored); build-devbridge/ (the same with
+                              the development bridge, section 3); out/ (git-ignored residue, not a build tree)
 scripts/                      setup-linux-sandbox.sh (provisions a fresh Ubuntu host)
 src/                          managed projects + src/Directory.Build.props (analyzer wiring)
 tests/                        test projects, executables and fixture projects (section 2)
@@ -72,6 +74,10 @@ tools/
                               G-ROWFORM configuration), MODULE.md
   DualFrontier.Analyzers/     Roslyn analyzer project (rules under Rules/)
   DualFrontier.Mod.ManifestRewriter/   mod-manifest tooling
+  DualFrontier.DevBridge.Client/       starts and judges a run of the engine through the development bridge
+                                       (MODULE.md covers the three)
+  DualFrontier.DevBridge.Cli/          the same from a shell
+  DualFrontier.DevBridge.Mcp/          the same for an agent, over the Model Context Protocol
   briefs/                     Category D cascade briefs + closure reports
   shaders/                    shader sources for the Windows-only CompileShaders target
   glslangValidator.exe        committed Windows shader-compiler binary (section 4)
@@ -80,6 +86,7 @@ tools/
 DualFrontier.sln              the managed solution (section 2)
 global.json                   SDK pin (section 6)
 Directory.Build.props         root MSBuild props (TreatWarningsAsErrors=true; CompileShaders target)
+Directory.Build.targets       the library with the development bridge, for a build with DevBridge=true
 Directory.Packages.props      Central Package Management (single version source)
 game.manifest.json            the product manifest (root mods); the Launcher csproj copies it to its output
 README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppProperties.json
@@ -161,15 +168,16 @@ cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/buil
 cmake --build native/DualFrontier.Core.Native/build-devbridge
 dotnet build DualFrontier.sln -c Release -p:DevBridge=true
 dotnet test tests/DualFrontier.DevBridge.Tests -c Release -p:DevBridge=true
+dotnet test tests/DualFrontier.Core.Interop.Tests -c Release -p:DevBridge=true
+native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
 ```
 
 - **A normal build does not compile the bridge.** A change to `GameLoop`, `EngineProbe`, `EngineSession`, the frame capture
-  or the Launcher owes the test run above. In a normal build the same test project proves that the outputs hold
-  nothing of the bridge.
+  or the Launcher owes the test runs above. In a normal build `DualFrontier.DevBridge.Tests` proves that the outputs hold neither
+  the host nor the native export.
 - How to start the game with it, look at it and step it, from a shell or as an agent:
   `tools/DualFrontier.DevBridge.Client/MODULE.md`.
-
-- Its `df_native_selftest` has the bridge scenarios as well.
+- The second selftest has the bridge scenarios as well.
 - `DevBridge=true` makes the Launcher and the test projects take this library. Without the tree the build stops with
   an error that names it.
 - Both builds write to the same `bin/`. The next build without the property puts the normal library back; until
@@ -289,7 +297,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.2.3 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. **PATCH** per section 8 rule 3.
+- **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.

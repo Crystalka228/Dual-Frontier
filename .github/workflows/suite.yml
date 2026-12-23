@@ -12,7 +12,8 @@ permissions:
 # The native kernel, its selftest, the solution build and the test projects on a
 # host with no GPU and no display: the tests gated on those skip at discovery.
 # The fast default sweep of TESTING_STRATEGY section 8, so no Stress and no
-# Extreme tests. The Launcher smoke stays local.
+# Extreme tests. The Launcher smoke stays local. The last step does the same for the
+# development bridge, which a normal build does not compile.
 
 jobs:
   suite:
@@ -75,8 +76,11 @@ jobs:
         run: |
           cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
           cmake --build native/DualFrontier.Core.Native/build-devbridge
+          native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
           rc=0
-          timeout --kill-after=30s 10m dotnet test tests/DualFrontier.DevBridge.Tests -c Release -p:DevBridge=true \
-            > "$RUNNER_TEMP/bridge.log" 2>&1 || rc=$?
-          cat "$RUNNER_TEMP/bridge.log"
+          for project in DevBridge Core.Interop; do
+            timeout --kill-after=30s 10m dotnet test "tests/DualFrontier.$project.Tests" -c Release -p:DevBridge=true \
+              > "$RUNNER_TEMP/bridge-$project.log" 2>&1 || rc=$?
+            cat "$RUNNER_TEMP/bridge-$project.log"
+          done
           test "$rc" -eq 0

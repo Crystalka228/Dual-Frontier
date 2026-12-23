@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.2.3
+  version: 3.3.0
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 3.2.2 -> 3.2.3 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: MINOR 3.2.2 -> 3.3.0 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
