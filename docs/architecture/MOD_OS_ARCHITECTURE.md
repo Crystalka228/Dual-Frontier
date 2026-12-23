@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.6.0
+version: 1.6.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Mod OS Architecture (authored rework; merges MOD_PIPELINE + ISOLATION — one unload chain, one fault timing, one capability grammar)
@@ -16,8 +16,8 @@ supersedes:
 - DOC-A-MOD_PIPELINE
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.6.0 -> 1.6.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -636,7 +636,7 @@ What happens when a mod faults:
 3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler only and does not quarantine.
 4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded.
 
-**What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` and `Health` have no consumer in `src/` ([docs/LEDGER.md](../LEDGER.md) F-97).
+**What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` has no consumer in `src/`, and `Health` only the development probe (`EngineProbe`) ([docs/LEDGER.md](../LEDGER.md) F-97).
 
 **Paths the containment does not cover.** An exception from `IMod.Initialize`, from a system's `Initialize` during the scheduler rebuild, or from a world seeder is caught by `Apply`, which refuses the batch (§8.3). A subscription made inside `IMod.Initialize` captures no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
 
@@ -799,6 +799,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.6.1** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §9.5 names the one reader of `Health`. |
 | **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). The fault path (§9.5, with §8.5, §9.2, §9.4, §10.3 and §11) follows the code: a fault in a system or in an event handler quarantines the mod until it is unloaded, the first one is written to standard error, a core fault is written with its stack, and `UnloadAll` goes in reverse load order. One id names one mod (§1.5); the API accepts registrations while `IMod.Initialize` runs and nothing after the release (§4.1); Phase G judges shared mods too (§7); a replaced bridge holds no write, and one that cannot come back does not keep an unloaded mod running (§6, §9.4); component ids stay once the systems of a batch have begun to initialize (§8.3); and `FailedModIds` names the whole batch (§8.4). Line numbers into source files that moved are gone; files and members are named. Section 12 names the third cause of `ComponentRegistrationFailed`. |
 | **1.5.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Three pointers follow the split of ROADMAP: open and deferred work there, closed milestones in the ROADMAP history report. No rule changes. |
 | **1.5.0** | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** Sections 9.5 and 10.3 state the fault path as built: `SystemExecutionContext.RouteFault` from the scheduler catch and from bus delivery, quarantine on the scheduler path, the Degraded reason, the unload at the next `Apply`, the uncontained paths, and that nothing surfaces a fault (F-97); section 11 promises the same. Sections 0 and 4.2 route events to the one `DomainEventBus`; `[SystemAccess]` declares reads and writes only; sections 8.5, 9.4 and 9.6 name the production callers of `UnloadAll`, `RegisterRestrictedModApi` and `SimulationStateController`; section 8.3 names what a rollback leaves behind (F-83). The Mod API law is K-L21. Sections 1, 2, 4.1, 7, 8.2 and 9.7 follow the tree: ten mod projects and the scenario mod's game references, `apiVersion` and its default, the factory overload, contracts `2.2.0`, the boot caller of `Apply`, and the built Release manifest rewrite. |
