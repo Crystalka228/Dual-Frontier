@@ -49,7 +49,7 @@ A row that has transitioned without moving leaves the two documents disagreeing
 about where it belongs.
 
 One row per finding; a finding lands at the closure that surfaces it, never
-chat-only ([METHODOLOGY](/docs/methodology/METHODOLOGY.md) 12.9 (d)). No count
+chat-only ([DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 5.1). No count
 of rows, severities or states is written into this legend: a count goes stale
 the moment a row is added.
 

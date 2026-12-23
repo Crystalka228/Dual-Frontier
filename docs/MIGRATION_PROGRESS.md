@@ -7,11 +7,10 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-07-02
-last_modified: 2026-07-02
+last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 2026-Q3
 title: Native Migration — Progress Tracker
-last_modified_commit: c4119b0
 review_cadence: on-closure+quarterly
 last_review_date: 2026-05-12
 last_review_event: A'.4.5 closure entry + canonical closure protocol cross-ref to METHODOLOGY §12.7
@@ -1105,7 +1104,7 @@ OQ3 («Cross-document drift между KERNEL_ARCHITECTURE и RUNTIME_ARCHITECTU
 
 ## Closure protocol
 
-> **Note (post-A'.4.5)**: [METHODOLOGY §12.7](./methodology/METHODOLOGY.md#127-closure-protocol--canonical-post-a45) is the canonical closure protocol. The version preserved below is the historical pre-A'.4.5 form; it remains correct as a subset but does NOT include register update steps. New milestone closures must follow §12.7 (which extends this protocol with REGISTER.yaml updates + audit_trail entry + sync_register.ps1 --validate gate).
+> **Note**: closures follow [DEVELOPMENT_SYSTEM](./methodology/DEVELOPMENT_SYSTEM.md) section 5. The version preserved below is the historical pre-A'.4.5 form.
 
 Когда milestone закрывается:
 

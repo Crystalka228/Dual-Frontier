@@ -1,280 +1,263 @@
-# BRIEF TEMPLATE -- the universal Dual Frontier execution-brief scaffold
+---
+register_id: DOC-B-BRIEF_TEMPLATE
+project: Dual Frontier
+category: B
+tier: 2
+lifecycle: Live
+owner: Crystalka
+version: Live
+first_authored: 2026-08-22
+last_modified: 2026-12-22
+content_language: en
+next_review_due: 2027-Q1
+title: Brief template -- the execution-brief scaffold
+review_cadence: on-closure+quarterly
+reviewer: Crystalka
+provenance_note: 'Category B at tier 2 Live: an authoring form, revised in place as cascades use it. The rules a brief obeys live in the LOCKED documents it points at.'
+---
 
-This is the canonical scaffold for a Dual Frontier execution brief
-(`DOC-D-<CASCADE_NAME>_BRIEF`). It is derived from the project's real briefs
-(Standing-Law, Architecture-Truth, Godot Eradication) and carries the union of
-their load-bearing sections so no later brief silently drops one.
+# Brief template -- the execution-brief scaffold
 
-A Dual Frontier brief is the SPECIFICATION an executor obeys, written to be
-comprehensive and STANDALONE -- it carries the halt catalog, the Phase 0
-preconditions, and the closure protocol inline (no separate runbook), for
-context-window safety across a fresh executor session. It rests on a recon report
-(author the recon kickoff first). The brief is authority; where it and the live
-code differ, the code wins and the conflict is recorded; where it and a standing
-doc differ, the brief is wrong -- halt.
+The form of a Dual Frontier execution brief (`DOC-D-<CASCADE_NAME>_BRIEF`). A brief is
+the specification of ONE cascade: its facts, its deliverables, its writer
+specifications, its halts. How a cascade runs is `DEVELOPMENT_SYSTEM.md` section 3 (the
+stages); what a brief carries and what it only cites is section 3.3 there (brief and
+ratification). A change small enough for the small act (section 4 there) needs no brief.
 
 ## The CORE / KIND convention
 
 Every section is tagged `[CORE]` or `[KIND: ...]`.
 
-- `[CORE]` sections appear in EVERY brief. If one is genuinely empty for a cascade
-  (no new S-LOCK, no new spec, no multi-agent topology), keep the header and write
-  "none" with a one-line reason -- the explicit "none" is the proof the question
-  was asked.
-- `[KIND: ...]` sections appear only for the named cascade kinds. Delete a KIND
-  section whose kind does not apply. The recognized kinds are: **phase-execution**,
+- `[CORE]` sections appear in EVERY brief. If one is empty for a cascade, keep the
+  header and write "none" with a one-line reason -- the explicit "none" is the proof
+  the question was asked.
+- `[KIND: ...]` sections appear only for the named kinds: **phase-execution**,
   **doc-cascade**, **audit/recon**, **eradication/hygiene**, **governance**.
+
+Section numbers are stable: a deleted KIND section leaves its number unused.
 
 ## How to instantiate
 
-1. Copy the scaffold block below into the brief deliverable (delivered to the
-   operator via `present_files`; not committed by you -- the executor enrolls it).
-2. Replace the leading fenced `yaml` block with real `---`-delimited frontmatter.
-3. Replace every `<...>` placeholder; delete every `> Guidance:` line once written.
-4. Delete inapplicable `[KIND]` sections; keep every `[CORE]` section.
-5. Finalize with `df-deliverable-hygiene` before presenting.
+1. Ground the brief first: a recon report (`RECON_KICKOFF_TEMPLATE.md`), or the
+   architect's own reading of the tree when the cascade is small.
+2. Copy the lines between the two scaffold markers into `<CASCADE_NAME>_BRIEF.md` in
+   the run home. The integrator places it at `tools/briefs/` and enrolls it at C1.
+3. Turn the leading fenced `yaml` block into frontmatter: the opening fence and the
+   closing fence each become a line `---`, the first of them is line 1 of the file, and
+   the comment line inside the block is deleted.
+4. Replace every `<...>` placeholder; delete every `> Guidance:` block once its
+   section is written.
+5. Delete the `[KIND]` sections that do not apply; keep every `[CORE]` section.
+6. Validate before the operator sees it: place the brief at `tools/briefs/` in a
+   scratch worktree, run `validate --armed` (`CODING_STANDARDS.md` section 9,
+   verification gates), and check exit 0 AND a parsed count one higher than without it.
+7. Review before ratification. A brief that carries a new locked design is read by one
+   read-only lens, against the tree and the standing law. Any other brief gets the
+   architect's own re-check of its section 2 facts against the tree.
+8. Ratification: `DEVELOPMENT_SYSTEM.md` section 3.3.
 
 ## Hygiene that applies to every brief
 
-- **English deliverable.** The brief is English even though chat is Russian. The
-  genuine Cyrillic invariant IDs (K-L bi-script reality, an open finding) may
-  appear where the repo uses them; match both scripts in any census the brief
-  specifies.
-- **Cite standing law by anchor, never restate it** (brief-integration pattern).
-- **PENDING-* is outlawed** (schema 2.0, G-SCHEMA): `last_modified_commit` is
-  optional -- carry a real hash or omit the field; never a placeholder.
-- **Atomic commits.** Each commit is one logical change with a structured body.
-- **Register discipline (schema 2.0)**: frontmatter is the SoT; a governance
-  mutation = frontmatter edit + `dotnet run --project
-  tools/DualFrontier.Governance -- sync` in the same commit (the derived
-  `REGISTER.yaml` + `CURRENT_AUTHORITY_SURFACE.yaml` fold in); `validate
-  --armed` exit 0 gates every governance-touching commit; derived artifacts are
-  never hand-edited; `AUDIT_TRAIL.yaml` is append-only.
+- English, ASCII in new prose; the bi-script invariant ids keep the script the tree
+  uses, and a census that targets them matches both scripts.
+- Cite by document, section and topic (`CODING_STANDARDS.md` section 6.1, citation
+  form). A rule with a home is cited, never restated.
+- A figure, a "none" and an "only" are written as `DEVELOPMENT_SYSTEM.md` sections 3.2
+  (recon) and 5.2 (writing the record) ask.
+- Text the brief dictates for a tracker or a ledger row follows
+  `DEVELOPMENT_SYSTEM.md` section 5.2 (writing the record).
 
 ---
 
 ## === BRIEF SCAFFOLD: copy from here ===
 
 ```yaml
+# Quoting traps: a value holding a colon-space is quoted; an apostrophe inside single quotes is doubled.
 register_id: DOC-D-<CASCADE_NAME>_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft (register path Draft -> EXECUTED at closure; the LOCKED ratification is a chat act -- armed G-CATLIFE forbids persisting tier-3 + LOCKED)
+lifecycle: Draft
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '<YYYY-MM-DD>'
+last_modified: '<YYYY-MM-DD>'
 content_language: en
-authored_by: Claude Opus (deliberation session, <CASCADE_NAME> prep)
-basis: <CASCADE_NAME> RECON REPORT <date> (R1-Rn)
+next_review_due: null
+title: '<CASCADE_NAME> -- <what the cascade does, in one sentence>'
+authored_by: '<model> (architect session, <CASCADE_NAME>)'
+basis: '<the recon report and the operator rulings the brief rests on, with dates>'
 ```
 
 # <CASCADE_NAME> -- Execution Brief
 
-> Guidance: one or two paragraphs. State plainly what this cascade does and the
-> single sentence that says "done". Name the executor (Claude Code, flagship model,
-> LOCAL on the operator's machine) and the repository. Close with the
-> brief-integration notice and the anti-pattern rule (a conflict between this brief
-> and any standing doc means the brief is wrong -- halt and escalate).
+> Guidance: one or two paragraphs. What is wrong or missing now, what this cascade
+> does, and the single sentence that says "done". Then the cascade worktree and branch,
+> and the conflict rule: a conflict with a standing document this cascade does not amend
+> is a halt; with the tree, the tree wins and the difference is recorded.
 
 ## 1. Mission [CORE]
 
-> Guidance: the deliverable milestone, then a deliverables table (D1, D2, ... |
-> artifact | action | version). State why this cascade precedes whatever it
-> unblocks, if anything.
+> Guidance: the milestone, and why this cascade precedes what it unblocks, if anything.
+> One row per deliverable; the owner is a unit and the landing that carries it.
+
+| D | Artifact | Version or action | Owner |
+| - | -------- | ----------------- | ----- |
+| D1 | this brief | enroll | integrator C1 |
+| D2 | <artifact> | <version before and after> | <unit and landing> |
 
 ## 2. Established facts [CORE]
 
-> Guidance: the recon digest -- the measured facts this brief rests on, each
-> traceable to the recon report. Mark with a re-verify symbol the facts the
-> executor must re-confirm at Phase 0 (HEAD, clean tree, counts), halting on
-> mismatch. Include the code-truths that anchor any rewrite and the census numbers
-> the recon established as canonical (these govern over any stale figure).
+> Guidance: the measured facts the brief rests on, numbered, each traceable to the recon
+> report or to a command. Mark (RV) every fact Phase 0 re-verifies: the base commit, the
+> gate baseline, the counts, the anchors a writer will edit. A count carries its
+> expression verbatim and what the expression cannot see. Name the leans the operator
+> is asked to ratify.
+
+(RV) = re-verified at Phase 0.
+
+1. (RV) <fact, with its commit and instrument>
 
 ## 3. Phase 0 -- preconditions and checkpoint [CORE]
 
-> Guidance: run serially by the orchestrator before any agent spawns.
+> Guidance: the architect runs it in the cascade worktree before a writer is dispatched. Keep the steps;
+> fill in the expected values and the reads.
 
-1. **Verify recon facts** (section 2 re-verify set). Any mismatch -> HALT H1.
-2. **Baseline gates**: full managed + native build and full test run (commands per
-   `DEVELOPMENT_HYGIENE`). Record the result as the regression anchor (state the
-   expected pre-existing-failure shape so it is not mistaken for a halt). Closure
-   must match-or-improve -> HALT H2 on regression.
-3. **Merge / branch prep** (if applicable): A pull request lands on `main` as a
-   two-parent merge commit made by the operator. Squash-merge and rebase-merge are
-   forbidden: each replaces the authored sequence with commits nobody authored.
-   Fast-forward-only is not required.
-4. **Validation checkpoint** (schema 2.0):
-   `dotnet run --project tools/DualFrontier.Governance -- validate --armed`.
-   Exit code != 0 -> HALT H3. Governance test suite green.
-5. **Frontmatter-shape read** (Lesson #N14, 2.0 edition): read the field law
-   (FRAMEWORK section 14.3, sentinel forms 14.4) plus the LIVE frontmatter of one
-   LOCKED document and, if the cascade appends a closure EVT, one existing
-   `AUDIT_TRAIL.yaml` entry as the verbatim append template. These shapes are the
-   only sanctioned templates for the REGISTER cascade.
-6. **Mandatory reads**: the recon report (full), the target files, the standing law
-   sections the brief cites, `METHODOLOGY` closure protocol. Confirm each was read
-   before any wave spawns.
-
-`sync` runs in EVERY frontmatter-touching commit (it is the derived-artifact
-regeneration, not a ceremony); derived registers are never hand-edited;
-`AUDIT_TRAIL.yaml` entries are never modified once appended. At the closure
-boundary the executor pushes the WORK BRANCH to `origin` and opens a PR against
-`main`; pushing `main` and merging its own PR are forbidden -- the merge is the
-architect's act, and that is where ratification happens
-(`CODING_STANDARDS.md` section 8.4, v3.0.0).
+1. **Facts.** Every (RV) fact of section 2 re-verified. A difference on mutable
+   surface, a moved figure included, is recorded (`DEVELOPMENT_SYSTEM.md` section 6, adapt
+   and document); any other mismatch is H1.
+2. **Baseline.** The stage gate of `DEVELOPMENT_HYGIENE.md` section 3 (local acceptance
+   chain), with the native library present in the worktree (same section). When the base
+   differs from a measured commit by documents only, that measurement is cited with its
+   commit. Expected: <build, suite total/failed/skipped, selftest, smoke>; the known
+   skips are those of `TESTING_STRATEGY.md` section 2.6 (honesty register).
+3. **Validation.** `validate --armed` exit 0; otherwise H3.
+4. **Shape read.** `FRAMEWORK.md` sections 14.3 and 14.4 (frontmatter fields, sentinel
+   law), the live frontmatter of one document of the kind being edited, and the last
+   entry of `AUDIT_TRAIL.yaml`.
+5. **Mandatory reads.** <the recon report, the target files, the law sections cited here>
 
 ## 4. Topology [CORE]
 
-> Guidance: serial (orchestrator only) for a small or deletion-class cascade, or
-> the multi-agent wave shape for a larger one. The proven wave shape:
-> Orchestrator -> Wave R (read-only survey agents, parallel) -> checkpoint -> Wave W
-> (writer agents, parallel, DISJOINT files) -> serial closure. HARD RULES: only the
-> orchestrator runs git add/commit (atomic discipline is incompatible with parallel
-> committers); single-writer files (e.g. ROADMAP.md is orchestrator-only); no agent
-> touches any out-of-scope or reference tree. If serial, state "single orchestrator,
-> no wave" and why.
+> Guidance: the roles, stages and review rounds are `DEVELOPMENT_SYSTEM.md` sections 2
+> and 3 -- do not describe them. Fill in: the units, each with its model, effort and
+> exclusive file set (disjoint within a wave); the waves, by dependency; the seams the
+> integrator writes itself; the axis of each review lens. One unit, or none, is a
+> topology too: say so and why.
+
+| Unit | Model / effort | File set | Wave |
+| ---- | -------------- | -------- | ---- |
+| <U-NAME> | <model / effort> | <paths> | <1> |
+
+Seams (integrator): <files>.
 
 ## 5. Wave R -- survey agents [KIND: phase-execution | doc-cascade with code survey]
 
-> Guidance: each read-only agent returns a structured inventory on a fixed schema;
-> the inventories are the code-truth substrate for Wave W (a writer may not state a
-> claim absent from its inventory). One agent per survey front. Delete if the
-> cascade needs no survey wave.
+> Guidance: only for a survey the recon did not cover and the writers need. One
+> read-only agent per front, each returning an inventory on a fixed schema; a writer
+> states no claim about the code that its inventory lacks.
 
 ## 6. Checkpoints [CORE]
 
-> Guidance: C-R (after Wave R): reconcile inventories against section 2; material
-> contradiction beyond explained measurement-method deltas -> HALT H4; hand each
-> writer its inventory slice. C-W (after Wave W): sample-audit every enforcement
-> claim against the inventories (truth law); confirm zero roadmap load outside
-> explicit ROADMAP pointers; confirm cross-citation integrity and citation-form
-> compliance (no living-doc version pins, no URL anchors); confirm no standing-law
-> stack residue. Violations -> return to the owning writer once; unresolvable
-> without an architectural decision -> HALT H6. If serial, state the single
-> truth-law self-audit the orchestrator runs.
+> Guidance: what is checked, after which landing, by which command, with the expected
+> value. After a Wave R: its inventories reconciled against section 2 (H4 on a material
+> contradiction). After the writers: every enforcement claim has an enforcer on disk,
+> every citation opens at the section it names, no rule stands in two documents. The
+> stage gate is `DEVELOPMENT_SYSTEM.md` section 3.7 (gates).
 
 ## 7. Execution / writer specifications [CORE]
 
-> Guidance: one sub-section per deliverable (or per writer). Global laws restated by
-> reference: truth law (no enforcement verb without an on-disk enforcer; future
-> capability only as `Planned -- see ROADMAP.md` pointers); citation-form (cite by
-> anchor and stable ID, no version pins, no URL anchors); recon classifications are
-> the work order, code is the truth (verify against code before writing). Each
-> rewrite carries frontmatter per the REGISTER mirror shape and ends with an
-> Amendment-protocol and a Change-history section.
+> Guidance: one sub-section per unit, precise enough to write from: paths, anchors,
+> names, exact text where the words matter, the proof that each new check can fail. A
+> claim of enforcement names its enforcer; future capability is a pointer to
+> `ROADMAP.md`. A landing that adds or changes tests carries the test plan of
+> `TESTING_STRATEGY.md` section 6.1 (what a brief carries). Intended forms are mutable
+> per `RESERVED_SURFACE_MUTABILITY.md` section 2 (the principle).
+
+### 7.1 <U-NAME> -- <deliverable>
+
+<specification>
 
 ## 8. <Kind-specific machinery> [KIND: governance | audit/recon | eradication/hygiene]
 
-> Guidance: the load-bearing machinery for the kind. Examples:
-> - governance (standing/LOCKED doc change): give EXACT replacement text; embed any
->   wholly new document in Appendix A so it is judged as final words. Ground the
->   target's CURRENT live version before computing a bump (never assume from
->   memory).
+> Guidance: rename the section for its kind.
+> - governance: the exact replacement text of a LOCKED document, or the plan its writer
+>   follows and who line-reads it; a wholly new document may stand in Appendix A. Read
+>   the target's live version before naming a bump.
 > - audit/recon: the read-only design, the report schema, the held-out oracle.
-> - eradication/hygiene: the **symmetric preservation halt** (deleting a HISTORICAL
->   record is the inverse error and is itself halt-class -- name the KEEP set
->   explicitly) and the **build-green-as-inertness-proof** gate (if removing an
->   artifact does not break the green build, inertness is proven empirically; a
->   regression means the artifact was NOT inert -> halt, do not force).
+> - eradication/hygiene: name the KEEP set. Classify a hit by the LIFECYCLE of its
+>   document, never by its directory. Altering a historical record is the inverse error
+>   and a halt. The green build after a removal is the proof of inertness; a regression
+>   means the artifact was live -- halt, do not force.
 
 ## 9. S-LOCK invariants [CORE]
 
-> Guidance: the structural locks this cascade adds or preserves, each enforced
-> STRUCTURALLY (an analyzer rule, a meta-test, a build property), not by
-> convention. A durable invariant a fix establishes becomes an S-LOCK here and a
-> rule candidate for the analyzer. If none, write "none" and why.
+> Guidance: the structural locks this cascade adds or preserves, each with its verifying
+> artifact (`TESTING_STRATEGY.md` section 4.4, S-LOCK verification). If none, write
+> "none" and why.
 
 ## 10. Census discipline [CORE -- when reserved surface or markers are touched]
 
-> Guidance: name the census method verbatim (the exact rg/grep expression).
-> Distinguish HARD pins (syntax-anchored -- exact count is the invariant, e.g.
-> `[ReservedStub` application sites, `#pragma disable DFK`) from SOFT pins
-> (vocabulary counts -- advisory baselines updated by a census-delta record without
-> ceremony). State in advance which edits may move SOFT pins so the movement is
-> recorded as a delta, not raised as a finding. The meta-test asserts the EXACT
-> pin (exactness, not monotonicity -- reserved surface may legitimately grow). If
-> not applicable, write "none".
+> Guidance: the pins and their expressions are `TESTING_STRATEGY.md` section 4 (census
+> patterns). Every pin, hard (a syntax anchor) or soft (a vocabulary count), is asserted
+> EXACTLY by `CensusMetaTests`: a commit that moves one updates it and records the delta.
+> State which landings move which pin, from what to what; new `src/` prose can move a
+> vocabulary pin. If no `src/` file is touched, write "none".
 
 ## 11. Commit plan [CORE]
 
-> Guidance: one row per atomic commit in dependency order, each passing the gates.
-> Use the cascade's scope-prefixed subjects. Commit count is intended-form -- a
-> writer-defect iteration or a needed split may add a commit; record the deviation
-> in the closure report, do not compress history to match the table.
+> Guidance: one row per atomic commit, in dependency order. Subjects per
+> `CODING_STANDARDS.md` section 8.1 (subject line). The tier decides the gates
+> (`DEVELOPMENT_HYGIENE.md` section 3, per-commit duty by tier). The count of commits is
+> an intended form.
 
-| #  | Subject                                                              | Content |
-| -- | -------------------------------------------------------------------- | ------- |
-| C1 | `governance(<scope>): enroll <CASCADE_NAME> brief + review/recon report` | brief + report frontmatter-enrolled + sync + validate --armed |
-| C2 | `<type>(<scope>): <subject>`                                         | <...>   |
-| .. | <...>                                                                | <...>   |
-| Cn | `governance(closure): <CASCADE_NAME> EVT append + ROADMAP write-back` | AUDIT_TRAIL.yaml append + frontmatter flips (brief -> EXECUTED) + sync + validate --armed |
+| # | Subject | Content | Tier |
+| - | ------- | ------- | ---- |
+| C1 | `governance(<scope>): enroll the <CASCADE_NAME> brief` | brief, and the recon report when it is enrolled, + sync | document |
+| C2 | `<type>(<scope>): <subject>` | <deliverable> | <document or code> |
+| Cn | `governance(closure): <CASCADE_NAME> EVT -- <outcome>` | AUDIT_TRAIL entry, tracker write-back, brief to EXECUTED + sync | document |
 
 ## 12. REGISTER cascade [CORE]
 
-> Guidance: schema-2.0 discipline using ONLY the Phase 0 verbatim shapes.
-> Enrollment = frontmatter in the document itself + `sync` (this brief enrolls
-> D/3/Draft at C1 and flips to EXECUTED in its own frontmatter at closure).
-> State the version bumps per deliverable and the closure EVT appended to
-> `AUDIT_TRAIL.yaml` with the real hashes of the prior commits.
-> `validate --armed` exit 0 mandatory (HALT H3) -- fix only within the
-> FRAMEWORK 14.3/14.4 closed vocabularies, never invent a field, enum, or
-> sentinel form (HALT H5).
+> Guidance: the register protocol is `FRAMEWORK.md` section 14.1 (the inversion) and
+> 14.6 (globals). Fill in: the ids enrolled, the version bump of each document with the
+> rule that sets its class, the lifecycle flips, the ledger rows opened or closed, and
+> the closure event.
 
 ## 13. Halt conditions (H-series) [CORE]
 
-> Guidance: the conditions under which the executor stops and surfaces rather than
-> improvising. Always include the standing rails. Examples:
+> Guidance: what a halt is and who rules on it is `DEVELOPMENT_SYSTEM.md` section 6
+> (recover, adapt, halt). Keep H1-H6; add the halts this cascade alone needs.
 
-- **H1** precondition mismatch (section 3.1).
-- **H2** build/test regression vs the Phase 0 baseline.
-- **H3** validate nonzero.
-- **H4** Wave-R / recon material contradiction.
-- **H5** a REGISTER enum value is needed that the Phase 0 vocabulary lacks --
-  escalate, never invent.
-- **H6** truth-law unsatisfiable without an architectural decision.
-- **H(kind)** for eradication: deleting or altering a HISTORICAL site (the inverse
-  error). For governance: any semantic change to a LOCKED doc beyond the ratified
-  scope.
-- Standing rails: push law `CODING_STANDARDS.md` section 8.4 (v3.0.0) -- the work
-  branch is pushed and a PR opened at the closure boundary; pushing `main` and
-  merging one's own PR are forbidden; derived registers never hand-edited;
-  `AUDIT_TRAIL.yaml` append-only (a recorded EVT is immutable); no history
-  rewrite / force-push / squash (atomicity is settled BEFORE the push, section
-  8.3); single-writer files honored; `historical/` read-only.
-
-On halt: stop, report state verbatim, await the operator. In-session
-re-confirmation before resuming is expected behavior (the auto-mode push-to-main
-block is expected, not a fault).
+- **H1** a Phase 0 fact does not match, and the difference is not mutable surface
+  (`RESERVED_SURFACE_MUTABILITY.md` section 3).
+- **H2** a gate regresses against the Phase 0 baseline.
+- **H3** `validate --armed` is nonzero.
+- **H4** the recon or a survey contradicts the brief on a point a writer needs.
+- **H5** a register value outside the closed vocabularies of `FRAMEWORK.md` section 14
+  is needed.
+- **H6** a decision is needed that neither the tree, the standing law nor this brief
+  holds.
+- **H7** <cascade-specific>
+- Standing rails: `CODING_STANDARDS.md` sections 8.3 and 8.4 (hard prohibitions; pull
+  request and merge); derived registers by `sync` only; `AUDIT_TRAIL.yaml` append-only.
 
 ## 14. Closure protocol and report [CORE]
 
-> Guidance: execute the `METHODOLOGY` session closure protocol -- (a) tracker
-> write-back; (b) REGISTER + validate folded; (c) render + backfill; (d) findings
-> -> F-ledger entries (`docs/LEDGER.md`; never chat-only); (e) the closure
-> report. The report
-> (chat) carries: the commits table (hash | subject); the versions table
-> (before -> after, including the derived register state); the census pins
-> recorded (HARD exact, SOFT deltas); the F-ledger final-state table; the
-> consolidated `Skeleton revisions` list (every deviation from this brief's
-> intended forms); the gates table (baseline vs closure -- must match-or-better);
-> self-attestation (work branch pushed + PR opened, main untouched, no self-merge
-> (CODING_STANDARDS 8.4 v3.0.0); `sync` run in every frontmatter-touching commit;
-> single AUDIT_TRAIL append, prior entries byte-unchanged; no history rewrites;
-> HISTORICAL / reference trees untouched); and the operator manual checklist
-> (merge the PR; the standing F-queue items that remain operator-owned).
+> Guidance: the protocol and the contents of the report are `DEVELOPMENT_SYSTEM.md`
+> section 5 (closure). Fill in only what this cascade adds: the proofs the report must
+> show, the standing documents whose prose this change makes false, and what is owed to
+> the operator because no agent can verify it.
 
 ## 15. Out of scope [CORE]
 
-> Guidance: what is explicitly excluded, named so the executor does not wander into
-> it -- adjacent cascades, architect-owned findings, the reference tree, pushes to main,
-> snapshots / EXECUTED-doc content beyond any sanctioned banner.
+> Guidance: the adjacent work a writer could wander into, each named with its owner: the
+> next cascade, a ledger row, the operator.
 
 ## Appendix A -- <embedded document> [KIND: governance with a new/amended doc]
 
-> Guidance: for a governance cascade that creates or wholly replaces a standing
-> document, embed the exact final content here between explicit BEGIN / END markers
-> so the words that land are judged directly. Delete if none.
+> Guidance: the exact final content of a new or wholly replaced standing document,
+> between BEGIN and END markers, so that the words that land are the words ratified.
 
 ---
 

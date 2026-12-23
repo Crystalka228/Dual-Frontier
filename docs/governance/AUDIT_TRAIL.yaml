@@ -8117,3 +8117,101 @@ audit_trail:
     - F-46
     - F-92
     - F-96
+- id: EVT-2026-12-22-REV_4
+  date: 2026-12-22
+  event: >-
+    REV_4 cascade executed -- the fifth cascade of CORPUS_REVISION_1. The process that runs has
+    a law: DOC-B-DEVELOPMENT_SYSTEM 1.0.0 is born LOCKED and owns the process rules that had no
+    home (roles and places, dispatch, integration, review and stopping rule, small act, closure,
+    verdicts, pause, friction loop). METHODOLOGY 2.0.0 becomes the research narrative of three
+    pipeline eras. The brief and recon templates are enrolled Live and rewritten; a brief copied
+    from the scaffold validates. The merge gains a delegation form (CODING_STANDARDS 8.4).
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_4_BRIEF
+  - DOC-B-DEVELOPMENT_SYSTEM
+  - DOC-B-METHODOLOGY
+  - DOC-B-BRIEF_TEMPLATE
+  - DOC-B-RECON_KICKOFF_TEMPLATE
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-B-RESERVED_SURFACE_MUTABILITY
+  - DOC-B-PIPELINE_METRICS
+  - DOC-A-FRAMEWORK
+  - DOC-A-PROJECT_AXIOMS
+  - DOC-C-LEDGER
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-F-TOOLS-GOVERNANCE
+  commits:
+    range: 73c304b..(the closure commit carries this entry)
+    key_commits:
+    - 5091a5d
+    - 5060e1e
+    - e88e6d3
+    - 9ffe943
+    - 3dbe3df
+    - 3d2fe9c
+    - 338852b
+    - 7c0dc93
+    - 384bff0
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: the brief v1.0 with its leans L1 to L5; then the
+    four additions of ruling D-11 (the priority scale and what a small act does not owe; a
+    delegation for one cascade or small act; the architect doing the integrator's part where no
+    agent can work in the cascade worktree; document-tier gates for a document-only stage).
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", given
+    for the series F-92, REV_4, REV_5 and REV_6, with the window set on 2026-11-21: the pull
+    request stays open ten minutes for the automated review.
+
+
+    RULINGS. D-1 to D-14 in the run home. D-3 and D-4 wrote law text into DEVELOPMENT_SYSTEM and
+    CODING_STANDARDS; D-6 named the seams outside the brief's file list (tools/governance/
+    MODULE.md, docs/LEDGER.md header, FRAMEWORK 14.8); D-8 corrected a false sentence of
+    METHODOLOGY 2.4; D-9 let the architect land the commits.
+
+
+    RESEARCH RECORD. METHODOLOGY 5.3 keeps the five impossibility claims of the v1.6 pipeline and
+    states that the present configuration makes none of them; the prediction that they would
+    survive a change of boundary did not hold. Section 2.4 states the no-split claim as the
+    hypothesis present practice tests, with no result yet.
+
+
+    REVIEW. Two lenses at 3dbe3df: 35 findings, no P1, 18 P2, 17 P3; every confirmed defect of the
+    tree repaired in three commits. The lens over the repairs found 10
+    more, no P1, 4 P2, three of them defects a repair had moved; ruled D-14, repaired in 384bff0,
+    and read once more with no finding.
+
+
+    RECORD CORRECTIONS. The body of 9ffe943 says both templates described a fresh executor
+    session on a Windows path; the session stood in the brief template only and the path in the
+    recon template only. That commit edited YAML under tools/governance/, code tier as the law
+    then read, and ran no solution build; the law now counts that file as document tier.
+
+
+    FRICTION, short form. (1) The harness confined every agent to its own worktree; the kickoff
+    named other paths and no integrator agent could land: ruled, D-7 and D-9. (2) The landing
+    script stopped on trailing spaces that the YAML library writes in the derived register: the
+    check now skips that file; about one minute. (3) PR #61 of the same day left FRAMEWORK 14.8
+    saying that no CI job runs the gate; a unit of this cascade found it. (4) The new law asked
+    for one commit per finding and its first use had 35: repaired in the law. (5) The architect's
+    line-reading of the two large documents found one false sentence; the lenses found 35 defects, and the lens over the repairs 10 more. Measured: the four
+    writers took 163 to 340 seconds and 0.20 to 0.32 million tokens each, in parallel; the two
+    lenses 247 and 248 seconds. Not measured: what the split saved against one session doing the
+    whole work.
+
+
+    RESIDUE. docs/README.md still links a file that is not there; it and the four LOCKED
+    architecture documents that say no CI exists belong to REV_5.
+
+
+    GATES. Document tier in every commit and at closure: validate --armed exit 0, 383 documents,
+    0 errors, 0 gate findings; Governance.Tests 140 of 140; no src/, native/ or test file in the
+    range, no census pin moved. No solution build and no full suite were run in this cascade; the
+    last stage gate is that of EVT-2026-12-22-CI_GOVERNANCE.
+  cross_references:
+    prior_events:
+    - EVT-2026-11-22-REV_3
+    - EVT-2026-12-22-CI_GOVERNANCE

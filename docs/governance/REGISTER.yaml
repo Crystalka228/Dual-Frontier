@@ -480,9 +480,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.1.8
+  version: 2.1.9
   first_authored: 2026-05-12
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-11-22
   title: Document Control Register — Governance Framework
@@ -490,8 +490,8 @@ documents:
   meta_role: register_specification
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 2.1.7 -> 2.1.8 2026-11-22 (REV_3 (CORPUS_REVISION_1), review repair): the G-ROWFORM row of 14.5 states that a ledger file the configuration lists but the root does not hold is a Report naming its path; a root with no configuration file stays inert. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it; section 14.8 names the governance workflow; sections 3.3.1 and 3.4 name the path of a cascade brief. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -1007,17 +1007,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0
+  version: 1.0.1
   first_authored: 2026-05-25
-  last_modified: 2026-05-25
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-05-25
   title: DualFrontier Project Axioms
   is_meta_entry: true
   meta_role: register_framing
   review_cadence: on-change+annual
-  last_review_date: 2026-05-25
-  last_review_event: "A'.9.1 / К-extensions cascade #5 Phase α Commit 8 — PROJECT_AXIOMS.md v1.0 Tier 1 LOCKED initial codification per Axiom Option (VII) ratification (batch 2 deliberation 2026-05-24). PA-001..PA-004 codified. AI-agent-first consumer profile permanent (PA-001). Без костылей (PA-002). Сложность архитектуры всегда оправдана (PA-003). К-L14 thesis preservation (PA-004). Anchor references verified against codebase reality per Phase 0 Task 3 (Phase 0 closure report §2.3)."
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-RESOURCE_MODELS
   path: docs/architecture/historical/RESOURCE_MODELS.md
@@ -1243,6 +1243,22 @@ documents:
   last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Two Launcher composition anchors re-homed from GameBootstrap to EngineComposer, with the note that the Launcher composes a session whose content arrives from the distribution manifest rather than from the composer itself.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
+- register_id: DOC-B-BRIEF_TEMPLATE
+  path: docs/methodology/BRIEF_TEMPLATE.md
+  project: Dual Frontier
+  category: B
+  tier: 2
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-08-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q1
+  title: Brief template -- the execution-brief scaffold
+  review_cadence: on-closure+quarterly
+  reviewer: Crystalka
+  provenance_note: 'Category B at tier 2 Live: an authoring form, revised in place as cascades use it. The rules a brief obeys live in the LOCKED documents it points at.'
 - register_id: DOC-B-CODING_STANDARDS
   path: docs/methodology/CODING_STANDARDS.md
   project: Dual Frontier
@@ -1250,7 +1266,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.1.0
+  version: 4.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1258,7 +1274,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 4.0.2 -> 4.1.0 2026-12-22 (CI_GOVERNANCE): section 9 CI truth names .github/workflows/governance.yml; section 4.2 SDK floor 10.0.405; section 4.3 pins refreshed, YamlDotNet row added, Roslyn pins bounded by the SDK floor. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. Section 8.1 gives the subject of a merge of main; section 9 points at DEVELOPMENT_HYGIENE section 3. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1267,7 +1283,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.1.0
+  version: 3.2.0
   first_authored: 2026-06-29
   last_modified: 2026-12-22
   content_language: en
@@ -1275,11 +1291,28 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 3.0.2 -> 3.1.0 2026-12-22 (CI_GOVERNANCE): the repository map and section 3 name .github/workflows/governance.yml; section 6 carries SDK 10.0.405 and the NuGet-audit note. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates and counts the configuration of the governance tool as document tier; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
   - RISK-012
+- register_id: DOC-B-DEVELOPMENT_SYSTEM
+  path: docs/methodology/DEVELOPMENT_SYSTEM.md
+  project: Dual Frontier
+  category: B
+  tier: 1
+  lifecycle: LOCKED
+  owner: Crystalka
+  version: 1.0.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q2
+  title: Development system
+  review_cadence: on-change+annual
+  last_review_date: 2026-12-22
+  last_review_event: 'BORN LOCKED at 1.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the law for how a change to this repository is made. It owns the process rules that had no home and points at every rule that has one.'
+  reviewer: Crystalka
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   project: Dual Frontier
@@ -1307,16 +1340,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.14.4
+  version: 2.0.0
   first_authored: 2026-07-17
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-06-11
   title: Dual Frontier development methodology
-  last_modified_commit: 717641b
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.14.3 -> 1.14.4 2026-11-22 (REV_3 (CORPUS_REVISION_1)): section 12.8 anti-pattern rule and section 12.9 step (d) name docs/LEDGER.md where they named the ROADMAP Findings ledger section; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'MAJOR 1.14.4 -> 2.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the document becomes the research narrative of three pipeline eras and process law leaves for DEVELOPMENT_SYSTEM and FRAMEWORK behind pointers under unchanged section numbers and headings, with no lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A07-6
@@ -1337,20 +1369,36 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 0.2.3
+  version: 0.2.4
   first_authored: 2026-07-02
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-05-10
   title: Pipeline metrics — empirical record
   review_cadence: on-change+annual
-  last_review_date: 2026-11-21
-  last_review_event: 'REV_1 (CORPUS_REVISION_1) -- v0.2.2 -> v0.2.3 PATCH: annotation and form edits only -- the stale "survive" claims at the section 1.3, 1.4 and 6 annotations get dated supersession notes, an orchestrated-era paragraph joins the era annotation, the section 6 plan gets a status note, and the status line and see-also links are corrected, every fragment link reduced to a plain section citation; the stray second YAML block after the frontmatter is deleted (a form fix outside the frozen bodies); frozen v1.x metrics bodies byte-identical per the era charter. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 0.2.3 -> 0.2.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the orchestrated-era paragraph names the delegated merge and the METHODOLOGY cross-reference no longer carries an era label. Frozen bodies untouched. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-014
   capa_entries_referenced:
   - CAPA-2026-05-10-A_PRIME_0_7-AUDIENCE-INVERSION
+- register_id: DOC-B-RECON_KICKOFF_TEMPLATE
+  path: docs/methodology/RECON_KICKOFF_TEMPLATE.md
+  project: Dual Frontier
+  category: B
+  tier: 2
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-08-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q1
+  title: Recon kickoff template -- the read-only reconnaissance scaffold
+  review_cadence: on-closure+quarterly
+  reviewer: Crystalka
+  provenance_note: 'Category B at tier 2 Live: an authoring form, revised in place as recons use it. The rules a recon obeys live in the LOCKED documents it points at.'
 - register_id: DOC-B-RESERVED_SURFACE_MUTABILITY
   path: docs/methodology/RESERVED_SURFACE_MUTABILITY.md
   project: Dual Frontier
@@ -1358,16 +1406,16 @@ documents:
   tier: 2
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.0.4
   first_authored: 2026-07-02
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Reserved-surface mutability license
   last_modified_commit: 0411bb0
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the honesty note of section 1 (a) links the findings ledger at its new file (F-7 is a CLOSED row, so docs/LEDGER_ARCHIVE.md); the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 - register_id: DOC-B-TESTING_STRATEGY
@@ -1377,7 +1425,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.3
+  version: 2.3.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1385,7 +1433,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.3.2 -> 2.3.3 2026-12-22 (CI_GOVERNANCE): section 1.3 names the current test-stack versions and .github/workflows/governance.yml; section 2 names BenchmarkDotNet 0.15.8. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1444,11 +1492,10 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-02
-  last_modified: 2026-07-02
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2026-Q3
   title: Native Migration — Progress Tracker
-  last_modified_commit: c4119b0
   review_cadence: on-closure+quarterly
   last_review_date: 2026-05-12
   last_review_event: A'.4.5 closure entry + canonical closure protocol cross-ref to METHODOLOGY §12.7
@@ -3389,6 +3436,22 @@ documents:
   authored_by: Claude Opus (architect-orchestrator session, CORPUS_REVISION_1)
   last_review_event: 'REV_3 EXECUTED 2026-11-22 (EVT-2026-11-22-REV_3) on claude/rev-3, C1-C4, four review-repair commits and the C5 closure. Operator-ratified input: the F-ledger leaves ROADMAP into docs/LEDGER.md and docs/LEDGER_ARCHIVE.md, both at once; the architect rulings B-1..B-10 (B-10 added at the review of the repairs) are PENDING OPERATOR REVIEW at the PR. Lifecycle Draft -> EXECUTED. Wording note: the brief says B-1..B-9 and calls the severity monitors 14; the S4 rows are 13 and the 14th monitor is F-54 W2.'
   basis: operator ruling 2026-11-21 (LEDGER + LEDGER_ARCHIVE, both at once) + the Community Hub precedent LEDGER_SPLIT_1 (CH docs/LEDGER.md, docs/LEDGER_ARCHIVE.md headers) + architect rulings B-1..B-9 (/mnt/Work/Temporal/rev3-run/RULINGS.md, pending operator review) + the ledger census R-D (/mnt/Work/Temporal/corpus-revision-1/R-D.md) + the REV_2 G-ROWFORM gate (tools/DualFrontier.Governance/LedgerRowForm.cs, tools/governance/LEDGER_FORM.yaml)
+- register_id: DOC-D-REV_4_BRIEF
+  path: tools/briefs/REV_4_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 
+  title: 'REV_4 -- the process that runs has a law: DOC-B-DEVELOPMENT_SYSTEM is born, METHODOLOGY 2.0.0 becomes the research narrative of three pipeline eras, the two authoring templates are enrolled Live and rewritten -- the fifth cascade of CORPUS_REVISION_1'
+  authored_by: Claude Opus (architect-orchestrator session, CORPUS_REVISION_1)
+  last_review_event: REV_4 EXECUTED 2026-12-22 (EVT-2026-12-22-REV_4) on claude/rev-4. Ratified by the operator in chat on 2026-12-22, leans L1 to L5 and the four additions of ruling D-11. Lifecycle Draft -> EXECUTED.
+  basis: recon R-C (/mnt/Work/Temporal/corpus-revision-1/R-C.md sections 1, 2A, 3) re-read against the tree on 2026-12-22 by the architect; REVISION_SYNTHESIS addenda; operator rulings 2026-11-21 (templates Live; friction table in every closure, loop at the end of a series) and 2026-12-22 (go, writers on Opus, self-merge for the series); the leans L1-L5 of section 2.6
 - register_id: DOC-D-STACK_UPDATE_BRIEF
   path: tools/briefs/STACK_UPDATE_BRIEF.md
   project: Dual Frontier
@@ -6379,16 +6442,15 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.2
+  version: 2.3
   first_authored: 2026-05-12
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tools governance module (register tooling)
-  last_modified_commit: 8ee27fe
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-11-22
-  last_review_event: 'MINOR 2.1 -> 2.2 2026-11-22 (REV_3): the LEDGER_FORM.yaml entry describes the two-file ledger configuration -- the live file and the closed-rows archive, each with the severity of its vocabulary findings -- in place of the single ledger path.'
+  last_review_date: 2026-12-22
+  last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
@@ -6433,7 +6495,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Dual Frontier documentation index
@@ -6481,11 +6543,10 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-10
-  last_modified: 2026-05-10
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Dual Frontier — root README
-  last_modified_commit: 9d4da64
   review_cadence: on-closure+quarterly
   reviewer: Crystalka
 - register_id: DOC-G-REGISTER
@@ -6922,8 +6983,8 @@ requirements:
   - file: tools/DualFrontier.Governance/RegisterSync.cs
     test_method: validate --armed invocation in closure protocol
     verification_type: tooling_evidence
-  - file: docs/methodology/METHODOLOGY.md
-    test_method: §12.7 closure protocol integration
+  - file: docs/methodology/DEVELOPMENT_SYSTEM.md
+    test_method: section 5.1 closure steps
     verification_type: spec_inspection
   verification_status: PENDING
   verification_date: 
@@ -16647,3 +16708,65 @@ audit_trail:
     - F-46
     - F-92
     - F-96
+- id: EVT-2026-12-22-REV_4
+  date: 2026-12-22
+  event: 'REV_4 cascade executed -- the fifth cascade of CORPUS_REVISION_1. The process that runs has a law: DOC-B-DEVELOPMENT_SYSTEM 1.0.0 is born LOCKED and owns the process rules that had no home (roles and places, dispatch, integration, review and stopping rule, small act, closure, verdicts, pause, friction loop). METHODOLOGY 2.0.0 becomes the research narrative of three pipeline eras. The brief and recon templates are enrolled Live and rewritten; a brief copied from the scaffold validates. The merge gains a delegation form (CODING_STANDARDS 8.4).'
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_4_BRIEF
+  - DOC-B-DEVELOPMENT_SYSTEM
+  - DOC-B-METHODOLOGY
+  - DOC-B-BRIEF_TEMPLATE
+  - DOC-B-RECON_KICKOFF_TEMPLATE
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-B-RESERVED_SURFACE_MUTABILITY
+  - DOC-B-PIPELINE_METRICS
+  - DOC-A-FRAMEWORK
+  - DOC-A-PROJECT_AXIOMS
+  - DOC-C-LEDGER
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-F-TOOLS-GOVERNANCE
+  commits:
+    range: 73c304b..(the closure commit carries this entry)
+    key_commits:
+    - 5091a5d
+    - 5060e1e
+    - e88e6d3
+    - 9ffe943
+    - 3dbe3df
+    - 3d2fe9c
+    - 338852b
+    - 7c0dc93
+    - 384bff0
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: the brief v1.0 with its leans L1 to L5; then the four additions of ruling D-11 (the priority scale and what a small act does not owe; a delegation for one cascade or small act; the architect doing the integrator's part where no agent can work in the cascade worktree; document-tier gates for a document-only stage).
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", given for the series F-92, REV_4, REV_5 and REV_6, with the window set on 2026-11-21: the pull request stays open ten minutes for the automated review.
+
+
+    RULINGS. D-1 to D-14 in the run home. D-3 and D-4 wrote law text into DEVELOPMENT_SYSTEM and CODING_STANDARDS; D-6 named the seams outside the brief's file list (tools/governance/ MODULE.md, docs/LEDGER.md header, FRAMEWORK 14.8); D-8 corrected a false sentence of METHODOLOGY 2.4; D-9 let the architect land the commits.
+
+
+    RESEARCH RECORD. METHODOLOGY 5.3 keeps the five impossibility claims of the v1.6 pipeline and states that the present configuration makes none of them; the prediction that they would survive a change of boundary did not hold. Section 2.4 states the no-split claim as the hypothesis present practice tests, with no result yet.
+
+
+    REVIEW. Two lenses at 3dbe3df: 35 findings, no P1, 18 P2, 17 P3; every confirmed defect of the tree repaired in three commits. The lens over the repairs found 10 more, no P1, 4 P2, three of them defects a repair had moved; ruled D-14, repaired in 384bff0, and read once more with no finding.
+
+
+    RECORD CORRECTIONS. The body of 9ffe943 says both templates described a fresh executor session on a Windows path; the session stood in the brief template only and the path in the recon template only. That commit edited YAML under tools/governance/, code tier as the law then read, and ran no solution build; the law now counts that file as document tier.
+
+
+    FRICTION, short form. (1) The harness confined every agent to its own worktree; the kickoff named other paths and no integrator agent could land: ruled, D-7 and D-9. (2) The landing script stopped on trailing spaces that the YAML library writes in the derived register: the check now skips that file; about one minute. (3) PR #61 of the same day left FRAMEWORK 14.8 saying that no CI job runs the gate; a unit of this cascade found it. (4) The new law asked for one commit per finding and its first use had 35: repaired in the law. (5) The architect's line-reading of the two large documents found one false sentence; the lenses found 35 defects, and the lens over the repairs 10 more. Measured: the four writers took 163 to 340 seconds and 0.20 to 0.32 million tokens each, in parallel; the two lenses 247 and 248 seconds. Not measured: what the split saved against one session doing the whole work.
+
+
+    RESIDUE. docs/README.md still links a file that is not there; it and the four LOCKED architecture documents that say no CI exists belong to REV_5.
+
+
+    GATES. Document tier in every commit and at closure: validate --armed exit 0, 383 documents, 0 errors, 0 gate findings; Governance.Tests 140 of 140; no src/, native/ or test file in the range, no census pin moved. No solution build and no full suite were run in this cascade; the last stage gate is that of EVT-2026-12-22-CI_GOVERNANCE.
+  cross_references:
+    prior_events:
+    - EVT-2026-11-22-REV_3
+    - EVT-2026-12-22-CI_GOVERNANCE

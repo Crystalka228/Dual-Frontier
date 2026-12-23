@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0
+version: 1.0.1
 first_authored: 2026-05-25
-last_modified: 2026-05-25
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-05-25
 title: DualFrontier Project Axioms
 is_meta_entry: true
 meta_role: register_framing
 review_cadence: on-change+annual
-last_review_date: 2026-05-25
-last_review_event: "A'.9.1 / К-extensions cascade #5 Phase α Commit 8 — PROJECT_AXIOMS.md v1.0 Tier 1 LOCKED initial codification per Axiom Option (VII) ratification (batch 2 deliberation 2026-05-24). PA-001..PA-004 codified. AI-agent-first consumer profile permanent (PA-001). Без костылей (PA-002). Сложность архитектуры всегда оправдана (PA-003). К-L14 thesis preservation (PA-004). Anchor references verified against codebase reality per Phase 0 Task 3 (Phase 0 closure report §2.3)."
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -34,7 +34,7 @@ reviewer: Crystalka
 PROJECT_AXIOMS.md codifies four foundational axioms that drive scope, priority, and trade-off decisions across the DualFrontier project. These axioms are **framing axioms** — distinct from К-Lxx architectural invariants (which describe what the substrate IS) and from FRAMEWORK governance schema (which describes how the project's documents and decisions are structured).
 
 **Three-document governance trio** at `docs/governance/`:
-- [FRAMEWORK.md](./FRAMEWORK.md) — schema and protocol для documentation governance (Q-A45-X5 post-session protocol, sync_register.ps1 validation gates, Category × Tier × Lifecycle taxonomy)
+- [FRAMEWORK.md](./FRAMEWORK.md) — schema and protocol для documentation governance (Q-A45-X5 post-session protocol, `tools/DualFrontier.Governance` validation gates, Category × Tier × Lifecycle taxonomy)
 - [SYNTHESIS_RATIONALE.md](./SYNTHESIS_RATIONALE.md) — provenance: source-standard borrowings (DO-178C / ISO 9001 / ISO 26262 / IEC 61508 / FDA 21 CFR Part 11) and synthesis justification
 - **PROJECT_AXIOMS.md** (this document) — foundational framing axioms that justify why the framework exists в its current shape AND drive cascade scope decisions
 
@@ -224,6 +224,6 @@ Per FRAMEWORK §7.2 Tier 1 LOCKED amendment protocol. Amendment к PA-001 in par
 
 ---
 
-**End of PROJECT_AXIOMS.md v1.0 LOCKED**
+**End of PROJECT_AXIOMS.md**
 
 **Forward maintenance**: PA-001..PA-004 are foundational axioms. Amendment requires Tier 1 LOCKED amendment protocol per FRAMEWORK §7.2. New PA-N additions follow same protocol (PROJECT_AXIOMS MINOR version bump). Anchor references к codebase reality should be re-verified at each MINOR-bump amendment via Phase 0 §2.3-style codebase reality audit.

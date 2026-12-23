@@ -70,7 +70,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.1.8
+  version: 2.1.9
 - register_id: DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
   path: docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md
   category: A
@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0
+  version: 1.0.1
 - register_id: DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
   path: docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md
   category: A
@@ -173,18 +173,30 @@ documents:
   tier: 1
   lifecycle: LOCKED
   version: 1.0.6
+- register_id: DOC-B-BRIEF_TEMPLATE
+  path: docs/methodology/BRIEF_TEMPLATE.md
+  category: B
+  tier: 2
+  lifecycle: Live
+  version: Live
 - register_id: DOC-B-CODING_STANDARDS
   path: docs/methodology/CODING_STANDARDS.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.1.0
+  version: 4.2.0
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.1.0
+  version: 3.2.0
+- register_id: DOC-B-DEVELOPMENT_SYSTEM
+  path: docs/methodology/DEVELOPMENT_SYSTEM.md
+  category: B
+  tier: 1
+  lifecycle: LOCKED
+  version: 1.0.0
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   category: B
@@ -196,25 +208,31 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 1.14.4
+  version: 2.0.0
 - register_id: DOC-B-PIPELINE_METRICS
   path: docs/methodology/PIPELINE_METRICS.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 0.2.3
+  version: 0.2.4
+- register_id: DOC-B-RECON_KICKOFF_TEMPLATE
+  path: docs/methodology/RECON_KICKOFF_TEMPLATE.md
+  category: B
+  tier: 2
+  lifecycle: Live
+  version: Live
 - register_id: DOC-B-RESERVED_SURFACE_MUTABILITY
   path: docs/methodology/RESERVED_SURFACE_MUTABILITY.md
   category: B
   tier: 2
   lifecycle: LOCKED
-  version: 1.0.3
+  version: 1.0.4
 - register_id: DOC-B-TESTING_STRATEGY
   path: docs/methodology/TESTING_STRATEGY.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.3.3
+  version: 2.3.4
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
@@ -778,7 +796,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.2
+  version: 2.3
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G

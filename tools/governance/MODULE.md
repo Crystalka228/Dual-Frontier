@@ -5,16 +5,15 @@ category: F
 tier: 4
 lifecycle: Live
 owner: Crystalka
-version: '2.2'
+version: '2.3'
 first_authored: 2026-05-12
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Tools governance module (register tooling)
-last_modified_commit: 8ee27fe
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-11-22
-last_review_event: 'MINOR 2.1 -> 2.2 2026-11-22 (REV_3): the LEDGER_FORM.yaml entry describes the two-file ledger configuration -- the live file and the closed-rows archive, each with the severity of its vocabulary findings -- in place of the single ledger path.'
+last_review_date: 2026-12-22
+last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
 reviewer: Crystalka
 ---
 
@@ -40,7 +39,7 @@ module restates neither the gate catalog nor the schema -- section 14 owns them.
 
 The exclusion list and the extension allow-list, read by the tool's `ExclusionConfig` at
 `tools/governance/SCOPE_EXCLUSIONS.yaml`. A Markdown file matching an `excluded_paths` pattern is out of
-the governed scope (build outputs, tool state, scratch notes, authoring scaffolds); every other `.md`
+the governed scope (build outputs, tool state, scratch notes); every other `.md`
 under the repository root must carry frontmatter, or the walk reports a G-PATH error (FRAMEWORK section
 14.2). The file is configuration, not a register entry: only `.md` documents are enrolled.
 

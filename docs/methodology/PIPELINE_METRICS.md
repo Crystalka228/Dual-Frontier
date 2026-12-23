@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 0.2.3
+version: 0.2.4
 first_authored: 2026-07-02
-last_modified: 2026-11-21
+last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 2027-05-10
 title: Pipeline metrics — empirical record
 review_cadence: on-change+annual
-last_review_date: 2026-11-21
-last_review_event: 'REV_1 (CORPUS_REVISION_1) -- v0.2.2 -> v0.2.3 PATCH: annotation and form edits only -- the stale "survive" claims at the section 1.3, 1.4 and 6 annotations get dated supersession notes, an orchestrated-era paragraph joins the era annotation, the section 6 plan gets a status note, and the status line and see-also links are corrected, every fragment link reduced to a plain section citation; the stray second YAML block after the frontmatter is deleted (a form fix outside the frozen bodies); frozen v1.x metrics bodies byte-identical per the era charter. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 0.2.3 -> 0.2.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the orchestrated-era paragraph names the delegated merge and the METHODOLOGY cross-reference no longer carries an era label. Frozen bodies untouched. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-014
@@ -27,7 +27,7 @@ This document was authored at v0.1 (2026-04-28) under the v1.x era pipeline conf
 
 A'.0.7 amendment (2026-05-10) restructured the pipeline к v1.6 era (2-agent session-mode boundary: Crystalka + unified Claude Desktop session switching between deliberation and execution modes). v1.x era measurements are preserved verbatim as historical record; each section/sub-section receives a per-metric annotation declaring transferability к v1.6 reality.
 
-Orchestrated era (v2, from 2026-11-21): the architect runs cascades as an orchestrator in Claude Code -- read-only recon agents, writers that return patches from their own worktrees, one integrator that is the only committer on the cascade worktree, and two lens agents on disjoint axes, with model and effort chosen per task tier; the operator ratifies in chat and merges. No measurement in this document was taken under that configuration, and no annotation below claims that a metric transfers to it until it has been measured there.
+Orchestrated era (v2, from 2026-11-21): the architect runs cascades as an orchestrator in Claude Code -- read-only recon agents, writers that return patches from their own worktrees, one integrator that is the only committer on the cascade worktree, and two lens agents on disjoint axes, with model and effort chosen per task tier; the operator ratifies in chat and merges, or delegates the merge. No measurement in this document was taken under that configuration, and no annotation below claims that a metric transfers to it until it has been measured there.
 
 **Annotation labels** (used throughout §1–§5 below):
 
@@ -41,7 +41,7 @@ Orchestrated era (v2, from 2026-11-21): the architect runs cascades as an orches
 
 v1.6 era data collection is forward-looking; first v1.6 data points emerge from A'.0.5 closure (`27523ac..4e332bb`, commit `4e332bb` on main 2026-05-10) and onward Phase A' milestones. See METHODOLOGY section 3.2 (Current configuration economics) + METHODOLOGY section 4.4 (Session wall-clock performance -- case studies) for v1.6-era references located in the methodology corpus. See section 6 (Forward measurement plan) below for v1.6 era data collection backlog tracked в this document.
 
-Cross-reference: this document accompanies [METHODOLOGY.md](./METHODOLOGY.md) (v1.6 era, post-A'.0.7). METHODOLOGY documents the methodology в pipeline-agnostic form; PIPELINE_METRICS preserves per-era empirical record.
+Cross-reference: this document accompanies [METHODOLOGY.md](./METHODOLOGY.md). METHODOLOGY documents the methodology в pipeline-agnostic form; PIPELINE_METRICS preserves per-era empirical record.
 
 # Pipeline metrics — Dual Frontier
 
@@ -298,6 +298,7 @@ Task completion lifts content from this backlog к main document body; this sect
 | 0.2.1 | 2026-07-02 | A'.9.1 Phase δ rider — era annotations appended at the §5.2 annotation paragraph and the §6 forward-plan §5.2 row: the «Godot 4.3+ survives across era boundary» forward-claims superseded (Godot deprecated at К-extensions cascade #2 2026-05-23; eradicated at the Godot Eradication Cascade 2026-06-30, F-5 CLOSED `be7d4c2`). Annotation-only under the document's own era charter; §1–§5 historical bodies untouched. |
 | 0.2.2 | 2026-07-17 | STACK_UPDATE Phase H doc census (EVT-2026-07-17-STACK_UPDATE) — supersession note appended at the §5.2 annotation paragraph (the ratified edit surface): the .NET tier of the surviving v1.6+ stack moved, .NET 8.0 SDK (C# 12) → .NET 10.0 (SDK 10.0.204 pinned by repo-root `global.json`, C# 14). Annotation-only under the document's own era charter; §1–§5 historical bodies and the §6 forward-plan row's dated record untouched. |
 | 0.2.3 | 2026-11-21 | REV_1 (CORPUS_REVISION_1) -- annotation-layer truth: dated supersession notes at the section 1.3 and 1.4 annotations and the section 6 section-5.2 row (Godot, .NET 8.0 -> .NET 10.0); an orchestrated-era paragraph in the era annotation; a status note under the section 6 plan; the status line and see-also links corrected; every fragment link reduced to a plain section citation; the stray second YAML block after the frontmatter deleted (a form fix outside the frozen bodies). Annotation and form edits only, under the document's own era charter; section 1-5 historical bodies untouched. |
+| 0.2.4 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) PATCH -- the orchestrated-era paragraph names the delegated merge; the METHODOLOGY cross-reference no longer carries an era label. Frozen v1.x bodies untouched. |
 
 ---
 
