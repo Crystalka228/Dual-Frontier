@@ -7,7 +7,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-11
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Native Core module
@@ -35,6 +35,10 @@ compute side. Managed code reaches it only through `DualFrontier.Core.Interop`.
 - Native code calls managed code only through the registered batched trampoline
   (KERNEL_ARCHITECTURE section 4, Rule 5). The bus subscribe functions take a callback as well;
   no production code uses them.
+- The native half of the development bridge (`include/df_devbridge.h`, `src/devbridge.cpp`) is
+  compiled only with the CMake option `DF_DEVBRIDGE`, off by default. It reads a world and
+  changes nothing. The header describes the whole bridge, its managed half and its socket too,
+  and has a version of its own (IDENTITY_AND_ABI_CONTRACT section 3.7).
 
 ## What the code does not show
 
@@ -63,4 +67,5 @@ shows as `DllNotFoundException` at run time.
 `df_native_selftest`, built from `test/`, needs no .NET
 ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) sections 2.5 and 3.6). It compiles
 the sources into itself, so a pass says nothing about what the shared library exports. The
-managed side of the ABI is tested in `tests/DualFrontier.Core.Interop.Tests`.
+bridge scenarios are in it only when the tree is built with `DF_DEVBRIDGE`. The managed side of
+the ABI is tested in `tests/DualFrontier.Core.Interop.Tests`.

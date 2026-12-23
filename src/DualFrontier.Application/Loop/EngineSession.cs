@@ -7,6 +7,7 @@ using DualFrontier.Application.Modding;
 using DualFrontier.Application.Scheduler;
 using DualFrontier.Core.Bus;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Scheduling;
 
 namespace DualFrontier.Application.Loop;
 
@@ -115,12 +116,15 @@ internal sealed class EngineSession : IDisposable
     private readonly GameServices _services;
     private readonly GameLoop _loop;
     private readonly ModMenuController _controller;
+    private readonly ParallelSystemScheduler _scheduler;
+    private readonly ModFaultHandler _faultHandler;
     private readonly ShutdownTransactionHooks? _hooks;
     private readonly SimulationStateController _quiescence;
 
     private readonly object _healthLock = new();
     private readonly List<DegradedReason> _degradedReasons = new();
 
+    private EngineProbe? _probe;
     private bool _disposed;
 
     public EngineSession(
@@ -130,6 +134,8 @@ internal sealed class EngineSession : IDisposable
         GameServices services,
         GameLoop loop,
         ModMenuController controller,
+        ParallelSystemScheduler scheduler,
+        ModFaultHandler faultHandler,
         ShutdownTransactionHooks? hooks = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -138,6 +144,8 @@ internal sealed class EngineSession : IDisposable
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _loop = loop ?? throw new ArgumentNullException(nameof(loop));
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
+        _faultHandler = faultHandler ?? throw new ArgumentNullException(nameof(faultHandler));
         _hooks = hooks;
         _quiescence = new SimulationStateController(
             onPausedChanged: null,
@@ -149,6 +157,19 @@ internal sealed class EngineSession : IDisposable
 
     /// <summary>The editing session of the mod menu.</summary>
     public ModMenuController Controller => _controller;
+
+    /// <summary>
+    /// The read-only view of this session for a development tool; the same one at every call. Until
+    /// the first call nothing is kept for it. For the main thread, like the changes of the mod set.
+    /// </summary>
+    public EngineProbe OpenProbe() =>
+        _probe ??= new EngineProbe(this, _world, _loop, _scheduler, _pipeline, _faultHandler);
+
+    /// <summary>
+    /// Tells the probe, if there is one, that the active mods may have changed. For the main thread,
+    /// on which the mod set changes.
+    /// </summary>
+    internal void NoteModSetChanged() => _probe?.RefreshMods();
 
     /// <summary>
     /// Raised when a Degraded reason comes or goes, on the thread that caused it. For a faulting mod

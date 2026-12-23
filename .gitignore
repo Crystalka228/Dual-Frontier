@@ -10,6 +10,7 @@ obj/
 
 # CMake build artifacts (native core experiment)
 native/DualFrontier.Core.Native/build/
+native/DualFrontier.Core.Native/build-devbridge/
 native/DualFrontier.Core.Native/out/
 
 # BenchmarkDotNet artifacts

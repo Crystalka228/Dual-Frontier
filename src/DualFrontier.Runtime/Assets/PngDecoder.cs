@@ -4,34 +4,25 @@ using System.IO.Compression;
 namespace DualFrontier.Runtime.Assets;
 
 /// <summary>
-/// Manual PNG decoder. V0.C.1 scope per S-LOCK-2: 8-bit RGB / RGBA, non-interlaced,
-/// no palette, no color management. Uses <see cref="DeflateStream"/> (BCL) for DEFLATE
-/// decompression per §0 L5 + RFC 1950/1951 zlib + DEFLATE.
-///
-/// Implementation split across V0.C.1 Commit 3 + Commit 4 per brief atomic cascade:
-///   Commit 3 (Part 1): PNG signature + chunk parsing + CRC32 verification + IHDR validation
-///                       + IDAT collection + IEND detection.
-///   Commit 4 (Part 2): DEFLATE decompression + filter unfiltering (None/Sub/Up/Average/Paeth)
-///                       + RGB8 → RGBA8 conversion.
+/// Reads the PNG files the game ships: 8-bit RGB and RGBA, not interlaced. Anything else throws, so
+/// that an unsupported file never turns into wrong pixels. Colour profiles are ignored. Section
+/// numbers below are those of RFC 2083.
 /// </summary>
 public static class PngDecoder
 {
-    // RFC 2083 §3.1: PNG signature.
     private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
 
     /// <summary>
-    /// Decode PNG bytes to RGBA8 pixel data. RGB8 source converted to RGBA8 with alpha=255.
+    /// The pixels as RGBA; an RGB source gets an opaque alpha.
     /// </summary>
     /// <exception cref="PngDecoderException">Thrown for unsupported PNG variants or malformed data.</exception>
     public static PngImage Decode(ReadOnlySpan<byte> pngBytes)
     {
-        // 1. Verify PNG signature (first 8 bytes per RFC 2083 §3.1).
         if (pngBytes.Length < 8 || !pngBytes[..8].SequenceEqual(PngSignature))
         {
             throw new PngDecoderException("Invalid PNG signature.");
         }
 
-        // 2. Parse chunks sequentially.
         var idatChunks = new List<byte[]>();
         int width = 0, height = 0;
         int bitDepth = 0, colorType = 0;
@@ -42,7 +33,6 @@ public static class PngDecoder
         {
             PngChunk chunk = ReadChunk(pngBytes, ref offset);
 
-            // CRC32 verification mandatory per RFC 2083 §5.3.
             if (!VerifyChunkCrc32(chunk))
             {
                 throw new PngDecoderException($"Chunk '{chunk.Type}' CRC32 mismatch.");
@@ -68,8 +58,6 @@ public static class PngDecoder
                     int filterMethod = chunk.Data[11];
                     int interlaceMethod = chunk.Data[12];
 
-                    // S-LOCK-2 scope checks. Explicit rejection per Lesson #20 «no improvisation»:
-                    // produce wrong pixels never; reject unsupported variants honestly.
                     if (width <= 0 || height <= 0)
                     {
                         throw new PngDecoderException($"Invalid image dimensions: {width}×{height}.");
@@ -114,7 +102,7 @@ public static class PngDecoder
                     break;
 
                 default:
-                    // Ancillary chunk — silently ignored per S-LOCK-2 (gAMA/sRGB/tEXt/tIME/etc).
+                    // Metadata, or a chunk that a supported file does not need.
                     break;
             }
 
@@ -137,16 +125,13 @@ public static class PngDecoder
             throw new PngDecoderException("No IDAT chunks.");
         }
 
-        // 3. Decompress + unfilter (Part 2 — Commit 4).
         byte[] pixelBytes = DecompressAndUnfilter(idatChunks, width, height, colorType);
 
-        // 4. Convert to RGBA8 (if RGB8 source).
         byte[] rgba8 = colorType == 6 ? pixelBytes : ConvertRgb8ToRgba8(pixelBytes, width, height);
 
         return new PngImage(width, height, rgba8);
     }
 
-    /// <summary>Convenience load from file path.</summary>
     public static PngImage DecodeFile(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -154,13 +139,9 @@ public static class PngDecoder
         return Decode(bytes);
     }
 
-    // =====================================================================
-    // Chunk parsing (Part 1)
-    // =====================================================================
-
     private static PngChunk ReadChunk(ReadOnlySpan<byte> data, ref int offset)
     {
-        // Chunk layout per RFC 2083 §3.2: length (4) + type (4) + data (length) + CRC32 (4).
+        // Length, type, data, checksum (section 3.2).
         if (offset + 8 > data.Length)
         {
             throw new PngDecoderException("Truncated PNG (chunk header).");
@@ -178,7 +159,6 @@ public static class PngDecoder
             throw new PngDecoderException($"Truncated PNG (chunk body, type={offset}).");
         }
 
-        // Chunk type — 4 ASCII bytes per RFC 2083 §3.2.
         string type = System.Text.Encoding.ASCII.GetString(data.Slice(offset, 4));
         offset += 4;
 
@@ -192,57 +172,18 @@ public static class PngDecoder
     }
 
     private static bool VerifyChunkCrc32(PngChunk chunk)
-    {
-        // CRC32 covers chunk type + chunk data per RFC 2083 §5.3.
-        byte[] typeBytes = System.Text.Encoding.ASCII.GetBytes(chunk.Type);
-        uint crc = Crc32Update(0xFFFFFFFFu, typeBytes);
-        crc = Crc32Update(crc, chunk.Data);
-        crc ^= 0xFFFFFFFFu;
-        return crc == chunk.Crc32Stored;
-    }
-
-    private static readonly uint[] Crc32Table = BuildCrc32Table();
-
-    private static uint[] BuildCrc32Table()
-    {
-        // PNG uses standard CRC-32-IEEE polynomial 0xEDB88320 per RFC 2083 §5.3 (Crc Table).
-        var table = new uint[256];
-        for (uint n = 0; n < 256; n++)
-        {
-            uint c = n;
-            for (int k = 0; k < 8; k++)
-            {
-                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            }
-            table[n] = c;
-        }
-        return table;
-    }
-
-    private static uint Crc32Update(uint crc, ReadOnlySpan<byte> data)
-    {
-        uint c = crc;
-        for (int i = 0; i < data.Length; i++)
-        {
-            c = Crc32Table[(c ^ data[i]) & 0xFF] ^ (c >> 8);
-        }
-        return c;
-    }
+        => PngCrc32.Compute(System.Text.Encoding.ASCII.GetBytes(chunk.Type), chunk.Data) == chunk.Crc32Stored;
 
     private static int ReadBigEndianInt32(ReadOnlySpan<byte> data, int offset)
     {
         return BinaryPrimitives.ReadInt32BigEndian(data.Slice(offset, 4));
     }
 
-    // =====================================================================
-    // DEFLATE decompression + filter unfiltering (Part 2 — V0.C.1 Commit 4)
-    // =====================================================================
-
     private static byte[] DecompressAndUnfilter(List<byte[]> idatChunks, int width, int height, int colorType)
     {
-        int bytesPerPixel = colorType == 6 ? 4 : 3;  // RGBA или RGB
+        int bytesPerPixel = colorType == 6 ? 4 : 3;
 
-        // 1. Concatenate IDAT bytes.
+        // One compressed stream may be split over several IDAT chunks at any byte.
         int totalLength = 0;
         foreach (byte[] c in idatChunks)
         {
@@ -261,17 +202,15 @@ public static class PngDecoder
             throw new PngDecoderException("IDAT data too short to contain zlib header.");
         }
 
-        // 2. Skip 2-byte zlib header (CMF + FLG per RFC 1950 §2.2). Verify CMF compression
-        // method = 8 (DEFLATE) per RFC 1950 §2.2 + §2.4. FLG check (FCHECK + FDICT + FLEVEL)
-        // not strictly needed for decode; rely on DeflateStream for DEFLATE-level validation.
+        // The two bytes of the zlib header (RFC 1950 section 2.2) are skipped. Their check bits and the
+        // checksum at the end of the stream are not verified: the chunk checksums cover the same bytes.
         byte cmf = compressed[0];
         if ((cmf & 0x0F) != 8)
         {
             throw new PngDecoderException($"Unsupported zlib compression method {cmf & 0x0F}; expected 8 (DEFLATE).");
         }
 
-        // 3. DEFLATE decompression via System.IO.Compression.DeflateStream (BCL per §0 L5).
-        int scanlineLength = width * bytesPerPixel + 1;  // +1 для filter type byte per RFC 2083 §6
+        int scanlineLength = width * bytesPerPixel + 1;  // a filter type byte comes first
         int rawTotal = scanlineLength * height;
         byte[] raw;
         try
@@ -293,7 +232,6 @@ public static class PngDecoder
                 $"DEFLATE output size {raw.Length} bytes does not match expected {rawTotal} bytes ({width}×{height}, {bytesPerPixel} bpp).");
         }
 
-        // 4. Unfilter scanlines (per RFC 2083 §6).
         byte[] unfiltered = new byte[width * bytesPerPixel * height];
         UnfilterScanlines(raw, unfiltered, width, height, bytesPerPixel);
         return unfiltered;
@@ -302,10 +240,9 @@ public static class PngDecoder
     private static void UnfilterScanlines(byte[] raw, byte[] unfiltered, int width, int height, int bytesPerPixel)
     {
         int scanlineLength = width * bytesPerPixel;
-        int rawScanlineLength = scanlineLength + 1;  // +1 filter byte prefix per RFC 2083 §6
+        int rawScanlineLength = scanlineLength + 1;
 
-        // Previous scanline initialized to zeros per RFC 2083 §6.3 (Filter Algorithm: prior row
-        // of scanline 0 is virtual all-zero scanline).
+        // The row above the first one counts as zeros (section 6).
         byte[] previousScanline = new byte[scanlineLength];
 
         for (int y = 0; y < height; y++)
@@ -337,7 +274,6 @@ public static class PngDecoder
 
     private static void UnfilterSub(ReadOnlySpan<byte> raw, Span<byte> output, int bytesPerPixel)
     {
-        // RFC 2083 §6.3: Sub(x) = Raw(x) - Raw(x - bpp); reconstructed: Raw(x) = Sub(x) + Recon(x - bpp).
         for (int i = 0; i < raw.Length; i++)
         {
             byte left = i >= bytesPerPixel ? output[i - bytesPerPixel] : (byte)0;
@@ -347,7 +283,6 @@ public static class PngDecoder
 
     private static void UnfilterUp(ReadOnlySpan<byte> raw, Span<byte> output, byte[] previousScanline)
     {
-        // RFC 2083 §6.4: Up(x) = Raw(x) - Prior(x); reconstructed: Raw(x) = Up(x) + Prior(x).
         for (int i = 0; i < raw.Length; i++)
         {
             output[i] = (byte)(raw[i] + previousScanline[i]);
@@ -356,8 +291,7 @@ public static class PngDecoder
 
     private static void UnfilterAverage(ReadOnlySpan<byte> raw, Span<byte> output, byte[] previousScanline, int bytesPerPixel)
     {
-        // RFC 2083 §6.5: Average(x) = Raw(x) - floor((Raw(x - bpp) + Prior(x)) / 2).
-        // Reconstruction uses integer division (floor) per RFC.
+        // The sum is halved without the wrap to a byte that every other step has (section 6.5).
         for (int i = 0; i < raw.Length; i++)
         {
             int left = i >= bytesPerPixel ? output[i - bytesPerPixel] : 0;
@@ -368,19 +302,19 @@ public static class PngDecoder
 
     private static void UnfilterPaeth(ReadOnlySpan<byte> raw, Span<byte> output, byte[] previousScanline, int bytesPerPixel)
     {
-        // RFC 2083 §6.6: Paeth(x) = Raw(x) - PaethPredictor(Recon(a), Recon(b), Recon(c)).
         for (int i = 0; i < raw.Length; i++)
         {
-            byte a = i >= bytesPerPixel ? output[i - bytesPerPixel] : (byte)0;             // left
-            byte b = previousScanline[i];                                                    // above
-            byte c = i >= bytesPerPixel ? previousScanline[i - bytesPerPixel] : (byte)0;    // upper-left
+            byte a = i >= bytesPerPixel ? output[i - bytesPerPixel] : (byte)0;
+            byte b = previousScanline[i];
+            byte c = i >= bytesPerPixel ? previousScanline[i - bytesPerPixel] : (byte)0;
             output[i] = (byte)(raw[i] + PaethPredictor(a, b, c));
         }
     }
 
     private static byte PaethPredictor(byte a, byte b, byte c)
     {
-        // RFC 2083 §6.6 PaethPredictor algorithm.
+        // a is the byte to the left, b the one above, c the one above a. The order of the tests breaks
+        // ties and is part of the format (section 6.6).
         int p = a + b - c;
         int pa = Math.Abs(p - a);
         int pb = Math.Abs(p - b);
@@ -406,7 +340,7 @@ public static class PngDecoder
             rgba[dstIdx + 0] = rgb[srcIdx + 0];
             rgba[dstIdx + 1] = rgb[srcIdx + 1];
             rgba[dstIdx + 2] = rgb[srcIdx + 2];
-            rgba[dstIdx + 3] = 255;  // fully opaque per Q2 (a) ratification
+            rgba[dstIdx + 3] = 255;
             srcIdx += 3;
             dstIdx += 4;
         }

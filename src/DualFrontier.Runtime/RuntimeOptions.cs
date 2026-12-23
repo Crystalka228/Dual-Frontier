@@ -3,17 +3,17 @@ using DualFrontier.Runtime.Window;
 namespace DualFrontier.Runtime;
 
 /// <summary>
-/// Composition parameters для <see cref="Runtime.Create"/>. Immutable record passed at
-/// Runtime creation; modifying after construction requires recreating Runtime.
+/// What <see cref="Runtime.Create"/> composes. It is read once, there: nothing in it can be switched
+/// on a running runtime.
 /// </summary>
 public sealed record RuntimeOptions
 {
     public WindowOptions Window { get; init; } = new();
 
     /// <summary>
-    /// When true, Runtime composes a <see cref="Graphics.ValidationLayer"/> consuming Vulkan
-    /// validation messages. Defaults to true in DEBUG builds per S-LOCK-4 (validation layer
-    /// ALWAYS-ON в DEBUG); false in RELEASE (production binary depends only on vulkan-1.dll).
+    /// Loads the Khronos validation layer and collects its messages in
+    /// <see cref="Graphics.ValidationLayer"/>. Creation fails where the layer is not installed.
+    /// The default follows the build (VULKAN_SUBSTRATE section 2.1, instance).
     /// </summary>
     public bool EnableValidationLayer { get; init; }
 #if DEBUG
@@ -23,9 +23,15 @@ public sealed record RuntimeOptions
 #endif
 
     /// <summary>
-    /// Root directory for asset loading via <see cref="Assets.AssetManager"/>. Resolved relative
-    /// к executable working directory. Defaults к "assets". V0.C.1+ uses this for PNG sprite
-    /// + shader (assets/shaders/*.spv) loading.
+    /// Makes the pictures of the window readable through <see cref="Runtime.FrameCapture"/>. Creation
+    /// fails on a surface whose images cannot be copied from. Off, the swapchain asks for no more than
+    /// drawing and nothing of the capture exists.
+    /// </summary>
+    public bool EnableFrameCapture { get; init; }
+
+    /// <summary>
+    /// The asset root. A relative one is looked for under the working directory and then up from the
+    /// binary (<see cref="Assets.AssetManager"/>).
     /// </summary>
     public string AssetsDirectory { get; init; } = "assets";
 }

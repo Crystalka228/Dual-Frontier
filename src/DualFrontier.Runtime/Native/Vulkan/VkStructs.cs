@@ -2,6 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace DualFrontier.Runtime.Native.Vulkan;
 
+// Every struct has the layout and the size of its C original on a 64-bit host: the driver reads and
+// writes the whole of it, so a shorter one corrupts memory. The _pad fields stand where the C compiler
+// pads. A new struct gets a size test in VulkanStructSizeTests.
+
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkApplicationInfo
 {
@@ -30,22 +34,18 @@ internal unsafe struct VkInstanceCreateInfo
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPhysicalDeviceProperties
 {
-    internal uint apiVersion;                                                       // offset 0
-    internal uint driverVersion;                                                    // offset 4
-    internal uint vendorID;                                                         // offset 8
-    internal uint deviceID;                                                         // offset 12
-    internal VkPhysicalDeviceType deviceType;                                       // offset 16
-    internal fixed byte deviceName[VkConstants.VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];   // offset 20
-    internal fixed byte pipelineCacheUUID[VkConstants.VK_UUID_SIZE];                // offset 276
-    // VkPhysicalDeviceLimits requires 8-byte alignment (contains VkDeviceSize/uint64 fields).
-    // C compiler pads from offset 292 → 296 to align limits. Explicit pad here matches MSVC x64 ABI.
-    internal fixed byte _padBeforeLimits[4];                                        // offset 292
-    // Opaque: VkPhysicalDeviceLimits (504 bytes on x64 per Vulkan 1.3 spec).
-    internal fixed byte limits[VkConstants.VK_PHYSICAL_DEVICE_LIMITS_SIZE];         // offset 296
-    // Opaque: VkPhysicalDeviceSparseProperties (20 bytes, 5×VkBool32).
-    internal fixed byte sparseProperties[VkConstants.VK_PHYSICAL_DEVICE_SPARSE_PROPERTIES_SIZE]; // offset 800
-    // C struct trailing pad к 8-byte alignment: 820 → 824.
-    internal fixed byte _padTrailing[4];                                            // offset 820
+    internal uint apiVersion;
+    internal uint driverVersion;
+    internal uint vendorID;
+    internal uint deviceID;
+    internal VkPhysicalDeviceType deviceType;
+    internal fixed byte deviceName[VkConstants.VK_MAX_PHYSICAL_DEVICE_NAME_SIZE];
+    internal fixed byte pipelineCacheUUID[VkConstants.VK_UUID_SIZE];
+    internal fixed byte _padBeforeLimits[4];
+    // The limits hold 64-bit fields, so C aligns them to 8 bytes. Nothing reads them.
+    internal fixed byte limits[VkConstants.VK_PHYSICAL_DEVICE_LIMITS_SIZE];
+    internal fixed byte sparseProperties[VkConstants.VK_PHYSICAL_DEVICE_SPARSE_PROPERTIES_SIZE];
+    internal fixed byte _padTrailing[4];
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -54,7 +54,6 @@ internal struct VkQueueFamilyProperties
     internal VkQueueFlags queueFlags;
     internal uint queueCount;
     internal uint timestampValidBits;
-    // VkExtent3D minImageTransferGranularity (3×uint32 inline)
     internal uint minImageTransferGranularityWidth;
     internal uint minImageTransferGranularityHeight;
     internal uint minImageTransferGranularityDepth;
@@ -79,14 +78,12 @@ internal unsafe struct VkDeviceCreateInfo
     internal uint flags;
     internal uint queueCreateInfoCount;
     internal VkDeviceQueueCreateInfo* pQueueCreateInfos;
-    // enabledLayerCount + ppEnabledLayerNames deprecated в Vulkan 1.3 (instance-level layers
-    // handle device-side, see VK_EXT_layer_settings); preserved для ABI compatibility.
+    // Vulkan ignores device layers; the two fields hold their place in the struct.
     internal uint enabledLayerCount;
     internal byte** ppEnabledLayerNames;
     internal uint enabledExtensionCount;
     internal byte** ppEnabledExtensionNames;
-    // VkPhysicalDeviceFeatures* — V0.A passes IntPtr.Zero (no required features).
-    internal IntPtr pEnabledFeatures;
+    internal IntPtr pEnabledFeatures;    // VkPhysicalDeviceFeatures*
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -101,9 +98,6 @@ internal struct VkDebugUtilsMessengerCreateInfoEXT
     internal IntPtr pUserData;
 }
 
-// VkDebugUtilsMessengerCallbackDataEXT — passed to debug messenger callback at runtime.
-// V0.A consumes pMessage field for log capture (per ValidationLayer Commit 7); other fields
-// (pMessageIdName, messageIdNumber, queueLabel/cmdBufLabel/object arrays) ignored for V0.A.
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkDebugUtilsMessengerCallbackDataEXT
 {
@@ -121,14 +115,6 @@ internal unsafe struct VkDebugUtilsMessengerCallbackDataEXT
     internal IntPtr pObjects;
 }
 
-// ===========================================================================
-// V0.B Commit 3 — Win32 surface foundation
-// ===========================================================================
-
-// VkWin32SurfaceCreateInfoKHR (VK_KHR_win32_surface extension)
-// Per Vulkan 1.3 spec on x64 MSVC ABI: 40 bytes total.
-// Layout (C#/CLR Sequential auto-pads IntPtr to 8-byte alignment):
-//   sType (4) + pad (4) + pNext (8) + flags (4) + pad (4) + hinstance (8) + hwnd (8) = 40
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkWin32SurfaceCreateInfoKHR
 {
@@ -139,11 +125,6 @@ internal struct VkWin32SurfaceCreateInfoKHR
     internal IntPtr hwnd;
 }
 
-// VkXcbSurfaceCreateInfoKHR (VK_KHR_xcb_surface extension)
-// Per Vulkan spec on the x86-64 SysV ABI: 40 bytes total — the same shape as the Win32 one,
-// two native words of window-system identity after the common header.
-// Layout: sType (4) + pad (4) + pNext (8) + flags (4) + pad (4) + connection (8) + window (4)
-//         + tail pad (4) = 40
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkXcbSurfaceCreateInfoKHR
 {
@@ -154,11 +135,6 @@ internal struct VkXcbSurfaceCreateInfoKHR
     internal uint window;
 }
 
-// ===========================================================================
-// V0.B Commit 6 — Memory allocator + buffer/image primitives
-// ===========================================================================
-
-// VkExtent2D — 2D extent (8 bytes, two uint32, 4-byte alignment).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkExtent2D
 {
@@ -166,7 +142,6 @@ internal struct VkExtent2D
     internal uint height;
 }
 
-// VkExtent3D — 3D extent (12 bytes, three uint32, 4-byte alignment).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkExtent3D
 {
@@ -175,7 +150,6 @@ internal struct VkExtent3D
     internal uint depth;
 }
 
-// VkRect2D (16 bytes — offset + extent).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkRect2D
 {
@@ -185,7 +159,6 @@ internal struct VkRect2D
     internal uint height;
 }
 
-// VkComponentMapping (16 bytes — 4 VkComponentSwizzle enums each 4 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkComponentMapping
 {
@@ -195,7 +168,6 @@ internal struct VkComponentMapping
     internal VkComponentSwizzle a;
 }
 
-// VkImageSubresourceRange (20 bytes — aspectMask + 4 uint32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkImageSubresourceRange
 {
@@ -206,7 +178,6 @@ internal struct VkImageSubresourceRange
     internal uint layerCount;
 }
 
-// VkMemoryType (8 bytes — two uint32, 4-byte alignment).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkMemoryType
 {
@@ -214,33 +185,23 @@ internal struct VkMemoryType
     internal uint heapIndex;
 }
 
-// VkMemoryHeap (16 bytes — VkDeviceSize size + uint32 flags + 4-byte trailing pad).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkMemoryHeap
 {
-    internal ulong size;            // VkDeviceSize (uint64)
+    internal ulong size;
     internal VkMemoryHeapFlags flags;
-    // 4-byte trailing pad implicit (struct contains 8-byte field → 8-byte alignment).
     internal uint _padTrailing;
 }
 
-// VkMemoryRequirements (24 bytes — two VkDeviceSize + memoryTypeBits + trailing pad).
-// Per Vulkan 1.3 spec on x64 MSVC ABI:
-//   size (8) + alignment (8) + memoryTypeBits (4) + trailing pad (4) = 24
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkMemoryRequirements
 {
-    internal ulong size;          // VkDeviceSize
-    internal ulong alignment;     // VkDeviceSize
+    internal ulong size;
+    internal ulong alignment;
     internal uint memoryTypeBits;
     internal uint _padTrailing;
 }
 
-// VkPhysicalDeviceMemoryProperties (520 bytes on x64).
-// Inline arrays via fixed byte buffers — accessed through helper methods. C struct layout:
-//   memoryTypeCount uint32 (4) + memoryTypes[32 × 8 = 256] (256) + memoryHeapCount uint32 (4)
-//   + memoryHeaps[16 × 16 = 256] (256) = 520. No pad before memoryHeaps because
-//   memoryHeapCount ends at offset 264 (already 8-aligned).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPhysicalDeviceMemoryProperties
 {
@@ -266,26 +227,23 @@ internal unsafe struct VkPhysicalDeviceMemoryProperties
     }
 }
 
-// VkMemoryAllocateInfo (32 bytes — sType+pad+pNext+allocationSize+memoryTypeIndex+trailing pad).
-// Brief originally stated 24 bytes — corrected к 32 per Vulkan 1.3 spec on x64.
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkMemoryAllocateInfo
 {
     internal VkStructureType sType;
     internal IntPtr pNext;
-    internal ulong allocationSize;  // VkDeviceSize
+    internal ulong allocationSize;
     internal uint memoryTypeIndex;
     internal uint _padTrailing;
 }
 
-// VkBufferCreateInfo (56 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkBufferCreateInfo
 {
     internal VkStructureType sType;
     internal IntPtr pNext;
     internal uint flags;
-    internal uint _padBeforeSize;     // VkDeviceSize requires 8-byte alignment
+    internal uint _padBeforeSize;
     internal ulong size;
     internal VkBufferUsageFlags usage;
     internal VkSharingMode sharingMode;
@@ -294,7 +252,6 @@ internal unsafe struct VkBufferCreateInfo
     internal uint* pQueueFamilyIndices;
 }
 
-// VkImageCreateInfo (88 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkImageCreateInfo
 {
@@ -303,7 +260,7 @@ internal unsafe struct VkImageCreateInfo
     internal uint flags;
     internal VkImageType imageType;
     internal VkFormat format;
-    internal VkExtent3D extent;        // 12 bytes inline
+    internal VkExtent3D extent;
     internal uint mipLevels;
     internal uint arrayLayers;
     internal VkSampleCountFlagBits samples;
@@ -317,7 +274,6 @@ internal unsafe struct VkImageCreateInfo
     internal uint _padTrailing;
 }
 
-// VkImageViewCreateInfo (80 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkImageViewCreateInfo
 {
@@ -328,16 +284,11 @@ internal struct VkImageViewCreateInfo
     internal IntPtr image;
     internal VkImageViewType viewType;
     internal VkFormat format;
-    internal VkComponentMapping components;     // 16 bytes
-    internal VkImageSubresourceRange subresourceRange;  // 20 bytes
+    internal VkComponentMapping components;
+    internal VkImageSubresourceRange subresourceRange;
     internal uint _padTrailing;
 }
 
-// ===========================================================================
-// V0.B Commit 7 — Surface + swapchain
-// ===========================================================================
-
-// VkSurfaceCapabilitiesKHR (52 bytes — all uint32 + VkExtent2D pairs, 4-byte aligned).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkSurfaceCapabilitiesKHR
 {
@@ -353,7 +304,6 @@ internal struct VkSurfaceCapabilitiesKHR
     internal VkImageUsageFlags supportedUsageFlags;
 }
 
-// VkSurfaceFormatKHR (8 bytes — two int enums).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkSurfaceFormatKHR
 {
@@ -361,7 +311,6 @@ internal struct VkSurfaceFormatKHR
     internal VkColorSpaceKHR colorSpace;
 }
 
-// VkSwapchainCreateInfoKHR (104 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkSwapchainCreateInfoKHR
 {
@@ -373,7 +322,7 @@ internal unsafe struct VkSwapchainCreateInfoKHR
     internal uint minImageCount;
     internal VkFormat imageFormat;
     internal VkColorSpaceKHR imageColorSpace;
-    internal VkExtent2D imageExtent;          // 8 bytes
+    internal VkExtent2D imageExtent;
     internal uint imageArrayLayers;
     internal VkImageUsageFlags imageUsage;
     internal VkSharingMode imageSharingMode;
@@ -387,7 +336,6 @@ internal unsafe struct VkSwapchainCreateInfoKHR
     internal IntPtr oldSwapchain;
 }
 
-// VkPresentInfoKHR (64 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPresentInfoKHR
 {
@@ -403,11 +351,6 @@ internal unsafe struct VkPresentInfoKHR
     internal VkResult* pResults;
 }
 
-// ===========================================================================
-// V0.B Commit 8 — Render pass + framebuffer
-// ===========================================================================
-
-// VkAttachmentDescription (36 bytes — 9 × uint32-sized fields, 4-byte aligned).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkAttachmentDescription
 {
@@ -422,7 +365,6 @@ internal struct VkAttachmentDescription
     internal VkImageLayout finalLayout;
 }
 
-// VkAttachmentReference (8 bytes — two uint32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkAttachmentReference
 {
@@ -430,7 +372,6 @@ internal struct VkAttachmentReference
     internal VkImageLayout layout;
 }
 
-// VkSubpassDescription (72 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkSubpassDescription
 {
@@ -449,7 +390,6 @@ internal unsafe struct VkSubpassDescription
     internal uint* pPreserveAttachments;
 }
 
-// VkSubpassDependency (28 bytes — 7 × uint32, 4-byte aligned).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkSubpassDependency
 {
@@ -462,7 +402,6 @@ internal struct VkSubpassDependency
     internal VkDependencyFlags dependencyFlags;
 }
 
-// VkRenderPassCreateInfo (64 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkRenderPassCreateInfo
 {
@@ -479,7 +418,6 @@ internal unsafe struct VkRenderPassCreateInfo
     internal VkSubpassDependency* pDependencies;
 }
 
-// VkFramebufferCreateInfo (64 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkFramebufferCreateInfo
 {
@@ -497,11 +435,6 @@ internal unsafe struct VkFramebufferCreateInfo
     internal uint _padTrailing;
 }
 
-// ===========================================================================
-// V0.B Commit 9 — Command pool + buffer + fence + semaphore
-// ===========================================================================
-
-// VkCommandPoolCreateInfo (24 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkCommandPoolCreateInfo
 {
@@ -511,7 +444,6 @@ internal struct VkCommandPoolCreateInfo
     internal uint queueFamilyIndex;
 }
 
-// VkCommandBufferAllocateInfo (32 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkCommandBufferAllocateInfo
 {
@@ -522,7 +454,6 @@ internal struct VkCommandBufferAllocateInfo
     internal uint commandBufferCount;
 }
 
-// VkCommandBufferBeginInfo (32 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkCommandBufferBeginInfo
 {
@@ -533,7 +464,6 @@ internal struct VkCommandBufferBeginInfo
     internal IntPtr pInheritanceInfo;
 }
 
-// VkClearColorValue (16 bytes — union of float[4] / int[4] / uint[4]; use float[4] inline).
 [StructLayout(LayoutKind.Explicit, Size = 16)]
 internal unsafe struct VkClearColorValue
 {
@@ -542,15 +472,12 @@ internal unsafe struct VkClearColorValue
     [FieldOffset(0)] internal fixed uint uint32[4];
 }
 
-// VkClearValue (16 bytes — union of VkClearColorValue + VkClearDepthStencilValue;
-// V0.B color only).
 [StructLayout(LayoutKind.Explicit, Size = 16)]
 internal struct VkClearValue
 {
     [FieldOffset(0)] internal VkClearColorValue color;
 }
 
-// VkRenderPassBeginInfo (64 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkRenderPassBeginInfo
 {
@@ -564,7 +491,6 @@ internal unsafe struct VkRenderPassBeginInfo
     internal VkClearValue* pClearValues;
 }
 
-// VkSubmitInfo (72 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkSubmitInfo
 {
@@ -582,7 +508,6 @@ internal unsafe struct VkSubmitInfo
     internal IntPtr* pSignalSemaphores;
 }
 
-// VkFenceCreateInfo (24 bytes — sType+pad+pNext+flags+trailing pad).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkFenceCreateInfo
 {
@@ -592,7 +517,6 @@ internal struct VkFenceCreateInfo
     internal uint _padTrailing;
 }
 
-// VkSemaphoreCreateInfo (24 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkSemaphoreCreateInfo
 {
@@ -602,7 +526,6 @@ internal struct VkSemaphoreCreateInfo
     internal uint _padTrailing;
 }
 
-// VkViewport (24 bytes — 6 floats).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkViewport
 {
@@ -614,14 +537,6 @@ internal struct VkViewport
     internal float maxDepth;
 }
 
-// ===========================================================================
-// V0.B Commit 10 — Shader module + pipeline shader stage
-// ===========================================================================
-
-// VkShaderModuleCreateInfo (32 bytes per Vulkan 1.3 spec on x64).
-// sType (4) + pad (4) + pNext (8) + flags (4) + pad (4) + codeSize (8 — nuint) + pCode (8) = 40
-// Wait — codeSize is size_t (nuint = 8 on x64). 4+4+8+4+4+8+8 = 40. Brief said 32, my calc says 40.
-// Cross-check via Marshal.SizeOf test.
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkShaderModuleCreateInfo
 {
@@ -629,11 +544,10 @@ internal unsafe struct VkShaderModuleCreateInfo
     internal IntPtr pNext;
     internal uint flags;
     internal uint _padBeforeCodeSize;
-    internal nuint codeSize;       // size_t = 8 bytes on x64
+    internal nuint codeSize;    // size_t
     internal uint* pCode;
 }
 
-// VkPipelineShaderStageCreateInfo (48 bytes per Vulkan 1.3 spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineShaderStageCreateInfo
 {
@@ -646,11 +560,6 @@ internal unsafe struct VkPipelineShaderStageCreateInfo
     internal IntPtr pSpecializationInfo;
 }
 
-// ===========================================================================
-// V0.B Commit 11 — Graphics pipeline
-// ===========================================================================
-
-// VkPipelineVertexInputStateCreateInfo (48 bytes per spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineVertexInputStateCreateInfo
 {
@@ -664,7 +573,6 @@ internal unsafe struct VkPipelineVertexInputStateCreateInfo
     internal IntPtr pVertexAttributeDescriptions;
 }
 
-// VkPipelineInputAssemblyStateCreateInfo (32 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkPipelineInputAssemblyStateCreateInfo
 {
@@ -676,7 +584,6 @@ internal struct VkPipelineInputAssemblyStateCreateInfo
     internal uint _padTrailing;
 }
 
-// VkPipelineViewportStateCreateInfo (48 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineViewportStateCreateInfo
 {
@@ -690,7 +597,6 @@ internal unsafe struct VkPipelineViewportStateCreateInfo
     internal VkRect2D* pScissors;
 }
 
-// VkPipelineRasterizationStateCreateInfo (64 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkPipelineRasterizationStateCreateInfo
 {
@@ -709,7 +615,6 @@ internal struct VkPipelineRasterizationStateCreateInfo
     internal float lineWidth;
 }
 
-// VkPipelineMultisampleStateCreateInfo (48 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineMultisampleStateCreateInfo
 {
@@ -724,7 +629,6 @@ internal unsafe struct VkPipelineMultisampleStateCreateInfo
     internal uint alphaToOneEnable;        // VkBool32
 }
 
-// VkPipelineColorBlendAttachmentState (32 bytes — 8 × uint32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkPipelineColorBlendAttachmentState
 {
@@ -738,7 +642,6 @@ internal struct VkPipelineColorBlendAttachmentState
     internal VkColorComponentFlags colorWriteMask;
 }
 
-// VkPipelineColorBlendStateCreateInfo (56 bytes per spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineColorBlendStateCreateInfo
 {
@@ -752,7 +655,6 @@ internal unsafe struct VkPipelineColorBlendStateCreateInfo
     internal fixed float blendConstants[4];
 }
 
-// VkPipelineDynamicStateCreateInfo (32 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineDynamicStateCreateInfo
 {
@@ -763,7 +665,6 @@ internal unsafe struct VkPipelineDynamicStateCreateInfo
     internal VkDynamicState* pDynamicStates;
 }
 
-// VkPipelineLayoutCreateInfo (48 bytes per spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkPipelineLayoutCreateInfo
 {
@@ -777,7 +678,6 @@ internal unsafe struct VkPipelineLayoutCreateInfo
     internal IntPtr pPushConstantRanges;
 }
 
-// VkGraphicsPipelineCreateInfo (144 bytes per spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkGraphicsPipelineCreateInfo
 {
@@ -804,11 +704,6 @@ internal unsafe struct VkGraphicsPipelineCreateInfo
     internal uint _padTrailing;
 }
 
-// ===========================================================================
-// V0.B Commit 12 — Compute pipeline + descriptors
-// ===========================================================================
-
-// VkComputePipelineCreateInfo (96 bytes per spec on x64).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkComputePipelineCreateInfo
 {
@@ -816,14 +711,13 @@ internal struct VkComputePipelineCreateInfo
     internal IntPtr pNext;
     internal uint flags;
     internal uint _padBeforeStage;
-    internal VkPipelineShaderStageCreateInfo stage;   // 48 nested
+    internal VkPipelineShaderStageCreateInfo stage;
     internal IntPtr layout;
     internal IntPtr basePipelineHandle;
     internal int basePipelineIndex;
     internal uint _padTrailing;
 }
 
-// VkDescriptorSetLayoutBinding (24 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkDescriptorSetLayoutBinding
 {
@@ -834,7 +728,6 @@ internal struct VkDescriptorSetLayoutBinding
     internal IntPtr pImmutableSamplers;
 }
 
-// VkDescriptorSetLayoutCreateInfo (32 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkDescriptorSetLayoutCreateInfo
 {
@@ -845,7 +738,6 @@ internal unsafe struct VkDescriptorSetLayoutCreateInfo
     internal VkDescriptorSetLayoutBinding* pBindings;
 }
 
-// VkDescriptorPoolSize (8 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkDescriptorPoolSize
 {
@@ -853,7 +745,6 @@ internal struct VkDescriptorPoolSize
     internal uint descriptorCount;
 }
 
-// VkDescriptorPoolCreateInfo (40 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkDescriptorPoolCreateInfo
 {
@@ -866,7 +757,6 @@ internal unsafe struct VkDescriptorPoolCreateInfo
     internal VkDescriptorPoolSize* pPoolSizes;
 }
 
-// VkDescriptorSetAllocateInfo (40 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkDescriptorSetAllocateInfo
 {
@@ -878,7 +768,6 @@ internal unsafe struct VkDescriptorSetAllocateInfo
     internal IntPtr* pSetLayouts;
 }
 
-// VkDescriptorBufferInfo (24 bytes — 3 × 8-byte fields).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkDescriptorBufferInfo
 {
@@ -887,7 +776,6 @@ internal struct VkDescriptorBufferInfo
     internal ulong range;
 }
 
-// VkDescriptorImageInfo (24 bytes — sampler (8) + view (8) + layout (4) + trailing pad (4)).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkDescriptorImageInfo
 {
@@ -897,7 +785,6 @@ internal struct VkDescriptorImageInfo
     internal uint _padTrailing;
 }
 
-// VkWriteDescriptorSet (64 bytes).
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VkWriteDescriptorSet
 {
@@ -913,15 +800,6 @@ internal unsafe struct VkWriteDescriptorSet
     internal IntPtr pTexelBufferView;
 }
 
-// ===========================================================================
-// V0.C.1 — Sampler + texture upload + vertex input + push constants
-// ===========================================================================
-
-// VkSamplerCreateInfo (80 bytes per Vulkan 1.3 spec on x64).
-// sType (4) + pad (4) + pNext (8) + flags (4) + magFilter (4) + minFilter (4)
-//   + mipmapMode (4) + addressU (4) + addressV (4) + addressW (4)
-//   + mipLodBias (4) + anisotropyEnable (4) + maxAnisotropy (4) + compareEnable (4)
-//   + compareOp (4) + minLod (4) + maxLod (4) + borderColor (4) + unnormalizedCoords (4) = 80
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkSamplerCreateInfo
 {
@@ -945,7 +823,6 @@ internal struct VkSamplerCreateInfo
     internal uint unnormalizedCoordinates;
 }
 
-// VkPushConstantRange (12 bytes — 3 × uint32, natural 4-byte alignment).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkPushConstantRange
 {
@@ -954,7 +831,6 @@ internal struct VkPushConstantRange
     internal uint size;
 }
 
-// VkVertexInputBindingDescription (12 bytes — 2 × uint32 + enum, 4-byte aligned).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkVertexInputBindingDescription
 {
@@ -963,7 +839,6 @@ internal struct VkVertexInputBindingDescription
     internal VkVertexInputRate inputRate;
 }
 
-// VkVertexInputAttributeDescription (16 bytes — 4 × uint32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkVertexInputAttributeDescription
 {
@@ -973,7 +848,6 @@ internal struct VkVertexInputAttributeDescription
     internal uint offset;
 }
 
-// VkOffset3D (12 bytes — 3 × int32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkOffset3D
 {
@@ -982,7 +856,6 @@ internal struct VkOffset3D
     internal int z;
 }
 
-// VkImageSubresourceLayers (16 bytes — aspectMask + 3 × uint32).
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkImageSubresourceLayers
 {
@@ -992,13 +865,10 @@ internal struct VkImageSubresourceLayers
     internal uint layerCount;
 }
 
-// VkBufferImageCopy (56 bytes per Vulkan 1.3 spec on x64).
-// bufferOffset (8 — VkDeviceSize 8-byte aligned at struct start) + bufferRowLength (4)
-//   + bufferImageHeight (4) + imageSubresource (16) + imageOffset (12) + imageExtent (12) = 56
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkBufferImageCopy
 {
-    internal ulong bufferOffset;      // VkDeviceSize
+    internal ulong bufferOffset;
     internal uint bufferRowLength;
     internal uint bufferImageHeight;
     internal VkImageSubresourceLayers imageSubresource;
@@ -1006,10 +876,6 @@ internal struct VkBufferImageCopy
     internal VkExtent3D imageExtent;
 }
 
-// VkImageMemoryBarrier (72 bytes per Vulkan 1.3 spec on x64).
-// sType (4) + pad (4) + pNext (8) + srcAccess (4) + dstAccess (4) + oldLayout (4) + newLayout (4)
-//   + srcQueueFamilyIndex (4) + dstQueueFamilyIndex (4) + image (8) + subresourceRange (20)
-//   + trailing pad (4 — struct contains 8-byte field → 8-byte aligned) = 72
 [StructLayout(LayoutKind.Sequential)]
 internal struct VkImageMemoryBarrier
 {
@@ -1024,4 +890,13 @@ internal struct VkImageMemoryBarrier
     internal IntPtr image;
     internal VkImageSubresourceRange subresourceRange;
     internal uint _padTrailing;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct VkMemoryBarrier
+{
+    internal VkStructureType sType;
+    internal IntPtr pNext;
+    internal VkAccessFlags srcAccessMask;
+    internal VkAccessFlags dstAccessMask;
 }

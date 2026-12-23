@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.2.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.0.9 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -60,7 +60,7 @@ The following decisions are committed foundation. Departure requires an explicit
 | L2 | Vulkan bindings | Pure P/Invoke to the platform Vulkan loader (`[LibraryImport]`), no third-party C# binding library | Shipped — 86 `LibraryImport` declarations in `Native/Vulkan/VkApi.cs`. The declared library name stays `vulkan-1.dll` on every platform; `Native/Vulkan/VulkanLibraryResolver.cs` maps it to `libvulkan.so.1` on Linux, so the Windows arm keeps working on untouched default probing (LINUX_PRESENT_1, 2026-08-26) |
 | L3 | Window/OS surface | Pure P/Invoke, one backend per windowing system, no windowing library | Shipped — Windows: **14** declarations (13 `[LibraryImport]` + 1 `[DllImport]`; 12 `user32.dll` + 2 `kernel32.dll`) in `Native/Win32/Win32Api.cs`. Linux: **31** declarations in `Native/Xcb/` (18 `libxcb.so.1`, 1 `libc.so.6`, 8 `libxkbcommon.so.0`, 4 `libxkbcommon-x11.so.0`). Selected at `Window/PlatformWindow.cs` (LINUX_PRESENT_1, 2026-08-26) |
 | L4 | Math | `System.Numerics` (BCL only) | Shipped |
-| L5 | PNG loading | Manual decoder + `System.IO.Compression.DeflateStream` (BCL) | Shipped — `Assets/PngDecoder.cs` |
+| L5 | PNG loading | Manual decoder + `System.IO.Compression.DeflateStream` (BCL) | Shipped — `Assets/PngDecoder.cs`; the encoder beside it writes through `ZLibStream` (`Assets/PngEncoder.cs`) |
 | L6 | Shader strategy | Build-time GLSL → SPIR-V via committed `tools/glslangValidator.exe`, both graphics and compute | Shipped — §1.4 |
 | L7 | Initial platform | Windows first (matches the К-L19 tier baseline); Linux shipped 2026-08-26 | **Superseded in part.** LINUX_PRESENT_1 shipped the Linux arm by the manual route — XCB over XWayland, no SDL2 — so the Launcher opens, renders and shuts down on both platforms. macOS remains unaddressed. OQ-V14 narrowed accordingly |
 | L8 | Threading | Window+render thread merged; simulation thread preserved | In force — §2.4 |
@@ -124,7 +124,7 @@ src/
       VulkanRenderPass.cs / VulkanFramebuffer.cs / VulkanGraphicsPipeline.cs / VulkanPipelineLayout.cs
       VulkanCommandPool.cs / VulkanCommandBuffer.cs / VulkanShaderModule.cs
       VulkanBuffer.cs / VulkanImage.cs / VulkanSampler.cs / VulkanSemaphore.cs / VulkanFence.cs
-      PerImageSemaphores.cs
+      PerImageSemaphores.cs / FrameCapture.cs / ImageReadback.cs / CapturedFrame.cs
       TextureUploader.cs / MemoryAllocator.cs / ValidationLayer.cs
       HardwareCapabilityCheck.cs / HardwareCapabilityException.cs        // К-L19 fail-fast (§0.1)
       PhysicalDeviceInfo.cs / PhysicalDeviceType.cs / QueueFamilyInfo.cs
@@ -140,7 +140,7 @@ src/
       VulkanSpritePipeline.cs / SpriteRenderer.cs                        // batched Begin/Submit/End
       TileMap.cs / Camera2D.cs
 
-    Assets/  PngDecoder.cs / PngImage.cs / PngChunk.cs / PngDecoderException.cs
+    Assets/  PngDecoder.cs / PngEncoder.cs / PngCrc32.cs / PngImage.cs / PngChunk.cs / PngDecoderException.cs
              AssetManager.cs / AssetPath.cs
     Diagnostic/  ValidationLog.cs      // the ONLY diagnostic type; no FrameTimer/DebugOverlay (§1.6)
 
@@ -228,10 +228,12 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 Domain tests are untouched by substrate work (L10). The substrate's own suites, verified on disk in `tests/DualFrontier.Runtime.Tests/`:
 
-- **Assets:** `PngDecoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; path smart-resolve.
+- **Assets:** `PngDecoderTests`, `PngEncoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; path smart-resolve.
 - **Sprite:** `SpriteRendererTests`, `SpriteDrawPixelTests` (draws off screen and reads the pixels back), `VertexBufferRingTests`, `TileMapTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
 - **Input:** `VirtualKeyMapperTests`.
-- **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, per-wrapper lifecycle suites.
+- **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, `SwapchainUsageTests` (the create info, without a device), `ImageReadbackTests` (channel order for every readable format), per-wrapper lifecycle suites.
+- **Frame capture:** `LauncherCaptureTests` takes pictures from the real `LauncherRenderer` on a real window: the
+  colours, the one buffer, a resize while a request waits, and a silent validation layer.
 - **Compute:** `ComputePipelineRegistrationTests` (register/dispatch round-trip), `FieldStorageBindingTests`, `DiffusionPushConstantsTests`, `V1DiffusionFactoryTests`, `V1DiffusionIntegrationTests`, and `V1DiffusionEquivalenceTests` — CPU oracle vs GPU output on synthetic grids, tolerance-bounded (§6.2). A V2 equivalence suite is bound to land with V2 (§6.4 law).
 
 **GPU-dependent verification** runs through `tests/DualFrontier.Runtime.SmokeTest` (stress scene, 200×200 tile-map scene, V1 isotropic and anisotropic wire-path field scenes) plus the committed manual visual-verification protocols. Validation-layer output captured to the `ValidationLog`; **clean validation output is the success criterion and a pre-commit check owned by this document** (§6.4). The native kernel side is exercised by `native/DualFrontier.Core.Native/test/selftest.cpp` (includes the V0.B compute registration round-trip scenario).
@@ -269,7 +271,7 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 
 Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.cs:36-47`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
 
-**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
+**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` (→ `FrameCapture`, only when `RuntimeOptions.EnableFrameCapture` is set) → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
 
 **Sprite batch.** A frame's sprites go into one batch, grouped by texture. A renderer serves at most 64 textures over its whole life, disposed ones included; the next one throws. The index buffer covers 10,000 quads from vertex 0, so a longer group is drawn in several calls that differ only in their vertex offset. The vertices live in a ring with one slot per swapchain image of the first swapchain. The ring refuses a slot whose batch is recorded and not submitted; that the GPU has finished with a submitted batch is known only to the caller's frame fence (§5.3).
 
@@ -308,7 +310,7 @@ while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
 
 ### 2.3 Swapchain and recreation
 
-**Shipped mechanics.** `VulkanSwapchain` owns the swapchain and its image views: `AcquireNextImage(signalSemaphore, signalFence, out bool outOfDate)` surfaces `VK_ERROR_OUT_OF_DATE_KHR` as a flag while treating `VK_SUBOPTIMAL_KHR` as success (`Graphics/VulkanSwapchain.cs:59-64`); `Present(queue, waitSemaphore, imageIndex)` returns an out-of-date flag likewise (`VulkanSwapchain.cs:93`); `Recreate(width, height)` rebuilds the swapchain (`VulkanSwapchain.cs:43`). `Runtime.RecreateFramebuffersForSwapchain` rebuilds the framebuffer list over the new images. Every `Swapchain.Recreate` must be followed by it, with the device idle, before the next frame is recorded: the old framebuffers name destroyed image views, and recording a render pass over them crashes in the driver.
+**Shipped mechanics.** `VulkanSwapchain` owns the swapchain and its image views: `AcquireNextImage(signalSemaphore, signalFence, out bool outOfDate)` surfaces `VK_ERROR_OUT_OF_DATE_KHR` as a flag while treating `VK_SUBOPTIMAL_KHR` as success (`Graphics/VulkanSwapchain.cs:59-64`); `Present(queue, waitSemaphore, imageIndex)` returns an out-of-date flag likewise (`VulkanSwapchain.cs:93`); `Recreate(width, height)` rebuilds the swapchain (`VulkanSwapchain.cs:43`). `Runtime.RecreateFramebuffersForSwapchain` rebuilds the framebuffer list over the new images. Every `Swapchain.Recreate` must be followed by it, with the device idle, before the next frame is recorded: the old framebuffers name destroyed image views, and recording a render pass over them crashes in the driver. The images are asked for as colour attachments and nothing else. Only `RuntimeOptions.EnableFrameCapture` adds `VK_IMAGE_USAGE_TRANSFER_SRC_BIT`; a surface whose supported usage lacks it then fails `Runtime.Create` with a message that names the option (section 5.6).
 
 **Production recreation flow.** `LauncherRenderer.RenderFrame` meets an out-of-date swapchain at acquire, where it skips the frame, and at present, after it has waited for the frame's fence. Both call `LauncherRenderer.RecreateSwapchain`: return if the window is closing (shutdown-race guard), `VulkanDevice.WaitIdle()`, `Swapchain.Recreate(w,h)`, `RecreateFramebuffersForSwapchain()`, `PerImageSemaphores.Resize(imageCount)`, then re-fit the `Camera2D` viewport and zoom. A failed wait throws and nothing is replaced.
 
@@ -608,6 +610,32 @@ The production frame loop (`LauncherRenderer`) keeps one frame in flight: one **
 
 For gameplay consumers on the sync path there is no in-flight window at all (§5.1). For future async/pipeline-managed consumers, a point read may see last-tick state — acceptable because field values are continuous and slow-changing; pawn systems read on per-tick cadence, so one-tick staleness is invisible; and the cliff-threshold rule (§4.3) is hysteresis-free, so brief inconsistencies don't cascade. Hard device-wide sync stays reserved for the §5.4 census sites.
 
+### 5.6 Reading a frame back
+
+`Runtime.FrameCapture` gives a picture of the window on request. It exists only when
+`RuntimeOptions.EnableFrameCapture` is set; without it the frame makes the same Vulkan calls, the swapchain asks for
+the same usage and no memory is taken.
+
+The copy is recorded into the frame's own command buffer, between the end of the render pass and the end of the
+buffer. After present the image is no longer the application's. The order is:
+
+1. a barrier from `PRESENT_SRC_KHR` to `TRANSFER_SRC_OPTIMAL`, from ALL_COMMANDS, because the transition that ends the
+   render pass is finished only at the bottom of the pipe;
+2. `vkCmdCopyImageToBuffer`;
+3. a barrier back to `PRESENT_SRC_KHR`; the semaphore that present waits on covers the rest;
+4. a barrier from transfer writes to host reads, which the fence alone does not give.
+
+The pixels are read on the render thread after the frame fence (section 5.3), so one frame in flight needs one buffer.
+The capture owns its allocator, since the shared one frees nothing and its block may be mapped only once at a time.
+The buffer has the size of the swapchain and is replaced when that changes. One allocator block of 64 MiB bounds a picture at 16,777,216 pixels (`FrameCapture.MaxPixels`). A larger window is drawn and not copied.
+
+A request stays open until a frame is drawn, presented and read. A frame skipped at acquire, one whose present was out of date, or one too large
+for a picture leaves it to the next frame. A new request drops a picture that nobody has taken.
+
+The result is a value: width, height, RGBA bytes, the number of the frame. BGRA images are reordered, sRGB bytes are
+kept as stored, which is what the display shows, and the alpha is set to opaque, as the window is composited. A
+swapchain format other than 8-bit RGBA or BGRA is refused at start. The caller encodes the file.
+
 ---
 
 ## §6 Hardware policy and failure modes
@@ -721,6 +749,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
+| 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |

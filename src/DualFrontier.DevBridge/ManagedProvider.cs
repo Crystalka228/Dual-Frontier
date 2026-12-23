@@ -1,0 +1,364 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using DualFrontier.Application.Loop;
+using DualFrontier.Contracts.Core;
+using DualFrontier.Core.Interop;
+using DualFrontier.Core.Interop.DevBridge;
+
+namespace DualFrontier.DevBridge;
+
+/// <summary>
+/// The provider of everything that has a name, a time or a picture: the groups 0x02xx to 0x04xx of
+/// <c>df_devbridge.h</c>, which says what each operation takes, answers and may return. It is reached
+/// through <see cref="Table"/>, like the native one, and like it does not check the thread.
+/// </summary>
+internal sealed unsafe class ManagedProvider : IDisposable
+{
+    // Why the last call on this thread was refused. The table has no place for a text.
+    [ThreadStatic]
+    private static string? s_explanation;
+
+    private readonly GameLoop _loop;
+    private readonly EngineProbe _probe;
+    private readonly IBridgeScreen _screen;
+    private readonly LogLines _log;
+    private readonly GCHandle _self;
+
+    // A picture and its header are one message.
+    private static readonly int s_maxPicturePixels =
+        ((int)DevBridgeContract.MaxPayloadBytes - sizeof(DevBridgeFrame)) / 4;
+
+    // The picture belongs to the main thread. It outlives a call whose buffer was too small.
+    private bool _pictureRequested;
+    private long _pictureTick;
+    private ScreenPicture? _picture;
+
+    public ManagedProvider(GameLoop loop, EngineProbe probe, IBridgeScreen screen, LogLines log)
+    {
+        _loop = loop;
+        _probe = probe;
+        _screen = screen;
+        _log = log;
+        _self = GCHandle.Alloc(this);
+        Table = new DevBridgeTable
+        {
+            StructSize = (uint)sizeof(DevBridgeTable),
+            Version = DevBridgeContract.PackedVersion,
+            Ctx = (void*)GCHandle.ToIntPtr(_self),
+            Call = &Call,
+        };
+    }
+
+    /// <summary>Must not be called after <see cref="Dispose"/>.</summary>
+    public DevBridgeTable Table { get; }
+
+    /// <summary>What the hello reply says about the native provider. Any thread may read it.</summary>
+    public bool HasNativeProvider { get; set; }
+
+    /// <summary>Why the last call on this thread did not succeed, for a person; null when nobody said.</summary>
+    public static string? LastExplanation => s_explanation;
+
+    /// <summary>
+    /// Gives up the picture asked for, so that the next request gets a new one. For the main thread, when
+    /// the request behind it is over.
+    /// </summary>
+    public void ForgetPicture()
+    {
+        _pictureRequested = false;
+        _picture = null;
+    }
+
+    public void Dispose() => _self.Free();
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static int Call(
+        void* ctx, uint op, void* request, uint requestLength, void* reply, uint capacity, uint* replyLength)
+    {
+        s_explanation = null;
+        if (replyLength == null)
+            return (int)DevBridgeStatus.ErrInvalidArgument;
+        *replyLength = 0;
+        if (ctx == null)
+            return (int)DevBridgeStatus.ErrInvalidHandle;
+        if ((request == null && requestLength > 0) || (reply == null && capacity > 0))
+            return (int)DevBridgeStatus.ErrInvalidArgument;
+
+        try
+        {
+            var provider = (ManagedProvider)GCHandle.FromIntPtr((IntPtr)ctx).Target!;
+            var buffer = new ReplyBuffer(new Span<byte>(reply, (int)Math.Min(capacity, int.MaxValue)));
+            DevBridgeStatus status = provider.Answer(
+                (DevBridgeOp)op,
+                new ReadOnlySpan<byte>(request, (int)Math.Min(requestLength, int.MaxValue)),
+                ref buffer);
+            if (status is DevBridgeStatus.Ok or DevBridgeStatus.CondBufferTooSmall)
+                *replyLength = (uint)buffer.Length;
+            return (int)status;
+        }
+        catch (Exception ex)
+        {
+            // The text and not the object: an exception out of a mod holds the load context of the mod.
+            s_explanation = $"{ex.GetType().Name}: {ex.Message}";
+            return (int)DevBridgeStatus.FailProvider;
+        }
+    }
+
+    private DevBridgeStatus Answer(DevBridgeOp op, ReadOnlySpan<byte> request, ref ReplyBuffer reply) => op switch
+    {
+        DevBridgeOp.Hello => Hello(request, ref reply),
+        DevBridgeOp.Status => Status(request, ref reply),
+        DevBridgeOp.LogTail => LogTail(request, ref reply),
+        DevBridgeOp.SimState => SimState(request, ref reply, _loop.ReadState),
+        DevBridgeOp.SimPause => SimState(request, ref reply, _loop.PauseForBridge),
+        DevBridgeOp.SimResume => SimState(request, ref reply, _loop.ResumeForBridge),
+        DevBridgeOp.SimStep => SimStep(request, ref reply),
+        DevBridgeOp.ComponentRead => ComponentRead(request, ref reply),
+        DevBridgeOp.EntityQuery => EntityQuery(request, ref reply),
+        DevBridgeOp.ComponentList => ComponentList(request, ref reply),
+        DevBridgeOp.FrameCapture => FrameCapture(request, ref reply),
+        DevBridgeOp.CameraGet => CameraGet(request, ref reply),
+        DevBridgeOp.CameraSet => CameraSet(request, ref reply),
+        DevBridgeOp.Quit => request.IsEmpty ? DevBridgeStatus.Ok : DevBridgeStatus.ErrSizeMismatch,
+        _ => DevBridgeStatus.ErrUnsupported,
+    };
+
+    private DevBridgeStatus Hello(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+        => !request.IsEmpty
+            ? DevBridgeStatus.ErrSizeMismatch
+            : reply.Write(new DevBridgeHello
+            {
+                ContractVersion = DevBridgeContract.PackedVersion,
+                AbiVersion = DevBridgeNative.LibraryAbiVersion,
+                ProcessId = (uint)Environment.ProcessId,
+                HasNativeProvider = HasNativeProvider ? 1u : 0u,
+            });
+
+    private DevBridgeStatus Status(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+        => request.IsEmpty ? reply.Write(StatusJson.Write(_probe)) : DevBridgeStatus.ErrSizeMismatch;
+
+    private DevBridgeStatus LogTail(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+        => TryReadHead(request, out DevBridgeLogTailRequest ask, out ReadOnlySpan<byte> text)
+           && text.Length == ask.FilterLength
+            ? reply.Write(Encoding.UTF8.GetBytes(_log.Tail(ask.MaxLines, Encoding.UTF8.GetString(text))))
+            : DevBridgeStatus.ErrSizeMismatch;
+
+    private static DevBridgeStatus SimState(
+        ReadOnlySpan<byte> request, ref ReplyBuffer reply, Func<SimulationState> act)
+    {
+        if (!request.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeSimState));
+        if (status == DevBridgeStatus.Ok)
+            reply.Append(ToReply(act(), ticksRun: 0));
+        return status;
+    }
+
+    private DevBridgeStatus SimStep(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeSimStepRequest ask, out ReadOnlySpan<byte> rest) || !rest.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+        if (ask.Ticks is 0 or > DevBridgeContract.MaxStepTicks)
+        {
+            return Refuse(DevBridgeStatus.ErrInvalidArgument,
+                $"A step runs 1 to {DevBridgeContract.MaxStepTicks} ticks, not {ask.Ticks}.");
+        }
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeSimState));
+        if (status != DevBridgeStatus.Ok)
+            return status;
+
+        StepResult step = _loop.Step((int)ask.Ticks);
+        switch (step.Status)
+        {
+            case StepStatus.Stepped:
+                reply.Append(ToReply(step.State, step.TicksRun));
+                return DevBridgeStatus.Ok;
+            case StepStatus.NotPaused:
+                return Refuse(DevBridgeStatus.ErrInvalidState,
+                    "The bridge does not hold the pause. Pause the simulation first.");
+            default:
+                return DevBridgeStatus.CondBusy;
+        }
+    }
+
+    private DevBridgeStatus ComponentRead(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeComponentReadRequest ask, out ReadOnlySpan<byte> text)
+            || text.Length != ask.NameLength)
+        {
+            return DevBridgeStatus.ErrSizeMismatch;
+        }
+        if (ask.Reserved != 0)
+            return DevBridgeStatus.ErrInvalidArgument;
+        DevBridgeStatus status = Borrow(text, out NativeWorld? world, out NamedComponent component);
+        if (status != DevBridgeStatus.Ok)
+            return status;
+
+        var entity = new EntityId((int)(uint)ask.Entity, (int)(uint)(ask.Entity >> 32));
+        if (!world!.IsAlive(entity))
+            return Refuse(DevBridgeStatus.CondNotFound, $"No living entity {entity.Index} of version {entity.Version}.");
+        if (!ComponentTypes.TryFindLoaded(world.Registry!, component, out Type? type))
+            return RefuseUnloaded(component);
+        object? value = ComponentAccess.Read(type, world, entity);
+        return value is null
+            ? Refuse(DevBridgeStatus.CondNotFound, $"Entity {entity.Index} has no {component.Name}.")
+            : reply.Write(ComponentJson.WriteComponent(world, entity, component, value));
+    }
+
+    private DevBridgeStatus EntityQuery(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeEntityQueryRequest ask, out ReadOnlySpan<byte> text)
+            || text.Length != ask.NameLength)
+        {
+            return DevBridgeStatus.ErrSizeMismatch;
+        }
+        if (ask.Reserved != 0)
+            return DevBridgeStatus.ErrInvalidArgument;
+        DevBridgeStatus status = Borrow(text, out NativeWorld? world, out NamedComponent component);
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        if (!ComponentTypes.TryFindLoaded(world!.Registry!, component, out Type? type))
+            return RefuseUnloaded(component);
+
+        ulong[] alive = ComponentAccess.LivingHolders(type, world);
+        int first = (int)Math.Min(ask.Offset, (uint)alive.Length);
+        int count = (int)Math.Min(ask.Limit, (uint)(alive.Length - first));
+        status = reply.Reserve(sizeof(DevBridgeList) + ((long)count * sizeof(ulong)));
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        reply.Append(new DevBridgeList { Count = (uint)count, Total = (uint)alive.Length });
+        reply.Append(MemoryMarshal.AsBytes(alive.AsSpan(first, count)));
+        return DevBridgeStatus.Ok;
+    }
+
+    private DevBridgeStatus ComponentList(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!request.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+        return _probe.TryGetWorld(out NativeWorld? world)
+            ? reply.Write(ComponentJson.WriteList(world))
+            : DevBridgeStatus.CondBusy;
+    }
+
+    private DevBridgeStatus FrameCapture(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!request.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+        if (!_screen.CanCapture)
+            return Refuse(DevBridgeStatus.ErrUnsupported, "The engine was started without capture.");
+
+        // On every turn, because the window can grow while its picture is open.
+        (int width, int height) = _screen.PictureSize;
+        if ((long)width * height > s_maxPicturePixels)
+        {
+            return Refuse(DevBridgeStatus.ErrUnsupported,
+                $"The window is {width} by {height} pixels, and a picture has at most {s_maxPicturePixels} pixels. " +
+                "Make the window smaller.");
+        }
+
+        if (_picture is null)
+        {
+            if (!_pictureRequested)
+            {
+                _screen.RequestPicture();
+                _pictureRequested = true;
+            }
+            else if (_screen.TryTakePicture(out _picture))
+            {
+                _pictureRequested = false;
+            }
+
+            if (_picture is null)
+            {
+                // The frame that follows this call may be the one of the picture, and it shows at least
+                // the ticks finished by now.
+                _pictureTick = _loop.Tick;
+                return DevBridgeStatus.CondPending;
+            }
+        }
+
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeFrame) + (long)_picture.PixelsRgba8.Length);
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        reply.Append(new DevBridgeFrame
+        {
+            Width = (uint)_picture.Width,
+            Height = (uint)_picture.Height,
+            RowBytes = (uint)_picture.Width * 4,
+            Format = DevBridgeContract.FormatRgba8Srgb,
+            Tick = _pictureTick,
+            FrameIndex = _picture.FrameIndex,
+        });
+        reply.Append(_picture.PixelsRgba8);
+        _picture = null;
+        return DevBridgeStatus.Ok;
+    }
+
+    private DevBridgeStatus CameraGet(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+        => request.IsEmpty ? reply.Write(_screen.ReadCamera()) : DevBridgeStatus.ErrSizeMismatch;
+
+    private DevBridgeStatus CameraSet(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeCameraSetRequest ask, out ReadOnlySpan<byte> rest) || !rest.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+        if (!float.IsFinite(ask.X) || !float.IsFinite(ask.Y) || !float.IsFinite(ask.Zoom) || ask.Zoom <= 0f)
+        {
+            return Refuse(DevBridgeStatus.ErrInvalidArgument,
+                "The place of the camera must be finite and its zoom above 0.");
+        }
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeCamera));
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        _screen.MoveCamera(ask.X, ask.Y, ask.Zoom);
+        reply.Append(_screen.ReadCamera());
+        return DevBridgeStatus.Ok;
+    }
+
+    /// <summary>The world and the component a request names. The world is lent for this call.</summary>
+    private DevBridgeStatus Borrow(ReadOnlySpan<byte> name, out NativeWorld? world, out NamedComponent component)
+    {
+        component = default;
+        if (!_probe.TryGetWorld(out world))
+            return DevBridgeStatus.CondBusy;
+
+        string asked = Encoding.UTF8.GetString(name);
+        List<NamedComponent> found = ComponentTypes.Named(world.Registry!, asked);
+        if (found.Count == 1)
+        {
+            component = found[0];
+            return DevBridgeStatus.Ok;
+        }
+        if (found.Count == 0)
+            return Refuse(DevBridgeStatus.CondNotFound, $"No component has the name '{asked}'.");
+        return Refuse(DevBridgeStatus.ErrInvalidArgument,
+            $"The name '{asked}' fits several components: {string.Join(", ", found)}.");
+    }
+
+    private static DevBridgeStatus RefuseUnloaded(NamedComponent component)
+        => Refuse(DevBridgeStatus.CondNotFound, $"The mod that defines {component} is not loaded.");
+
+    private static DevBridgeStatus Refuse(DevBridgeStatus status, string why)
+    {
+        s_explanation = why;
+        return status;
+    }
+
+    private static DevBridgeSimState ToReply(SimulationState state, int ticksRun) => new()
+    {
+        Tick = state.Tick,
+        PauseOwners = (uint)state.PauseOwners,
+        TicksRun = (uint)ticksRun,
+    };
+
+    /// <summary>Splits a request into its struct and the text behind it.</summary>
+    private static bool TryReadHead<T>(ReadOnlySpan<byte> request, out T head, out ReadOnlySpan<byte> rest)
+        where T : unmanaged
+    {
+        bool whole = MemoryMarshal.TryRead(request, out head);
+        rest = whole ? request[sizeof(T)..] : default;
+        return whole;
+    }
+}

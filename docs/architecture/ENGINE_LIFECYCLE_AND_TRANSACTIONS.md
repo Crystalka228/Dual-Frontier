@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -133,7 +133,7 @@ The reported set is drained by the next `ModIntegrationPipeline.Apply`, which un
 
 ### 2.4 Scheduler graph rebuild
 
-The shared sub-transition of Apply, unload, and fault-drain. Prepare/validate/commit are exemplary (§2.1; MOD_OS_ARCHITECTURE §8.3 (graph-rebuild atomicity)). Gap: quiesce. Three pause surfaces exist and are not fused — `ModIntegrationPipeline._isRunning` (menu flag), `GameLoop._paused` (`GameLoop.cs`, a volatile bool the sim thread checks between ticks, set without waiting for the in-flight tick), and the К-L18 `SimulationStateController` sim-paused flag + slot poll. Only the third is an *acknowledged* boundary. Contract: rebuild's quiesce = К-L18 helper; the boolean flags become implementation details behind it.
+The shared sub-transition of Apply, unload, and fault-drain. Prepare/validate/commit are exemplary (§2.1; MOD_OS_ARCHITECTURE §8.3 (graph-rebuild atomicity)). Gap: quiesce. Three pause surfaces exist and are not fused — `ModIntegrationPipeline._isRunning` (menu flag), the hold of the engine on the pause of `GameLoop` (`SetPaused`, a bit the sim thread checks between ticks, set without waiting for the in-flight tick), and the К-L18 `SimulationStateController` sim-paused flag + slot poll. Only the third is an *acknowledged* boundary. Contract: rebuild's quiesce = К-L18 helper; the boolean flags become implementation details behind it.
 
 ### 2.5 Swapchain recreation — prepare before reclaim
 
@@ -145,11 +145,13 @@ On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.Wai
 
 World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
 
-**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op.
+**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op. In a build with the development bridge a tool can end the main loop too: `Program` leaves it at the next frame once the reply is out.
 
 **Stages.** Prepare and validate are vacuous. Commit is the session's disposed flag, set before any other step; the §3.2 state value is not built. Quiesce is the fence: a checked join of the simulation thread, then the К-L18 pipeline-quiescence gate; the two share one deadline (`EngineSession.DefaultFenceDeadline`, 5 s). Reclaim is the teardown; it blocks on each unloading mod's reclamation pump, which is bounded per mod (§2.2). There is no recover stage.
 
 **What aborts it.** A missed fence, or a checked world destroy that refuses after a passed fence because a span or write batch is still outstanding.
+
+**The development bridge closes first.** `Program` closes it after the last frame and before `Dispose`. It waits for its own threads, about a second and a half at most, and never for the simulation, so a step in progress is ended by the fence like any tick.
 
 **What is guaranteed.** No teardown step runs before the fence passes. The transaction destroys the native world only through `NativeWorld.DisposeChecked`, on the thread that passed the fence. The session is disposed before the renderer and the runtime, so the world is gone before the GPU, also when an exception left the main loop. That exception is written to standard error before the transaction and rethrown after it. A completed transaction ends with one line on standard error: the dropped events, the unloaded mods and the warnings; each warning has a line of its own.
 
@@ -293,6 +295,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. §2.6: the development bridge closes first. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. §2.1, §2.3 and §5 follow `Apply` as one transaction: the graph is installed after every system has initialized, and the commit is the entry into the active set. §2, §2.3, §2.6, §4, §4.1, §5 and §6 follow the fault path and the shutdown as built: a handler fault quarantines like a system fault, the unload ends the quarantine, the fence shares one deadline, an exception out of the main loop takes the ruled order, and shutdown reports on standard error. §1.1 and §2.1 quote MOD_OS_ARCHITECTURE §8.3 as it stands and call a batch all or nothing. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "df-devbridge": {
+      "type": "stdio",
+      "command": "${HOME}/.dotnet/dotnet",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/tools/DualFrontier.DevBridge.Mcp/bin/Release/net10.0/DualFrontier.DevBridge.Mcp.dll"
+      ],
+      "env": {
+        "DOTNET_ROOT": "${HOME}/.dotnet"
+      }
+    }
+  }
+}

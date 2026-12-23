@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>DualFrontier.DevBridge</AssemblyName>
+    <RootNamespace>DualFrontier.DevBridge</RootNamespace>
+    <!-- The managed provider is reached through the same function pointer as the native one. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />
+    <ProjectReference Include="..\DualFrontier.Core.Interop\DualFrontier.Core.Interop.csproj" />
+    <ProjectReference Include="..\DualFrontier.Application\DualFrontier.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DualFrontier.Launcher" />
+    <InternalsVisibleTo Include="DualFrontier.DevBridge.Tests" />
+  </ItemGroup>
+
+  <!-- Application opens its internals to this assembly only in a bridge build. Without this line the
+       compiler would answer with an error for every internal type. -->
+  <Target Name="RequireDevBridge" BeforeTargets="BeforeBuild;CoreCompile" Condition="'$(DevBridge)' != 'true'">
+    <Error Text="DualFrontier.DevBridge is built with -p:DevBridge=true only (DEVELOPMENT_HYGIENE section 3, build commands)." />
+  </Target>
+</Project>

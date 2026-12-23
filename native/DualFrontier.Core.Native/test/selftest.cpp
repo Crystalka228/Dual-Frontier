@@ -23,6 +23,9 @@
 #include "pipeline_slot.h"
 #include "singleton_guard.h"
 #include "thread_pool.h"
+#ifdef DF_DEVBRIDGE
+#include "df_devbridge.h"
+#endif
 
 namespace {
 
@@ -1759,7 +1762,7 @@ void scenario_managed_callback_roundtrip() {
              "ids round-tripped");
     DF_CHECK(state.last_delta == 0.033f, "delta round-tripped");
 
-    // Dispatch с null batch returns 0, no crash.
+    // A null batch returns 0, no crash.
     DF_CHECK(df_scheduler_dispatch_managed_batch(nullptr) == 0, "null batch rejected");
     DF_CHECK(state.call_count == 1, "no extra invocation on null batch");
 
@@ -3296,6 +3299,303 @@ void scenario_mod_unload_concurrency_guard() {
     df_bus_clear();
 }
 
+#ifdef DF_DEVBRIDGE
+// The native provider of the development bridge (df_devbridge.h), asked through
+// its table as the host asks it.
+
+constexpr uint32_t kBridgeWide = 7;    // BenchHealth
+constexpr uint32_t kBridgeNarrow = 3;  // int32_t
+constexpr uint32_t kBridgeEmpty = 5;   // registered first, never added
+
+struct BridgeAnswer {
+    df_status status;
+    uint32_t length;
+    std::vector<unsigned char> bytes;
+
+    template <typename T>
+    T at(std::size_t offset) const {
+        T value{};
+        if (offset + sizeof(T) <= bytes.size()) {
+            std::memcpy(&value, bytes.data() + offset, sizeof(T));
+        }
+        return value;
+    }
+};
+
+BridgeAnswer bridge_ask(const df_devbridge_table& t, uint32_t op,
+                        const void* req = nullptr, uint32_t req_len = 0,
+                        uint32_t capacity = 4096) {
+    BridgeAnswer a{DF_OK, 0xDEADu, std::vector<unsigned char>(capacity, 0xAA)};
+    a.status = t.call(t.ctx, op, req, req_len, capacity ? a.bytes.data() : nullptr,
+                      capacity, &a.length);
+    return a;
+}
+
+df_devbridge_table bridge_open(df_world_handle w) {
+    df_devbridge_table t{};
+    t.struct_size = sizeof(t);
+    DF_CHECK(df_devbridge_native_table(w, &t) == DF_OK, "table filled");
+    return t;
+}
+
+// Four entities live and one dead and unflushed. entities[1] lies in a recycled
+// slot; the narrow component is added against the order of the indices.
+struct BridgeWorld {
+    df_world_handle w = df_world_create();
+    uint64_t entities[4]{};
+    uint64_t dead = 0;
+    uint64_t stale = 0;
+    uint32_t wide_rows = 0;
+
+    BridgeWorld() {
+        entities[0] = df_world_create_entity(w);
+        stale = df_world_create_entity(w);
+        df_world_destroy_entity(w, stale);
+        df_world_flush_destroyed(w);
+        entities[1] = df_world_create_entity(w);
+        entities[2] = df_world_create_entity(w);
+        entities[3] = df_world_create_entity(w);
+        dead = df_world_create_entity(w);
+        df_world_register_component_type(w, kBridgeEmpty, 16);
+        for (int32_t i = 0; i < 4; ++i) {
+            const BenchHealth h{i + 1, 100 + i};
+            df_world_add_component(w, entities[i], kBridgeWide, &h, sizeof(h));
+        }
+        const BenchHealth gone{-1, -1};
+        df_world_add_component(w, dead, kBridgeWide, &gone, sizeof(gone));
+        for (int32_t i = 2; i >= 1; --i) {
+            const int32_t n = i * 10;
+            df_world_add_component(w, entities[i], kBridgeNarrow, &n, sizeof(n));
+        }
+        df_world_register_field(w, "test.water", 8, 4, 4);
+        df_world_register_field(w, "test.air", 2, 3, 1);
+        df_world_destroy_entity(w, dead);
+        wide_rows = 5;
+    }
+    ~BridgeWorld() { df_world_destroy(w); }
+};
+
+void scenario_devbridge_table() {
+    std::printf("scenario_devbridge_table\n");
+    df_world_handle w = df_world_create();
+    df_devbridge_table t{};
+    DF_CHECK(df_devbridge_native_table(w, &t) == DF_ERR_SIZE_MISMATCH,
+             "a table that says size 0 is refused");
+    t.struct_size = sizeof(t);
+    DF_CHECK(df_devbridge_native_table(nullptr, &t) == DF_ERR_INVALID_HANDLE, "null world");
+    DF_CHECK(df_devbridge_native_table(w, nullptr) == DF_ERR_INVALID_HANDLE, "null table");
+    DF_CHECK(t.call == nullptr, "a refusal fills nothing");
+    DF_CHECK(df_devbridge_native_table(w, &t) == DF_OK, "filled");
+    DF_CHECK(t.struct_size == sizeof(t) && t.ctx == w && t.call != nullptr, "fields set");
+    DF_CHECK(t.version == ((DF_DEVBRIDGE_VERSION_MAJOR << 16) | DF_DEVBRIDGE_VERSION_MINOR),
+             "the version of the header");
+    df_world_destroy(w);
+}
+
+void scenario_devbridge_answers() {
+    std::printf("scenario_devbridge_answers\n");
+    BridgeWorld b;
+    const df_devbridge_table t = bridge_open(b.w);
+    DF_CHECK((b.entities[1] >> 32) == 1, "the fixture holds a recycled slot");
+
+    BridgeAnswer a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITY_COUNT);
+    DF_CHECK(a.status == DF_OK && a.length == 4 && a.at<uint32_t>(0) == 4,
+             "four entities are alive");
+
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_COMPONENT_TYPES);
+    DF_CHECK(a.status == DF_OK && a.length == 8 + 3 * 12, "three component types");
+    DF_CHECK(a.at<df_devbridge_list>(0).count == 3 && a.at<df_devbridge_list>(0).total == 3,
+             "the list says three of three");
+    const uint32_t expected[3][3] = {{kBridgeNarrow, 4, 2},
+                                     {kBridgeEmpty, 16, 0},
+                                     {kBridgeWide, sizeof(BenchHealth), b.wide_rows}};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto type = a.at<df_devbridge_component_type>(8 + i * 12);
+        DF_CHECK(type.type_id == expected[i][0] && type.component_size == expected[i][1] &&
+                     type.row_count == expected[i][2],
+                 "types by rising id, with size and rows");
+    }
+
+    df_devbridge_entities_with_request with{kBridgeWide, 0, 100};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.status == DF_OK && a.length == 8 + 4 * 8, "the dead row is not listed");
+    for (std::size_t i = 0; i < 4; ++i) {
+        DF_CHECK(a.at<uint64_t>(8 + i * 8) == b.entities[i], "true versions, rising index");
+    }
+    with = {kBridgeNarrow, 0, 100};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.at<uint64_t>(8) == b.entities[1] && a.at<uint64_t>(16) == b.entities[2],
+             "sorted, though stored the other way round");
+    with = {kBridgeWide, 1, 2};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.length == 8 + 2 * 8 && a.at<df_devbridge_list>(0).count == 2 &&
+                 a.at<df_devbridge_list>(0).total == 4 && a.at<uint64_t>(8) == b.entities[1],
+             "a page in the middle knows the total");
+    with = {kBridgeWide, 0xFFFFFFFFu, 0xFFFFFFFFu};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.status == DF_OK && a.length == 8 && a.at<df_devbridge_list>(0).total == 4,
+             "an offset past the end gives an empty page");
+    with = {kBridgeEmpty, 0, 100};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.status == DF_OK && a.at<df_devbridge_list>(0).total == 0,
+             "a known type that nobody holds is an empty list");
+
+    df_devbridge_component_bytes_request bytes{b.entities[1], kBridgeWide, 0};
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES, &bytes, sizeof(bytes));
+    DF_CHECK(a.status == DF_OK && a.length == sizeof(BenchHealth) &&
+                 a.at<BenchHealth>(0).current == 2 && a.at<BenchHealth>(0).maximum == 101,
+             "the bytes of the component");
+
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_FIELDS);
+    const auto air = a.at<df_devbridge_field>(8);
+    const auto water = a.at<df_devbridge_field>(8 + air.record_size);
+    DF_CHECK(a.status == DF_OK && a.at<df_devbridge_list>(0).count == 2, "two fields");
+    DF_CHECK(air.record_size == 28 && air.width == 2 && air.height == 3 &&
+                 air.cell_size == 1 && air.name_length == 8 &&
+                 std::memcmp(a.bytes.data() + 28, "test.air", 8) == 0,
+             "the first field by name");
+    DF_CHECK(water.record_size == 32 && water.width == 8 && water.height == 4 &&
+                 water.cell_size == 4 && water.name_length == 10 &&
+                 std::memcmp(a.bytes.data() + 56, "test.water\0\0", 12) == 0,
+             "the second field, its name filled up with zero bytes");
+    DF_CHECK(a.length == 8 + 28 + 32, "the records fill the reply");
+
+    df_world_handle none = df_world_create();
+    a = bridge_ask(bridge_open(none), DF_DEVBRIDGE_OP_WORLD_FIELDS);
+    DF_CHECK(a.status == DF_OK && a.length == 8 && a.at<df_devbridge_list>(0).count == 0,
+             "a world without fields answers with an empty list");
+    df_world_destroy(none);
+}
+
+void scenario_devbridge_short_buffers() {
+    std::printf("scenario_devbridge_short_buffers\n");
+    BridgeWorld b;
+    const df_devbridge_table t = bridge_open(b.w);
+    const df_devbridge_entities_with_request with{kBridgeWide, 0, 100};
+    const df_devbridge_component_bytes_request bytes{b.entities[0], kBridgeWide, 0};
+    const struct {
+        uint32_t op;
+        const void* req;
+        uint32_t req_len;
+        uint32_t size;
+    } cases[] = {
+        {DF_DEVBRIDGE_OP_WORLD_ENTITY_COUNT, nullptr, 0, 4},
+        {DF_DEVBRIDGE_OP_WORLD_COMPONENT_TYPES, nullptr, 0, 44},
+        {DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with), 40},
+        {DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES, &bytes, sizeof(bytes), 8},
+        {DF_DEVBRIDGE_OP_WORLD_FIELDS, nullptr, 0, 68},
+    };
+    for (const auto& c : cases) {
+        BridgeAnswer a = bridge_ask(t, c.op, c.req, c.req_len, 0);
+        DF_CHECK(a.status == DF_COND_BUFFER_TOO_SMALL && a.length == c.size,
+                 "no buffer: the needed size");
+        a = bridge_ask(t, c.op, c.req, c.req_len, c.size - 1);
+        DF_CHECK(a.status == DF_COND_BUFFER_TOO_SMALL && a.length == c.size,
+                 "one byte short: the needed size");
+        bool untouched = true;
+        for (unsigned char byte : a.bytes) untouched = untouched && byte == 0xAA;
+        DF_CHECK(untouched, "one byte short: nothing written");
+        a = bridge_ask(t, c.op, c.req, c.req_len, c.size);
+        DF_CHECK(a.status == DF_OK && a.length == c.size, "the exact size is enough");
+    }
+}
+
+void scenario_devbridge_refusals() {
+    std::printf("scenario_devbridge_refusals\n");
+    BridgeWorld b;
+    const df_devbridge_table t = bridge_open(b.w);
+    const auto refused = [&](uint32_t op, const void* req, uint32_t len, df_status status) {
+        const BridgeAnswer a = bridge_ask(t, op, req, len);
+        return a.status == status && a.length == 0;
+    };
+
+    for (uint32_t op : {0u, 0x0100u, 0x0106u, 0xFFFFFFFFu, uint32_t{DF_DEVBRIDGE_OP_HELLO},
+                        uint32_t{DF_DEVBRIDGE_OP_SIM_STEP},
+                        uint32_t{DF_DEVBRIDGE_OP_FRAME_CAPTURE}}) {
+        DF_CHECK(refused(op, nullptr, 0, DF_ERR_UNSUPPORTED), "not an operation of this provider");
+    }
+    for (uint32_t op : {uint32_t{DF_DEVBRIDGE_OP_WORLD_ENTITY_COUNT},
+                        uint32_t{DF_DEVBRIDGE_OP_WORLD_COMPONENT_TYPES},
+                        uint32_t{DF_DEVBRIDGE_OP_WORLD_FIELDS}}) {
+        DF_CHECK((op & DF_DEVBRIDGE_GROUP_MASK) == DF_DEVBRIDGE_GROUP_NATIVE_SIM, "its group");
+        DF_CHECK(refused(op, "x", 1, DF_ERR_SIZE_MISMATCH), "a request where none belongs");
+    }
+
+    df_devbridge_entities_with_request with{12345, 0, 100};
+    DF_CHECK(refused(DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with), DF_COND_NOT_FOUND),
+             "an unknown type");
+    for (uint32_t op : {uint32_t{DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH},
+                        uint32_t{DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES}}) {
+        const unsigned char raw[32]{};
+        const uint32_t size = op == DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH ? 12u : 16u;
+        DF_CHECK(refused(op, nullptr, 0, DF_ERR_SIZE_MISMATCH), "no request");
+        DF_CHECK(refused(op, nullptr, size, DF_ERR_INVALID_ARGUMENT), "a null request");
+        DF_CHECK(refused(op, raw, size - 1, DF_ERR_SIZE_MISMATCH), "a short request");
+        DF_CHECK(refused(op, raw, size + 1, DF_ERR_SIZE_MISMATCH), "a long request");
+    }
+
+    const uint32_t bytes_op = DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES;
+    const df_devbridge_component_bytes_request unknown_type{b.entities[0], 12345, 0};
+    const df_devbridge_component_bytes_request not_held{b.entities[0], kBridgeNarrow, 0};
+    const df_devbridge_component_bytes_request dead{b.dead, kBridgeWide, 0};
+    const df_devbridge_component_bytes_request stale{b.stale, kBridgeWide, 0};
+    const df_devbridge_component_bytes_request no_entity{0, kBridgeWide, 0};
+    for (const auto* req : {&unknown_type, &not_held, &dead, &stale, &no_entity}) {
+        DF_CHECK(refused(bytes_op, req, sizeof(*req), DF_COND_NOT_FOUND),
+                 "unknown type, component not held, dead, stale and null entity");
+    }
+    const df_devbridge_component_bytes_request reserved{b.entities[0], kBridgeWide, 1};
+    DF_CHECK(refused(bytes_op, &reserved, sizeof(reserved), DF_ERR_INVALID_ARGUMENT),
+             "a reserved field that is not 0");
+
+    uint32_t length = 0xDEADu;
+    unsigned char out[8];
+    const uint32_t count_op = DF_DEVBRIDGE_OP_WORLD_ENTITY_COUNT;
+    DF_CHECK(t.call(nullptr, count_op, nullptr, 0, out, sizeof(out), &length) ==
+                     DF_ERR_INVALID_HANDLE && length == 0, "a null context");
+    DF_CHECK(t.call(t.ctx, count_op, nullptr, 0, nullptr, 8, &length) ==
+                 DF_ERR_INVALID_ARGUMENT, "a null buffer that claims room");
+    DF_CHECK(t.call(t.ctx, count_op, nullptr, 0, out, sizeof(out), nullptr) ==
+                 DF_ERR_INVALID_ARGUMENT, "nowhere to put the length");
+}
+
+void scenario_devbridge_under_live_span_and_batch() {
+    std::printf("scenario_devbridge_under_live_span_and_batch\n");
+    BridgeWorld b;
+    const df_devbridge_table t = bridge_open(b.w);
+    const df_devbridge_entities_with_request with{kBridgeWide, 0, 100};
+    const df_devbridge_component_bytes_request bytes{b.entities[0], kBridgeWide, 0};
+
+    const void* dense = nullptr;
+    const int32_t* indices = nullptr;
+    int32_t rows = 0;
+    df_world_acquire_span(b.w, kBridgeWide, &dense, &indices, &rows);
+    df_batch_handle batch = df_world_begin_batch(b.w, kBridgeWide, sizeof(BenchHealth));
+    const BenchHealth next{77, 77};
+    df_batch_record_update(batch, b.entities[0], &next);
+
+    BridgeAnswer a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_ENTITIES_WITH, &with, sizeof(with));
+    DF_CHECK(a.status == DF_OK && a.at<df_devbridge_list>(0).total == 4,
+             "a live span and batch stop no question");
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES, &bytes, sizeof(bytes));
+    DF_CHECK(a.status == DF_OK && a.at<BenchHealth>(0).current == 1,
+             "what a batch still holds is not in the answer");
+
+    int32_t spans = -1;
+    df_world_active_span_count(b.w, &spans);
+    DF_CHECK(spans == 1, "the provider neither adds nor releases a span");
+    df_world_release_span(b.w, kBridgeWide);
+    DF_CHECK(df_batch_flush(batch) == 1, "the batch applies as if nobody had asked");
+    df_batch_destroy(batch);
+    a = bridge_ask(t, DF_DEVBRIDGE_OP_WORLD_COMPONENT_BYTES, &bytes, sizeof(bytes));
+    DF_CHECK(a.at<BenchHealth>(0).current == 77, "after the flush the new value is there");
+
+    // A versions view left behind would refuse this destroy.
+    df_world_destroy_entity(b.w, b.entities[3]);
+    DF_CHECK(df_world_is_alive(b.w, b.entities[3]) == 0, "no versions view is left behind");
+}
+#endif
+
 } // namespace
 
 int main() {
@@ -3411,6 +3711,13 @@ int main() {
     scenario_destroy_checked_refuses_live_batch();
     scenario_destroy_checked_and_unchecked_at_zero();
     scenario_mod_unload_concurrency_guard();
+#ifdef DF_DEVBRIDGE
+    scenario_devbridge_table();
+    scenario_devbridge_answers();
+    scenario_devbridge_short_buffers();
+    scenario_devbridge_refusals();
+    scenario_devbridge_under_live_span_and_batch();
+#endif
     if (g_failures == 0) {
         std::printf("ALL PASSED\n");
         return 0;

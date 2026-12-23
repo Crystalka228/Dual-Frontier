@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.5
+version: 1.0.6
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Field storage (authored rework; exclusion-not-fallback truth, G-numbering retired)
 supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.0.4 -> 1.0.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.0.5 -> 1.0.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -196,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
 | 1.0.5 | 2026-12-22 | **PATCH -- LEDGER_1.** Line numbers into source files that moved are gone; files and members are named. |
 | 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |
 | 1.0.3 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** The sentence on `WriteCommandBuffer` no longer names a module document line that is gone. §3 says that no shipped kernel writes the back buffer. |

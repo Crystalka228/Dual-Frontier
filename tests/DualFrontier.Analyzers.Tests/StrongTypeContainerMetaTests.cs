@@ -35,6 +35,8 @@ public sealed class StrongTypeContainerMetaTests
         ["src/DualFrontier.Core/Bus/DomainEventBus.cs: DomainEventBus._handlers"] =
             "a key lives while it has a subscriber, whose delegate holds the type anyway; "
             + "the unload of a mod removes those made through the mod API",
+        ["src/DualFrontier.DevBridge/ComponentJson.cs: ComponentJson.Handles"] =
+            "four open generic types of the engine, fixed at compile time",
         ["src/DualFrontier.Contracts/Attributes/SystemAccessAttribute.cs: SystemAccessAttribute.Reads"] =
             "an instance lasts as long as who reflected it; the static that keeps one is stored with the mod's types",
         ["src/DualFrontier.Contracts/Attributes/SystemAccessAttribute.cs: SystemAccessAttribute.Writes"] =

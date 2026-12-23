@@ -1,0 +1,39 @@
+<Project>
+  <!--
+    A project with CarriesNativeLibrary=true finds the native kernel beside its output, which is where
+    P/Invoke looks for it. The library comes from the CMake tree of the host (DEVELOPMENT_HYGIENE section 3,
+    build commands). A normal build goes on without one: the kernel may not have been built yet, and most of
+    the solution does not need it.
+
+    With DevBridge=true it is the library of the development bridge, from a tree of its own, and it has to be
+    there.
+  -->
+  <PropertyGroup Condition="'$(CarriesNativeLibrary)' == 'true'">
+    <_NativeTree>$(MSBuildThisFileDirectory)native/DualFrontier.Core.Native/</_NativeTree>
+    <_NativeSo Condition="'$(DevBridge)' == 'true'">$(_NativeTree)build-devbridge/DualFrontier.Core.Native.so</_NativeSo>
+    <_NativeSo Condition="'$(DevBridge)' != 'true' and Exists('$(_NativeTree)build/DualFrontier.Core.Native.so')">$(_NativeTree)build/DualFrontier.Core.Native.so</_NativeSo>
+    <_NativeDll Condition="Exists('$(_NativeTree)build/Release/DualFrontier.Core.Native.dll')">$(_NativeTree)build/Release/DualFrontier.Core.Native.dll</_NativeDll>
+    <_NativeDll Condition="'$(_NativeDll)' == '' and Exists('$(_NativeTree)build/Debug/DualFrontier.Core.Native.dll')">$(_NativeTree)build/Debug/DualFrontier.Core.Native.dll</_NativeDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(_NativeSo);$(_NativeDll)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The copy goes by file time and both kinds of build share bin/, so the library is deleted first in a bridge
+    build and in the first normal build after one; the marker file tells the latter.
+  -->
+  <Target Name="TakeDevBridgeNativeLibrary" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DevBridge)' == 'true' and '$(CarriesNativeLibrary)' == 'true'">
+    <Error Condition="!Exists('$(_NativeSo)')" Text="DevBridge=true needs $(_NativeSo); build it with -DDF_DEVBRIDGE=ON." />
+    <Delete Files="$(OutDir)DualFrontier.Core.Native.so" />
+    <MakeDir Directories="$(OutDir)" />
+    <Touch Files="$(OutDir).devbridge-library" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="DropDevBridgeNativeLibrary" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DevBridge)' != 'true' and Exists('$(OutDir).devbridge-library')">
+    <Delete Files="$(OutDir)DualFrontier.Core.Native.so;$(OutDir).devbridge-library" />
+  </Target>
+</Project>

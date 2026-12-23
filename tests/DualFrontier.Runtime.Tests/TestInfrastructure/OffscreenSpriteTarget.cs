@@ -16,11 +16,9 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
 {
     public const int Size = 64;
 
-    private const VkFormatPublic Format = VkFormatPublic.R8G8B8A8_UNorm;
-    private const VkPipelineStageFlags HostStage = (VkPipelineStageFlags)0x4000;
-    private const uint HostReadAccess = 0x2000;
     private const uint SubpassExternal = ~0u;
 
+    private readonly VkFormatPublic _format;
     private readonly VulkanInstance _instance;
     private readonly ValidationLayer? _validation;
     private readonly VulkanDevice _device;
@@ -35,21 +33,21 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
     private readonly VulkanSpritePipeline _pipeline;
     private readonly VulkanImage _image;
     private readonly VulkanFramebuffer _framebuffer;
-    private readonly VulkanBuffer _readback;
-    private readonly delegate* unmanaged<IntPtr, IntPtr, VkImageLayout, IntPtr, uint, VkBufferImageCopy*, void>
-        _copyImageToBuffer;
+    private readonly ImageReadback _readback;
     private readonly List<SpriteTexture> _textures = new();
     private IntPtr _readableRenderPass;
 
-    public OffscreenSpriteTarget(bool enableValidation = false)
+    public OffscreenSpriteTarget(
+        VkFormatPublic format = VkFormatPublic.R8G8B8A8_UNorm, bool enableValidation = false)
     {
+        _format = format;
         _instance = new VulkanInstance(enableValidation);
         _validation = enableValidation ? new ValidationLayer(_instance) : null;
         _device = new VulkanDevice(_instance);
         _allocator = new MemoryAllocator(_device);
         _commandPool = new VulkanCommandPool(_device, _device.GraphicsQueueFamilyIndex);
         _uploader = new TextureUploader(_device, _allocator, _commandPool);
-        _renderPass = new VulkanRenderPass(_device, Format);
+        _renderPass = new VulkanRenderPass(_device, _format);
         _vertexShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.vert.spv"));
         _fragmentShader = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("sprite.frag.spv"));
         _descriptorSetLayout = new SpriteDescriptorSetLayout(_device);
@@ -60,17 +58,11 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         _pipeline = new VulkanSpritePipeline(
             _device, _renderPass, _vertexShader, _fragmentShader, _descriptorSetLayout, _pipelineLayout);
         _image = new VulkanImage(
-            _device, _allocator, Size, Size, Format,
+            _device, _allocator, Size, Size, _format,
             VkImageUsageFlagsPublic.ColorAttachment | VkImageUsageFlagsPublic.TransferSrc,
             VkMemoryPropertyFlagsPublic.DeviceLocal);
         _framebuffer = new VulkanFramebuffer(_device, _renderPass, _image.ViewHandle, Size, Size);
-        _readback = new VulkanBuffer(
-            _device, _allocator, Size * Size * sizeof(uint),
-            VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent,
-            VkBufferUsageFlagsPublic.TransferDst);
-        _copyImageToBuffer =
-            (delegate* unmanaged<IntPtr, IntPtr, VkImageLayout, IntPtr, uint, VkBufferImageCopy*, void>)
-            VkApi.vkGetInstanceProcAddr(_instance.Handle, "vkCmdCopyImageToBuffer");
+        _readback = new ImageReadback(_device);
         CreateReadableRenderPass();
     }
 
@@ -94,8 +86,8 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
     }
 
     /// <summary>
-    /// Draws one batch over a black background and returns the pixels, row by row, as 0xAABBGGRR.
-    /// Sprite positions are clip-space coordinates.
+    /// Draws one batch over a black background and returns the pixels, row by row, as opaque
+    /// 0xAABBGGRR. Sprite positions are clip-space coordinates.
     /// </summary>
     public uint[] Draw(SpriteRenderer renderer, IReadOnlyList<global::DualFrontier.Runtime.Sprite.Sprite> sprites)
     {
@@ -111,12 +103,13 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         }
         renderer.EndFrame(commands, Matrix4x4.Identity);
         VkApi.vkCmdEndRenderPass(commands.Handle);
-        CopyToReadback(commands);
+        _readback.Record(
+            commands, _image.Handle, VkImageLayout.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, _format, Size, Size);
         commands.End();
         commands.SubmitTo(_device.GraphicsQueue, fence: fence);
         fence.Wait();
 
-        return ReadPixels();
+        return MemoryMarshal.Cast<byte, uint>(_readback.Read()).ToArray();
     }
 
     /// <summary>The pixel under a clip-space position.</summary>
@@ -159,7 +152,7 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
     {
         var color = new VkAttachmentDescription
         {
-            format = (VkFormat)(int)Format,
+            format = (VkFormat)(int)_format,
             samples = VkSampleCountFlagBits.VK_SAMPLE_COUNT_1_BIT,
             loadOp = VkAttachmentLoadOp.VK_ATTACHMENT_LOAD_OP_CLEAR,
             storeOp = VkAttachmentStoreOp.VK_ATTACHMENT_STORE_OP_STORE,
@@ -227,69 +220,6 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         VkApi.vkCmdSetScissor(commands.Handle, 0, 1, &area);
     }
 
-    private void CopyToReadback(VulkanCommandBuffer commands)
-    {
-        var rendered = new MemoryBarrier
-        {
-            SType = MemoryBarrier.StructureType,
-            SrcAccess = (uint)VkAccessFlags.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-            DstAccess = (uint)VkAccessFlags.VK_ACCESS_TRANSFER_READ_BIT,
-        };
-        Barrier(
-            commands, &rendered,
-            VkPipelineStageFlags.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-            VkPipelineStageFlags.VK_PIPELINE_STAGE_TRANSFER_BIT);
-
-        var region = new VkBufferImageCopy
-        {
-            imageSubresource = new VkImageSubresourceLayers
-            {
-                aspectMask = VkImageAspectFlags.VK_IMAGE_ASPECT_COLOR_BIT,
-                layerCount = 1,
-            },
-            imageExtent = new VkExtent3D { width = Size, height = Size, depth = 1 },
-        };
-        _copyImageToBuffer(
-            commands.Handle, _image.Handle, VkImageLayout.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-            _readback.Handle, 1, &region);
-
-        var copied = new MemoryBarrier
-        {
-            SType = MemoryBarrier.StructureType,
-            SrcAccess = (uint)VkAccessFlags.VK_ACCESS_TRANSFER_WRITE_BIT,
-            DstAccess = HostReadAccess,
-        };
-        Barrier(commands, &copied, VkPipelineStageFlags.VK_PIPELINE_STAGE_TRANSFER_BIT, HostStage);
-    }
-
-    private static void Barrier(
-        VulkanCommandBuffer commands,
-        MemoryBarrier* barrier,
-        VkPipelineStageFlags source,
-        VkPipelineStageFlags destination)
-        => VkApi.vkCmdPipelineBarrier(
-            commands.Handle,
-            srcStageMask: source,
-            dstStageMask: destination,
-            dependencyFlags: 0,
-            memoryBarrierCount: 1, pMemoryBarriers: (IntPtr)barrier,
-            bufferMemoryBarrierCount: 0, pBufferMemoryBarriers: IntPtr.Zero,
-            imageMemoryBarrierCount: 0, pImageMemoryBarriers: null);
-
-    private uint[] ReadPixels()
-    {
-        VkResult result = VkApi.vkMapMemory(
-            _device.Handle, _readback.Allocation.DeviceMemory, _readback.Allocation.Offset,
-            _readback.Size, 0, out IntPtr mapped);
-        if (result != VkResult.VK_SUCCESS)
-        {
-            throw new InvalidOperationException($"vkMapMemory failed: {result}");
-        }
-        uint[] pixels = new ReadOnlySpan<uint>((void*)mapped, Size * Size).ToArray();
-        VkApi.vkUnmapMemory(_device.Handle, _readback.Allocation.DeviceMemory);
-        return pixels;
-    }
-
     private static string FindShaderPath(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -300,17 +230,5 @@ internal sealed unsafe class OffscreenSpriteTarget : IDisposable
         return dir is null
             ? throw new InvalidOperationException("Could not locate DualFrontier.sln from test base dir.")
             : Path.Combine(dir.FullName, "assets", "shaders", name);
-    }
-
-    /// <summary>VkMemoryBarrier; the runtime itself has no use for one.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MemoryBarrier
-    {
-        public const uint StructureType = 46;
-
-        public uint SType;
-        public IntPtr PNext;
-        public uint SrcAccess;
-        public uint DstAccess;
     }
 }

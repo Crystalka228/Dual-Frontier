@@ -43,4 +43,9 @@
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Development bridge server (DualFrontier.DevBridge.Mcp)">
+    <!-- The protocol types and the stdio transport only; the hosting package is not needed. -->
+    <PackageVersion Include="ModelContextProtocol.Core" Version="2.5.0" />
+  </ItemGroup>
+
 </Project>

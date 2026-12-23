@@ -27,6 +27,8 @@ public sealed class Runtime : IDisposable
 
     public VulkanSurface Surface { get; private set; } = null!;
     public VulkanSwapchain Swapchain { get; private set; } = null!;
+    /// <summary>Null unless <see cref="RuntimeOptions.EnableFrameCapture"/> asked for it.</summary>
+    public FrameCapture? FrameCapture { get; private set; }
     public VulkanRenderPass RenderPass { get; private set; } = null!;
     public IReadOnlyList<VulkanFramebuffer> Framebuffers => _framebuffers;
     public VulkanCommandPool GraphicsCommandPool { get; private set; } = null!;
@@ -105,7 +107,12 @@ public sealed class Runtime : IDisposable
 
             runtime.Swapchain = new VulkanSwapchain(
                 runtime.VulkanDevice, runtime.Surface,
-                (uint)options.Window.Width, (uint)options.Window.Height);
+                (uint)options.Window.Width, (uint)options.Window.Height,
+                readable: options.EnableFrameCapture);
+            if (options.EnableFrameCapture)
+            {
+                runtime.FrameCapture = new FrameCapture(runtime.VulkanDevice, runtime.Swapchain);
+            }
             runtime.RenderPass = new VulkanRenderPass(runtime.VulkanDevice, runtime.Swapchain.Format);
             foreach (SwapchainImage img in runtime.Swapchain.Images)
             {
@@ -427,6 +434,7 @@ public sealed class Runtime : IDisposable
         }
         _framebuffers.Clear();
         RenderPass?.Dispose();
+        FrameCapture?.Dispose();
         Swapchain?.Dispose();
         Surface?.Dispose();
 

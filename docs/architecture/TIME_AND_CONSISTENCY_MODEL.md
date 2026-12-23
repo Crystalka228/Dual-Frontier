@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.2.0
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Time & Consistency Model — canonical time vocabulary, visibility table, determinism classes D0/D1/D2, RNG law (the A4 contract)
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.0.2 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -156,9 +156,11 @@ Reading rules for the table:
 
 ## 4. Pause, save, load boundaries
 
-### 4.1 Pause — two operations, one word
+### 4.1 Pause — two owners, two strengths
 
-- **Flag pause**: `GameLoop.SetPaused(true)` sets a volatile flag; the in-flight tick completes; the loop then sleeps without advancing (`GameLoop.cs`). Fire-and-forget — the caller gets no acknowledgement that the tick finished.
+- **Flag pause**: `GameLoop.SetPaused(true)` takes the hold of the engine on the pause; the in-flight tick completes, a catch-up batch ends with it, and the loop then sleeps without advancing. Fire-and-forget -- the caller gets no acknowledgement that the tick finished.
+- **Two owners**: the engine (the mod menu) and the development bridge hold the pause apart from each other. The simulation runs only while neither does, and neither can release the other.
+- **Acknowledged pause and step**: work posted to the simulation thread runs between two ticks (CONCURRENCY_AND_MEMORY_MODEL §4, edge 13). `GameLoop.PauseForBridge` called there answers when no tick is running. `GameLoop.Step(n)` then runs n ticks through the method the loop uses; it is refused unless the bridge alone holds the pause, and ends early, between two ticks, only on a shutdown or when the engine takes the pause. It says nothing about pipeline slots and promises no replay (class D0).
 - **Acknowledged quiesce** (K-L18): `SimulationStateController.PauseAsync → WaitForQuiescenceAsync(timeout)` (К-L18; THREADING §8). The native predicate is `df_pipeline_is_quiescent` — quiescent ⇔ every slot is `Empty` or `ReadableAsTail`, none `Dispatched`/`FenceCompleted` (`pipeline_slot.h:112-117`; consumed by the mod-unload primitive, `native/DualFrontier.Core.Native/src/mod_unload.cpp:65-67`; historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 41).
 - Pause converges naturally: sim completes the current tick, dispatches nothing new, pipeline depth absorbs already-dispatched work (VULKAN §7.1 (GPU save protocol); historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34).
 - Mod load/unload requires acknowledged quiesce, never just the flag (K-L18 precondition: `sim_state == Paused && pipeline_slots_quiescent()`).
@@ -176,7 +178,7 @@ Reading rules for the table:
 - Fields restore from serialized primary buffers; back buffers restore to zero — in-flight ping-pong state is lost by contract (FIELDS §12 (save/load) — now a FENCED target deferring to PERSISTENCE_SNAPSHOT_CONTRACT).
 - The pipeline **refills incrementally**: sim starts at the saved SimTick, display unblocks once D slots are populated (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34); resume-from-pause refills from the pause point.
 - RNG at load: the systems' draws are a function of the world seed and the SimTick (section 6), so there is no stream state to restore; no save path records the two yet, so a loaded game does not reproduce the pre-save trajectory (flagged section 7.7). The three world-creation sites of the Scenario mod (`ScenarioTerrain.Scatter`, `ScenarioSeeder.SeedPawns` and `SeedItems`) are seeded from `obstacleSeed`, `factorySeed` and `itemFactorySeed` and run once.
-- Catch-up after resume: none from the pause itself (paused iterations consume the clock, `GameLoop.cs`); stall-induced backlog is bounded by the catch-up window to 5 back-to-back steps (`GameLoop.cs`).
+- Catch-up after resume: none from the pause itself (paused passes consume the clock, and the release of the bridge's hold drops the time spent in steps), and none from a catch-up batch that the pause cut; stall-induced backlog is bounded by the catch-up window to 5 back-to-back steps (`GameLoop.MaxAccumulator`).
 
 ## 5. Determinism classes
 
@@ -288,6 +290,7 @@ island to draw only from streams keyed to captured inputs, in a deterministic or
 
 | Version | Date | Change |
 |---|---|---|
+| **1.2.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §4.1 and §4.3: the owners of the pause, the acknowledged pause and the step. |
 | **1.1.0** | 2026-12-22 | **MINOR -- LEDGER_1.** Section 6 is law for the engine-side random service and `MovementSystem`; the SDK member, the analyzer ban and the seed in the save header stay a proposal. Sections 4.3, 5 and 7 follow. Line numbers into source files that moved are gone; files and members are named. |
 | **1.0.2** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.0.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 4.3, 5 and 6 name the four RNG sites where they are, the scenario seeder included, and the manifest seed that exists. The scope of the section 6 rule is unchanged. |

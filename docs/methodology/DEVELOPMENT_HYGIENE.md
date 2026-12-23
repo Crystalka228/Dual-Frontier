@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.2.2
+version: 3.3.0
 first_authored: 2026-06-29
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'PATCH 3.2.1 -> 3.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'MINOR 3.2.2 -> 3.3.0 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -33,7 +33,8 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
 ```
 .claude/ .vscode/             tracked session hook and editor settings (.vs/ is git-ignored IDE state)
 .github/workflows/            governance.yml (validate --armed and the governance tests), suite.yml (native
-                              kernel, build, headless tests) and gitleaks.yml (secret scan)
+                              kernel, build, headless tests, the development bridge) and gitleaks.yml
+                              (secret scan)
 assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
@@ -62,7 +63,8 @@ mods/                         the mod projects (Example, Vanilla.*, Weather, Wea
                               members + Directory.Build.targets
 native/
   DualFrontier.Core.Native/   C++ kernel: CMakeLists.txt, src/, include/, test/;
-                              build/ (canonical Ninja tree, git-ignored); out/ (git-ignored residue, not a build tree)
+                              build/ (canonical Ninja tree, git-ignored); build-devbridge/ (the same with
+                              the development bridge, section 3); out/ (git-ignored residue, not a build tree)
 scripts/                      setup-linux-sandbox.sh (provisions a fresh Ubuntu host)
 src/                          managed projects + src/Directory.Build.props (analyzer wiring)
 tests/                        test projects, executables and fixture projects (section 2)
@@ -72,6 +74,10 @@ tools/
                               G-ROWFORM configuration), MODULE.md
   DualFrontier.Analyzers/     Roslyn analyzer project (rules under Rules/)
   DualFrontier.Mod.ManifestRewriter/   mod-manifest tooling
+  DualFrontier.DevBridge.Client/       starts and judges a run of the engine through the development bridge
+                                       (MODULE.md covers the three)
+  DualFrontier.DevBridge.Cli/          the same from a shell
+  DualFrontier.DevBridge.Mcp/          the same for an agent, over the Model Context Protocol
   briefs/                     Category D cascade briefs + closure reports
   shaders/                    shader sources for the Windows-only CompileShaders target
   glslangValidator.exe        committed Windows shader-compiler binary (section 4)
@@ -80,6 +86,7 @@ tools/
 DualFrontier.sln              the managed solution (section 2)
 global.json                   SDK pin (section 6)
 Directory.Build.props         root MSBuild props (TreatWarningsAsErrors=true; CompileShaders target)
+Directory.Build.targets       the library with the development bridge, for a build with DevBridge=true
 Directory.Packages.props      Central Package Management (single version source)
 game.manifest.json            the product manifest (root mods); the Launcher csproj copies it to its output
 README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppProperties.json
@@ -88,18 +95,18 @@ README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppPro
 
 ## §2 — Project set truth (sln vs disk)
 
-`DualFrontier.sln` contains **57 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured at `54a9577`:
+`DualFrontier.sln` contains **64 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DEVBRIDGE_1:
 
 ```
-grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 57 projects
+grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 64 projects
 grep '^Project(' DualFrontier.sln | grep -c '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'    # 4 solution folders
-git ls-files '*.csproj' | wc -l                                                         # 57 tracked projects
+git ls-files '*.csproj' | wc -l                                                         # 64 tracked projects
 for p in $(git ls-files '*.csproj'); do grep -q "\"$(basename "$p" .csproj)\"" DualFrontier.sln || echo "missing $p"; done   # prints nothing
 ```
 
-Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 12, tests 32, tools 3, mods 10):
+Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 35, tools 6, mods 10):
 
-**12 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
+**13 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
 
 - `DualFrontier.AI`
 - `DualFrontier.Application`
@@ -108,23 +115,24 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 12, tests
 - `DualFrontier.Core`
 - `DualFrontier.Core.Interop`
 - `DualFrontier.Crypto.Future`
+- `DualFrontier.DevBridge`
 - `DualFrontier.Events`
 - `DualFrontier.Launcher`
 - `DualFrontier.Persistence`
 - `DualFrontier.Runtime`
 - `DualFrontier.Systems`
 
-**32 projects under `tests/`**:
+**35 projects under `tests/`**:
 
-- 10 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
+- 13 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
 - 2 executables (`grep -l '<OutputType>Exe' tests/*/*.csproj`): `DualFrontier.Core.Benchmarks` (BenchmarkDotNet) and `DualFrontier.Runtime.SmokeTest`;
 - 20 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
 
-**3 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
+**6 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.DevBridge.Cli`, `DualFrontier.DevBridge.Client`, `DualFrontier.DevBridge.Mcp`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
 
 **10 mods projects**: `DualFrontier.Mod.Example`, the seven `DualFrontier.Mod.Vanilla.*` mods (`Combat`, `Core`, `Inventory`, `Magic`, `Pawn`, `Scenario`, `World`), `DualFrontier.Mod.Weather` and `DualFrontier.Mod.Weather.Contracts`.
 
-**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3.
+**Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The 13 `Fixture.RegularMod_*` projects are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3). **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
 
 ## §3 — Build commands (verified invocations only)
 
@@ -152,10 +160,35 @@ cmake --build native/DualFrontier.Core.Native/build
 - Selftest: `./native/DualFrontier.Core.Native/build/df_native_selftest` prints `ALL PASSED` as its last line and exits 0.
 - The Windows arm (the MSVC branch of `CMakeLists.txt`, the `build\Release\*.dll` items of the csproj files) stays in those files; it is neither exercised nor supported on the reference host, and no Windows invocation is law here.
 
+**Native kernel with the development bridge** (IDENTITY_AND_ABI_CONTRACT section 3.7), in a tree of its own so that the
+normal one stays as it is:
+
+```
+cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
+cmake --build native/DualFrontier.Core.Native/build-devbridge
+dotnet build DualFrontier.sln -c Release -p:DevBridge=true
+dotnet test tests/DualFrontier.DevBridge.Tests -c Release -p:DevBridge=true
+dotnet test tests/DualFrontier.Core.Interop.Tests -c Release -p:DevBridge=true
+native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
+```
+
+- **A normal build does not compile the bridge.** A change to `GameLoop`, `EngineProbe`, `EngineSession`, the frame capture
+  or the Launcher owes the test runs above. In a normal build `DualFrontier.DevBridge.Tests` proves that the outputs hold neither
+  the host nor the native export.
+- How to start the game with it, look at it and step it, from a shell or as an agent:
+  `tools/DualFrontier.DevBridge.Client/MODULE.md`.
+- The second selftest has the bridge scenarios as well.
+- `DevBridge=true` makes the Launcher and the test projects take this library. Without the tree the build stops with
+  an error that names it.
+- Both builds write to the same `bin/`. The next build without the property puts the normal library back; until
+  then `--no-build` runs use the one with the bridge.
+- Never configure `build/` with `DF_DEVBRIDGE`: CMake remembers the option for the tree.
+
 **How the native library reaches managed output (Launcher and tests):**
 
-- The Launcher (`src/DualFrontier.Launcher/DualFrontier.Launcher.csproj`) and each native-dependent test project carry **two sibling `<None>` items** with `CopyToOutputDirectory=PreserveNewest`: the Windows one at `build\Release\DualFrontier.Core.Native.dll`, the Linux one at `build\DualFrontier.Core.Native.so`. Both are `Exists(...)`-guarded, so exactly one applies on a given host and no OS condition is needed (MSBuild normalises the backslash separators on Linux).
-- The 8 test projects carrying this pair: `DualFrontier.Modding.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Systems.Tests`, `DualFrontier.Core.Benchmarks`, `DualFrontier.Runtime.SmokeTest`.
+- A project that needs the library beside its output says so with `<CarriesNativeLibrary>true</CarriesNativeLibrary>`; the
+  root `Directory.Build.targets` does the rest, for Linux and for the Windows arm, in a normal build and in one with the bridge. The
+  carriers: `git grep -l CarriesNativeLibrary -- '*.csproj'`.
 - `DllImport` uses the bare name `"DualFrontier.Core.Native"` (`NativeMethods.cs`), which default .NET probing resolves to `<name>.so` on Linux -- no managed rename is needed.
 - Build the native tree BEFORE the managed solution: a missing library makes the `Exists` guard skip the copy silently, and the failure surfaces as `DllNotFoundException` at test time, not as a build error.
 - A git worktree carries none of the git-ignored build outputs. When the worktree's native inputs are identical to the donor checkout's (`git diff --quiet <donor-commit> <worktree-commit> -- native/` exits 0), copy the donor's built `DualFrontier.Core.Native.so` (and `df_native_selftest` where the selftest is to run) into the same relative path of the worktree instead of rebuilding. When they differ -- the work under review changes `native/` -- build the worktree's own native tree with the canonical commands above: a copied library would exercise the donor's code, not the change, and the suite and selftest would pass without testing it. A count taken in a worktree without the library is not a measurement.
@@ -186,20 +219,28 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 The gates and their pass criteria are `CODING_STANDARDS.md` section 9; this list is their invocation order on the reference host.
 
-**Per-commit duty by tier.** The chain above is the duty of a STAGE, not of every
-commit. A DOCUMENT-tier commit -- its file set (`git diff --name-only <base>`) is only
+**Per-commit duty by tier.** The chain above is the duty of a CASCADE, not of a commit, a unit or a wave.
+A DOCUMENT-tier commit -- its file set (`git diff --name-only <base>`) is only
 Markdown documents, governance YAML under `docs/governance/`, the governance tool's
 configuration YAML under `tools/governance/` and the derived registers --
 runs `validate --armed` (exit 0; `sync` first when a frontmatter block changed) and the
 governance test project (`tests/DualFrontier.Governance.Tests`), nothing more. A
-CODE-tier commit -- any other file -- runs the build (0W/0E), the test projects whose
-assemblies the file set reaches, and `validate --armed`. A commit that touches
-`native/`, MSBuild or CMake wiring (`*.csproj`, `*.props`, `*.targets`, `CMakeLists.txt`),
-`global.json` or `Directory.Packages.props` is CODE tier and runs the FULL suite. The
-whole chain above (selftest, build, full suite, dev smoke, validate) runs once per
-stage: after a wave's last landing and before the push at closure. A stage whose commits
-are all document tier owes the document-tier gates and not the chain. A red stage gate is
-bisected over that stage's commits.
+CODE-tier commit -- any other file -- runs the build (0W/0E), `validate --armed` and two kinds of test projects:
+
+- those of the modules it touches;
+- those of the modules next to them on a contract: whoever implements, calls or mirrors an interface, a C ABI
+  entry, an event or a file format that the commit changes. A change behind an unchanged contract has no such
+  neighbour.
+
+A commit that touches `src/` or `tests/` also runs `tests/DualFrontier.Analyzers.Tests`, which counts comments and
+containers over both. A commit under `native/` runs the native selftest and the interop tests. Build wiring (`*.csproj`,
+`*.props`, `*.targets`, `CMakeLists.txt`, `global.json`, `Directory.Packages.props`) owes the build of the solution and the tests of
+the projects it wires.
+
+**The whole chain runs once, at the very end:** on the final tree of the cascade, after the last repair and before
+the push. A red gate there is bisected over the commits of the cascade. A repair after the push owes what a commit
+owes; the suite workflow covers the rest on the pull request. A cascade whose commits are all document tier owes
+the document-tier gates and not the chain.
 
 ## §4 — Tooling reality
 
@@ -265,7 +306,8 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
+- **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
+- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.
 - **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5

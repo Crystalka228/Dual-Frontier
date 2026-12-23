@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>DualFrontier.DevBridge.Tests</AssemblyName>
+    <RootNamespace>DualFrontier.DevBridge.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CarriesNativeLibrary>true</CarriesNativeLibrary>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwesomeAssertions" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Built first, because the tests in Absence/ look into its output directory. -->
+    <ProjectReference Include="..\..\src\DualFrontier.Launcher\DualFrontier.Launcher.csproj" />
+  </ItemGroup>
+
+  <!-- A normal build has no bridge to test. What is left then is Absence/: that it has none. -->
+  <PropertyGroup Condition="'$(DevBridge)' == 'true'">
+    <DefineConstants>$(DefineConstants);DF_DEVBRIDGE</DefineConstants>
+    <!-- The solution does not build the bridge by itself, so this reference has to. -->
+    <OnlyReferenceAndBuildProjectsEnabledInSolutionConfiguration>false</OnlyReferenceAndBuildProjectsEnabledInSolutionConfiguration>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DevBridge)' != 'true'">
+    <Compile Remove="Bridge/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DevBridge)' == 'true'">
+    <ProjectReference Include="..\..\src\DualFrontier.Application\DualFrontier.Application.csproj" />
+    <ProjectReference Include="..\..\src\DualFrontier.DevBridge\DualFrontier.DevBridge.csproj" />
+    <!-- Mods to load into a context of their own, so their types must stay out of this compilation. -->
+    <ModFixture Include="..\..\mods\DualFrontier.Mod.Weather.Contracts\DualFrontier.Mod.Weather.Contracts.csproj" />
+    <ModFixture Include="..\..\mods\DualFrontier.Mod.Weather\DualFrontier.Mod.Weather.csproj" />
+    <ProjectReference Include="@(ModFixture)">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="CopyModFixtures" AfterTargets="Build" Condition="'$(DevBridge)' == 'true'">
+    <ItemGroup>
+      <ModFixtureFile Include="%(ModFixture.RootDir)%(ModFixture.Directory)bin\$(Configuration)\$(TargetFramework)\*.dll"
+                      FixtureName="%(ModFixture.Filename)" />
+      <ModFixtureFile Include="%(ModFixture.RootDir)%(ModFixture.Directory)mod.manifest.json"
+                      FixtureName="%(ModFixture.Filename)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModFixtureFile)" DestinationFolder="$(OutDir)Fixtures\%(ModFixtureFile.FixtureName)\"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

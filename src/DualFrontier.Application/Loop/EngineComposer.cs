@@ -123,17 +123,27 @@ internal static class EngineComposer
 
         var loop = new GameLoop(scheduler, ticks, bridge, busBridge);
 
-        controller.OnEditingBegan = () => loop.SetPaused(true);
-        controller.OnEditingEnded = () => loop.SetPaused(false);
-
         var session = new EngineSession(
-            nativeWorld, busBridge, pipeline, services, loop, controller, shutdownHooks);
+            nativeWorld, busBridge, pipeline, services, loop, controller, scheduler, faultHandler,
+            shutdownHooks);
+
+        controller.OnEditingBegan = () => loop.SetPaused(true);
+        controller.OnEditingEnded = () =>
+        {
+            loop.SetPaused(false);
+            session.NoteModSetChanged();
+        };
 
         // ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1: a quarantined mod degrades the session
         // until it is unloaded.
         scheduler.OnModQuarantined = (modId, tickId) =>
             session.ReportDegraded(DegradedReason.ForQuarantinedMod(modId, tickId));
-        pipeline.OnModReleased = session.ClearDegradedForMod;
+        pipeline.OnModReleased = modId =>
+        {
+            // First, because an observer of the health may throw.
+            session.NoteModSetChanged();
+            session.ClearDegradedForMod(modId);
+        };
 
         try
         {
