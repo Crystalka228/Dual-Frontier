@@ -10,21 +10,21 @@ using DualFrontier.Runtime.Window;
 namespace DualFrontier.Runtime;
 
 /// <summary>
-/// Top-level facade for the Vulkan substrate. V0.A composition: Window + VulkanInstance +
-/// ValidationLayer (DEBUG) + VulkanDevice. V0.B composition adds Surface + Swapchain +
-/// RenderPass + Framebuffers + CommandPool + MemoryAllocator + ComputePipelineRegistry.
-/// V0.C.1 composition adds AssetManager + DefaultSampler + TextureUploader + sprite shaders
-/// + sprite descriptor set layout + sprite pipeline layout + sprite pipeline + SpriteRenderer.
+/// The composed Vulkan substrate: a window, the device, the swapchain, the sprite path and field
+/// compute. It owns everything it exposes, and <see cref="Dispose"/> releases it in reverse order.
 /// </summary>
 public sealed class Runtime : IDisposable
 {
+    // One frame's sprites, all atlases together. Every ring slot reserves room for this many, one slot
+    // per swapchain image, out of the allocator's fixed block.
+    private const int MaxSpritesPerFrame = 65_536;
+
     public IWindow Window { get; private set; } = null!;
     public VulkanInstance VulkanInstance { get; private set; } = null!;
     public VulkanDevice VulkanDevice { get; private set; } = null!;
     public ValidationLayer? ValidationLayer { get; private set; }
     public InputEventQueue InputQueue { get; private set; } = null!;
 
-    // V0.B additions
     public VulkanSurface Surface { get; private set; } = null!;
     public VulkanSwapchain Swapchain { get; private set; } = null!;
     public VulkanRenderPass RenderPass { get; private set; } = null!;
@@ -34,7 +34,6 @@ public sealed class Runtime : IDisposable
     public MemoryAllocator MemoryAllocator { get; private set; } = null!;
     public ComputePipelineRegistry ComputePipelines { get; private set; } = null!;
 
-    // V0.C.1 additions
     public AssetManager AssetManager { get; private set; } = null!;
     public VulkanSampler DefaultSampler { get; private set; } = null!;
     public TextureUploader TextureUploader { get; private set; } = null!;
@@ -45,7 +44,6 @@ public sealed class Runtime : IDisposable
     public VulkanSpritePipeline SpritePipeline { get; private set; } = null!;
     public SpriteRenderer SpriteRenderer { get; private set; } = null!;
 
-    // V0.C.2 additions
     public Camera2D Camera { get; private set; } = null!;
 
     private readonly List<VulkanFramebuffer> _framebuffers = new();
@@ -57,8 +55,8 @@ public sealed class Runtime : IDisposable
     }
 
     /// <summary>
-    /// Constructs Runtime composing все V0.A + V0.B + V0.C.1 primitives. Disposes any partially-
-    /// constructed component on failure (preserves «no leaked Vulkan handles» exit criterion).
+    /// Opens the window and builds the substrate. On failure it disposes what it had built and
+    /// rethrows.
     /// </summary>
     public static Runtime Create(RuntimeOptions options)
     {
@@ -67,7 +65,6 @@ public sealed class Runtime : IDisposable
         var runtime = new Runtime();
         try
         {
-            // V0.A primitives.
             runtime.InputQueue = new InputEventQueue();
             runtime.Window = global::DualFrontier.Runtime.Window.PlatformWindow.Create(
                 options.Window, runtime.InputQueue);
@@ -80,19 +77,14 @@ public sealed class Runtime : IDisposable
 
             runtime.VulkanDevice = new VulkanDevice(runtime.VulkanInstance);
 
-            // K-L19 fail-fast.
+            // К-L19: refuse the device before anything is built on it.
             HardwareCapabilityCheck.Verify(runtime.VulkanInstance, runtime.VulkanDevice);
 
-            // V0.B primitives.
             runtime.Surface = new VulkanSurface(runtime.VulkanInstance, runtime.Window);
 
-            // F06: VulkanDevice selects the physical device + graphics queue family before the
-            // surface exists, on graphics capability alone. Vulkan does NOT guarantee the graphics
-            // family can also present to this surface — on split graphics/present topologies it may
-            // not, and vkQueuePresentKHR on a non-present-capable family is a spec violation. Now
-            // that the surface exists, validate present support explicitly (fail fast) before the
-            // swapchain is built on the assumption. Full present-family *selection* (which requires
-            // creating the surface before final device selection) is a follow-up.
+            // The graphics family was chosen before the surface existed, and Vulkan does not promise
+            // that it can present to this surface. Presenting on a family that cannot is invalid use,
+            // so refuse here (VULKAN_SUBSTRATE section 0.1, startup gates).
             VkResult presentSupportResult = VkApi.vkGetPhysicalDeviceSurfaceSupportKHR(
                 runtime.VulkanDevice.PhysicalDevice,
                 runtime.VulkanDevice.GraphicsQueueFamilyIndex,
@@ -108,7 +100,7 @@ public sealed class Runtime : IDisposable
                 throw new InvalidOperationException(
                     $"Selected graphics queue family {runtime.VulkanDevice.GraphicsQueueFamilyIndex} cannot " +
                     "present to the window surface. Dual Frontier currently requires a graphics queue that " +
-                    "also supports present; a separate present-queue family is not yet selected (F06).");
+                    "also supports present; it does not select a separate present-queue family.");
             }
 
             runtime.Swapchain = new VulkanSwapchain(
@@ -128,20 +120,16 @@ public sealed class Runtime : IDisposable
             runtime.MemoryAllocator = new MemoryAllocator(runtime.VulkanDevice);
             runtime.ComputePipelines = new ComputePipelineRegistry(runtime.VulkanDevice);
 
-            // V0.C.1 primitives.
             runtime.AssetManager = new AssetManager(options.AssetsDirectory);
             runtime.DefaultSampler = new VulkanSampler(runtime.VulkanDevice);
             runtime.TextureUploader = new TextureUploader(
                 runtime.VulkanDevice, runtime.MemoryAllocator, runtime.GraphicsCommandPool);
 
-            // Load sprite shaders (assets/shaders/sprite.vert.spv + sprite.frag.spv).
-            // Use resolved RootDirectory (smart-resolved by AssetManager) for path стабильность.
             string spriteVertPath = Path.Combine(runtime.AssetManager.RootDirectory, "shaders", "sprite.vert.spv");
             string spriteFragPath = Path.Combine(runtime.AssetManager.RootDirectory, "shaders", "sprite.frag.spv");
             runtime.SpriteVertexShader = VulkanShaderModule.LoadFromFile(runtime.VulkanDevice, spriteVertPath);
             runtime.SpriteFragmentShader = VulkanShaderModule.LoadFromFile(runtime.VulkanDevice, spriteFragPath);
 
-            // Sprite descriptor + pipeline layout + pipeline.
             runtime.SpriteDescriptorSetLayout = new SpriteDescriptorSetLayout(runtime.VulkanDevice);
             var pushConstantRange = new VkPushConstantRangePublic(
                 StageFlags: VkShaderStageFlagsPublic.Vertex,
@@ -159,16 +147,13 @@ public sealed class Runtime : IDisposable
                 runtime.SpriteDescriptorSetLayout,
                 runtime.SpritePipelineLayout);
 
-            // V0.C.2: SpriteRenderer now batched per S-LOCK-7; constructor accepts
-            // swapchainImageCount + maxSpritesPerFrame.
             runtime.SpriteRenderer = new SpriteRenderer(
                 runtime.VulkanDevice,
                 runtime.MemoryAllocator,
                 runtime.SpritePipeline,
                 runtime.Swapchain.Images.Count,
-                maxSpritesPerFrame: 10_000);
+                MaxSpritesPerFrame);
 
-            // V0.C.2: Camera2D initialized с window viewport size, identity position/zoom.
             runtime.Camera = new Camera2D
             {
                 Position = Vector2.Zero,
@@ -187,44 +172,31 @@ public sealed class Runtime : IDisposable
     }
 
     /// <summary>
-    /// Recreate framebuffers к match current swapchain image views as a prepare-before-reclaim
-    /// transaction (ELT §2.5 swapchain recreation): PREPARE the new framebuffers alongside the
-    /// old, COMMIT them in one infallible list swap, then RECLAIM (dispose) the old set. A
-    /// mid-build failure rolls back the partial new set and leaves the existing framebuffers
-    /// intact (ELT §1.1 corollary 1: reclaim MUST NOT begin before commit succeeds). Caller must
-    /// invoke after <c>Swapchain.Recreate</c> + <c>VulkanDevice.WaitIdle</c> к prevent rendering
-    /// into stale framebuffer references (old image views are destroyed by Swapchain.Recreate).
+    /// Rebuilds the framebuffers over the current swapchain images. Every
+    /// <see cref="VulkanSwapchain.Recreate"/> must be followed by this call before the next frame is
+    /// recorded: the old framebuffers name image views that call destroyed, and the driver reads them
+    /// without a check. The device must be idle. A failure to build leaves the old list in place
+    /// (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 2.5, swapchain recreation).
     /// </summary>
     public void RecreateFramebuffersForSwapchain()
     {
-        // PREPARE -- build the new framebuffers without touching _framebuffers; a mid-build
-        // failure rolls back the partial set and throws, leaving the old framebuffers intact.
         VulkanFramebuffer[] prepared = PrepareBeforeReclaim.Build(
             Swapchain.Images,
             build: img => new VulkanFramebuffer(
                 VulkanDevice, RenderPass, img.ImageViewHandle, Swapchain.Width, Swapchain.Height),
             reclaim: fb => fb.Dispose());
 
-        // COMMIT -- swap the list contents in one infallible step (never left partial).
         VulkanFramebuffer[] old = _framebuffers.ToArray();
         _framebuffers.Clear();
         _framebuffers.AddRange(prepared);
 
-        // RECLAIM -- dispose the old framebuffers only after commit (ELT §2.5, best-effort).
         foreach (VulkanFramebuffer fb in old)
         {
             fb.Dispose();
         }
-
     }
 
-    /// <summary>
-    /// V0.C.1 convenience preserved as V0.C.2 backward-compat shim: routes through the new
-    /// batched SpriteRenderer API (BeginFrame/Submit/EndFrame). The <paramref name="mvp"/>
-    /// parameter is applied as the vertex MVP push constant (pass Matrix4x4.Identity for the
-    /// original V0.C.1 smoke-test behaviour; V0.C.2 callers should prefer RecordSpritesFrame
-    /// с Camera2D).
-    /// </summary>
+    /// <summary>Records a frame of one sprite under an explicit matrix.</summary>
     public unsafe void RecordSpriteFrame(
         VulkanCommandBuffer commandBuffer,
         int imageIndex,
@@ -232,18 +204,13 @@ public sealed class Runtime : IDisposable
         Matrix4x4 mvp,
         Vector4 clearColor)
     {
-        // V0.C.2 backward-compat: single sprite via batched infrastructure. The caller-supplied
-        // MVP is now honoured (previously this shim discarded `mvp` and rendered through a fixed
-        // identity-ortho Camera2D — F01). Passing Matrix4x4.Identity reproduces the original
-        // V0.C.1 smoke-test behaviour exactly.
         RecordSpritesFrame(commandBuffer, imageIndex, new[] { sprite }, mvp, clearColor);
     }
 
     /// <summary>
-    /// V0.C.2: begin a render pass + set viewport/scissor + clear к specified color.
-    /// Public helper для multi-cycle SpriteRenderer rendering (per S-LOCK-5a TileMap case).
-    /// Caller invokes BeginRenderPassForSprites → SpriteRenderer.BeginFrame/Submit/EndFrame
-    /// (one or more cycles) → EndSpriteRenderPass.
+    /// Begins the render pass of a swapchain image and clears it, for a caller that drives
+    /// <see cref="SpriteRenderer"/> itself, as one batch, and then calls
+    /// <see cref="EndSpriteRenderPass"/>.
     /// </summary>
     public unsafe void BeginRenderPassForSprites(
         VulkanCommandBuffer commandBuffer,
@@ -297,20 +264,14 @@ public sealed class Runtime : IDisposable
         VkApi.vkCmdSetScissor(commandBuffer.Handle, 0, 1, &scissor);
     }
 
-    /// <summary>
-    /// V0.C.2: end the render pass started by <see cref="BeginRenderPassForSprites"/>.
-    /// </summary>
+    /// <summary>Ends the render pass <see cref="BeginRenderPassForSprites"/> began.</summary>
     public void EndSpriteRenderPass(VulkanCommandBuffer commandBuffer)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
         VkApi.vkCmdEndRenderPass(commandBuffer.Handle);
     }
 
-    /// <summary>
-    /// V0.C.2 batched convenience: record many sprites per frame с Camera2D MVP.
-    /// Begins render pass с clear color, sets viewport/scissor, calls SpriteRenderer
-    /// BeginFrame/Submit/EndFrame, ends render pass.
-    /// </summary>
+    /// <summary>Records a whole frame, render pass included, as seen by <paramref name="camera"/>.</summary>
     public unsafe void RecordSpritesFrame(
         VulkanCommandBuffer commandBuffer,
         int imageIndex,
@@ -323,9 +284,10 @@ public sealed class Runtime : IDisposable
     }
 
     /// <summary>
-    /// V0.C.2 batched rendering with an explicit MVP matrix rather than a <see cref="Camera2D"/>.
-    /// Shared core for the camera overload above and for the V0.C.1 backward-compat
-    /// <see cref="RecordSpriteFrame"/> shim, which supplies its own matrix.
+    /// Records a whole frame, render pass included, under an explicit matrix. Submit the command
+    /// buffer, and wait its fence, before recording another frame: an unsubmitted frame on the same
+    /// image makes the next one throw, and an unfinished one is not detected
+    /// (<see cref="VertexBufferRing"/>).
     /// </summary>
     public unsafe void RecordSpritesFrame(
         VulkanCommandBuffer commandBuffer,
@@ -381,32 +343,6 @@ public sealed class Runtime : IDisposable
         };
         VkApi.vkCmdSetScissor(commandBuffer.Handle, 0, 1, &scissor);
 
-        // F-51: this method records exactly ONE complete sprite batch into commandBuffer, and
-        // the caller submits it. That makes the recording the frame boundary, so the ring's
-        // reuse guard starts fresh here.
-        //
-        // The guard compares against the last index begun, which is only a valid proxy for
-        // "unsubmitted batch pending" while acquire indices never repeat. They do repeat,
-        // legitimately and for two independent reasons: a swapchain recreate restarts the
-        // sequence, and MAILBOX present (preferred by VulkanSwapchain) can release a presented
-        // image immediately, so the very next acquire may hand back the index just used. Both
-        // are safe -- a submit and a fence wait separate the two batches -- and both used to
-        // trip the guard and kill the Launcher.
-        //
-        // The guard itself is unchanged and still live one level down: a caller driving
-        // SpriteRenderer.BeginFrame/EndFrame directly for a multi-batch frame still gets the
-        // fail-fast. That multi-batch capacity path is F-32's redesign, not this fix.
-        //
-        // WHAT THIS TRADE COSTS, stated plainly (F-69). Resetting here means two RecordSpritesFrame
-        // calls on the SAME image index into DIFFERENT command buffers, both recorded before
-        // either is submitted, would no longer be caught -- the second would overwrite vertices
-        // the first still references. No caller does that today (the Launcher and the SmokeTest
-        // both Begin -> Record -> End -> Submit in strict sequence), and the index-equality guard
-        // could not have been kept: it rejected legal acquire-index repeats and killed the
-        // Launcher outright. The invariant neither form expresses is the real one -- a chunk must
-        // not be re-begun until the batch already recorded into it has been SUBMITTED -- and only
-        // the submit path knows that. F-69 carries it.
-        SpriteRenderer.ResetFrameTracking();
         SpriteRenderer.BeginFrame((uint)imageIndex);
         foreach (var sprite in sprites)
         {
@@ -418,16 +354,10 @@ public sealed class Runtime : IDisposable
     }
 
     /// <summary>
-    /// V1-14: attach а caller-owned <see cref="NativeWorld"/> к the Vulkan substrate so it
-    /// can register + dispatch compute pipelines (V1 diffusion, V2 wave, …). Wraps the world
-    /// в а <see cref="FieldStorageBinding"/> and validates async-compute queue availability
-    /// per К-L19.
+    /// Attaches a world to this device so that its fields can run compute pipelines. The world stays
+    /// the caller's and must be disposed before the runtime: it releases its pipelines through this
+    /// device.
     /// </summary>
-    /// <remarks>
-    /// World ownership stays с the caller; Runtime supplies only the Vulkan handles + pipeline
-    /// + descriptor layout. The returned binding can be passed к factory methods like
-    /// <see cref="CreateV1DiffusionPipeline"/> к compose compute pipelines.
-    /// </remarks>
     public FieldStorageBinding CreateFieldStorageBinding(NativeWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -436,22 +366,17 @@ public sealed class Runtime : IDisposable
         if (!binding.Attach(VulkanInstance, VulkanDevice))
         {
             throw new InvalidOperationException(
-                "FieldStorageBinding.Attach failed — caller's NativeWorld could не bind к the " +
-                "Vulkan instance/device. Check async-compute queue family availability and that " +
-                "the world has не already been attached к a different Vulkan device.");
+                "FieldStorageBinding.Attach failed: the NativeWorld could not bind to the Vulkan device.");
         }
         return binding;
     }
 
     /// <summary>
-    /// V1-14 factory: constructs а V1 diffusion compute pipeline registered against
-    /// <paramref name="binding"/>'s world. Shader SPIR-V (diffusion.comp.spv) is loaded from
-    /// the AssetManager-resolved <c>shaders/</c> directory on first call and cached for
-    /// subsequent invocations (multiple consumers can register distinct pipelines reusing
-    /// the same bytecode без re-reading the file).
+    /// Registers a diffusion pipeline with the world of <paramref name="binding"/>. The shader file is
+    /// read once and reused.
     /// </summary>
-    /// <param name="binding">Field storage binding obtained via <see cref="CreateFieldStorageBinding"/>.</param>
-    /// <param name="pipelineName">Unique name на the native side; consumer-chosen.</param>
+    /// <param name="binding">From <see cref="CreateFieldStorageBinding"/>.</param>
+    /// <param name="pipelineName">Chosen by the caller; unique within the world.</param>
     public V1DiffusionPipeline CreateV1DiffusionPipeline(FieldStorageBinding binding, string pipelineName)
     {
         ArgumentNullException.ThrowIfNull(binding);
@@ -464,9 +389,8 @@ public sealed class Runtime : IDisposable
             if (!File.Exists(spirvPath))
             {
                 throw new FileNotFoundException(
-                    $"V1 diffusion shader не found at '{spirvPath}'. " +
-                    "Verify Directory.Build.props CompileShaders target produced diffusion.comp.spv " +
-                    "during build.", spirvPath);
+                    $"Diffusion shader not found at '{spirvPath}'. The compiled shader is committed " +
+                    "under the asset root; only a Windows build regenerates it.", spirvPath);
             }
             _v1DiffusionSpirvCache = File.ReadAllBytes(spirvPath);
         }
@@ -481,10 +405,8 @@ public sealed class Runtime : IDisposable
             return;
         }
 
-        // Wait for any pending GPU work before destroying resources (validation-safety).
-        VulkanDevice?.WaitIdle();
+        VulkanDevice?.WaitIdleForTeardown();
 
-        // V0.C.1 teardown (reverse construction order).
         SpriteRenderer?.Dispose();
         SpritePipeline?.Dispose();
         SpritePipelineLayout?.Dispose();
@@ -495,7 +417,6 @@ public sealed class Runtime : IDisposable
         DefaultSampler?.Dispose();
         AssetManager?.Dispose();
 
-        // V0.B teardown.
         ComputePipelines?.Dispose();
         MemoryAllocator?.Dispose();
         ComputeCommandPool?.Dispose();
@@ -509,7 +430,6 @@ public sealed class Runtime : IDisposable
         Swapchain?.Dispose();
         Surface?.Dispose();
 
-        // V0.A teardown.
         VulkanDevice?.Dispose();
         ValidationLayer?.Dispose();
         VulkanInstance?.Dispose();

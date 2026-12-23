@@ -345,10 +345,10 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
 | `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 39 / 19 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 80 / 48 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 77 / 47 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
-| `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 9 / 8 |
+| `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 8 / 7 |
 
 Same exactness-pin contract as §4.1: a commit that moves a family's count records the delta in its commit body (`CODING_STANDARDS.md §8`); the closure audit re-measures all five (§7). The baselines impose **no retroactive cleanup obligation** — existing sites are baseline-registered and brought to the forward rule when a landing edits their file (`CODING_STANDARDS.md` sections 5.2 and 6.3); the census exists so that drift is visible, not to manufacture work. Implementation state: compiled meta-tests assert all five families since Phase β; the rg expressions remain the closure-audit cross-check (§7). A comment rewritten in a touched file (`CODING_STANDARDS.md` section 6.3, touched-file rule) may move a family's count; the commit moves the pin and records the delta (section 4.1 rule 2) -- the pins track the tree, they do not protect the words.
 
@@ -569,7 +569,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48.
+**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -136,7 +136,7 @@ The shared sub-transition of Apply, unload, and fault-drain. Prepare/validate/co
 
 ### 2.5 Swapchain recreation — prepare before reclaim
 
-On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.WaitIdle()` → `Swapchain.Recreate(w,h)` → `Runtime.RecreateFramebuffersForSwapchain()` (`src/DualFrontier.Launcher/LauncherRenderer.cs`). The stage order is **quiesce** (`WaitIdle`) → **prepare** → **commit** → **reclaim** → **resume**.
+On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.WaitIdle()` → `Swapchain.Recreate(w,h)` → `Runtime.RecreateFramebuffersForSwapchain()` and `PerImageSemaphores.Resize(imageCount)` (`src/DualFrontier.Launcher/LauncherRenderer.cs`). A failed `WaitIdle` throws before prepare. The stage order is **quiesce** (`WaitIdle`) → **prepare** → **commit** → **reclaim** → **resume**.
 
 `VulkanSwapchain.Recreate` (`src/DualFrontier.Runtime/Graphics/VulkanSwapchain.cs`) prepares a new swapchain and per-image views into locals (with `oldSwapchain` as the recreation hint), commits them onto the instance in one assignment step that cannot fail, then reclaims the old views and the old swapchain. `Runtime.RecreateFramebuffersForSwapchain` (`src/DualFrontier.Runtime/Runtime.cs`) does the same for the framebuffer list through the all-or-nothing `PrepareBeforeReclaim.Build`, which rolls back the partial set on a mid-prepare failure and leaves the old list in place. This satisfies §1.1 corollary 1. A recover stage is not built. VULKAN_SUBSTRATE §2.3 (swapchain recreation) carries the substrate side; the device-free ordering proof is `tests/DualFrontier.Runtime.Tests/Graphics/PrepareBeforeReclaimTests.cs`.
 
@@ -292,5 +292,6 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |

@@ -8,8 +8,8 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Sprite;
 
 /// <summary>
-/// SpriteRenderer integration tests. Verifies descriptor pool + vertex buffer + descriptor set
-/// caching. Actual GPU rendering verified through smoke test (Commit 16).
+/// Construction and call-order rules of <see cref="SpriteRenderer"/>. What it draws is
+/// <see cref="SpriteDrawPixelTests"/>.
 /// </summary>
 public sealed class SpriteRendererTests : IDisposable
 {
@@ -107,25 +107,34 @@ public sealed class SpriteRendererTests : IDisposable
         using var renderer = new SpriteRenderer(_device, _allocator, _pipeline,
             swapchainImageCount: _swapchain.Images.Count, maxSpritesPerFrame: 100);
         renderer.BeginFrame(0);
-        try
-        {
-            Action act = () => renderer.BeginFrame(1);
-            act.Should().Throw<InvalidOperationException>();
-        }
-        finally
-        {
-            // Discard the frame without EndFrame would leak _frameActive — but renderer
-            // is about к be disposed via using block, so OK in test.
-        }
+
+        Action act = () => renderer.BeginFrame(1);
+        act.Should().Throw<InvalidOperationException>();
     }
 
     [RequiresDisplayFact]
-    public void Constructor_With_MaxSpritesPerFrame_Over_MaxUint16_Throws()
+    public void Constructor_With_Zero_MaxSpritesPerFrame_Throws()
     {
         Action act = () => new SpriteRenderer(_device, _allocator, _pipeline,
-            swapchainImageCount: _swapchain.Images.Count,
-            maxSpritesPerFrame: SpriteIndexBuffer.MaxUint16Quads + 1);
+            swapchainImageCount: _swapchain.Images.Count, maxSpritesPerFrame: 0);
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [RequiresDisplayFact]
+    public void Submit_Beyond_Capacity_Throws()
+    {
+        using var renderer = new SpriteRenderer(_device, _allocator, _pipeline,
+            swapchainImageCount: _swapchain.Images.Count, maxSpritesPerFrame: 2);
+        VulkanImage image = VulkanImage.CreateFromPngImage(
+            _device, _allocator, _textureUploader, new PngImage(1, 1, new byte[] { 255, 255, 255, 255 }));
+        using var texture = new SpriteTexture(image, new VulkanSampler(_device));
+        var sprite = global::DualFrontier.Runtime.Sprite.Sprite.Create(texture);
+        renderer.BeginFrame(0);
+        renderer.Submit(sprite);
+        renderer.Submit(sprite);
+
+        Action act = () => renderer.Submit(sprite);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*capacity exceeded*");
     }
 
     private static string FindShaderPath(string name)

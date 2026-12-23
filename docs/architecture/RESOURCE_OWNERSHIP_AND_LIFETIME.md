@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.0
+version: 2.0.1
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MAJOR 1.0.2 -> 2.0.0: the document is rewritten from the engine that ships, with the ownership tree, the per-resource table, the shutdown transaction (S7 before S6) and the targets not built measured against the code.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 2.0.0 -> 2.0.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -180,7 +180,7 @@ The labels are names. The run order is **S1, S2, S3, S4, S5, S7, S6, S8**. `Engi
 - **S4 -- Unload mods.** `Pause` first: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in load order, through: unsubscribe what `RestrictedModApi` recorded (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Warnings are discarded. The world is alive during `OnDispose`.
 - **S5 -- Clear the native scheduler and bus.** `SystemGraphInterop.Clear`, `WakeRegistryInterop.Clear`, `SchedulerAdapter.ClearCallback`, then `ManagedBusBridge.Shutdown`: `df_bus_clear` takes the tier locks fast, normal, background, and every tracked `GCHandle` is freed. **Q2: no native path calls back into managed code.**
 - **S7 -- Destroy the native world.** `NativeWorld.DisposeChecked`, once, on the thread that observed quiescence (§6.2).
-- **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdle`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then the `using` blocks unwind: atlas texture, then `Runtime.Dispose` in reverse construction order.
+- **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdleForTeardown`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then the `using` blocks unwind: atlas texture, then `Runtime.Dispose` in reverse construction order. A failed wait other than device loss is written to standard error and the release goes on.
 - **S8 -- Window, then process.** The window is released last inside `Runtime.Dispose`. `Main` returns 0. There is no exit log.
 
 **Why the world goes before the GPU.** `World::~World` releases the world's compute pipelines and dispatch resources through the Vulkan device it was attached to, so the device has to be alive. The device belongs to the host and outlives the session.
@@ -191,7 +191,7 @@ A step that throws inside `Dispose` leaves the later steps unrun, and there is n
 
 - **Composition.** `Runtime.Create` disposes what it built. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session and rethrows.
 - **A failed `Apply`.** Before `Initialize`, the loaded batch is unloaded. After it, `Apply` also withdraws component rows, calls `ModRegistry.ResetModSystems` (every mod's systems, not only the batch's) and revokes contracts. It does not unsubscribe, and keeps the rejected mods' API entries and sub-schedulers (F-83). A throw from `Rebuild` or a world seeder, after the mods joined the active set, has no rollback.
-- **Device loss.** Inside `RenderFrame`, `DeviceLossBoundary.RunGuarded` fails fast, so no release step runs. `LauncherRenderer.Shutdown` and `Runtime.Dispose` sit outside that boundary: a loss reported by their `WaitIdle` propagates, and they release nothing.
+- **Device loss.** Inside `RenderFrame`, `DeviceLossBoundary.RunGuarded` fails fast, so no release step runs. `LauncherRenderer.Shutdown` and `Runtime.Dispose` sit outside that boundary: a loss reported by their `WaitIdleForTeardown` propagates, and they release nothing.
 - **An exception out of `Main` after composition.** The `using` order releases the renderer before the sim fence. `Main` has no `catch`, and .NET does not guarantee that the blocks run. This path has no ruled order (F-98).
 
 ### §4.3 What is never released
@@ -263,4 +263,5 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. |
 | 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. The forward queue that folded rows into ECS, FIELDS, MOD_OS and VULKAN is dropped; this document stands alone. Closes LEDGER F-72. |

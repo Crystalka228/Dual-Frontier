@@ -42,8 +42,15 @@ and field compute. The Launcher is its production user.
 - A relative asset root is looked for under the working directory, then up from the binary, and
   must hold `shaders/`.
 - The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest.
-- One sprite batch is recorded per frame and overflowing its capacity throws (F-32). A ring slot
-  must not be begun again before its batch is submitted; the guard cannot see submission (F-69).
+- All sprites of a frame go into one batch, of any number of textures; overflowing its capacity
+  throws. Sprites of different textures are not drawn in submission order.
+- One frame in flight. A vertex slot refuses a new batch until the batch in it is submitted;
+  that the GPU has finished reading it is the caller's frame fence to know, not the guard's.
+- A recreated swapchain needs its framebuffers and per-image semaphores rebuilt before the next
+  frame (`RecreateFramebuffersForSwapchain`, `PerImageSemaphores.Resize`). A render pass over the
+  old framebuffers crashes in the driver.
+- `VulkanDevice.WaitIdle` throws when the device did not become idle; `WaitIdleForTeardown` reports
+  it on standard error and lets the release go on. Device loss throws from both.
 - `ValidationLog` is written from driver threads and is thread-safe.
 - Input events queue without bound until someone drains them.
 

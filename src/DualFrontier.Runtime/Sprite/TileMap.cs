@@ -3,18 +3,8 @@ using System.Numerics;
 namespace DualFrontier.Runtime.Sprite;
 
 /// <summary>
-/// V0.C.2 TileMap class per S-LOCK-5 (Q4a one-sprite-per-tile ratification).
-/// 2D grid of tiles, each tile = AtlasRegion + tint over shared SpriteTexture atlas.
-/// Submit() enumerates all tiles + invokes SpriteRenderer.Submit per tile.
-///
-/// 200×200 stress = 40,000 tiles = 4× R.2 sprite stress target. If total tile count
-/// exceeds SpriteRenderer.MaxSpritesPerFrame (10K hard cap per S-LOCK-3a), caller is
-/// responsible for invoking multiple BeginFrame/EndFrame cycles per S-LOCK-5a.
-///
-/// Out of scope per S-LOCK-5 «features only on demand»:
-///   - Visible-tile culling (Camera2D AABB intersection) — deferred к Lesson #25
-///   - Chunked rendering (32×32 tile chunks с per-chunk vertex buffer) — deferred
-///   - GPU-instanced TileMap rendering — deferred
+/// A grid of tiles over one atlas: a region and a tint per tile, one sprite per tile. The map does not
+/// own the atlas.
 /// </summary>
 public sealed class TileMap : IDisposable
 {
@@ -58,14 +48,13 @@ public sealed class TileMap : IDisposable
         }
     }
 
-    /// <summary>Set tile at (x,y) к specified atlas region. Tint stays unchanged (default white).</summary>
+    /// <summary>Sets the region of a tile and keeps its tint, white by default.</summary>
     public void SetTile(int x, int y, AtlasRegion region)
     {
         ValidateCoords(x, y);
         _regions[y * Width + x] = region;
     }
 
-    /// <summary>Set tile at (x,y) с specified atlas region + tint.</summary>
     public void SetTile(int x, int y, AtlasRegion region, uint tintRgba)
     {
         ValidateCoords(x, y);
@@ -87,9 +76,8 @@ public sealed class TileMap : IDisposable
     }
 
     /// <summary>
-    /// Submit all tiles к SpriteRenderer. Caller must have called BeginFrame on the renderer.
-    /// V0.C.2 V0: enumerates всё (no culling). Future culling extension: filter via Camera2D AABB.
-    /// If total tile count exceeds renderer.MaxSpritesPerFrame, multiple cycles required (S-LOCK-5a).
+    /// Adds every tile to the renderer's open batch, visible or not: <paramref name="camera"/> is not
+    /// consulted. The batch must have room for <see cref="TotalTiles"/>.
     /// </summary>
     public void Submit(SpriteRenderer renderer, Camera2D camera)
     {
@@ -133,7 +121,6 @@ public sealed class TileMap : IDisposable
         {
             return;
         }
-        // Atlas is caller-owned — not disposed by TileMap.
         _disposed = true;
     }
 }

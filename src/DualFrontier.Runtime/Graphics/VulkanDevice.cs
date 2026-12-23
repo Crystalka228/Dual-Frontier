@@ -4,12 +4,9 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// Vulkan physical + logical device lifecycle. V0.A scope: enumerated physical devices, selected
-/// one с graphics queue family (prefer discrete GPU), created logical device с graphics queue.
-/// V0.B adds: async compute queue family selection (К-L19 Item 43 — prefer dedicated compute-only
-/// queue family, fallback к compute-capable graphics queue family); VK_KHR_swapchain device
-/// extension activation; logical device requests both graphics + async compute queues when
-/// distinct families exist.
+/// The physical device the runtime runs on, preferring a discrete GPU, and its logical device with
+/// the graphics and async-compute queues of К-L19. Selection happens before a surface exists, so it
+/// cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
 /// </summary>
 public sealed class VulkanDevice : IDisposable
 {
@@ -28,16 +25,14 @@ public sealed class VulkanDevice : IDisposable
     public uint GraphicsQueueFamilyIndex => _graphicsQueueFamilyIndex;
 
     /// <summary>
-    /// Async compute queue handle. Populated when the selected physical device exposes a
-    /// compute-capable queue family (К-L19 mandate enforced by HardwareCapabilityCheck).
-    /// May equal <see cref="GraphicsQueue"/> if no dedicated compute family exists и the graphics
-    /// family supports compute — in that case the device only has one queue created (sharing).
+    /// Queue for field compute. The same queue as <see cref="GraphicsQueue"/> when the device has no
+    /// separate compute family.
     /// </summary>
     public IntPtr AsyncComputeQueue => _asyncComputeQueue;
 
     /// <summary>
-    /// Async compute queue family index. <see langword="null"/> if no compute-capable queue family
-    /// found on selected device (HardwareCapabilityCheck throws in that case per К-L19).
+    /// Null when no family of the device can compute; <see cref="HardwareCapabilityCheck"/> refuses
+    /// such a device per К-L19.
     /// </summary>
     public uint? AsyncComputeQueueFamilyIndex => _asyncComputeQueueFamilyIndex;
 
@@ -84,8 +79,7 @@ public sealed class VulkanDevice : IDisposable
         {
             VkApi.vkGetPhysicalDeviceProperties(handle, out VkPhysicalDeviceProperties props);
 
-            // Fixed-size buffer `deviceName` in props is intrinsically pinned via the
-            // containing struct on stack; implicit pointer conversion via props.deviceName.
+            // props is a local, so its inline name buffer is already pinned.
             string deviceName = Marshal.PtrToStringUTF8((IntPtr)props.deviceName) ?? "<unknown>";
 
             uint qfCount = 0;
@@ -127,7 +121,6 @@ public sealed class VulkanDevice : IDisposable
     {
         PhysicalDeviceInfo? selected = null;
 
-        // Prefer discrete GPU с graphics queue family
         foreach (PhysicalDeviceInfo device in AvailableDevices)
         {
             if (device.DeviceType == PhysicalDeviceType.DiscreteGpu
@@ -138,7 +131,6 @@ public sealed class VulkanDevice : IDisposable
             }
         }
 
-        // Fallback: any device с graphics queue family
         if (selected is null)
         {
             foreach (PhysicalDeviceInfo device in AvailableDevices)
@@ -169,20 +161,15 @@ public sealed class VulkanDevice : IDisposable
             }
         }
 
-        // V0.B: async compute queue family selection (К-L19 Item 43). May resolve null if
-        // device exposes graphics queue family that lacks compute bit (unusual on К-L19
-        // hardware tier; HardwareCapabilityCheck throws fail-fast in that case).
         _asyncComputeQueueFamilyIndex = FindAsyncComputeQueueFamilyIndex(selected.QueueFamilies);
     }
 
     /// <summary>
-    /// К-L19 Item 43 selection algorithm. Prefer dedicated compute-only queue family
-    /// (parallel compute alongside graphics — К-L16 pipeline depth dispatches); fallback к
-    /// any compute-capable queue family (incl. graphics-bit queue).
+    /// Prefers a compute-only family, whose work runs beside the graphics queue (К-L16), and accepts
+    /// any family that can compute.
     /// </summary>
     internal static uint? FindAsyncComputeQueueFamilyIndex(IReadOnlyList<QueueFamilyInfo> queueFamilies)
     {
-        // Prefer dedicated compute-only queue family.
         foreach (QueueFamilyInfo qf in queueFamilies)
         {
             if (qf.SupportsCompute && !qf.SupportsGraphics)
@@ -190,7 +177,6 @@ public sealed class VulkanDevice : IDisposable
                 return qf.Index;
             }
         }
-        // Fallback: compute-capable graphics queue family.
         foreach (QueueFamilyInfo qf in queueFamilies)
         {
             if (qf.SupportsCompute)
@@ -217,9 +203,8 @@ public sealed class VulkanDevice : IDisposable
     {
         float queuePriority = 1.0f;
 
-        // Request graphics queue always. If async compute family is distinct, request additional queue.
-        // Single-family compute (graphics QF supports compute too) gets queue handle from the same
-        // graphics queue create info — `_asyncComputeQueue` aliases `_graphicsQueue` in that case.
+        // Vulkan forbids two create infos for one family, so a shared family is requested once and
+        // both queue fields hold the same handle.
         bool distinctAsyncCompute =
             _asyncComputeQueueFamilyIndex.HasValue
             && _asyncComputeQueueFamilyIndex.Value != _graphicsQueueFamilyIndex;
@@ -247,7 +232,6 @@ public sealed class VulkanDevice : IDisposable
             };
         }
 
-        // Device extensions: VK_KHR_swapchain required для V0.B swapchain (Commit 7).
         IntPtr swapchainNamePtr = Marshal.StringToCoTaskMemUTF8(VkConstants.VK_KHR_SWAPCHAIN_EXTENSION_NAME);
         var extPtrs = new[] { swapchainNamePtr };
 
@@ -281,8 +265,6 @@ public sealed class VulkanDevice : IDisposable
 
             if (_asyncComputeQueueFamilyIndex.HasValue)
             {
-                // For distinct family, this fetches the second queue; for shared family, it
-                // aliases the graphics queue handle (Vulkan returns the same VkQueue).
                 VkApi.vkGetDeviceQueue(_device, _asyncComputeQueueFamilyIndex.Value, 0, out _asyncComputeQueue);
             }
         }
@@ -292,17 +274,50 @@ public sealed class VulkanDevice : IDisposable
         }
     }
 
-    /// <summary>Blocks until the device is idle. Required before swapchain recreation / Dispose.</summary>
+    /// <summary>
+    /// Blocks until the device is idle, and throws when that was not reached: the caller is about to
+    /// replace resources the GPU may still use, and a failed quiesce aborts the transition
+    /// (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 1.1, atomic commit and best-effort reclaim).
+    /// </summary>
+    /// <exception cref="DeviceLostException">The device is lost.</exception>
+    /// <exception cref="InvalidOperationException">The wait failed for another reason.</exception>
     public void WaitIdle()
     {
         if (_device != IntPtr.Zero)
         {
-            // M9 device-lost v1: classify device loss here (the VkResult was previously discarded
-            // entirely). Other non-success results stay unthrown -- adding a generic throw to this
-            // teardown-path call (Runtime.Dispose / LauncherRenderer.Shutdown) is out of M9 scope and
-            // hazardous during Dispose unwinding; the residual is seeded as a ROADMAP F-finding.
-            VkResult result = VkApi.vkDeviceWaitIdle(_device);
-            DeviceLost.ThrowIfLost(result, new DeviceLostContext(VulkanCall.DeviceWaitIdle));
+            ThrowUnlessIdle(VkApi.vkDeviceWaitIdle(_device));
+        }
+    }
+
+    /// <summary>
+    /// The wait before final release. A failure other than device loss is written to standard error and
+    /// the release goes on: teardown can run while another exception unwinds, and a throw here would
+    /// hide that one and leak every handle.
+    /// </summary>
+    /// <exception cref="DeviceLostException">The device is lost.</exception>
+    public void WaitIdleForTeardown()
+    {
+        if (_device != IntPtr.Zero)
+        {
+            ReportUnlessIdle(VkApi.vkDeviceWaitIdle(_device), Console.Error);
+        }
+    }
+
+    internal static void ThrowUnlessIdle(VkResult result)
+    {
+        DeviceLost.ThrowIfLost(result, new DeviceLostContext(VulkanCall.DeviceWaitIdle));
+        if (result != VkResult.VK_SUCCESS)
+        {
+            throw new InvalidOperationException($"vkDeviceWaitIdle failed: {result}");
+        }
+    }
+
+    internal static void ReportUnlessIdle(VkResult result, TextWriter log)
+    {
+        DeviceLost.ThrowIfLost(result, new DeviceLostContext(VulkanCall.DeviceWaitIdle));
+        if (result != VkResult.VK_SUCCESS)
+        {
+            log.WriteLine($"vkDeviceWaitIdle failed during teardown: {result}; releasing GPU resources anyway.");
         }
     }
 

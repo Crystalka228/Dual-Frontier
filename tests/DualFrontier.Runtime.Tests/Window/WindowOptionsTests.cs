@@ -7,13 +7,12 @@ namespace DualFrontier.Runtime.Tests.Window;
 public sealed class WindowOptionsTests
 {
     [Fact]
-    public void Defaults_match_brief_S_LOCK_1_dimensions()
+    public void Defaults_are_a_1280_by_720_window()
     {
         var opts = new WindowOptions();
         opts.Title.Should().Be("Dual Frontier");
         opts.Width.Should().Be(1280);
         opts.Height.Should().Be(720);
-        opts.Resizable.Should().BeTrue();
     }
 
     [Fact]
@@ -24,12 +23,10 @@ public sealed class WindowOptionsTests
             Title = "Smoke Test",
             Width = 800,
             Height = 600,
-            Resizable = false,
         };
         opts.Title.Should().Be("Smoke Test");
         opts.Width.Should().Be(800);
         opts.Height.Should().Be(600);
-        opts.Resizable.Should().BeFalse();
     }
 
     [Fact]
