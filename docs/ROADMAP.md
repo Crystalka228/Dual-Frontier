@@ -5,7 +5,7 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.1.0
+version: 2.2.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'IMPROVEMENT_1 2026-12-23 -- MINOR 2.0.1 -> 2.1.0. The answers of the operator on the order, on W5 and on the Mod API lock.'
+last_review_event: 'DIST_1 2026-12-23 -- MINOR 2.1.0 -> 2.2.0. DIST_1 is done; PROJECT_GRAPH enters the order before UI_1 (operator, 2026-12-23).'
 reviewer: Crystalka
 ---
 
@@ -35,28 +35,37 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | The link gate: a dead link and a line anchor beyond its file fail `validate --armed` (first improvement reading, proposal 2) | nothing; it can run beside step 2 |
-| 2 | DIST_1 | nothing; begun on 2026-12-23 |
-| 3 | UI_1 | DIST_1, and the operator's answer to its opening question; it brings the input bridge with it |
+| 1 | PROJECT_GRAPH, stage A: structure | nothing |
+| 2 | PROJECT_GRAPH, stage B: resources and order, in the analyzer | stage A |
+| 3 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
 | 4 | W5 | UI_1, and the answer to its open question |
 | 5 | W6 | W5, and the K-L17 layer framework |
 | 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
 | 7 | W8 | W6 and W7 |
 
+Stage C of PROJECT_GRAPH (tests) goes beside UI_1.
+
 Beside this line stands the engine work under
 [Native foundation tracks](#native-foundation-tracks); only what a step above names is scheduled.
 Dynamic map expansion was named part of the scope to ship; no wave holds it and it has no design yet.
 
-## DIST_1
+## PROJECT_GRAPH
 
-A distribution that is assembled on purpose, not as a side effect of a solution build.
+One graph of the project with four layers, derived from the code and the project files; people write only what these do not
+say. Structural: who depends on whom, who can do what. Execution: who runs after whom. Resource: who reads and changes which
+data, the shared state of the engine included. Test: which checks a change owes, and which must not run together.
 
-- A `distribution/` project outside `src/` that assembles and publishes the game, with a gate that
-  runs the result (F-81).
-- Readable startup failures and a settled order of manifest, window and assets.
-- The Weather mod pair's own deployment targets, brought under that project.
-- A clean checkout builds any one project at the first try.
-- The gate starts what was assembled and compares a picture, on the hosted runner too: F-106.
+- **Stage A, structure.** The link gate: a dead link and a line anchor beyond its file fail `validate --armed` (first improvement
+  reading, proposal 2). A block in the module documents for what a module can do and which contracts it provides; one owner for
+  each capability; a derived map with queries. The duplicated rules that already differ are repaired. A pilot on four modules
+  decides whether it goes on: twelve fixed questions with and without the map.
+- **Stage B, resources and order.** A rule that a system reads and writes what its `[SystemAccess]` declares, and that names what
+  it declares and never uses. State that exists once in a process is named by its owner, and changing it without the right is an
+  error. The phases, and why two systems stand apart, can be asked for.
+- **Stage C, tests.** The graph proposes the tests a change owes; a test that reaches serial state stands in its collection; the
+  tests that only read source move to the analyzer or to `validate`.
+
+It comes before W5 because W5 rewrites the ten running systems, and stage B then watches each from its first line.
 
 ## UI_1
 
@@ -169,7 +178,8 @@ Design authority: [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md). V0
 ## Analyzer track
 
 The shipped rules are specified in [ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md). What
-follows is not built.
+follows is not built. The completeness of `[SystemAccess]` left this track for
+[PROJECT_GRAPH](#project_graph), stage B: the attribute is stable, so its rule waits for no lock.
 
 **The K-L21 lock family.** DFK009, DFK012, DFK015, DFK018, the DFK021 family, DFC001.A and DFC001.B
 (the table is in ANALYZER_RULES section 4). It waits for the lock of the Mod API (K-L21): a rule
@@ -181,7 +191,6 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 
 **Candidates.**
 
-- Declared against called: `[SystemAccess]` completeness, with the K-L21 family.
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.

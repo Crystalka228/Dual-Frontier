@@ -32,9 +32,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.5
+  version: 1.1.6
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Analyzer rules (authored rework; single family authority as shipped — retires the DF_TS program, resolves schism N-13)
@@ -44,8 +44,8 @@ documents:
   - DOC-A-MAX_ENG_REFACTOR_TRACK_B
   last_modified_commit: edb267a
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: DIST_1 2026-12-23 -- PATCH 1.1.5 -> 1.1.6. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.1.0
+  version: 2.2.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: IMPROVEMENT_1 2026-12-23 -- MINOR 2.0.1 -> 2.1.0. The answers of the operator on the order, on W5 and on the Mod API lock.
+  last_review_event: DIST_1 2026-12-23 -- MINOR 2.1.0 -> 2.2.0. DIST_1 is done; PROJECT_GRAPH enters the order before UI_1 (operator, 2026-12-23).
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -2100,7 +2100,7 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.2
   first_authored: 2026-09-01
@@ -16670,3 +16670,67 @@ audit_trail:
     ledger_rows:
     - F-107
     - F-108
+- id: EVT-2026-12-23-DIST_1
+  date: 2026-12-23
+  event: DIST_1 executed -- the game is assembled on purpose. One command makes a folder that starts wherever it is copied, with or without a .NET runtime of its own; a start that cannot succeed says why in one sentence and ends with exit code 1; and every pull request publishes the game, starts it, breaks six copies of it and compares a picture.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-DISTRIBUTION
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-MODS
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-E-DIST_1_H0_MARGIN_VERIFICATION
+  - DOC-E-DIST_1_PACKAGING_RECON_REPORT
+  - DOC-D-DIST_1_BRIEF
+  commits:
+    range: fc6f305..(the closure commit carries this entry)
+    key_commits:
+    - e9f28c8
+    - 213748b
+    - 7b4dd33
+    - 05897e2
+    - c55070e
+    - 526d58b
+    - 64b85d3
+    - 4d47875
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: DIST_1 begins, its merge delegated as for LEDGER_1; a distribution in two forms; on that day the architect merges alone. Rulings K-1 to K-17 and D-1 to D-12 are in the run home. PROJECT_GRAPH, one graph with four layers, enters ROADMAP before UI_1 on the operator's word, and the rule on the completeness of [SystemAccess] no longer waits for the lock of the Mod API.
+
+
+    LEDGER. F-81 and F-106 closed. The defect of a mod that asked a player to unpack the game again was made and repaired inside the cascade.
+
+
+    REVIEW. Three lenses. The first two gave 21 findings over the start, the folder and the record; all are repaired but one, figures in three commit bodies. The third read the repairs and the gate, ran the workflow in a copy of the hosted runner and gave three more; the largest: a game that shows a player nothing passed the gate.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 2292 total = 2285 passed + 0 failed + 7 skipped; native selftest ALL PASSED; validate --armed exit 0. Live, a copy of the folder with the bridge under a path with a space and Cyrillic letters: 3000 ticks, healthy, a clean stop.
+
+
+    FRICTION. A unit may run git only in the worktree the harness gives it, so the dispatches named places that could not be used. A planted fault proved nothing until it was checked that the planted build existed.
+  cross_references:
+    ledger_rows:
+    - F-81
+    - F-98
+    - F-106

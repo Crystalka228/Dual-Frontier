@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.5
+version: 1.1.6
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Analyzer rules (authored rework; single family authority as shipped — retires the DF_TS program, resolves schism N-13)
@@ -17,8 +17,8 @@ supersedes:
 - DOC-A-MAX_ENG_REFACTOR_TRACK_B
 last_modified_commit: edb267a
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.5 -> 1.1.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -170,7 +170,7 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 
 The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L21 LOCK cascade authors it. Sequencing and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track»; the full rationale of each deferral: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md).
 
-*See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is registered as a further К-L21-cascade-scoped DEFERRED candidate, distinct from the 13 rows above (it was never one of the 31 declared IDs; it is new to this document).*
+*See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is planned on its own (ROADMAP, PROJECT_GRAPH stage B) and waits for no lock, distinct from the 13 rows above (it was never one of the 31 declared IDs; it is new to this document).*
 
 ---
 
@@ -178,7 +178,7 @@ The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reach
 
 Session finding N-13: two disjoint analyzer programs coexisted in the corpus, neither citing the other. The Draft family — `ARCHITECTURE_TYPE_SYSTEM.md` + `MAXIMUM_ENGINEERING_REFACTOR_TRACK_B_ACTIVATION.md` — legislated a composite pilot (`SystemAccessCompletenessAnalyzer` + `ModCapabilitiesHonestyAnalyzer`, diagnostic prefix `DF_TS_`) under `Error`-only severity with no warning tier (`TS-D-4`), an absolute suppression ban (`TS-D-5`), and CI dry-mode-until-repair-pass-closure gating — anchored throughout on `SystemExecutionContext`'s DEBUG runtime guard ("the DEBUG runtime guard remains in place — it is not redundant," ARCHITECTURE_TYPE_SYSTEM.md §2.4). That guard was deleted at the K8.3+K8.4 cutover, A'.5 closure, **2026-05-14** (`SystemExecutionContext.cs`; `SystemAccessAttribute.cs:11-13`; `ISOLATION.md:25` — "deleted in K8.3+K8.4 cutover (A'.5 closure 2026-05-14)"). Both Draft documents' v0.1.1 patch, dated a full month later (2026-06-12), added a reclassification banner but asserted "specification content unchanged" — the patch never noticed its own anchor was gone. No `DF_TS_*` diagnostic and neither analyzer class was ever built anywhere in the tree. The shipped DFK/DFL/DF999 regime (§§1–4) — a Warning tier, cited waivers, no CI at all — supersedes the family wholesale; this document is that supersession, not a reconciliation of the two.
 
-One idea survives the retirement: a `[SystemAccess]`-completeness check — verifying that a `[SystemAccess(reads, writes)]` declaration matches the `GetComponent`/`SetComponent`/`Query` call sites actually present in a system body. It is re-registered here as a **DEFERRED candidate**: no rule ID assigned (it was never one of the 31 IDs counted in §4), scoped to the К-L21 LOCK cascade alongside `[ModCapabilities]` honesty — both are the same shape (declaration vs. call-site) and share that cascade's gate. Re-registering it here replaces three now-dangling references to "the future A'.9 Roslyn analyzer" that this document's retirement makes stale on sight: `historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md:233` ("the future A'.9 Roslyn analyzer to catch undeclared accesses"), `historical/CONTRACTS.md:69` ("the dependency graph + future A'.9 Roslyn analyzer verify that publication targets only that bus" — its successor CONTRACTS.md §6 already replaced the pointer with verified enforcement reality), and `SystemExecutionContext.cs` itself, in the shipped source's own doc comment — the one genuinely live in-code carrier. None of those three sites names a program that exists; this section is where that program's one salvageable idea now lives, named as Planned, not implied as already scheduled.
+One idea survives the retirement: a `[SystemAccess]`-completeness check — verifying that a `[SystemAccess(reads, writes)]` declaration matches the `GetComponent`/`SetComponent`/`Query` call sites actually present in a system body. It is registered here as **planned**: no rule ID assigned (it was never one of the 31 IDs counted in §4), scheduled in ROADMAP, PROJECT_GRAPH stage B. It does not wait for the К-L21 lock, because the attribute is stable; `[ModCapabilities]` honesty, of the same shape (declaration vs. call-site), does. Re-registering it here replaces three now-dangling references to "the future A'.9 Roslyn analyzer" that this document's retirement makes stale on sight: `historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md:233` ("the future A'.9 Roslyn analyzer to catch undeclared accesses"), `historical/CONTRACTS.md:69` ("the dependency graph + future A'.9 Roslyn analyzer verify that publication targets only that bus" — its successor CONTRACTS.md §6 already replaced the pointer with verified enforcement reality), and `SystemExecutionContext.cs` itself, in the shipped source's own doc comment — the one genuinely live in-code carrier. None of those three sites names a program that exists; this section is where that program's one salvageable idea now lives, named as Planned, not implied as already scheduled.
 
 ---
 
@@ -217,6 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.6 | 2026-12-23 | **PATCH -- DIST_1.** §4 and §5: the completeness of `[SystemAccess]` no longer waits for the lock of the Mod API. |
 | 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 says that ROADMAP lists the per-rule detail pages as a candidate, not as scheduled work. No rule, severity or shipped ID changes. |
 | 1.1.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 2, 4 and 5 name the Mod API law К-L21 and its reserved analyzer family DFK021, as KERNEL_ARCHITECTURE Part 0 does; К-L20 is the shutdown-quiescence law. No rule, severity or shipped ID changes. |

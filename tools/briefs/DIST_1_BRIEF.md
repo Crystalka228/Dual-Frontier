@@ -3,7 +3,7 @@ register_id: DOC-D-DIST_1_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.2'
 first_authored: '2026-09-01'

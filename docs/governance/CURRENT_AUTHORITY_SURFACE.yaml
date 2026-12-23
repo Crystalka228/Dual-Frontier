@@ -10,7 +10,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.5
+  version: 1.1.6
 - register_id: DOC-A-ARCHITECTURE_V2
   path: docs/architecture/ARCHITECTURE.md
   category: A
@@ -250,7 +250,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 2.1.0
+  version: 2.2.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C
