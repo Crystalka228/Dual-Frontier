@@ -1250,15 +1250,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.0.2
+  version: 4.1.0
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-11-22
   title: Coding standards
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 4.0.1 -> 4.0.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): section 5.2 names docs/LEDGER.md as the file whose row a TODO(F-n) marker names, and the 2.1.3 history row names the file that holds F-33 now; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'MINOR 4.0.2 -> 4.1.0 2026-12-22 (CI_GOVERNANCE): section 9 CI truth names .github/workflows/governance.yml; section 4.2 SDK floor 10.0.405; section 4.3 pins refreshed, YamlDotNet row added, Roslyn pins bounded by the SDK floor. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1267,15 +1267,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.0.2
+  version: 3.1.0
   first_authored: 2026-06-29
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-06-11
   title: Development hygiene
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 3.0.1 -> 3.0.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the repository map lists docs/LEDGER.md and docs/LEDGER_ARCHIVE.md and no longer says ROADMAP carries the Findings ledger; the section 5 note on the unmerged branches names the file that holds F-11. PATCH per section 8 rule 3 (a path correction). No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'MINOR 3.0.2 -> 3.1.0 2026-12-22 (CI_GOVERNANCE): the repository map and section 3 name .github/workflows/governance.yml; section 6 carries SDK 10.0.405 and the NuGet-audit note. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1377,15 +1377,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.2
+  version: 2.3.3
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-06-11
   title: Testing strategy
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 2.3.1 -> 2.3.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the pointers to the findings ledger (sections 1.4 list, 2.6, 4.4, 9.1 rule 5, and the 2.2.1 and 2.0.2 history records) name docs/LEDGER.md or docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 2.3.2 -> 2.3.3 2026-12-22 (CI_GOVERNANCE): section 1.3 names the current test-stack versions and .github/workflows/governance.yml; section 2 names BenchmarkDotNet 0.15.8. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
