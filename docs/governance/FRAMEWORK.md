@@ -223,7 +223,7 @@ Why Tier 5 needed: ideas cannot fit Tier 1 (not authority), Tier 2 (not state), 
 | **AUTHORED** | Brief authored, awaits execution; revisable via patch brief | Patch-brief mutation pattern |
 | **AUTHORED-SKELETON** | Skeleton brief authored — title + scope + sub-milestones + reads + halt + Q-N seeded + closure protocol stub. Awaits full brief authoring at proper milestone timing | Patch-brief mutation pattern; full brief authoring promotes к AUTHORED |
 | **DEPRECATED** | Superseded by successor; retained for historical context | Read-only with cross-reference |
-| **SUPERSEDED** | Replaced by newer version of same logical document | Read-only with cross-reference |
+| **SUPERSEDED** | Replaced by a newer version of the same logical document, or, for a skeleton, by the brief that did its work | Read-only with cross-reference |
 | **STALE** | Known out-of-date; awaits update or formal archive | Surfaced by audit; not steady state |
 
 The AUTHORED-SKELETON lifecycle (added 2026-05-17 per К10 forward planning skeleton framework brief) captures the upstream state of brief authoring — when the project's forward operational plan is visible in the register before full briefs are authored. Skeletons carry expected scope, sub-milestones, Phase 0 reads, halt conditions, and Q-N seeds; they are revisable via patch brief pattern (precedent: K9_BRIEF_REFRESH_PATCH). Full brief authoring promotes the lifecycle к AUTHORED. Distinguishes from full AUTHORED state where brief is execution-ready.
@@ -721,7 +721,7 @@ The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the 
 
 ### 14.10 Clauses this framework states that the tool does not run
 
-Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below were stated by earlier versions of this framework and are not built; each is a review standard until a gate owns it, and the ledger row F-95 owns them. A check lands only with its row in 14.5 and a failability fixture (14.2).
+Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below are stated by this framework or were stated by its earlier versions, and are not built; each is a review standard until a gate owns it, and the ledger row F-95 owns them. A check lands only with its row in 14.5 and a failability fixture (14.2).
 
 1. Transition validation -- the 3.3.1 matrix of allowed lifecycle transitions; the tool reads one lifecycle state per run and has no previous state to compare.
 2. Reverse supersession -- the 3.3.2 requirement that the target's `supersedes` / `deprecates` list names the asserting id; G-XREF checks one direction.

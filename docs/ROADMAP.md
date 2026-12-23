@@ -154,7 +154,8 @@ Design authority: [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md). V0
 ([history](/docs/reports/ROADMAP_HISTORY_REPORT.md)).
 
 - V2, the wave primitive (section 4.4). Its amendment comes before its code.
-- V close, after V2: several fields live together in one world, on the CPU and the GPU.
+- V close, after V2: several fields run together without interference and within the memory and time
+  budget. The exact criteria are set with the V2 amendment.
 - The layer framework of K-L17 reaches the Launcher path (section 2.6); W6 builds on it.
 - The mod-facing compute surface: `ComputePipelines` returns null, and no production
   `FieldRegistry` is wired into the pipeline. The release of a mod's GPU resources at unload comes
