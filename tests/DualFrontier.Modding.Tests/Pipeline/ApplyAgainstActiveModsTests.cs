@@ -88,6 +88,38 @@ public sealed class ApplyAgainstActiveModsTests
     }
 
     /// <summary>
+    /// The active mod came without its optional dependency. That dependency, added later and in need
+    /// of the active mod, closes a cycle, as the two in one batch do.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACycle_IsRefused_InOneBatchAndOverTwo(bool overTwoBatches)
+    {
+        using var h = new ApplyHarness();
+        string first = h.Add(Active, _ => { }, manifest: Manifest(Active, ModDependency.Optional(Added)));
+        if (overTwoBatches)
+            MustApply(h, first);
+        string second = h.Add(Added, _ => { }, manifest: Manifest(Added, ModDependency.Required(Active)));
+
+        PipelineResult result = overTwoBatches ? h.Apply(second) : h.Apply(first, second);
+
+        result.Success.Should().BeFalse();
+        result.Errors.Select(e => e.Kind).Should().AllBeEquivalentTo(ValidationErrorKind.CyclicDependency);
+        result.Errors.Should().Contain(e => e.ModId == Added && e.Message.Contains(Active));
+        result.Errors.Should().HaveCount(overTwoBatches ? 1 : 2, "an active mod is not refused");
+    }
+
+    [Fact]
+    public void AnActiveModsOptionalDependency_LoadsLater_WhenItClosesNoCycle()
+    {
+        using var h = new ApplyHarness();
+        MustApply(h, h.Add(Active, _ => { }, manifest: Manifest(Active, ModDependency.Optional(Added))));
+
+        MustApply(h, h.Add(Added, _ => { }));
+    }
+
+    /// <summary>
     /// The provider declares a token in its manifest and owns no type in the ledger, so the manifest
     /// of the active mod is the only place that can satisfy the requirement.
     /// </summary>
