@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.0.2
+version: 4.1.0
 first_authored: 2026-07-15
-last_modified: 2026-11-22
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 4.0.1 -> 4.0.2 2026-11-22 (REV_3 (CORPUS_REVISION_1)): section 5.2 names docs/LEDGER.md as the file whose row a TODO(F-n) marker names, and the 2.1.3 history row names the file that holds F-33 now; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'MINOR 4.0.2 -> 4.1.0 2026-12-22 (CI_GOVERNANCE): section 9 CI truth names .github/workflows/governance.yml; section 4.2 SDK floor 10.0.405; section 4.3 pins refreshed, YamlDotNet row added, Roslyn pins bounded by the SDK floor. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -313,7 +313,7 @@ also carries a `CompileShaders` MSBuild target (glslangValidator), conditioned t
 the `DualFrontier.Runtime` build on a Windows host only; on any other host the
 target is skipped and the committed `assets/shaders/*.spv` are the artifacts.
 
-The SDK is pinned: the repo-root `global.json` sets `10.0.204` with
+The SDK is pinned: the repo-root `global.json` sets `10.0.405` with
 `rollForward: latestFeature`, so a build resolves to the highest installed 10.0
 SDK at or above that floor (`DEVELOPMENT_HYGIENE.md` section 6, environment
 notes, names the installed SDK).
@@ -338,22 +338,26 @@ wiring.
 ### §4.3 — Central Package Management
 
 `Directory.Packages.props` sets `<ManagePackageVersionsCentrally>true</…>`;
-package versions live in exactly one file. The nine pinned packages:
+package versions live in exactly one file. The pinned packages:
 
 | Package | Version | Role |
 |---|---|---|
-| Microsoft.CodeAnalysis.CSharp | 5.3.0 | analyzer host |
-| Microsoft.CodeAnalysis.CSharp.Workspaces | 5.3.0 | analyzer host |
-| Microsoft.CodeAnalysis.Analyzers | 5.3.0 | analyzer host |
+| Microsoft.CodeAnalysis.CSharp | 5.9.0 | analyzer host |
+| Microsoft.CodeAnalysis.CSharp.Workspaces | 5.9.0 | analyzer host |
+| Microsoft.CodeAnalysis.Analyzers | 5.9.0 | analyzer host |
 | Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit | 1.1.2 | analyzer test harness |
-| Microsoft.NET.Test.Sdk | 18.8.1 | test platform |
+| Microsoft.NET.Test.Sdk | 18.13.0 | test platform |
 | xunit | 2.9.3 | test framework |
-| xunit.runner.visualstudio | 3.1.5 | test runner |
-| AwesomeAssertions | 9.4.0 | assertion library (Apache-2.0 community fork replacing FluentAssertions 6.12.1 — the FluentAssertions id is never bumped, its 8.x line is paid-commercial) |
-| BenchmarkDotNet | 0.13.12 | benchmark harness |
+| xunit.runner.visualstudio | 4.0.2 | test runner |
+| AwesomeAssertions | 9.6.0 | assertion library (Apache-2.0 community fork replacing FluentAssertions 6.12.1 — the FluentAssertions id is never bumped, its 8.x line is paid-commercial) |
+| BenchmarkDotNet | 0.15.8 | benchmark harness |
+| YamlDotNet | 18.1.2 | governance tool |
 
-Three deliberate exclusions are recorded in the file with their locked
-rationale: **PublicApiAnalyzers** (Q-L-13 — audience-driven deferral, community
+The three `Microsoft.CodeAnalysis.*` 5.x pins never exceed the Roslyn that ships
+in the SDK floor of `global.json`: a compiler refuses an analyzer built against a
+newer Roslyn than its own. Raising them means raising the floor first.
+
+Three packages are deliberately excluded; the file names them and points here: **PublicApiAnalyzers** (Q-L-13 — audience-driven deferral, community
 ecosystem absent per PA-001), **code-fix testing** (Q-L-15 — code-fix providers
 permanently dropped, AI-agent-first profile per PA-001), and
 **BannedApiAnalyzers** (Q-L-12 — closed historical concern, Godot removed).
@@ -825,7 +829,7 @@ DFL025_B) reach no real test, because `tests/` is not analyzed (section 5.1).
 Suppression only per the section 5.3 DFK-WAIVER law (census pin: 3). The rule inventory authority is `ANALYZER_RULES.md` section 1.1 (rule
 registry).
 
-**CI truth:** the repository's only workflow is `.github/workflows/gitleaks.yml` (secret scan); no CI job runs the build, the suite or `validate --armed` -- the ledger row F-92 owns that gap. Acceptance is the local chain.
+**CI truth:** two workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project, on every pull request and every push to `main`; `.github/workflows/gitleaks.yml` is the secret scan. No CI job builds the solution or runs the full suite -- the ledger row F-92 owns that gap. Acceptance is the local chain.
 
 The Gitleaks workflow scans the full reachable history on push, pull request and
 manual dispatch (`docs/SECRET_SCANNING.md`). The local chain is the gates above,
@@ -868,6 +872,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.1.0** | 2026-12-22 | CI_GOVERNANCE, operator ruling 2026-12-22. **Section 9** states the CI truth with the governance workflow in it: `validate --armed`, the derived-register check and the governance tests run on every pull request; the build and the full suite stay local (F-92). **Section 4.2** SDK floor 10.0.204 -> 10.0.405. **Section 4.3** pins refreshed, the missing YamlDotNet row added, the package count dropped from the prose, and one new rule: the Roslyn pins never exceed the Roslyn of the SDK floor. **MINOR** per section 10.1 rule 3 (a new rule, additive). |
 | **4.0.2** | 2026-11-22 | REV_3 (CORPUS_REVISION_1). The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows). **Section 5.2** names `docs/LEDGER.md` as the file whose row a `TODO(F-<n>)` marker names (the row must be OPEN, so it is a live row); the 2.1.3 row below names the archive as the home of F-33, which is CLOSED. Pointer correction; no rule changes. **PATCH** per section 10.1 rule 3. |
 | **4.0.1** | 2026-11-22 | REV_2 (CORPUS_REVISION_1). **Section 10.1 rule 4** said an amendment rides a `governance(...)` commit; practice, measured over the amendments of the standing documents, is `docs(<document>)` for the amendment (REV_1 landed 4.0.0 as `docs(coding-standards)`, and the testing, hygiene and metrics amendments the same way) and `governance(...)` for a cascade's enrollment and closure commits. The rule now states the practice, with the vocabulary of section 8.1 unchanged. Correction of a rule to the commits it governs; no new rule. **PATCH** per section 10.1 rule 3. |
 | **4.0.0** | 2026-11-21 | REV_1 (CORPUS_REVISION_1), operator rulings 2026-11-21. **Section 6 comment law INVERTED** (new section 6.2): a comment states what the code cannot express and may cite only law in force (К-L#, PA-00#, a section of an enrolled LOCKED or Live document, an analyzer rule id, a named test lock); provenance is forbidden -- cascade, wave, pass and phase names, PR numbers, hashes, Category D documents, Q-L-# ids, Lesson #N, ledger row ids outside a debt pointer, repair and history narratives, counts; the ban reaches a string literal that names a test; what a test cannot distinguish stays, in the present tense. Section 6 and 6.1 no longer require F-#, Q-L-# or Lesson #N citations; the 6.1 citation form stands. Transition by touched file, no backlog sweep (new section 6.3). **Sections 5.1-5.3 reconciled**: a deferral names the OPEN ledger row that owns the debt in the closed form `TODO(F-<n>)`, and the landing that closes the row removes its markers; an F-# id appears in code only in that form, in a `[ReservedStub]` reason or as a waiver's `retires with F-<n>` clause; a waiver's authority is law, never a ledger row; `Phase 6` re-registered as a counted legacy backlog; the restated `deferred` (82/51 -> 86/53), `TODO` (136/53 -> 132/51) and waiver (2 -> 3) pins corrected to the live `CensusMetaTests` values, which the document now names as their carrier; the section 5.3 supersession paragraph about a Category D brief deleted; the section 5.3 cross-reference to ANALYZER_RULES corrected to section 2. **Section 8.1** `ci` and `build` join the vocabulary, the `!` breaking-change suffix and the GitHub merge subject are named; the "100% in-vocabulary" claim corrected. **Section 8.3** a PR lands as a two-parent merge commit made by the operator; squash-merge and rebase-merge forbidden; fast-forward-only not required; PRs #55/#56 recorded as exceptions. **Section 8.4** roles: the operator ratifies and merges, the architect authors and orchestrates, the integrator commits, pushes once and opens the PR. **Section 9** Linux native build and selftest paths, the .NET governance tool in place of the retired PowerShell suite, 18 rules (12 Error / 5 Warning / 1 Info), Gitleaks as the only CI (F-92). Also: the section 3.1 example rewritten to section 6.2; the section 4.2 shader-target host condition and SDK roll-forward stated truly; the section 6 example cites К-L8 (component lifetime), not К-L1. Correction to the 3.0.0 row: its METHODOLOGY propagation landed in section 2.3 (verification cycle), not section 4.4. **MAJOR** per section 10.1 rule 3 (inverting existing rules). |

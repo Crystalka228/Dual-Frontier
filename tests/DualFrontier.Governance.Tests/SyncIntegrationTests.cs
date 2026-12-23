@@ -60,7 +60,7 @@ public sealed class SyncIntegrationTests
 
         var entry = System.Text.RegularExpressions.Regex.Match(archive, @"register_id: DOC-G-REGISTER\n(?:  .*\n)*?  next_review_due: (\S+)\n");
         entry.Success.Should().BeTrue("the archive carries its own self-entry");
-        entry.Groups[1].Value.Should().Be("null", "a derived, regenerated archive schedules no review");
+        entry.Groups[1].Value.Should().Be("\"null\"", "a derived, regenerated archive schedules no review, and FRAMEWORK 14.4 spells that sentinel as a string");
     }
 
     [Fact]

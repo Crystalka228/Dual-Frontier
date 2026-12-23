@@ -178,13 +178,13 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.0.2
+  version: 4.1.0
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 3.0.2
+  version: 3.1.0
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   category: B
@@ -214,7 +214,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.3.2
+  version: 2.3.3
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
