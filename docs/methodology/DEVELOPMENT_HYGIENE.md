@@ -39,6 +39,9 @@ assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (co
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
 BenchmarkDotNet.Artifacts/    git-ignored benchmark outputs (absent until a benchmark runs)
+dist/ dist-devbridge/         git-ignored: the assembled game, without and with the development bridge
+                              (absent until a publish)
+distribution/                 the project that assembles the game into dist/ (section 3); MODULE.md
 docs/
   architecture/               substrate specs (KERNEL, MOD_OS, VULKAN, ...) + historical/ quarantine
   audit/                      closure reviews
@@ -95,16 +98,16 @@ README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppPro
 
 ## §2 — Project set truth (sln vs disk)
 
-`DualFrontier.sln` contains **64 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DEVBRIDGE_1:
+`DualFrontier.sln` contains **66 projects** plus 4 solution folders (`src`, `tests`, `tools`, `mods`), and every tracked `.csproj` is a member. Measured on 2026-12-23, at DIST_1:
 
 ```
-grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 64 projects
+grep '^Project(' DualFrontier.sln | grep -vc '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'   # 66 projects
 grep '^Project(' DualFrontier.sln | grep -c '{2150E333-8FDC-42A3-9474-1A3956D46DE8}'    # 4 solution folders
-git ls-files '*.csproj' | wc -l                                                         # 64 tracked projects
+git ls-files '*.csproj' | wc -l                                                         # 66 tracked projects
 for p in $(git ls-files '*.csproj'); do grep -q "\"$(basename "$p" .csproj)\"" DualFrontier.sln || echo "missing $p"; done   # prints nothing
 ```
 
-Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 35, tools 6, mods 10):
+Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests 36, tools 6, mods 10, distribution 1):
 
 **13 src projects** (all wired to the analyzer via `src/Directory.Build.props`):
 
@@ -122,15 +125,17 @@ Composition by directory (`git ls-files '<dir>/*.csproj' | wc -l`: src 13, tests
 - `DualFrontier.Runtime`
 - `DualFrontier.Systems`
 
-**35 projects under `tests/`**:
+**36 projects under `tests/`**:
 
-- 13 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
+- 14 test projects (`grep -l Microsoft.NET.Test.Sdk tests/*/*.csproj`): `DualFrontier.Analyzers.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.DevBridge.Client.Tests`, `DualFrontier.DevBridge.Mcp.Tests`, `DualFrontier.DevBridge.Tests`, `DualFrontier.Distribution.Tests`, `DualFrontier.Governance.Tests`, `DualFrontier.Mod.ManifestRewriter.Tests`, `DualFrontier.Modding.Tests`, `DualFrontier.Persistence.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Systems.Tests`;
 - 2 executables (`grep -l '<OutputType>Exe' tests/*/*.csproj`): `DualFrontier.Core.Benchmarks` (BenchmarkDotNet) and `DualFrontier.Runtime.SmokeTest`;
 - 20 fixture projects (`ls -d tests/Fixture.*`): `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.PublisherMod`, `Fixture.SharedEvents`, `Fixture.SubscriberMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative` and the 13 `Fixture.RegularMod_*` projects.
 
 **6 tools projects**: `DualFrontier.Analyzers`, `DualFrontier.DevBridge.Cli`, `DualFrontier.DevBridge.Client`, `DualFrontier.DevBridge.Mcp`, `DualFrontier.Governance`, `DualFrontier.Mod.ManifestRewriter`.
 
 **10 mods projects**: `DualFrontier.Mod.Example`, the seven `DualFrontier.Mod.Vanilla.*` mods (`Combat`, `Core`, `Inventory`, `Magic`, `Pawn`, `Scenario`, `World`), `DualFrontier.Mod.Weather` and `DualFrontier.Mod.Weather.Contracts`.
+
+**1 distribution project**: `DualFrontier.Distribution`, at the root of the solution and in no solution folder. A build of the solution compiles it to an empty assembly and assembles nothing.
 
 **Solution membership is complete.** Every project above is a solution member; the six original vanilla mods joined at `4aa1fa0` and the 13 `Fixture.RegularMod_*` projects at `ff51dca`. The vanilla mods stay runtime-loaded through the mod pipeline like any third-party mod (К-L9, "Vanilla = mods"); solution membership makes them build participants and creates no engine-to-game reference (the boundary ratchet in `tests/DualFrontier.Governance.Tests/BoundaryRatchetTests.cs` pins that). The mods, the fixtures except `Fixture.VanillaMod_HotReloadOverride` and the manifest tool are additionally referenced by `tests/DualFrontier.Modding.Tests/DualFrontier.Modding.Tests.csproj` with `ReferenceOutputAssembly=false` (the cross-ALC projection pattern, `TESTING_STRATEGY.md` section 2.3), so that project can be built alone. **`native/DualFrontier.Core.Native`** is the one build target outside the sln -- a C++ CMake project built per section 3. `DualFrontier.DevBridge` is a member without a build entry: it compiles only with `-p:DevBridge=true`, and then as a reference of the Launcher and of its tests.
 
@@ -202,6 +207,10 @@ dotnet build src/DualFrontier.Launcher/DualFrontier.Launcher.csproj -c Release
 A mod, or the mod tests, builds alone on a clean checkout too. A mod says with `RuntimeMod` that it is loaded at run
 time, and `mods/Directory.Build.targets` copies it to the test fixtures and to the Launcher output after its own
 build, so the Launcher built alone has no mods and says so when it is started.
+
+**The game as a folder:** `dotnet publish distribution -c Release` makes `dist/`, which starts wherever it is copied;
+`-r linux-x64 --self-contained` puts a .NET runtime into it; `-p:DevBridge=true` makes `dist-devbridge/`. Forms,
+refusals and limits: `distribution/MODULE.md`.
 
 **Launcher dev smoke** (needs a reachable X display, section 6):
 
@@ -310,7 +319,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. **PATCH** per section 8 rule 3.
+- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.

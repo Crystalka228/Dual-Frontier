@@ -52,7 +52,7 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 - `EngineHealth` records a quarantined mod until the mod is unloaded. Only the probe
   reads it; the player sees the fault on standard error only (LEDGER F-97).
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone
-  leaves that folder empty; build the solution (LEDGER F-81).
+  leaves that folder empty; build the solution, or publish [distribution/](../../../distribution/MODULE.md).
 
 ## Tests
 

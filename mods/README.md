@@ -33,8 +33,8 @@ assemblies and leaves the rest to the default context
 - A mod project sets `RuntimeMod` to true, and [Directory.Build.targets](Directory.Build.targets)
   copies its assembly and manifest to the test fixtures and to the Launcher output after its own
   build. `DeployToLauncher` set to false keeps it out of the Launcher; the Example mod does that.
-- So building the Launcher alone leaves its `mods/` directory empty. Build the solution
-  ([ledger](/docs/LEDGER.md) F-81).
+- So building the Launcher alone leaves its `mods/` directory empty. Build the solution,
+  or publish [distribution/](/distribution/MODULE.md).
 - The load context never probes the mod's own directory. A private dependency placed beside a
   mod is not found.
 - A shared mod leaves `entryAssembly` empty, so the loader looks for `<mod id>.dll`. Its

@@ -31,14 +31,32 @@
   </Target>
 
   <!--
+    What a mod gives to a folder the game starts from; RelativePath says where in it. The copy rules below use the
+    list, and the distribution asks for it.
+
+    The game assemblies a mod references go beside the Launcher. A mod's load context answers for shared mods
+    only and never looks into the mod's folder; everything else comes from the default context, which looks
+    beside the executable.
+  -->
+  <Target Name="GetRuntimeModFiles" DependsOnTargets="ResolveReferences" Returns="@(_RuntimeModFile);@(_HostGameAssembly)">
+    <ItemGroup>
+      <_RuntimeModOutput Include="$(TargetPath);$(TargetDir)mod.manifest.json" />
+      <_RuntimeModFile Include="@(_RuntimeModOutput)" RelativePath="mods/$(AssemblyName)/%(Filename)%(Extension)" />
+      <_HostGameAssembly Include="@(ReferencePath)" RelativePath="%(Filename)%(Extension)"
+                         Condition="'%(FileName)' == 'DualFrontier.Components'
+                                 or '%(FileName)' == 'DualFrontier.Events'
+                                 or '%(FileName)' == 'DualFrontier.Systems'
+                                 or '%(FileName)' == 'DualFrontier.AI'" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     Declared after the rewrite, and it copies the output manifest: targets that follow the same target run in
     the order of declaration, and the source manifest would bring hotReload back. Each mod writes only to
     folders named after its own assembly, so mods may build side by side.
   -->
-  <Target Name="DeployRuntimeMod" AfterTargets="Build" Condition="'$(RuntimeMod)' == 'true'">
-    <ItemGroup>
-      <_RuntimeModFile Include="$(TargetPath);$(OutDir)mod.manifest.json" />
-    </ItemGroup>
+  <Target Name="DeployRuntimeMod" AfterTargets="Build" DependsOnTargets="GetRuntimeModFiles"
+          Condition="'$(RuntimeMod)' == 'true'">
     <Copy SourceFiles="@(_RuntimeModFile)"
           DestinationFolder="$(MSBuildThisFileDirectory)..\tests\DualFrontier.Modding.Tests\bin\$(Configuration)\$(TargetFramework)\Fixtures\$(AssemblyName)\"
           SkipUnchangedFiles="true" />
@@ -49,20 +67,11 @@
   </Target>
 
   <!--
-    The game assemblies a mod references go beside the Launcher. A mod's load context answers for shared mods
-    only and never looks into the mod's folder; everything else comes from the default context, which looks
-    beside the executable. A mod without such a reference copies nothing. A second mod with one would write the
-    same files as the first, and the two builds could collide.
+    A mod without a reference to a game assembly copies nothing. A second mod with one would write the same files as
+    the first, and the two builds could collide.
   -->
-  <Target Name="DeployHostGameAssemblies" AfterTargets="Build"
+  <Target Name="DeployHostGameAssemblies" AfterTargets="Build" DependsOnTargets="GetRuntimeModFiles"
           Condition="'$(RuntimeMod)' == 'true' and '$(DeployToLauncher)' != 'false'">
-    <ItemGroup>
-      <_HostGameAssembly Include="@(ReferencePath)"
-                         Condition="'%(FileName)' == 'DualFrontier.Components'
-                                 or '%(FileName)' == 'DualFrontier.Events'
-                                 or '%(FileName)' == 'DualFrontier.Systems'
-                                 or '%(FileName)' == 'DualFrontier.AI'" />
-    </ItemGroup>
     <Copy SourceFiles="@(_HostGameAssembly)"
           DestinationFolder="$(MSBuildThisFileDirectory)..\src\DualFrontier.Launcher\bin\$(Configuration)\$(TargetFramework)\"
           SkipUnchangedFiles="true" />

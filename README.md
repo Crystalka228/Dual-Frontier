@@ -20,8 +20,8 @@ under non-trivial workload.
 
 ## Status
 
-Pre-release. Nothing is packaged for players: building or publishing the Launcher alone does not
-produce a distribution ([ledger](/docs/LEDGER.md) F-81).
+Pre-release. There is no download for players. One command assembles a folder one can play from
+([below](#a-folder-to-play-from)).
 
 What exists: the native C++ kernel, the managed engine, the mod system, the Vulkan renderer, a
 Launcher that draws the colonists, and the mods under [mods/](/mods/README.md). The domain mods
@@ -47,6 +47,20 @@ Keep that order. Without the native library the managed build succeeds and fails
 Build the whole solution, or the Launcher finds no mods. The verified commands and the shell
 setup are in [DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) sections 3 and 6.
 Before running tests, read [TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 8.
+
+### A folder to play from
+
+After the two `cmake` commands above:
+
+```sh
+dotnet publish distribution -c Release
+dist/DualFrontier.Launcher
+```
+
+`dist/` can be copied anywhere and started there. The computer needs the .NET 10 runtime, a Vulkan
+driver and the X libraries named above. With `-r linux-x64 --self-contained` the folder brings its own .NET runtime. Each
+publish empties `dist/` first. The other forms and the limits are in
+[distribution/MODULE.md](/distribution/MODULE.md).
 
 ## Falsifiability conditions
 
@@ -196,7 +210,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-10
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Dual Frontier — root README

@@ -15,7 +15,8 @@ presentation bridge.
 
 ## What the code does not show
 - Building or publishing this project alone gives a manifest with no content beside it, and the
-  game says that it is incomplete. Mods and game assemblies arrive by the mod projects' build (F-81).
+  game says that it is incomplete. Mods and game assemblies arrive by the mod projects' build; the
+  folder for a player is made by [distribution/](../../distribution/MODULE.md).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
   them, by the same rule (`DistributionAssemblies.PathFor`) by which the composer looks for them first.
 - Input is drained every frame and thrown away, focus and resize events included.
