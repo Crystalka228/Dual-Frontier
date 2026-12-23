@@ -204,9 +204,9 @@ public sealed class ApplyTransactionTests
         string unloadable = mods.Write("tests.apply.unloadable", "regular");
 
         h.Apply(TestModPaths.BadSharedModWithIMod).FailedModIds
-            .Should().Equal("tests.bad-shared-imod");
+            .Should().Equal("tests.bad.shared");
         h.Apply(TestModPaths.BadSharedModWithIMod, h.Add(Later, _ => { }), unloadable).FailedModIds
-            .Should().BeEquivalentTo("tests.bad-shared-imod", Later, unloadable);
+            .Should().BeEquivalentTo("tests.bad.shared", Later, unloadable);
     }
 
     [Fact]

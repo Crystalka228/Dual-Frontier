@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.7.1
+version: 1.8.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.7.0 -> 1.7.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- MINOR 1.7.1 -> 1.8.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -164,12 +164,12 @@ The block illustrates the fields; it is not a shipped manifest. The kernel provi
 
 ### §2.2 Field reference
 
-Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contracts/Modding/ModManifest.cs`; reader behavior per `ManifestParser.cs`). Property lookup is **case-insensitive** (`ManifestParser.cs:98-110`); JSON comments and trailing commas are tolerated (`ManifestParser.cs:31-35`).
+Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contracts/Modding/ModManifest.cs`; reader behavior per `ManifestParser.cs`). Property lookup is **case-insensitive**; JSON comments and trailing commas are tolerated; of a repeated field the first counts (`ManifestJson`, which the build tool `DualFrontier.Mod.ManifestRewriter` compiles too).
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
 | `manifestVersion` | string | yes | — | Must be exactly `"3"`; anything else is rejected at parse time with the `ValidationErrorKind.IncompatibleContractsVersion` semantic in the message (`ManifestParser.cs:53-59`). |
-| `id` | string | yes | — | Reverse-domain, globally unique (§1.5). Empty id also rejected at load (`ModLoader.cs`). |
+| `id` | string | yes | — | Reverse-domain, globally unique (§1.5): small letters, digits and dots, with at least one dot and no empty part. The parser refuses any other id, and the ids in `dependencies` go by the same rule (`ModIdRule`). |
 | `name` | string | yes | — | Human-readable. |
 | `version` | string (SemVer) | yes | — | Mod self-version, strict `MAJOR.MINOR.PATCH` (axis 2, §7.2). |
 | `author` | string | no | `""` | Free-form (`ManifestParser.cs:65`). |
@@ -185,7 +185,7 @@ Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contrac
 
 ### §2.3 Validation — parse time vs batch time
 
-**Parse time** (`ManifestParser.Parse`; any failure throws `InvalidOperationException` naming the manifest path): the strict-v3 gate; `id`/`name`/`version` present and non-empty; `apiVersion` and object-form dependency `version`s parse as `VersionConstraint` (`^`-caret or exact; tilde rejected with a directive to use caret — `VersionConstraint.cs:56-60`); `kind` is `regular` or `shared`; dependency array unmixed with non-empty ids; every capability token matches the §3.2 grammar.
+**Parse time** (`ManifestParser.Parse`; any failure throws `InvalidOperationException` naming the manifest path): the strict-v3 gate; `id`/`name`/`version` present and non-empty; `id` and every dependency id a legal mod id (§2.2); `apiVersion` and object-form dependency `version`s parse as `VersionConstraint` (`^`-caret or exact; tilde rejected with a directive to use caret — `VersionConstraint.cs:56-60`); `kind` is `regular` or `shared`; dependency array unmixed; every capability token matches the §3.2 grammar.
 
 **Batch time** (`ContractValidator.Validate` — `ContractValidator.cs`; produces typed `ValidationError`s per §12): Phase A kernel API version compatibility, Phase B write-write conflicts, Phase E contract-type placement per D-4, Phase C capability resolution against kernel + listed dependencies, Phase D `[ModCapabilities]` cross-check, Phase G inter-mod dependency versions, Phase H `replaces` validation including the cross-batch conflict check, Phase F shared-mod compliance including the empty-entry-point rule. Additionally the pipeline itself performs shared- and regular-mod cycle detection and dependency-presence checks before any assembly loads (§8.2 steps [0.5]/[0.6]).
 
@@ -370,7 +370,7 @@ public interface IFieldHandle
 
 (`IModFieldApi.cs:23-49`, `IModComputePipelineApi.cs`, `IFieldHandle.cs:20-26`.) Returns are the type-erased `IFieldHandle` because the concrete `FieldHandle<T>` lives in `DualFrontier.Core.Interop` (a reverse Contracts→Interop reference would invert the dependency direction); mods downcast at the call site. The concrete handle surface and field failure modes are owned by [FIELDS.md](./FIELDS.md); field operation failures raise `FieldOperationFailedException` (`DualFrontier.Core.Interop`).
 
-**Capability gating at the field boundary** (runtime-only; no `[FieldAccess]`-style load-time attribute exists): `RegisterField` demands the id start with `<modId>.` and the manifest token `mod.<modId>.field.write:<id>`; `GetField` demands `mod.<modId>.field.read:<id>` for own-namespace ids and `mod.<foreignMod>.field.read:<id>` for cross-mod ids; violations raise `CapabilityViolationException` (`RestrictedFieldApi.cs:41-52,63-74`). Per-cell traffic through an acquired handle is not re-checked — gating is at acquisition, mirroring how bus traffic is gated at publish/subscribe rather than per event.
+**Capability gating at the field boundary** (runtime-only; no `[FieldAccess]`-style load-time attribute exists): `RegisterField` demands the id start with `<modId>.` and the manifest token `mod.<modId>.field.write:<id>`; `GetField` demands `mod.<owner>.field.read:<id>`, where the owner is the mod that registered the field (`FieldRegistry.TryGetOwner`) and is never read out of the id; violations raise `CapabilityViolationException` (`RestrictedFieldApi`). Per-cell traffic through an acquired handle is not re-checked — gating is at acquisition, mirroring how bus traffic is gated at publish/subscribe rather than per event.
 
 **Nullability (code truth):**
 
@@ -403,7 +403,7 @@ One process-wide `AssemblyLoadContext` named `"shared"`, `IsCollectible = false`
 
 **Shared mods** (`ModLoader.LoadSharedMod`, `ModLoader.cs`): manifest validated (§2.3) with `kind=shared` asserted; assembly loaded into the shared ALC; exported types enumerated (an unloadable exported type fails the load); the mod's `capabilities.provided` join the resolver's world at validation time. Architectural compliance — no `IMod` implementation, empty `entryAssembly`/`entryType`/`replaces` — surfaces as Phase F `SharedModWithEntryPoint` errors.
 
-**Regular mods that depend on shared mods** (`ModLoader.LoadRegularMod`, `ModLoader.cs`): listed shared dependencies are loaded first (topological pass 1, §8.2); a new collectible `ModLoadContext` is created wired to the shared ALC; the entry assembly loads; the `IMod` type resolves via `entryType` or reflection scan; `Initialize` is **not** called by the loader — the pipeline runs it after validation (§8.2 step [4]).
+**Regular mods that depend on shared mods** (`ModLoader.LoadRegularMod`, `ModLoader.cs`): listed shared dependencies are loaded first (topological pass 1, §8.2); a new collectible `ModLoadContext` is created wired to the shared ALC; the entry assembly loads; the `IMod` type resolves via `entryType` or reflection scan; a type that cannot be loaded, because it is built on an optional dependency that is absent, is passed over by the loader, the validator and the ledger alike (`LoadableTypes`); `Initialize` is **not** called by the loader — the pipeline runs it after validation (§8.2 step [4]).
 
 ### §5.4 Restrictions on shared mods
 
@@ -467,13 +467,13 @@ Implicit replacement was rejected in Phase 0: a user investigating "why is comba
 | 2 — Mod self | `version` | identity, reload lineage, save records | Exact value (not a constraint) |
 | 3 — Inter-mod | `dependencies[i].version` | "does my dependency fit?" | Exact or Caret |
 
-**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.2.0` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ModManifest.EffectiveApiVersion` with `IsSatisfiedBy`: `ApiVersion` when it is present, else `requiresContractsVersion` read as a caret constraint. The error kind says which field was at fault (`IncompatibleVersion` or `IncompatibleContractsVersion`).
+**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.2.1` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ModManifest.EffectiveApiVersion` with `IsSatisfiedBy`: `ApiVersion` when it is present, else `requiresContractsVersion` read as a caret constraint. The error kind says which field was at fault (`IncompatibleVersion` or `IncompatibleContractsVersion`).
 
 **Axis 2.** Used for hot-reload lineage (downgrade warns, equal re-applies, higher proceeds), user-visible identity in the menu, and save records `(modId, modVersion)` (§9.8).
 
 **Axis 3.** Verified by Phase G for every dependency edge, whether the dependent or the provider is a regular or a shared mod (`ContractValidator.cs`); presence (as opposed to version fit) is checked earlier by the pipeline with optional-dependency downgrade to warning. The provider may be in the batch or already active, and the constraint of an active mod is checked against a provider that arrives with the batch.
 
-**Constraint syntax — caret subset.** `"1.2.3"` exact; `"^1.2.3"` caret — `>= 1.2.3 < 2.0.0` (major pinned); `"~1.2.3"` tilde **rejected** with a `FormatException` directing the author to caret (`VersionConstraint.cs:56-60`). Ranges and OR-syntax are not supported; a mod needing a non-caret constraint escalates per the stop rule. `VersionConstraint` carries `{Kind: Exact|Caret, floor}` with `IsSatisfiedBy` evaluating per kind (`VersionConstraint.cs:7-38,100-110`).
+**Constraint syntax — caret subset.** `"1.2.3"` exact; `"^1.2.3"` caret — `>= 1.2.3 < 2.0.0` (major pinned); `"~1.2.3"` tilde **rejected** with a `FormatException` directing the author to caret. A version is three numbers without a sign, a prefix or a blank inside, wherever a manifest writes one (`ContractsVersion.Parse`). Ranges and OR-syntax are not supported; a mod needing a non-caret constraint escalates per the stop rule. `VersionConstraint` carries `{Kind: Exact|Caret, floor}` with `IsSatisfiedBy` evaluating per kind (`VersionConstraint.cs:7-38,100-110`).
 
 **Resolution algorithm.** Build the dependency graph → topologically sort (cycle ⇒ `CyclicDependency`) → in topological order verify axis 1, then each axis-3 constraint; failures accumulate and the affected mods cascade-fail. There is no version-resolution backtracking: the loader takes manifests at face value — an unsatisfied constraint is a user-resolvable error, not a solver problem. In the shipped pipeline the whole batch fails together on any error (§8.3), so "cascade" is currently subsumed by batch atomicity.
 
@@ -587,7 +587,7 @@ The predecessor stated both "transitions between states are atomic; failure mid-
 
 Hot reload is supported **only** via the mod menu with the simulation paused. Flow (menu implementation: `ModMenuController`, `ModMenuController.cs`):
 
-1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs`) and pauses via `Pause()` (run flag false).
+1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs`) and pauses via `Pause()` (run flag false). A mod id that more than one directory declares has no row, and neither has a manifest that cannot be read; `DiscoveryProblems` names them. The start refuses a folder with a repeated id.
 2. The user toggles mods (`Toggle`/`CanToggle`, honoring §9.7 restrictions); `GetEditableState` renders the §9.1 boolean flags.
 3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs` region). `Cancel` discards the pending set. When `Apply` refuses, the session stays open and paused. What was unloaded stays unloaded, and the controller reads the active set again, so a mod that was taken out can be put back.
 4. The simulation continues from the current world state against the new graph.
@@ -799,6 +799,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. |
 | **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |
 | **1.7.0** | 2026-12-23 | **MINOR -- MOD_HANDLER_FAULT.** §4.2 and §9.5: a handler belongs to the mod whose API subscribed it, so its fault is contained also when `IMod.Initialize` subscribed it. |
 | **1.6.1** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §9.5 names the one reader of `Health`. |

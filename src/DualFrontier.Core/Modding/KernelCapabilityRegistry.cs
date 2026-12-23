@@ -9,47 +9,37 @@ using DualFrontier.Contracts.Display;
 namespace DualFrontier.Core.Modding;
 
 /// <summary>
-/// Capability registration ledger (W2/BD-3, BD-10). Formerly a kernel-assembly reflection
-/// scanner that republished every gameplay type as <c>kernel.*</c>; now an owner-namespaced
-/// ledger. Capability tokens name their owner: <c>kernel.{verb}:{FQN}</c> for engine-owned
-/// types, <c>mod.&lt;ownerId&gt;.{verb}:{FQN}</c> for mod-owned types (MOD_OS §3.2-3.4).
+/// The capability ledger: which owner registered which type, and the capability tokens that follow from it
+/// (MOD_OS_ARCHITECTURE section 3.4, the capability registration ledger). A token names its owner,
+/// <c>kernel.{verb}:{FQN}</c> or <c>mod.&lt;modId&gt;.{verb}:{FQN}</c>. It starts empty, and stays empty for
+/// the kernel, because the engine owns no component or event type.
 ///
-/// The genre taxonomy left the engine contract at W2/BD-3, so the engine owns no gameplay
-/// types and the kernel-provided FQN set is empty. Gameplay types still living engine-side
-/// this wave are ownerless and ride the v1 grace path (sacrificial scaffolding) until a later
-/// wave moves them into vanilla mods, where they become <c>mod.&lt;id&gt;</c>-owned.
+/// <para>
+/// An owner needs no capability for a type it registered itself (<see cref="Owns"/>); the declared
+/// capabilities of a manifest are for the types of others.
+/// </para>
 ///
-/// Self-access: a registered owner is auto-granted its OWN types -- a mod never declares
-/// capabilities for the types it registered (<see cref="Owns"/>, consulted by the capability
-/// gate before requiring a declared token); declared capabilities gate CROSS-owner access.
-///
-/// W3 note (LIVE): <see cref="RegisterOwner"/> is wired into
-/// <c>ModIntegrationPipeline.Apply</c> -- pass [1] registers each loaded shared mod's assembly,
-/// pass [2] each regular mod's own assemblies. <see cref="RemoveOwner"/> keeps the ledger
-/// symmetric on every regular-mod exit (rollback and unload). Shared registrations PERSIST for
-/// the session, mirroring the non-collectible shared ALC (MOD_OS §5.1): the types stay resolvable,
-/// so their ownership must stay recorded.
+/// <para>
+/// The pipeline registers each mod when its assembly is loaded and removes a regular mod when it leaves. A
+/// shared mod stays registered for the session, because its types stay loaded (section 5.2, the shared
+/// ALC).
+/// </para>
 /// </summary>
 internal sealed class KernelCapabilityRegistry
 {
     private readonly HashSet<string> _capabilities = new(StringComparer.Ordinal);
 
     // Owner namespace ("kernel" | "mod.<modId>") -> the FQNs that owner registered.
-    // Backs Owns(), the self-access predicate. An owner never needs a declared token for a
-    // type it registered here.
     private readonly Dictionary<string, HashSet<string>> _ownedByOwner =
         new(StringComparer.Ordinal);
 
-    // Owner namespace -> the exact capability TOKENS that owner's registration added.
-    // RemoveOwner subtracts precisely this set. It is NOT re-derived by prefix matching on
-    // _capabilities: owner ids nest ("mod.a" is a string prefix of "mod.ab"), so a prefix sweep
-    // is a latent cross-owner deletion bug. Exact bookkeeping is the only safe removal.
+    // Owner namespace -> the tokens its registration added, for RemoveOwner. A search by prefix would
+    // take more: "mod.a" is a prefix of "mod.ab".
     private readonly Dictionary<string, HashSet<string>> _tokensByOwner =
         new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The complete set of capability tokens registered across all owners. Empty until an
-    /// owner registers types; the kernel surface is empty by construction post-BD-10.
+    /// The tokens of all owners.
     /// </summary>
     public IReadOnlySet<string> Capabilities => _capabilities;
 
@@ -59,13 +49,9 @@ internal sealed class KernelCapabilityRegistry
     public bool Provides(string token) => _capabilities.Contains(token);
 
     /// <summary>
-    /// Returns <see langword="true"/> only when <paramref name="token"/> is registered AND is a
-    /// kernel-owned token (the <c>kernel.</c> owner prefix). The Phase-C kernel fast path
-    /// (<c>ContractValidator</c>) MUST use this, NOT <see cref="Provides"/>: a mod-owned
-    /// <c>mod.&lt;id&gt;.*</c> token is satisfiable only through an explicitly-listed dependency,
-    /// never through the kernel-provided set (MOD_OS §3.5). Keeping the two apart stops a consumer
-    /// from satisfying a cross-mod capability without declaring the provider in <c>dependencies</c>
-    /// once per-mod owner registration is wired.
+    /// Returns <see langword="true"/> when the token is registered and belongs to the kernel. The
+    /// validator asks this and not <see cref="Provides"/>, because a token of a mod counts only for whoever
+    /// lists that mod as a dependency (MOD_OS_ARCHITECTURE section 3.5, static check at load time).
     /// </summary>
     public bool ProvidesKernel(string token)
         => token.StartsWith("kernel.", StringComparison.Ordinal) && _capabilities.Contains(token);
@@ -76,8 +62,8 @@ internal sealed class KernelCapabilityRegistry
     /// <see cref="IEvent"/> / <c>[ModAccessible]</c> <see cref="IComponent"/> / <c>[Layer]</c>
     /// type in <paramref name="assembly"/>, and records ownership of each such FQN for
     /// self-access. Generic and nested types (FQN containing <c>`</c> or <c>+</c>) are
-    /// silently skipped. Idempotent -- re-registering the same assembly under the same owner
-    /// does not double-count.
+    /// passed over, and so is a type that does not load. A second registration of the same assembly
+    /// under the same owner changes nothing.
     /// </summary>
     public void RegisterOwner(string ownerNamespace, Assembly assembly)
     {
@@ -96,21 +82,9 @@ internal sealed class KernelCapabilityRegistry
     }
 
     /// <summary>
-    /// Removes every capability token and every ownership record registered under
-    /// <paramref name="ownerNamespace"/>, restoring the ledger to its pre-registration state for
-    /// that owner. Idempotent: removing an owner that never registered is a no-op.
-    ///
-    /// <para>
-    /// Subtracts exactly the token set that owner's <see cref="RegisterOwner"/> calls added --
-    /// never a prefix sweep over the flat token set, because owner ids nest and a sweep for
-    /// <c>mod.a</c> would take <c>mod.ab</c>'s tokens with it.
-    /// </para>
-    ///
-    /// <para>
-    /// Called for REGULAR mods only. A shared mod's registration persists for the session because
-    /// its assembly does too (the shared ALC is non-collectible, MOD_OS §5.1); revoking ownership
-    /// of types that are still loaded and resolvable would make the ledger lie.
-    /// </para>
+    /// Removes the tokens and the ownership records of <paramref name="ownerNamespace"/>. An owner that
+    /// never registered is not an error. It is for regular mods only: the types of a shared mod stay
+    /// loaded, and without their owner the ledger would be wrong about them.
     /// </summary>
     public void RemoveOwner(string ownerNamespace)
     {
@@ -136,12 +110,9 @@ internal sealed class KernelCapabilityRegistry
            && owned.Contains(fqn);
 
     /// <summary>
-    /// Returns the owner namespace that registered <paramref name="fqn"/> (a type has one defining
-    /// assembly, hence one owner), or <see langword="null"/> when no owner registered it. The
-    /// runtime capability gate resolves the owner to build the owner-namespaced token -- a
-    /// cross-owner event is declared as <c>mod.&lt;provider&gt;.{verb}:{FQN}</c>, not
-    /// <c>kernel.{verb}:{FQN}</c>. A null result falls back to <c>kernel</c> at the gate, the
-    /// behavior when nothing is registered (this wave, no producer wires <see cref="RegisterOwner"/>).
+    /// Returns the owner namespace that registered <paramref name="fqn"/>, or
+    /// <see langword="null"/> when no owner did. A token is built from it: the text of a token or of an id
+    /// does not say where the owner ends.
     /// </summary>
     public string? OwnerOf(string fqn)
     {
@@ -152,9 +123,7 @@ internal sealed class KernelCapabilityRegistry
     }
 
     /// <summary>
-    /// Records one capability token in BOTH the flat set the gate queries and the per-owner set
-    /// <see cref="RemoveOwner"/> subtracts. Keeping the two in lockstep here is what makes removal
-    /// exact -- there is no second place a token can enter the ledger.
+    /// The one place where a token enters, so that <see cref="RemoveOwner"/> finds all of them.
     /// </summary>
     private void AddToken(HashSet<string> tokens, string token)
     {
@@ -164,7 +133,7 @@ internal sealed class KernelCapabilityRegistry
 
     private void ScanAssembly(Assembly assembly, string owner, HashSet<string> owned, HashSet<string> tokens)
     {
-        foreach (Type type in assembly.GetTypes())
+        foreach (Type type in LoadableTypes.Of(assembly))
         {
             if (!type.IsPublic) continue;
             if (type.IsAbstract) continue;
@@ -178,9 +147,8 @@ internal sealed class KernelCapabilityRegistry
 
             if (typeof(IEvent).IsAssignableFrom(type))
             {
-                // Tier-prefixed tokens per [EventTier] (Normal when unattributed); Normal
-                // tier additionally emits the legacy un-prefixed publish/subscribe aliases
-                // (S-LOCK-4 backward compatibility). Owner-prefixed post-BD-10.
+                // An event without [EventTier] is of the Normal tier, whose verbs may also be written
+                // without the tier (MOD_OS_ARCHITECTURE section 3.2, the grammar).
                 EventTierAttribute? tierAttr = type.GetCustomAttribute<EventTierAttribute>();
                 BusTier tier = tierAttr?.Tier ?? BusTier.Normal;
 
@@ -207,7 +175,8 @@ internal sealed class KernelCapabilityRegistry
 
             if (typeof(IComponent).IsAssignableFrom(type))
             {
-                // read/write apply only to the opt-in [ModAccessible] subset (D-1 LOCKED).
+                // A component is out of reach unless its author opens it (MOD_OS_ARCHITECTURE section
+                // 3.4, the capability registration ledger).
                 ModAccessibleAttribute? attr =
                     type.GetCustomAttribute<ModAccessibleAttribute>();
                 if (attr is not null)
@@ -217,8 +186,8 @@ internal sealed class KernelCapabilityRegistry
                 }
             }
 
-            // К-L17 layer tokens: observable descriptors of the display-composition surface,
-            // NOT declarable manifest permissions (the §3.2 grammar has no layer verb).
+            // K-L17: a mod can read these tokens and cannot declare them, because the grammar has no
+            // verb for a layer (MOD_OS_ARCHITECTURE section 3.2, the grammar).
             LayerAttribute? layerAttr = type.GetCustomAttribute<LayerAttribute>();
             if (layerAttr is not null)
             {
@@ -235,7 +204,7 @@ internal sealed class KernelCapabilityRegistry
                     case LayerType.SimState:
                     case LayerType.Static:
                     default:
-                        // SimState/Static use renderer-level capabilities; no layer token.
+                        // These two have no token.
                         break;
                 }
             }

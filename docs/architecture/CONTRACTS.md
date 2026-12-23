@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.2
+version: 2.2.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
 supersedes:
 - DOC-A-CONTRACTS
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 2.2.1 -> 2.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 2.2.2 -> 2.2.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 ---
@@ -140,7 +140,7 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 ## §5 Versioning and the version gate
 
-`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (`:20`, presently `2.2.0` after the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
+`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (presently `2.2.1`: the parser of versions accepts three plain numbers and nothing else; `2.2.0` came with the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
 
 Two declaration paths, both wired into production (not test-only):
 
@@ -182,6 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. |
 | **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |

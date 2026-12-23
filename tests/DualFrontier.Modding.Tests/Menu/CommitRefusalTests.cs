@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Modding;
@@ -17,7 +16,7 @@ namespace DualFrontier.Modding.Tests.Menu;
 public sealed class CommitRefusalTests
 {
     private const string Failing = "tests.commit.failing";
-    private const string PutBack = "tests.commit.put-back";
+    private const string PutBack = "tests.commit.putback";
 
     [Fact]
     public void AThrowingSeeder_IsAFailedCommit_AndTheSessionStaysOpen()
@@ -81,7 +80,7 @@ public sealed class CommitRefusalTests
         public static ModManifest Manifest(string id)
             => new() { Id = id, Name = id, Version = "1.0.0", HotReload = true };
 
-        public IReadOnlyList<DiscoveredModInfo> Discover()
-            => Array.ConvertAll(_ids, id => new DiscoveredModInfo(id, Manifest(id)));
+        public ModDiscovery Discover()
+            => ModDiscovery.Of(Array.ConvertAll(_ids, id => new DiscoveredModInfo(id, Manifest(id))));
     }
 }

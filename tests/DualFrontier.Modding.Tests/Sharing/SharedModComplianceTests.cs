@@ -132,7 +132,7 @@ public sealed class SharedModComplianceTests
         ValidationError err = report.Errors.Should()
             .ContainSingle(e =>
                 e.Kind == ValidationErrorKind.SharedModWithEntryPoint &&
-                e.ModId == "tests.bad-shared-imod" &&
+                e.ModId == "tests.bad.shared" &&
                 e.Message.Contains("WronglyHere"))
             .Subject;
         err.Message.Should().Contain("IMod",

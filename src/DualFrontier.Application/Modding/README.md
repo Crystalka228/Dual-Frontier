@@ -32,6 +32,14 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   that is active cannot be applied again.
 - One id names one mod, across regular and shared mods, because the capability ledger and the unload
   know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
+- Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
+  both, and `ModMenuController.DiscoveryProblems` names them, as it names a manifest that cannot be read.
+- `ManifestParser` refuses an id that no dependency could name (small letters, digits and dots, at least one
+  dot). A manifest object that code builds itself is not checked.
+- A type of a regular mod that cannot be loaded, because it is built on an optional mod that is absent, is passed
+  over by the loader, the validator and the ledger alike (`LoadableTypes`). A shared mod with such an exported
+  type is refused.
+- `ManifestJson.cs` is also compiled into the build tool `DualFrontier.Mod.ManifestRewriter`.
 - A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
   accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).
 - `FailedModIds` lists the whole refused batch. `Errors` says which mod is at fault.

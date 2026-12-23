@@ -149,7 +149,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - One code owner for the five identity registries: EXECUTION_AUTHORITY_MATRIX row R11, after the
   section 1 amendments of
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
-- The Mod API lock (K-L21), after W5 (operator, 2026-12-23).
+- The Mod API lock (K-L21), after W5 (operator, 2026-12-23). The grammar of capability tokens then takes the rule for mod ids.
 - The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
 - An exit code and the teardown checks of the shutdown: F-98.

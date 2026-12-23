@@ -4,6 +4,7 @@ using DualFrontier.Contracts.Core;
 using DualFrontier.Core.Bus;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Core.ECS;
 
@@ -93,7 +94,7 @@ public sealed class SystemExecutionContext
     {
         if (_origin == SystemOrigin.Mod && _modId is not null)
         {
-            _faultSink.ReportFault(_modId, $"system '{_systemName}' in {during}: {ex.GetType()}: {ex.Message}");
+            _faultSink.ReportFault(_modId, $"system '{_systemName}' in {during}: {ExceptionText.Describe(ex)}");
             modId = _modId;
             return FaultDisposition.ContainedMod;
         }

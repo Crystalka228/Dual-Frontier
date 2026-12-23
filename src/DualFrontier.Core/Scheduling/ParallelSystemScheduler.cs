@@ -8,6 +8,7 @@ using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Core.Scheduling;
 
@@ -150,7 +151,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
                         ? $"mod '{meta.ModId}'"
                         : "core";
                     throw new InvalidOperationException(
-                        $"System '{system.GetType()}' ({owner}) threw during Initialize: {ex.Message}", ex);
+                        $"System '{system.GetType()}' ({owner}) threw during Initialize: {ExceptionText.Describe(ex)}", ex);
                 }
                 finally
                 {

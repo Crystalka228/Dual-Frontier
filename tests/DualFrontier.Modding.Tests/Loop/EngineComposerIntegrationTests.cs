@@ -517,7 +517,7 @@ public sealed class EngineComposerIntegrationTests
         string modsRoot = Path.Combine(FindRepoRoot(), "mods");
         var discoverer = new DefaultModDiscoverer(modsRoot);
 
-        IReadOnlyList<DiscoveredModInfo> discovered = discoverer.Discover();
+        IReadOnlyList<DiscoveredModInfo> discovered = discoverer.Discover().Mods;
 
         discovered.Select(x => x.Manifest.Id).Should().BeEquivalentTo(
             "dualfrontier.example",

@@ -227,7 +227,7 @@ internal sealed class ModIntegrationPipeline
                     new ValidationError(
                         BatchPseudoId,
                         ValidationErrorKind.MissingDependency,
-                        $"Apply failed: {ex.Message}"),
+                        $"Apply failed: {ExceptionText.Describe(ex)}"),
                 });
         }
     }
@@ -276,7 +276,7 @@ internal sealed class ModIntegrationPipeline
         catch (Exception ex)
         {
             return RefuseWhole(batch, GraphPseudoId, ValidationErrorKind.CyclicDependency,
-                $"Dependency graph build failed: {ex.Message}");
+                $"Dependency graph build failed: {ExceptionText.Describe(ex)}");
         }
 
         batch.CodeHasHadTheWorld = true;
@@ -287,7 +287,7 @@ internal sealed class ModIntegrationPipeline
         catch (Exception ex)
         {
             return RefuseWhole(batch, GraphPseudoId, ValidationErrorKind.MissingDependency,
-                $"Scheduler rebuild failed: {ex.Message}");
+                $"Scheduler rebuild failed: {ExceptionText.Describe(ex)}");
         }
 
         try
@@ -297,7 +297,7 @@ internal sealed class ModIntegrationPipeline
         catch (Exception ex)
         {
             return RefuseWhole(batch, batch.SeedingModId ?? BatchPseudoId, ValidationErrorKind.MissingDependency,
-                $"World seeder of mod '{batch.SeedingModId}' failed: {ex.Message}");
+                $"World seeder of mod '{batch.SeedingModId}' failed: {ExceptionText.Describe(ex)}");
         }
 
         // The commit. Nothing after this line can fail.
@@ -350,7 +350,8 @@ internal sealed class ModIntegrationPipeline
             catch (Exception ex)
             {
                 AddLoadError(
-                    batch, path, $"Failed to read manifest for '{path}': {ex.Message}", fileAtFault: true);
+                    batch, path, $"Failed to read manifest for '{path}': {ExceptionText.Describe(ex)}",
+                    fileAtFault: true);
                 continue;
             }
 
@@ -469,7 +470,9 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            AddLoadError(batch, path, $"Failed to load shared mod from '{path}': {ex.Message}", IsOfTheFile(ex));
+            AddLoadError(
+                batch, path, $"Failed to load shared mod from '{path}': {ExceptionText.Describe(ex)}",
+                IsOfTheFile(ex));
         }
     }
 
@@ -489,7 +492,9 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            AddLoadError(batch, path, $"Failed to load mod from '{path}': {ex.Message}", IsOfTheFile(ex));
+            AddLoadError(
+                batch, path, $"Failed to load mod from '{path}': {ExceptionText.Describe(ex)}",
+                IsOfTheFile(ex));
         }
     }
 
@@ -543,7 +548,7 @@ internal sealed class ModIntegrationPipeline
                 errors.Add(new ValidationError(
                     mod.ModId,
                     ValidationErrorKind.MissingDependency,
-                    $"Mod '{mod.ModId}' threw during Initialize: {ex.Message}"));
+                    $"Mod '{mod.ModId}' threw during Initialize: {ExceptionText.Describe(ex)}"));
                 continue;
             }
             finally
@@ -560,7 +565,7 @@ internal sealed class ModIntegrationPipeline
                 errors.Add(new ValidationError(
                     mod.ModId,
                     ValidationErrorKind.ComponentRegistrationFailed,
-                    $"Mod '{mod.ModId}' failed component registration: {ex.Message}"));
+                    $"Mod '{mod.ModId}' failed component registration: {ExceptionText.Describe(ex)}"));
             }
         }
     }
@@ -721,7 +726,7 @@ internal sealed class ModIntegrationPipeline
         {
             warnings.Add(new ValidationWarning(
                 modId,
-                $"The host failed to note that mod '{modId}' was unloaded: {ex.Message}"));
+                $"The host failed to note that mod '{modId}' was unloaded: {ExceptionText.Describe(ex)}"));
         }
     }
 
@@ -932,7 +937,7 @@ internal sealed class ModIntegrationPipeline
         {
             warnings.Add(new ValidationWarning(
                 modId,
-                $"Unload step {stepNumber} failed for mod '{modId}': {ex.Message}. " +
+                $"Unload step {stepNumber} failed for mod '{modId}': {ExceptionText.Describe(ex)}. " +
                 "Unload is best effort (MOD_OS_ARCHITECTURE section 9.4, the unload chain): " +
                 "the later steps ran all the same, and the mod is not active."));
         }

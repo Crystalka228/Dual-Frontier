@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.6
+version: 1.0.7
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.0.5 -> 1.0.6. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.0.6 -> 1.0.7. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -77,7 +77,7 @@ A field id is `<mod-namespace>.<field-name>`, e.g. `vanilla.magic.mana`; `<mod-n
 
 Identity is string-, not numeric-, keyed on purpose: component type ids are kernel-local sequential integers assigned by mod-load-order and are **not** stable across a mod reload (a mod reloaded twice could see its field assigned id 7, then 9); string ids are (`world.cpp:576-597`, `FieldRegistry.cs`). PERSISTENCE_SNAPSHOT_CONTRACT.md (AUTHORED draft) PS-7 holds this up as the identity model the rest of the corpus should converge to.
 
-**Registration conflict — corrected.** Two *different* mods cannot collide on an id, but not via a dedicated exception: `RegisterField<T>` rejects any id outside the caller's own namespace before the registry is reached, and manifest `id` is asserted globally unique (MOD_OS_ARCHITECTURE.md §2.2), so no two mods can share a prefix. The only real collision is the *same* mod re-registering its own id with different type/dimensions: `FieldRegistry.Register<T>` (`:42-51`) treats an identical `(id, width, height, type)` re-registration as an idempotent no-op returning the cached handle, and throws `InvalidOperationException` on mismatch — before native is called. Native `World::register_field` enforces the same rule independently (`std::invalid_argument`, `world.cpp:585-593`), caught at the ABI boundary and reported as `0` (`capi.cpp`).
+**Registration conflict — corrected.** `RegisterField<T>` rejects any id outside the caller's own namespace, but mod ids nest: `a.b` may register `a.b.c.x`, and so may `a.b.c`. The registry keeps who registered a field and refuses a second owner with `InvalidOperationException`. `FieldRegistry.Register<T>` treats an identical `(owner, id, width, height, type)` re-registration as an idempotent no-op returning the cached handle, and throws `InvalidOperationException` on mismatch — before native is called. Native `World::register_field` enforces the same rule independently (`std::invalid_argument`, `world.cpp:585-593`), caught at the ABI boundary and reported as `0` (`capi.cpp`).
 
 MOD_OS_ARCHITECTURE.md §12 lists `FieldRegistrationConflict` only among its "documented-but-reserved" `ValidationErrorKind` names — **not a member of the shipped enum.** The conflict is real and structurally prevented as above; the named exception type does not exist.
 
@@ -117,9 +117,9 @@ Mods never see `FieldHandle<T>` directly — the contract type is `IFieldHandle`
 
 The capability grammar carries **one** shape: `<provider>.field.<verb>:<field-id>`, `provider` = `kernel` or `mod.<modId>`, `verb` ∈ `{read, write, acquire, conductivity, storage, dispatch}` — verbatim from the validated pattern (`ManifestCapabilities.cs:25`, MOD_OS_ARCHITECTURE.md §3.2/§2.3 step 6). The predecessor carried two incompatible shapes across its own sections (a bare `field.*:<id>` with no provider, and a `mod.<id>.field.read:<id>` form); the form above is the sole one the parser accepts and the sole one `RestrictedFieldApi` ever constructs.
 
-`kernel.field.*` is grammar-legal but semantically dead: MOD_OS_ARCHITECTURE.md §3.4 retires the predecessor's "infrastructure field verbs" sketch for a hypothetical kernel-owned field, and `KernelCapabilityRegistry.BuildFromKernelAssemblies()` (§3.4) never emits a field token, and `RestrictedFieldApi` never checks one — it always resolves `mod.<owning-modId>.field.<verb>:<field-id>` (`RestrictedFieldApi.cs:41-46,58-84`), consistent with §9's "no engine-special field."
+`kernel.field.*` is grammar-legal but semantically dead: MOD_OS_ARCHITECTURE.md §3.4 retires the predecessor's "infrastructure field verbs" sketch for a hypothetical kernel-owned field, and `KernelCapabilityRegistry.BuildFromKernelAssemblies()` (§3.4) never emits a field token, and `RestrictedFieldApi` never checks one — it always resolves `mod.<owning-modId>.field.<verb>:<field-id>` (`RestrictedFieldApi`), consistent with §9's "no engine-special field."
 
-**Enforcement is two-point, not three.** The predecessor described a third, load-time `[FieldAccess]` attribute paralleling `[SystemAccess]`; no such attribute exists on disk. Real points: **(1) manifest parse** — every token validated against the regex above (`ManifestCapabilities.Parse`, MOD_OS_ARCHITECTURE.md §2.3 parse-time validation); **(2) runtime, at acquisition** — `RegisterField<T>` requires the caller's own-namespace `field.write` token, `GetField<T>` requires `field.read` against the owning namespace (`RestrictedFieldApi.cs:36-84`), a miss throws `CapabilityViolationException`. Per-cell traffic through an already-acquired handle is **not** re-checked — gated once, at acquisition (MOD_OS_ARCHITECTURE.md §4.3: "no `[FieldAccess]`-style load-time attribute exists").
+**Enforcement is two-point, not three.** The predecessor described a third, load-time `[FieldAccess]` attribute paralleling `[SystemAccess]`; no such attribute exists on disk. Real points: **(1) manifest parse** — every token validated against the regex above (`ManifestCapabilities.Parse`, MOD_OS_ARCHITECTURE.md §2.3 parse-time validation); **(2) runtime, at acquisition** — `RegisterField<T>` requires the caller's own-namespace `field.write` token, `GetField<T>` requires `field.read` of the mod that registered the field (`RestrictedFieldApi`), a miss throws `CapabilityViolationException`. Per-cell traffic through an already-acquired handle is **not** re-checked — gated once, at acquisition (MOD_OS_ARCHITECTURE.md §4.3: "no `[FieldAccess]`-style load-time attribute exists").
 
 **Nullability, verified.** `IModApi.Fields` is non-null only when the loader supplies a `FieldRegistry`; production `ModIntegrationPipeline` constructs `RestrictedModApi` without one today, so mods loaded through the live pipeline observe `Fields == null` (MOD_OS_ARCHITECTURE.md §4.3) — the field stack is exercised by tests, not the production mod-load path. `IModApi.ComputePipelines` is unconditionally `null`: hardwired at `RestrictedModApi.cs`; `IModComputePipelineApi` has zero implementing types in the solution.
 
@@ -196,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.7 | 2026-12-23 | **PATCH -- GRAPH_A.** §4 and §8: the registry says who owns a field, not the text of its id. |
 | 1.0.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
 | 1.0.5 | 2026-12-22 | **PATCH -- LEDGER_1.** Line numbers into source files that moved are gone; files and members are named. |
 | 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |

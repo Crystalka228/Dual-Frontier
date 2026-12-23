@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-MODDING
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -162,9 +162,9 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
-- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`). An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
+- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`). An `id` consists of small letters, digits and dots, with at least one dot; any other is refused. An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
-- **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — consumed by the legacy Phase-A path, which strips any `^`/`~` prefix (`ContractsVersion.Parse`) and is read as a caret constraint (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current` (`2.2.0`), so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
+- **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — read as a caret constraint, written with a `^` or without one (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current` (`2.2.0`), so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs`).
 - `hotReload` — opt-in boolean, defaults `false` (`ManifestParser.cs:72`).
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.cs:274-285`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read at `ManifestParser.cs:345-356`). A missing required dependency blocks loading; a missing optional one does not.
@@ -291,6 +291,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The examples match the present SDK: the shared-event record carries no bus attribute (none exists), the manifest example declares `apiVersion` `^2.0.0` and an owner-namespaced token with its shared dependency, section 3 lists every `IModApi` member and the owner-namespaced gate, sections 1 and 9 state what the shipped projects reference, and section 10 names the shared assembly by its mod id and loads a mod through `rootMods`. |
 | **1.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C8.** NEW §3.1 documents `ISystemContext` for mod AUTHORS (the per-tick surface, the W3 entity lifecycle and `SetAmbientTint`, and the hold-the-id / do-not-hold-the-context split). §7 gains the two capability rules W3 made real: declaring ANY token opts a mod into strict enforcement of all of them, and cross-owner tokens name the OWNING shared mod rather than `kernel`, with dependency and capability doing different jobs. §9 records the shipped Weather pair as the copyable reference and the three shape mistakes that break a first attempt (assembly name, `Private=false`, shared-mod session lifetime). EVT-2026-08-20-W3_WEATHER_SLICE. |

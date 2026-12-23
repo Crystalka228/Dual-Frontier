@@ -1,57 +1,48 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Scans a configured root directory for subdirectories containing a
-/// <c>mod.manifest.json</c>. Skips subdirectories without the manifest
-/// file (build outputs, IDE artifacts, etc.). Catches per-mod parse
-/// errors so a single broken manifest does not prevent the menu from
-/// listing the rest of the discovered mods (best-effort enumeration —
-/// M7.5.B may surface skipped manifests through a separate warning
-/// channel later).
+/// Finds the mods in the subdirectories of one directory. A subdirectory without a
+/// <c>mod.manifest.json</c> is no mod and is passed over. One whose manifest cannot be read becomes a
+/// problem of the result, and the others are found all the same.
 /// </summary>
 public sealed class DefaultModDiscoverer : IModDiscoverer
 {
     private readonly string _rootPath;
 
-    /// <summary>
-    /// Creates a discoverer scanning <paramref name="rootPath"/>. The
-    /// path is not validated at construction; <see cref="Discover"/>
-    /// returns an empty list if the path does not exist (rather than
-    /// throwing — first-launch with no <c>mods/</c> directory must be
-    /// a clean empty-list case, not an exception).
-    /// </summary>
+    /// <param name="rootPath">
+    /// The directory that holds the mods. It may be absent: a game without mods has none.
+    /// </param>
     public DefaultModDiscoverer(string rootPath)
     {
         _rootPath = rootPath ?? throw new ArgumentNullException(nameof(rootPath));
     }
 
-    public IReadOnlyList<DiscoveredModInfo> Discover()
+    /// <inheritdoc />
+    public ModDiscovery Discover()
     {
+        var found = new List<DiscoveredModInfo>();
+        var unreadable = new List<ModDiscoveryProblem>();
         if (!Directory.Exists(_rootPath))
-            return Array.Empty<DiscoveredModInfo>();
+            return ModDiscovery.Of(found);
 
-        var result = new List<DiscoveredModInfo>();
-        foreach (string dir in Directory.EnumerateDirectories(_rootPath))
+        foreach (string directory in Directory.EnumerateDirectories(_rootPath))
         {
-            string manifestPath = Path.Combine(dir, "mod.manifest.json");
-            if (!File.Exists(manifestPath))
+            if (!File.Exists(Path.Combine(directory, "mod.manifest.json")))
                 continue;
             try
             {
-                ModManifest manifest = ModLoader.ReadManifestFromDirectory(dir);
-                result.Add(new DiscoveredModInfo(dir, manifest));
+                found.Add(new DiscoveredModInfo(directory, ModLoader.ReadManifestFromDirectory(directory)));
             }
-            catch
+            catch (Exception ex)
             {
-                // Per-mod parse failure — skip silently so a single
-                // broken manifest does not hide the rest from the menu.
+                unreadable.Add(ModDiscoveryProblem.OfUnreadableManifest(directory, ExceptionText.Describe(ex)));
             }
         }
-        return result;
+        return ModDiscovery.Of(found, unreadable);
     }
 }

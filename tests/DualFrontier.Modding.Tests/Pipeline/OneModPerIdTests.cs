@@ -20,7 +20,7 @@ public sealed class OneModPerIdTests
 {
     private const string VendorId = "dualfrontier.weather.contracts";
     private const string SharedEventsId = "tests.shared.events";
-    private const string RefusedVendorId = "tests.bad-shared-imod";
+    private const string RefusedVendorId = "tests.bad.shared";
     private const string SameId = "tests.id.same";
 
     [Fact]

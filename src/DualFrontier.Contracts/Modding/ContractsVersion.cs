@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace DualFrontier.Contracts.Modding;
 
@@ -11,38 +12,10 @@ namespace DualFrontier.Contracts.Modding;
 public readonly struct ContractsVersion : IEquatable<ContractsVersion>
 {
     /// <summary>
-    /// Version currently exported by this build of the contracts assembly.
-    /// Bumped manually whenever a breaking change ships. W2/BD-3 bumped 1.0.0 -> 2.0.0
-    /// (MAJOR): the five genre bus interfaces (ICombatBus/IInventoryBus/IMagicBus/IPawnBus/
-    /// IWorldBus) and IGameServices left DualFrontier.Contracts for the engine-internal
-    /// harness bridge -- a breaking interface removal per CONTRACTS.md §4.
-    /// W3 bumped 2.0.0 -> 2.1.0 (MINOR, purely additive): ISystemContext gained the entity
-    /// lifecycle (CreateEntity/DestroyEntity/IsEntityAlive) and the SetAmbientTint
-    /// presentation primitive. Nothing was removed or reshaped, so every manifest pinning
-    /// apiVersion ^2.0.0 stays satisfied (IsCompatible: same MAJOR, required MINOR ≤ available).
-    /// ID-B bumps 2.1.0 -> 2.1.1 (PATCH, behavioural truth-fix, no surface change):
-    /// SpanScope&lt;T&gt;.Pairs now yields TRUE entity versions instead of a fabricated 0, and
-    /// EntityId.IsValid became Index &gt; 0 (dropping the `|| Version &gt; 0` arm that called
-    /// the permanently-dead (0, v&gt;0) corner valid). No member was added, removed or
-    /// reshaped -- the mod-visible signatures are identical; what changed is that the values
-    /// flowing through them are now correct for a recycled index (К-L22, F-59).
-    /// W4 bumps 2.1.1 -> 2.2.0 (MINOR, purely additive). What actually shipped: IModApi gained
-    /// the factory registration overload W1 held back for want of a consumer, plus
-    /// RegisterWorldSeeder and the Scenario accessor; ISystemContext gained three
-    /// engine-vocabulary sprite effects; and the Contracts.Distribution family (ScenarioConfig,
-    /// ScenarioCounts) is new. IModApi and ISystemContext are engine-implemented and
-    /// mod-CONSUMED, which is the CONTRACTS.md §4.2 shape that makes member additions MINOR
-    /// rather than MAJOR; new types are non-breaking outright per §4.
-    ///
-    /// This rationale previously advertised an ISystemServices walkability-grid member and a new
-    /// INavGridService type. Both were added and WITHDRAWN inside this same wave, in commit
-    /// 9320e51, once writing the composer proved a mod builds its own grid and closes over it --
-    /// so the surface had no consumer. Neither exists at any commit that shipped, and the text
-    /// naming them survived the withdrawal by describing a plan rather than a result. An
-    /// independent review measured it. The version number was never in doubt: the surviving
-    /// additions justify MINOR on their own.
+    /// Version of this build of the contracts assembly. It is raised by hand; which change raises which
+    /// component is said in CONTRACTS section 4 (contract evolution).
     /// </summary>
-    public static readonly ContractsVersion Current = new(2, 2, 0);
+    public static readonly ContractsVersion Current = new(2, 2, 1);
 
     /// <summary>
     /// Major component: bumped on breaking changes.
@@ -74,44 +47,46 @@ public readonly struct ContractsVersion : IEquatable<ContractsVersion>
     }
 
     /// <summary>
-    /// Parses a <c>MAJOR.MINOR.PATCH</c> string. Throws
-    /// <see cref="FormatException"/> for any other format. Caret/tilde
-    /// prefixes are not supported — comparison is strict version-against-version.
+    /// Parses <c>MAJOR.MINOR.PATCH</c>: three numbers without a sign, and nothing before, between or
+    /// after them. Blanks around the whole text are ignored. This is the one grammar of a version;
+    /// <see cref="VersionConstraint"/> adds the caret in front of it.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="FormatException">The text has any other form.</exception>
     public static ContractsVersion Parse(string text)
     {
         if (text is null)
             throw new ArgumentNullException(nameof(text));
 
-        string trimmed = text.Trim();
-        // Caret/tilde prefixes are not supported — comparison is strict.
-        if (trimmed.Length > 0 && (trimmed[0] == '^' || trimmed[0] == '~'))
-            trimmed = trimmed.Substring(1);
+        return TryParseExact(text.Trim(), out ContractsVersion version)
+            ? version
+            : throw new FormatException(
+                $"Invalid version '{text}'. Expected MAJOR.MINOR.PATCH, three numbers without a sign or a prefix.");
+    }
 
-        string[] parts = trimmed.Split('.');
-        if (parts.Length != 3)
-            throw new FormatException(
-                $"Invalid ContractsVersion '{text}'. Expected MAJOR.MINOR.PATCH.");
-
-        if (!int.TryParse(parts[0], out int major) ||
-            !int.TryParse(parts[1], out int minor) ||
-            !int.TryParse(parts[2], out int patch))
+    /// <summary><see cref="Parse"/> without the trimming and without the exception.</summary>
+    internal static bool TryParseExact(string text, out ContractsVersion version)
+    {
+        version = default;
+        string[] parts = text.Split('.');
+        if (parts.Length != 3
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int major)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int minor)
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int patch))
         {
-            throw new FormatException(
-                $"Invalid ContractsVersion '{text}'. Components must be integers.");
+            return false;
         }
 
-        return new ContractsVersion(major, minor, patch);
+        version = new ContractsVersion(major, minor, patch);
+        return true;
     }
 
     /// <summary>
-    /// Returns <c>true</c> when <paramref name="required"/> is less than or
-    /// equal to <paramref name="available"/>. Major version asymmetry means
-    /// the mod is incompatible even if minor/patch would permit.
+    /// The caret rule (MOD_OS_ARCHITECTURE section 7, constraint syntax): the major versions are equal,
+    /// and <paramref name="available"/> is not lower than <paramref name="required"/>.
     /// </summary>
     public static bool IsCompatible(ContractsVersion required, ContractsVersion available)
     {
-        // Major version must match — otherwise the contracts are incompatible.
         if (required.Major != available.Major)
             return false;
         if (required.Minor > available.Minor)

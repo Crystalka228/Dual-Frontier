@@ -154,9 +154,9 @@ public sealed class ModManifestV2Tests
     }
 
     /// <summary>
-    /// The field has always been read by <see cref="ContractsVersion.IsCompatible"/>. The
-    /// constraint must accept the same versions, or a manifest without <c>apiVersion</c> would
-    /// stop loading at the next minor version of the contracts.
+    /// The field names a lowest version within a major, with a caret or without one. Read as an exact
+    /// version, a manifest without <c>apiVersion</c> would stop loading at the next minor version of the
+    /// contracts.
     /// </summary>
     [Theory]
     [InlineData("2.3.4", "2.3.3")]
@@ -172,7 +172,7 @@ public sealed class ModManifestV2Tests
         ContractsVersion version = ContractsVersion.Parse(available);
 
         manifest.EffectiveApiVersion.IsSatisfiedBy(version).Should().Be(
-            ContractsVersion.IsCompatible(ContractsVersion.Parse(required), version));
+            ContractsVersion.IsCompatible(ContractsVersion.Parse(required.TrimStart('^')), version));
     }
 
     [Fact]

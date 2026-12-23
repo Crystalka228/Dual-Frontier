@@ -6,4 +6,9 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <!-- The reader of the game, as source and not as a reference: a mod builds this tool first, and must not
+       have to build the engine for it. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\DualFrontier.Application\Modding\ManifestJson.cs" Link="ManifestJson.cs" />
+  </ItemGroup>
 </Project>

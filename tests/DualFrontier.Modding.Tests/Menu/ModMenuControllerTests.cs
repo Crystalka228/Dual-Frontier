@@ -519,7 +519,7 @@ public sealed class ModMenuControllerTests
     {
         public List<DiscoveredModInfo> Mods { get; } = new();
 
-        public IReadOnlyList<DiscoveredModInfo> Discover() => Mods;
+        public ModDiscovery Discover() => ModDiscovery.Of(Mods);
     }
 
     // --- Test fixture mods --------------------------------------------------

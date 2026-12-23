@@ -34,7 +34,7 @@ public sealed class ContractTypeInRegularModTests
         ValidationError eventError = report.Errors.Should()
             .Contain(e =>
                 e.Kind == ValidationErrorKind.ContractTypeInRegularMod &&
-                e.ModId == "tests.bad-regular" &&
+                e.ModId == "tests.bad.regular" &&
                 e.Message.Contains("BadEvent") &&
                 e.Message.Contains(nameof(IEvent)))
             .Subject;
@@ -55,7 +55,7 @@ public sealed class ContractTypeInRegularModTests
         ValidationError contractError = report.Errors.Should()
             .Contain(e =>
                 e.Kind == ValidationErrorKind.ContractTypeInRegularMod &&
-                e.ModId == "tests.bad-regular" &&
+                e.ModId == "tests.bad.regular" &&
                 e.Message.Contains("BadContract") &&
                 e.Message.Contains(nameof(IModContract)))
             .Subject;

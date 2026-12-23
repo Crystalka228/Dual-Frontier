@@ -374,15 +374,8 @@ public sealed class SdkContextTests
     [Fact]
     public void ContractsVersion_IsMinorBumped_AndStillSatisfiesCaret2_0_0_Manifests()
     {
-        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 2, 0),
-            "W3's 2.1.0 added SDK members without removing or reshaping any (MINOR); ID-B " +
-            "then corrected what flows THROUGH those members — SpanScope.Pairs yields true " +
-            "versions and EntityId.IsValid is Index > 0 — with no surface change at all (PATCH); " +
-            "W4's 2.2.0 added the IModApi factory registration overload, RegisterWorldSeeder and " +
-            "Scenario, three ISystemContext sprite effects, and the Contracts.Distribution " +
-            "family. Members were added to interfaces that are engine-implemented and " +
-            "mod-consumed, which is the CONTRACTS.md §4.2 shape that keeps such additions MINOR; " +
-            "new types are non-breaking outright per §4");
+        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 2, 1),
+            "a change of the surface raises it by the rules of CONTRACTS section 4, and here on purpose");
 
         VersionConstraint.Parse("^2.0.0").IsSatisfiedBy(ContractsVersion.Current).Should().BeTrue(
             "every on-disk manifest pins apiVersion ^2.0.0; neither bump must strand them");

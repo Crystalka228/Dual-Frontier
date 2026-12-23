@@ -20,11 +20,11 @@ public sealed class FixtureDeploymentTests
     // The fixtures Modding.Tests.csproj references (ReferenceOutputAssembly=false),
     // named by their DEPLOYED folder = each fixture's AssemblyName. Two differ from
     // the project name: Fixture.SharedEvents -> tests.shared.events, and
-    // Fixture.BadSharedMod_WithIMod -> tests.bad-shared-imod (TESTING_STRATEGY §2.3).
+    // Fixture.BadSharedMod_WithIMod -> tests.bad.shared (TESTING_STRATEGY §2.3).
     private static readonly string[] ExpectedFixtures =
     {
         "tests.shared.events", "Fixture.PublisherMod", "Fixture.SubscriberMod",
-        "Fixture.BadRegularMod", "tests.bad-shared-imod",
+        "Fixture.BadRegularMod", "tests.bad.shared",
         "Fixture.RegularMod_DependsOnAnother", "Fixture.RegularMod_DependedOn",
         "Fixture.RegularMod_CyclicA", "Fixture.RegularMod_CyclicB",
         "Fixture.RegularMod_MissingRequired", "Fixture.RegularMod_MissingOptional",

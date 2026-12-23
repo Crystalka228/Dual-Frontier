@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>tests.bad-shared-imod</AssemblyName>
+    <AssemblyName>tests.bad.shared</AssemblyName>
     <RootNamespace>Fixture.BadSharedMod_WithIMod</RootNamespace>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
