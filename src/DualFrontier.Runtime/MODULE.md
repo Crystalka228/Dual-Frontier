@@ -46,6 +46,8 @@ and field compute. The Launcher is its production user.
   display, a system library, a Vulkan loader for 1.3, a driver, a device of the tier, a surface, the
   asset root, a shader. A broken shader or a failed `vkCreateDevice` is not one of them: the cause is
   not known there, and the exception ends the process.
+- A device of the tier is chosen before a discrete one below it. `HardwareCapabilityCheck.ShortfallOf` is
+  the one definition of the tier, for the choice and for the refusal.
 - The tier is checked against the version of the device. The loader has a version of its own, and it
   also lists devices below it.
 - The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest. The encoder

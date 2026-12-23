@@ -17,7 +17,7 @@ presentation bridge.
 - Building or publishing this project alone gives a manifest with no content beside it, and the
   game says that it is incomplete. Mods and game assemblies arrive by the mod projects' build (F-81).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
-  them.
+  them, by the same rule (`DistributionAssemblies.PathFor`) by which the composer looks for them first.
 - Input is drained every frame and thrown away, focus and resize events included.
 - The session is disposed before the renderer: simulation and world go first, GPU after. An
   exception out of the main loop takes the same way: it is written to standard error, the session

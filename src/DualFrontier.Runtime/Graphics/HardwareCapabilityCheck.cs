@@ -9,39 +9,43 @@ namespace DualFrontier.Runtime.Graphics;
 /// </summary>
 public static class HardwareCapabilityCheck
 {
-    /// <exception cref="HardwareCapabilityException">The device is below the tier.</exception>
+    /// <exception cref="HardwareCapabilityException">The selected device is below the tier.</exception>
     public static void Verify(VulkanDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
-        Verify(device.SelectedDevice, device.AsyncComputeQueueFamilyIndex);
+        Verify(device.SelectedDevice);
     }
 
-    // The version is that of the device. The loader has one of its own, and a loader for 1.3 also offers
-    // devices whose driver stops below it.
-    internal static void Verify(PhysicalDeviceInfo device, uint? asyncComputeQueueFamilyIndex)
+    internal static void Verify(PhysicalDeviceInfo device)
     {
-        VerifyVulkanApiVersion(device.ApiVersion, device.DeviceName);
-        VerifyAsyncComputeQueueFamily(asyncComputeQueueFamilyIndex, device.DeviceName);
-    }
-
-    internal static void VerifyVulkanApiVersion(uint apiVersion, string deviceName)
-    {
-        if (apiVersion < VkConstants.VK_API_VERSION_1_3)
+        if (ShortfallOf(device) is { } shortfall)
         {
-            throw new HardwareCapabilityException(
-                $"the graphics device '{deviceName}' offers Vulkan {Version(apiVersion)} and the game needs Vulkan 1.3",
+            throw shortfall;
+        }
+    }
+
+    /// <summary>
+    /// What keeps the device below the tier, or null when it meets it. The one definition of the tier: the
+    /// choice of a device asks here too, so it cannot pass over a device that this check would accept.
+    /// </summary>
+    internal static HardwareCapabilityException? ShortfallOf(PhysicalDeviceInfo device)
+    {
+        // The version is that of the device. The loader has one of its own, and a loader for 1.3 also
+        // offers devices whose driver stops below it.
+        if (device.ApiVersion < VkConstants.VK_API_VERSION_1_3)
+        {
+            return new HardwareCapabilityException(
+                $"the graphics device '{device.DeviceName}' offers Vulkan {Version(device.ApiVersion)} and the " +
+                "game needs Vulkan 1.3",
                 "update its driver, or use a graphics card that has Vulkan 1.3");
         }
-    }
-
-    internal static void VerifyAsyncComputeQueueFamily(uint? asyncComputeQueueFamilyIndex, string deviceName)
-    {
-        if (!asyncComputeQueueFamilyIndex.HasValue)
+        if (VulkanDevice.FindAsyncComputeQueueFamilyIndex(device.QueueFamilies) is null)
         {
-            throw new HardwareCapabilityException(
-                $"the graphics device '{deviceName}' has no compute queue, which the game needs",
+            return new HardwareCapabilityException(
+                $"the graphics device '{device.DeviceName}' has no compute queue, which the game needs",
                 "use a graphics card of these or later: NVIDIA GTX 16xx or RTX 20xx, AMD RX 5500, Intel Arc A380");
         }
+        return null;
     }
 
     /// <summary>

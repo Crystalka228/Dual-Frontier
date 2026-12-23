@@ -12,6 +12,10 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   or fails to load is fatal; no partial game starts. Missing or unfit files are a
   `CannotStartException`. Code of a mod that throws is an `InvalidOperationException`, because it is a
   defect and must end the process as one.
+- Before the first root mod loads, the composer reads the references of the root mods from their
+  metadata and names every assembly that neither the host, the distribution root nor a shared mod of the
+  set can give (`DistributionAssemblies`). Assemblies of the distribution are followed to their own
+  references. Nothing is loaded for it.
 - The shutdown order is law: K-L20 and
   [RESOURCE_OWNERSHIP_AND_LIFETIME](../../../docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md) section 4.
 

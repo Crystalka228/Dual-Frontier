@@ -148,7 +148,7 @@ internal static class EngineComposer
 
         try
         {
-            LoadRootMods(pipeline, discoverer, manifest.RootMods, modsRoot);
+            LoadRootMods(pipeline, discoverer, manifest.RootMods, modsRoot, distributionRoot);
         }
         catch
         {
@@ -180,7 +180,8 @@ internal static class EngineComposer
         ModIntegrationPipeline pipeline,
         IModDiscoverer discoverer,
         IReadOnlyList<string> rootModIds,
-        string modsRoot)
+        string modsRoot,
+        string distributionRoot)
     {
         if (rootModIds.Count == 0) return;
 
@@ -201,6 +202,8 @@ internal static class EngineComposer
 
         var paths = new List<string>(rootModIds.Count);
         var kinds = new Dictionary<string, ModKind>(StringComparer.Ordinal);
+        var regularAssemblies = new List<string>(rootModIds.Count);
+        var sharedAssemblies = new List<string>();
         foreach (string id in rootModIds)
         {
             if (!byId.TryGetValue(id, out DiscoveredModInfo? info))
@@ -216,6 +219,18 @@ internal static class EngineComposer
             }
             paths.Add(info.Path);
             kinds[id] = info.Manifest.Kind;
+            (info.Manifest.Kind == ModKind.Shared ? sharedAssemblies : regularAssemblies)
+                .Add(ModLoader.AssemblyPathOf(info.Path, info.Manifest));
+        }
+
+        // Before the pipeline, because there a missing assembly is a throw of whatever code asks first.
+        IReadOnlyList<string> missing =
+            DistributionAssemblies.FindMissing(distributionRoot, regularAssemblies, sharedAssemblies);
+        if (missing.Count > 0)
+        {
+            throw new CannotStartException(
+                $"the game is incomplete: missing or unreadable in '{distributionRoot}': {string.Join(", ", missing)}",
+                CannotStartException.UnpackAgain, BuildTheSolution);
         }
 
         PipelineResult result = pipeline.Apply(paths);

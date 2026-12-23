@@ -56,10 +56,8 @@ public sealed class ModLoader
 
         var context = new ModLoadContext(manifest.Id, sharedAlc);
 
-        string assemblyName = string.IsNullOrWhiteSpace(manifest.EntryAssembly)
-            ? manifest.Id + ".dll"
-            : manifest.EntryAssembly;
-        string assemblyPath = Path.Combine(path, assemblyName);
+        string assemblyPath = AssemblyPathOf(path, manifest);
+        string assemblyName = Path.GetFileName(assemblyPath);
         if (!File.Exists(assemblyPath))
             throw new FileNotFoundException(
                 $"Mod '{manifest.Id}' entry assembly not found: {assemblyPath}");
@@ -111,10 +109,8 @@ public sealed class ModLoader
             throw new InvalidOperationException(
                 $"Shared mod '{manifest.Id}' is already loaded.");
 
-        string assemblyName = string.IsNullOrWhiteSpace(manifest.EntryAssembly)
-            ? manifest.Id + ".dll"
-            : manifest.EntryAssembly;
-        string assemblyPath = Path.Combine(path, assemblyName);
+        string assemblyPath = AssemblyPathOf(path, manifest);
+        string assemblyName = Path.GetFileName(assemblyPath);
         if (!File.Exists(assemblyPath))
             throw new FileNotFoundException(
                 $"Shared mod '{manifest.Id}' assembly not found: {assemblyPath}");
@@ -256,6 +252,12 @@ public sealed class ModLoader
         string json = File.ReadAllText(manifestPath);
         return ManifestParser.Parse(json, manifestPath);
     }
+
+    /// <summary>The assembly file of a mod: what its manifest names, else its id.</summary>
+    internal static string AssemblyPathOf(string path, ModManifest manifest)
+        => Path.Combine(path, string.IsNullOrWhiteSpace(manifest.EntryAssembly)
+            ? manifest.Id + ".dll"
+            : manifest.EntryAssembly);
 
     private static Type? ResolveModType(Assembly asm, ModManifest manifest)
     {

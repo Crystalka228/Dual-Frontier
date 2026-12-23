@@ -5,9 +5,9 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// The physical device the runtime runs on, preferring a discrete GPU, and its logical device with
-/// the graphics and async-compute queues of К-L19. Selection happens before a surface exists, so it
-/// cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
+/// The physical device the runtime runs on, preferring one of the tier of K-L19 and then a discrete GPU, and
+/// its logical device with the graphics and async-compute queues. Selection happens before a surface exists,
+/// so it cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
 /// </summary>
 public sealed class VulkanDevice : IDisposable
 {
@@ -120,25 +120,33 @@ public sealed class VulkanDevice : IDisposable
         AvailableDevices = devices;
     }
 
-    /// <summary>The first discrete GPU that can draw, else the first device that can.</summary>
-    /// <exception cref="CannotStartException">No device can.</exception>
+    /// <summary>
+    /// The device to draw with. One that meets the tier goes before one that does not, then a discrete GPU
+    /// before another, then the order of the driver. When none meets the tier one is chosen all the same, so
+    /// that the refusal of <see cref="HardwareCapabilityCheck"/> can name it.
+    /// </summary>
+    /// <exception cref="CannotStartException">No device can draw.</exception>
     internal static PhysicalDeviceInfo Choose(IReadOnlyList<PhysicalDeviceInfo> devices)
     {
-        PhysicalDeviceInfo? other = null;
+        PhysicalDeviceInfo? best = null;
+        int bestRank = -1;
         foreach (PhysicalDeviceInfo device in devices)
         {
             if (!HasGraphicsQueueFamily(device))
             {
                 continue;
             }
-            if (device.DeviceType == PhysicalDeviceType.DiscreteGpu)
+
+            int rank = (HardwareCapabilityCheck.ShortfallOf(device) is null ? 2 : 0)
+                + (device.DeviceType == PhysicalDeviceType.DiscreteGpu ? 1 : 0);
+            if (rank > bestRank)
             {
-                return device;
+                best = device;
+                bestRank = rank;
             }
-            other ??= device;
         }
 
-        return other ?? throw new CannotStartException(
+        return best ?? throw new CannotStartException(
             devices.Count == 0
                 ? "this computer has no graphics device with a Vulkan driver"
                 : "no Vulkan device of this computer can draw",

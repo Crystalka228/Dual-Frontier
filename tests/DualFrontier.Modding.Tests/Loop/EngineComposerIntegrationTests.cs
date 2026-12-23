@@ -15,6 +15,7 @@ using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Randomness;
+using DualFrontier.Modding.Tests.Distribution;
 using AwesomeAssertions;
 using Xunit;
 
@@ -335,6 +336,33 @@ public sealed class EngineComposerIntegrationTests
         compose.Should().Throw<CannotStartException>()
             .WithMessage("the game is incomplete: the mod 'dualfrontier.absent' is missing*found: tests.composer.present*",
                 "the refusal names the id the distribution declared, not a path derived from it");
+    }
+
+    [Fact]
+    public void CreateSession_NamesAGameAssemblyThatARootModNeedsAndTheDistributionLacks()
+    {
+        using var d = Distribution.WithModsDirectory();
+        d.WriteManifestOnlyMod("needy", "tests.composer.needy");
+        AssemblyFile.Write(Path.Combine(d.ModsRoot, "needy", "tests.composer.needy.dll"), "Df.Test.Absent");
+
+        Action compose = () => Compose(d, bridge: null, "tests.composer.needy");
+
+        compose.Should().Throw<CannotStartException>()
+            .WithMessage($"the game is incomplete:*'{d.Root}': Df.Test.Absent.dll (needed by tests.composer.needy); " +
+                         "unpack the game again");
+    }
+
+    [Fact]
+    public void CreateSession_DoesNotJudgeAModOutsideTheRootSet()
+    {
+        using var d = Distribution.WithModsDirectory();
+        d.CopyDeployedFixture(ScenarioAssembly);
+        d.WriteManifestOnlyMod("optional", "tests.composer.optional");
+        AssemblyFile.Write(Path.Combine(d.ModsRoot, "optional", "tests.composer.optional.dll"), "Df.Test.Absent");
+
+        Action compose = () => Compose(d, bridge: null, ScenarioModId).Dispose();
+
+        compose.Should().NotThrow("the player's choice is judged when the menu applies it");
     }
 
     [Fact]

@@ -13,12 +13,13 @@ namespace DualFrontier.Runtime.Tests.Graphics;
 public sealed class HardwareCapabilityCheckTests
 {
     private const uint Version12 = (1u << 22) | (2u << 12) | 250;
+    private const uint Version13 = VkConstants.VK_API_VERSION_1_3;
 
     [Fact]
     public void ADeviceBelowTheTier_IsRefusedByItsOwnVersion()
     {
         // The loader that lists such a device can be of any version, and the instance was asked for 1.3.
-        Action verify = () => HardwareCapabilityCheck.Verify(Device("Old GPU", Version12), 0);
+        Action verify = () => HardwareCapabilityCheck.Verify(Device("Old GPU", Version12));
 
         verify.Should().Throw<HardwareCapabilityException>()
             .WithMessage("the graphics device 'Old GPU' offers Vulkan 1.2 and the game needs Vulkan 1.3; update its driver*");
@@ -27,7 +28,7 @@ public sealed class HardwareCapabilityCheckTests
     [Fact]
     public void ADeviceWithoutAComputeQueue_IsRefused()
     {
-        Action verify = () => HardwareCapabilityCheck.Verify(Device("Test GPU", VkConstants.VK_API_VERSION_1_3), null);
+        Action verify = () => HardwareCapabilityCheck.Verify(Device("Test GPU", Version13, compute: false));
 
         verify.Should().Throw<HardwareCapabilityException>()
             .WithMessage("the graphics device 'Test GPU' has no compute queue*; use a graphics card*");
@@ -36,7 +37,7 @@ public sealed class HardwareCapabilityCheckTests
     [Fact]
     public void ADeviceOfTheTier_Passes()
     {
-        Action verify = () => HardwareCapabilityCheck.Verify(Device("Test GPU", VkConstants.VK_API_VERSION_1_3), 1);
+        Action verify = () => HardwareCapabilityCheck.Verify(Device("Test GPU", Version13));
 
         verify.Should().NotThrow();
     }
@@ -71,14 +72,38 @@ public sealed class HardwareCapabilityCheckTests
     }
 
     [Fact]
-    public void ADiscreteDevice_GoesBeforeAnEarlierOther()
+    public void ADeviceOfTheTier_GoesBeforeADiscreteOneBelowIt()
     {
-        PhysicalDeviceInfo integrated = Device("Integrated", Version12);
-        PhysicalDeviceInfo second = Device("Second", Version12);
-        PhysicalDeviceInfo discrete = Device("Discrete", Version12) with { DeviceType = PhysicalDeviceType.DiscreteGpu };
+        PhysicalDeviceInfo oldCard = Discrete(Device("Old card", Version12));
+        PhysicalDeviceInfo drawsOnly = Discrete(Device("Draws only", Version13, compute: false));
+        PhysicalDeviceInfo integrated = Device("Integrated", Version13);
 
-        VulkanDevice.Choose([integrated, second, discrete]).Should().BeSameAs(discrete);
-        VulkanDevice.Choose([integrated, second]).Should().BeSameAs(integrated);
+        VulkanDevice.Choose([oldCard, drawsOnly, integrated]).Should().BeSameAs(integrated);
+    }
+
+    [Theory]
+    [InlineData(Version13)]
+    [InlineData(Version12)]
+    public void AmongEquals_ADiscreteDeviceGoesFirst_ThenTheOrderOfTheDriver(uint version)
+    {
+        PhysicalDeviceInfo first = Device("First", version);
+        PhysicalDeviceInfo second = Device("Second", version);
+        PhysicalDeviceInfo discrete = Discrete(Device("Discrete", version));
+        PhysicalDeviceInfo later = Discrete(Device("Later", version));
+
+        VulkanDevice.Choose([first, second, discrete, later]).Should().BeSameAs(discrete);
+        VulkanDevice.Choose([first, second]).Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public void WhenNoDeviceMeetsTheTier_TheRefusalNamesTheOneThatWasChosen()
+    {
+        PhysicalDeviceInfo chosen = VulkanDevice.Choose(
+            [Device("Integrated", Version12), Discrete(Device("Old card", Version12))]);
+
+        Action verify = () => HardwareCapabilityCheck.Verify(chosen);
+
+        verify.Should().Throw<HardwareCapabilityException>().WithMessage("the graphics device 'Old card'*");
     }
 
     [Theory]
@@ -103,7 +128,11 @@ public sealed class HardwareCapabilityCheckTests
         verify.Should().NotThrow();
     }
 
-    private static PhysicalDeviceInfo Device(string name, uint version, bool graphics = true) => new(
+    private static PhysicalDeviceInfo Discrete(PhysicalDeviceInfo device)
+        => device with { DeviceType = PhysicalDeviceType.DiscreteGpu };
+
+    private static PhysicalDeviceInfo Device(
+        string name, uint version, bool graphics = true, bool compute = true) => new(
         Handle: 1,
         DeviceName: name,
         DeviceType: PhysicalDeviceType.IntegratedGpu,
@@ -114,7 +143,7 @@ public sealed class HardwareCapabilityCheckTests
         QueueFamilies:
         [
             new QueueFamilyInfo(
-                Index: 0, QueueCount: 1, SupportsGraphics: graphics, SupportsCompute: true,
+                Index: 0, QueueCount: 1, SupportsGraphics: graphics, SupportsCompute: compute,
                 SupportsTransfer: true, SupportsSparseBinding: false),
         ]);
 }

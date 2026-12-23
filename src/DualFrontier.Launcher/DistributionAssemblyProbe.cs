@@ -1,7 +1,7 @@
 using System;
-using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using DualFrontier.Application.Distribution;
 
 namespace DualFrontier.Launcher;
 
@@ -35,23 +35,7 @@ internal static class DistributionAssemblyProbe
         };
     }
 
-    /// <summary>
-    /// The file a requested assembly would be loaded from, or <see langword="null"/>
-    /// when the distribution does not carry it, so that the runtime reports its own
-    /// error. Versions are not matched: the distribution root is built as one.
-    /// </summary>
+    // The composer asks the same rule before the first mod loads, so that both find the same files.
     internal static string? PathFor(string distributionRoot, AssemblyName name)
-    {
-        if (string.IsNullOrEmpty(name?.Name)) return null;
-
-        // A name with a separator could reach outside the distribution root.
-        if (name.Name.Contains(Path.DirectorySeparatorChar) ||
-            name.Name.Contains(Path.AltDirectorySeparatorChar))
-        {
-            return null;
-        }
-
-        string candidate = Path.Combine(distributionRoot, name.Name + ".dll");
-        return File.Exists(candidate) ? candidate : null;
-    }
+        => DistributionAssemblies.PathFor(distributionRoot, name.Name);
 }
