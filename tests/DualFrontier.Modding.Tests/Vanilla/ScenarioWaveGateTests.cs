@@ -189,7 +189,9 @@ public sealed class ScenarioWaveGateTests : IDisposable
         _h.Scheduler.ExecuteTick(1f / 30f);
         _h.Sink.Moved.Clear();
 
-        for (int i = 0; i < 30; i++)
+        // Wander targets range over more tiles than this map has, so a colonist
+        // may need several movement updates to draw one it can walk to.
+        for (int i = 0; i < 150; i++)
             _h.Scheduler.ExecuteTick(1f / 30f);
 
         _h.Sink.Shown.Should().HaveCount(Scenario.Counts.Pawns,

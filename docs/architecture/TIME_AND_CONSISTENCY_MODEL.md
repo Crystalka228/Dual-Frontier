@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.1.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -14,7 +14,7 @@ title: Time & Consistency Model — canonical time vocabulary, visibility table,
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.0.2 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -175,7 +175,7 @@ Reading rules for the table:
 
 - Fields restore from serialized primary buffers; back buffers restore to zero — in-flight ping-pong state is lost by contract (FIELDS §12 (save/load) — now a FENCED target deferring to PERSISTENCE_SNAPSHOT_CONTRACT).
 - The pipeline **refills incrementally**: sim starts at the saved SimTick, display unblocks once D slots are populated (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34); resume-from-pause refills from the pause point.
-- RNG state is **unspecified today** — production RNG is ad-hoc across four fixed-seed sites — `MovementSystem._rng` (`new(42)`), and in the Scenario mod `ScenarioTerrain.Scatter`, `ScenarioSeeder.SeedPawns` and `ScenarioSeeder.SeedItems`, seeded from the manifest values `obstacleSeed`, `factorySeed` and `itemFactorySeed` — none world-derived, none persisted, so a loaded game does not reproduce the pre-save trajectory (§6 fixes this; flagged §7.7).
+- RNG at load: the systems' draws are a function of the world seed and the SimTick (section 6), so there is no stream state to restore; no save path records the two yet, so a loaded game does not reproduce the pre-save trajectory (flagged section 7.7). The three world-creation sites of the Scenario mod (`ScenarioTerrain.Scatter`, `ScenarioSeeder.SeedPawns` and `SeedItems`) are seeded from `obstacleSeed`, `factorySeed` and `itemFactorySeed` and run once.
 - Catch-up after resume: none from the pause itself (paused iterations consume the clock, `GameLoop.cs:101-107`); stall-induced backlog is bounded by the catch-up window to 5 back-to-back steps (`GameLoop.cs:31,110-131`).
 
 ## 5. Determinism classes
@@ -185,7 +185,7 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 **D0 — best-effort.** No cross-run guarantees.
 
 - Within-phase system execution order is unordered (`Parallel.ForEach`, THREADING §3; MaxDoP = N−2, `ParallelSystemScheduler.cs:90`; admitted as the nondeterminism source by COMBO_RESOLUTION §5 (why sort and not a queue)).
-- RNG is ad-hoc: four fixed-seed `Random` instances (canonical worst example `MovementSystem._rng`, `new(42)`), each with consumption order coupled to iteration/tick interleaving and position never persisted. There is no RNG service.
+- The systems' RNG is seeded and independent of iteration order (section 6). The Scenario mod's world creation holds three fixed-seed `Random` instances.
 - GPU float results vary across hardware/driver — "floating-point ordering, parallel reduction differences, and driver optimizations" (VULKAN §7.2 (determinism posture)).
 - Structural invariants still hold under D0 — e.g. K-L7.1's "one-tick lag bounded и deterministic" is *lag-depth* determinism, not bit determinism.
 - **This is the engine's current class, everywhere.**
@@ -194,7 +194,7 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 
 - This is VULKAN's own requirement — "Save/load must produce reproducible state on load" (VULKAN §7.2).
 - D1 constrains *state at the save boundary*, not future evolution: two sessions resumed from one save may diverge.
-- Needs (none currently met): canonical CPU field state at save per the VULKAN §7.2 design mitigation; a seeded RNG service whose state is derivable or serialized (§6); no GPU-derived bytes in the saved state; Item 31 background persist wired; a save path at all (Persistence is orphaned from production today).
+- Needs (none currently met): canonical CPU field state at save per the VULKAN §7.2 design mitigation; the world seed and SimTick recorded by the save (§6); no GPU-derived bytes in the saved state; Item 31 background persist wired; a save path at all (Persistence is orphaned from production today).
 
 **D2 — replay / byte-identical.** Identical initial state + identical input stream ⇒ byte-identical event stream across runs (and across hardware, if claimed).
 
@@ -208,7 +208,7 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 |---|---|---|---|
 | "byte-identical `DamageEvent` stream between runs" | COMBO_RESOLUTION §4 (LOCKED; design-intent hedge + "aspirational D2, effective D0" note citing this contract) | D2 | D0 (`ComboResolutionSystem` throws `NotImplementedException`) |
 | "reproducible combat, correct replay, and stable tests" | FEEDBACK_LOOPS §4 (cost) | D2 vocabulary | snapshot rule supports D1/D2; delivers neither alone |
-| "Save/load must produce reproducible state on load" | VULKAN §7.2 | D1 | unmet — no field save path, RNG unspecified |
+| "Save/load must produce reproducible state on load" | VULKAN §7.2 | D1 | unmet — no field save path, no save records the world seed |
 | "single-player, no replays"; cross-hardware GPU variance accepted | VULKAN §7.2 (cedes class vocabulary to this contract) | caps engine at D1 | consistent with D0 reality |
 | "One-tick lag bounded и deterministic" | К-L7.1 (KERNEL_ARCHITECTURE Part 0) | structural (lag depth) | holds; orthogonal to D1/D2 |
 | "Determinism >> latency" (successor wording: "determinism is worth a tick of delay") | FEEDBACK_LOOPS §4 | design priority | priority honored; class undefined |
@@ -231,19 +231,46 @@ Two LOCKED documents conflict at the class level: COMBO promises D2 for the dama
 
 Until one option is ratified, COMBO's determinism guarantee is to be read as **aspirational D2, effective D0** — the COMBO successor §4 now states exactly this reading itself, citing this section's C1–C6; FEEDBACK_LOOPS "correct replay" (§4) inherits the same downgrade.
 
-## 6. RNG law (proposal)
+## 6. RNG law
 
-One rule kills the ad-hoc pattern: **no system constructs its own RNG.** `MovementSystem._rng` (`new(42)`) is the canonical worst example of four fixed-seed instances today and the one a system holds; the other three are in the Scenario mod (`ScenarioTerrain.Scatter`; `ScenarioSeeder.SeedPawns` and `SeedItems`, run as a world seeder outside the system graph) (F-42). The canonical example exhibits every failure at once: fixed seed regardless of world, consumption order coupled to iteration order, position lost on load, stream unshareable and uncapturable.
+One rule kills the ad-hoc pattern: **no system constructs its own RNG.** A draw is a pure function of the
+world seed, the system, the SimTick, the entity and the number of the draw.
 
-Proposed service (Contracts surface, injected like other `IGameServices` members; mods get the same surface per K-L9):
+**What ships** (engine side, `src/DualFrontier.Core/Randomness/`):
 
-1. `IRandomService.Stream(SystemId, SimTick)` returns a small counter-based generator seeded by `hash(WorldSeed, SystemId, SimTick)` (SplitMix64/PCG-class mix).
-2. **Keying by SimTick makes stream position stateless**: nothing to serialize but `WorldSeed`. D1 save-reproducibility of RNG comes for free, and no cross-tick position drift can occur.
-3. `WorldSeed` is created at new-game and stored in the save header. Today `game.manifest.json` declares `scenario.worldSeed`, carried as `ScenarioConfig.WorldSeed`, and no RNG service consumes it (F-42).
-4. Per-(system, tick) streams are independent by construction, so within-phase parallelism cannot interleave draws across systems. *Within* one system's tick, draw order must itself be deterministic — companion rule: iterate entities in index order when drawing.
-5. Enforcement: an analyzer rule banning system-constructed RNG in `src/DualFrontier.Systems/**` (DFL discipline family, [ANALYZER_RULES](./ANALYZER_RULES.md) §1.1 registry / §4 deferred registry) plus migration of the four existing call sites. The ban must be **semantic (type-based), not textual** — a `new System.Random` regex misses target-typed construction (`MovementSystem._rng` is `new(42)`).
+1. `RandomService`, engine-internal, one per session, reached by the systems under `src/` as
+   `IGameServices.Random`. `Stream(Type system, EntityId entity)` returns a `RandomStream` for the current
+   SimTick.
+2. The key is the system type's full name, never a load-order number. A generic type is refused, so an
+   adapter cannot give several systems one key.
+3. The generator is SplitMix64, written out in the code and pinned by known-answer tests; the BCL's `Random`
+   is free to change its sequence. The starting state folds the world seed, the FNV-1a hash of the key, the
+   SimTick and the entity (index and version), one SplitMix64 finalizer per input.
+4. **No stream position is stored.** A `RandomStream` is a value: its position lives in the local that holds
+   it. What a save has to carry is the world seed and the SimTick.
+5. Draws do not depend on the order in which entities or systems are visited. Asking twice for the same
+   system, entity and tick gives the same draws, so a system takes all its draws for an entity from one
+   stream.
+6. The world seed is `scenario.worldSeed` of `game.manifest.json`.
+7. `MovementSystem` draws from the service.
 
-D1 requires exactly this much. Option B of §5.2 additionally requires the damage island to draw only from streams keyed to captured inputs — satisfied by the same `(WorldSeed, SystemId, SimTick)` derivation.
+**What stays a proposal:**
+
+- **The SDK member.** Mods get the same capability per K-L9 through a Contracts surface, added with its first
+  consumer. Its key also names the mod: two mod assemblies can declare the same type name.
+- **The ban.** An analyzer rule against system-constructed RNG in `src/DualFrontier.Systems/**` (DFL
+  discipline family, [ANALYZER_RULES](./ANALYZER_RULES.md) section 1.1 registry / section 4 deferred
+  registry). It must be semantic (type-based): a `new System.Random` text match misses target-typed
+  construction. Until it exists the rule holds by review.
+- **The seed in the save header.** `SaveMeta` declares `Tick` and `WorldSeed`; no production save path writes
+  them, and nothing restores the tick counter on load.
+
+Outside the rule: the three `new Random(seed)` sites of the Scenario mod (`ScenarioTerrain.Scatter`;
+`ScenarioSeeder.SeedPawns` and `SeedItems`). They run at world creation, outside the system graph, seeded
+from manifest values other than `worldSeed`. What is left of this section is tracked at F-42.
+
+D1 requires exactly the above and the save header. Option B of section 5.2 additionally requires the damage
+island to draw only from streams keyed to captured inputs, in a deterministic order within each stream.
 
 ## 7. Open questions and LOCKED-doc conflicts
 
@@ -253,7 +280,7 @@ D1 requires exactly this much. Option B of §5.2 additionally requires the damag
 4. **K-L16 row vs Item 34 save-drain wording — STILL LIVE, reconciliation delegated.** "Pipeline drain orderly at save/pause" (К-L16, KERNEL_ARCHITECTURE Part 0) vs "pipeline drain не required" at save (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34; VULKAN §7.1). §4.2 resolves by specificity; the K-L16 row should say "drain at pause; tail snapshot without drain at save" — and VULKAN §7.1 now explicitly delegates the reconciliation to PERSISTENCE_SNAPSHOT_CONTRACT §1 (PS-2).
 5. **Dangling phase vocabulary — RESOLVED by the rework.** The predecessor "Phase 5"/"Phase 4" anchors are retired (historical/FEEDBACK_LOOPS.md, historical/COMBO_RESOLUTION.md); THREADING §7 now owns the tick-boundary anchor for the snapshot copy and the COMBO successor §2 carries the phase-numbering disambiguation footnote. The copy-pass mechanism itself is still unbuilt (THREADING §7 "Not implemented", citing CONCURRENCY_AND_MEMORY_MODEL §9 item 4) — a build item, not a vocabulary dangle.
 6. **Deferred-queue residue at save.** Deferred-from-deferred events pending at tick end are unpersisted (managed queues have no save path; Item 31 covers only the native Background tier). Either flush-to-empty becomes a save precondition (drain FlushGenerations until quiescent) or the residue must serialize.
-7. **RNG state at load unspecified** (§4.3, §6) — until the RNG law lands, D1 is unreachable in principle, not merely unimplemented.
+7. **RNG at load** (section 4.3, section 6) -- the draws derive from the seed and the tick; no save path records them, so D1 stays unmet.
 8. **Native Normal tier has no production driver.** `df_bus_drain_normal_batch` (row 9) is fully specified but never called in production (EVENT_BUS §4 (division of labor)); when the sovereign switch lands, its drain point must be pinned to a named PhaseId boundary so rows 5 and 9 stay equivalent.
 9. **"Slot" and "snapshot" overloading** (§1) — low-cost wording hazard; fold the disambiguation list into THREADING together with the vocabulary.
 
@@ -261,6 +288,7 @@ D1 requires exactly this much. Option B of §5.2 additionally requires the damag
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.0** | 2026-12-22 | **MINOR -- LEDGER_1.** Section 6 is law for the engine-side random service and `MovementSystem`; the SDK member, the analyzer ban and the seed in the save header stay a proposal. Sections 4.3, 5 and 7 follow. |
 | **1.0.2** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.0.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 4.3, 5 and 6 name the four RNG sites where they are, the scenario seeder included, and the manifest seed that exists. The scope of the section 6 rule is unchanged. |
 

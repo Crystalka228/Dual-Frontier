@@ -2,14 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Bridge.Commands;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Application.Loop;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Bus;
+using DualFrontier.Core.Randomness;
 using AwesomeAssertions;
 using Xunit;
 
@@ -148,6 +152,45 @@ public sealed class EngineComposerIntegrationTests
         {
             try { Directory.Delete(Root, recursive: true); } catch { /* best effort */ }
         }
+    }
+
+    [Fact]
+    public void CreateSession_KeysTheRandomServiceByTheWorldSeedAndTheSimulationTick()
+    {
+        const int Seed = 42;
+        using var d = Distribution.WithModsDirectory();
+        var bridge = new PresentationBridge();
+        DistributionManifest manifest = Manifest() with
+        {
+            Scenario = SmallScenario with { WorldSeed = Seed },
+        };
+        using EngineSession session = EngineComposer.CreateSession(bridge, manifest, d.Root);
+
+        int tick = 0;
+        session.Loop.Start();
+        bool advanced = SpinWait.SpinUntil(
+            () =>
+            {
+                bridge.DrainCommands(command =>
+                {
+                    if (command is TickAdvancedCommand advance) tick = advance.Tick;
+                });
+                return tick > 0;
+            },
+            TimeSpan.FromSeconds(10));
+        session.Loop.Stop();
+        bridge.DrainCommands(command =>
+        {
+            if (command is TickAdvancedCommand advance) tick = advance.Tick;
+        });
+
+        advanced.Should().BeTrue("the loop has to move for the tick to be observable");
+        var services = (IGameServices)typeof(EngineSession)
+            .GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(session)!;
+        var entity = new EntityId(3, 1);
+        services.Random.Stream(typeof(object), entity).NextUInt64().Should().Be(
+            new RandomService(Seed, () => tick).Stream(typeof(object), entity).NextUInt64());
     }
 
     // ── session shape ─────────────────────────────────────────────────────────

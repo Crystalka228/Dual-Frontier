@@ -81,8 +81,8 @@ internal static class EngineComposer
         // (K-L4) rather than the legacy implicit path.
         var nativeWorld = DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true);
 
-        var services = new GameServices();
         var ticks = new TickScheduler();
+        var services = new GameServices(manifest.Scenario.WorldSeed, () => ticks.CurrentTick);
 
         var modRegistry = new ModRegistry();
         modRegistry.SetTickSource(() => ticks.CurrentTick);

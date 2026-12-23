@@ -40,7 +40,7 @@ This file says what will be done, why it waits, and where the detail lives. It h
 | 3 | UI_1 | DIST_1, and the operator's answer to its opening question; it brings the input bridge with it |
 | 4 | W5 | UI_1, and the operator's answers to its three questions |
 | 5 | W6 | W5, and the K-L17 layer framework |
-| 6 | W7 | W5, the RNG service (F-42), and ratification of the persistence contract |
+| 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
 | 7 | W8 | W6 and W7 |
 
 Beside this line stands the engine work under
@@ -140,7 +140,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
 - The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
   step here holds it, so whether it precedes W5 is a question for the operator.
-- A seeded RNG service: F-42. Thread affinity, the status space and the ABI analyzer rules:
+- The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
 - Shutdown that can be observed: F-98.
 - K8.5, preparation of the mod ecosystem for migration.

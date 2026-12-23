@@ -3,7 +3,8 @@
 ## Purpose
 
 The managed half of the running engine: the system scheduler with its dependency graph and tick
-rates, the per-thread execution context, the domain event bus and the capability ledger.
+rates, the per-thread execution context, the domain event bus, the seeded random service and the
+capability ledger.
 Application composes it; game systems derive from `SystemBase`. Entity storage is not here, it is
 `NativeWorld` in Core.Interop.
 
@@ -24,6 +25,11 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
   under its own captured context. Handlers must not block.
 - `[Deferred]` events wait for the end of the current phase; one published during that flush waits
   for the next.
+- Chance comes from `IGameServices.Random`. A draw depends on the world seed, the system's type,
+  the tick and the entity, so no stream position exists to be saved
+  ([TIME_AND_CONSISTENCY_MODEL](../../docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 6).
+  Only systems under `src/` reach it. A `GameServices` built without a tick reader counts flushes
+  instead, so a session passes one.
 - Subscribing an equal delegate twice does nothing. A system that subscribes owes an
   `Unsubscribe` in `OnDispose`; the gameplay systems do not do it (LEDGER F-102).
 - One component type has one writer across the whole graph, and a second system of the same type
@@ -38,7 +44,7 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 
 ## Tests
 
-`tests/DualFrontier.Core.Tests`, under `Bus` and `Scheduling`. Mod fault routing and the ledger
+`tests/DualFrontier.Core.Tests`, under `Bus`, `Randomness` and `Scheduling`. Mod fault routing and the ledger
 are pinned in `tests/DualFrontier.Modding.Tests`.
 
 ---

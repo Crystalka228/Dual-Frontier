@@ -9,6 +9,7 @@ using DualFrontier.Contracts.Math;
 using DualFrontier.Contracts.Services;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Randomness;
 using DualFrontier.Events.Pawn;
 
 namespace DualFrontier.Systems.Pawn;
@@ -30,7 +31,6 @@ public sealed class MovementSystem : SystemBase
     private const int MapHeight = 200;
 
     private readonly IPathfindingService _pathfinding;
-    private readonly Random _rng = new(42);
 
     public MovementSystem(IPathfindingService pathfinding)
         => _pathfinding = pathfinding ?? throw new ArgumentNullException(nameof(pathfinding));
@@ -142,9 +142,10 @@ public sealed class MovementSystem : SystemBase
                 }
                 else
                 {
+                    RandomStream random = Services.Random.Stream(typeof(MovementSystem), entity);
                     target = new GridVector(
-                        _rng.Next(0, MapWidth),
-                        _rng.Next(0, MapHeight));
+                        random.NextInt(0, MapWidth),
+                        random.NextInt(0, MapHeight));
                     isExternalTarget = false;
                 }
 
