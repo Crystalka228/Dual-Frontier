@@ -12,7 +12,7 @@ namespace DualFrontier.Distribution.Tests;
 /// <summary>
 /// The root mods stand in two lists: the engine loads those of game.manifest.json, and the distribution project
 /// puts those it references into the folder. A mod in only one of them is a game that does not start, or a mod
-/// that is shipped and never loaded.
+/// that is shipped and never loaded. What is meant to wait for the player says so.
 /// </summary>
 public sealed class RootModListTests
 {
@@ -30,6 +30,25 @@ public sealed class RootModListTests
             .ToList();
 
         shipped.Should().BeEquivalentTo(loaded).And.OnlyHaveUniqueItems();
+    }
+
+    /// <summary>
+    /// They are found in the folder and wait for the player. One in both lists would start with the game, and one
+    /// without a mark would be asked for the files of a Launcher.
+    /// </summary>
+    [Fact]
+    public void TheOtherModsOfTheProject_AreOptional_AndNoRootMods()
+    {
+        List<XElement> mods = References()
+            .Where(reference => ((string)reference.Attribute("Include")!).Contains(@"\mods\", StringComparison.Ordinal))
+            .ToList();
+
+        mods.Where(reference => (string?)reference.Attribute("RootMod") != "true").Should()
+            .OnlyContain(reference => (string?)reference.Attribute("OptionalMod") == "true");
+        mods.Where(reference => (string?)reference.Attribute("OptionalMod") == "true").Select(ModId).Should()
+            .Equal("dualfrontier.weather.contracts", "dualfrontier.weather");
+        mods.Should().OnlyContain(reference =>
+            reference.Attribute("RootMod") == null || reference.Attribute("OptionalMod") == null);
     }
 
     [Fact]

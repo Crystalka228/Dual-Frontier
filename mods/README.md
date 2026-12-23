@@ -8,10 +8,10 @@ the engine names none of them. How to write a mod: [MODDING](/docs/architecture/
 The game loads the root set of [game.manifest.json](/game.manifest.json): the `Vanilla.*`
 mods. A missing root mod, or two directories with one mod id, stops the start.
 
-The other mods are not loaded by the game:
+The other mods are not started by the game:
 
-- the Weather pair is copied into the Launcher output but is not a root mod. Nothing in the
-  shipped game drives the mod menu, so it runs only in tests;
+- the Weather pair is shipped and switched off. It is found in the folder and is no root mod; the mod menu
+  is there to switch it, and has no screen yet;
 - the Example mod is copied to the test fixtures only.
 
 The domain mods (World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. Each logs
@@ -61,7 +61,7 @@ content_language: en
 next_review_due: null
 title: Mods directory index
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: the Weather pair is shipped.'
 reviewer: Crystalka
 ---

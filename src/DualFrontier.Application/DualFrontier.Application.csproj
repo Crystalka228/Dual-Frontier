@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DualFrontier.Modding.Tests" />
+    <InternalsVisibleTo Include="DualFrontier.Distribution.Tests" />
     <InternalsVisibleTo Include="DualFrontier.Launcher" />
     <!-- Not shipped; it measures TopoSortRegularMods and CheckDependencyPresence of the pipeline. -->
     <InternalsVisibleTo Include="DualFrontier.Core.Benchmarks" />

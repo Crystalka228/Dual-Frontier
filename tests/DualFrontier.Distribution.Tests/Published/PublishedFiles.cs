@@ -46,6 +46,11 @@ internal static class PublishedFiles
         mods/DualFrontier.Mod.Vanilla.World/DualFrontier.Mod.Vanilla.World.dll
         mods/DualFrontier.Mod.Vanilla.World/mod.manifest.json
 
+        mods/dualfrontier.weather.contracts/dualfrontier.weather.contracts.dll
+        mods/dualfrontier.weather.contracts/mod.manifest.json
+        mods/DualFrontier.Mod.Weather/DualFrontier.Mod.Weather.dll
+        mods/DualFrontier.Mod.Weather/mod.manifest.json
+
         assets/shaders/clearcolor.frag.spv
         assets/shaders/clearcolor.vert.spv
         assets/shaders/diffusion.comp.spv

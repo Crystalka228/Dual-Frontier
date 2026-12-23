@@ -659,7 +659,7 @@ A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: `Tog
 
 > **✓ LOCKED (D-7).** Hybrid by build flavor: vanilla mods declare `hotReload: true` in source; the shipping build pipeline rewrites this to `false` in release manifests — development gets free hot-reload testing of vanilla mechanics, shipped builds get session stability.
 
-As built: `mods/Directory.Build.targets` runs `DualFrontier.Mod.ManifestRewriter` after a Release build of each project that sets `IsVanillaMod`, rewriting the output manifest to `hotReload: false` before it is deployed. Source manifests are not touched.
+As built: `mods/Directory.Build.targets` runs `DualFrontier.Mod.ManifestRewriter` after a Release build of each project that sets `IsVanillaMod`, rewriting the output manifest to `hotReload: false` before it is deployed. Source manifests are not touched. The optional mods of the distribution, Weather and its contracts, do not set it: they are there to be switched while the game runs.
 
 ### §9.8 Save-game implications ✓ LOCKED (D-6)
 
@@ -801,7 +801,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
-| **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. |
+| **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. §9.7: the optional mods of the distribution keep `hotReload: true`. |
 | **1.9.0** | 2026-12-23 | **MINOR -- GRAPH_B.** §10.1: a system of a mod is refused a component it does not declare; what that check does not see. §11: the row for it. §10.1 and §10.4: the build checks the same over `src/` and `mods/` (`DFK012_A`, `DFK012_B`). §10.1: the limits that come from threads; the context of a seeder ends with the seeding. |
 | **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. §5.3: a regular mod with types that do not load is refused unless an optional dependency is absent, and then a warning names them; a shared mod holds no `IMod`, exported or not. §9.5: the fault text gives the causes. |
 | **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |

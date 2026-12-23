@@ -48,8 +48,12 @@ public sealed class FolderContentTests
             "DualFrontier.Application.dll", "DualFrontier.Core.Native.so", "DualFrontier.Core.Interop.dll");
     }
 
+    /// <summary>
+    /// The mods that the game consists of stay as they are until it ends (MOD_OS_ARCHITECTURE section 9.7,
+    /// hot-reload-disabled mods). The others are there to be switched while it runs.
+    /// </summary>
     [PublishedFact(PublishedKind.Player)]
-    public void NoModOfTheGame_IsReloadedWhileItRuns()
+    public void OnlyTheOptionalMods_CanBeSwitchedWhileTheGameRuns()
     {
         Dictionary<string, bool> reloaded = Game.Files()
             .Where(file => Path.GetFileName(file) == "mod.manifest.json")
@@ -59,8 +63,9 @@ public sealed class FolderContentTests
                 return manifest.RootElement.GetProperty("hotReload").GetBoolean();
             });
 
-        reloaded.Should().NotBeEmpty();
-        reloaded.Where(mod => mod.Value).Select(mod => mod.Key).Should().BeEmpty();
+        reloaded.Should().HaveCountGreaterThan(2);
+        reloaded.Where(mod => mod.Value).Select(mod => mod.Key).Should().BeEquivalentTo(
+            "mods/dualfrontier.weather.contracts/mod.manifest.json", "mods/DualFrontier.Mod.Weather/mod.manifest.json");
     }
 
     private static void HoldsExactly(PublishedFolder folder, IReadOnlyList<string> expected)

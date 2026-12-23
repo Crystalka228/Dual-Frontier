@@ -14,7 +14,7 @@ title: DualFrontier.Distribution module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'DIST_1 2026-12-23: written with the module.'
+last_review_event: 'UI_1 2026-12-23: the optional mods.'
 ---
 
 # distribution
@@ -22,7 +22,8 @@ last_review_event: 'DIST_1 2026-12-23: written with the module.'
 ## Purpose
 
 Makes the folder the game is played from: the Launcher and what it needs, the game assemblies, the
-root mods, the game manifest and the shaders. The folder starts wherever it is copied.
+root mods, the optional mods (Weather and its contracts: found, not started, switched on in the mod menu),
+the game manifest and the shaders. The folder starts wherever it is copied.
 
 ## Boundaries
 
@@ -31,7 +32,7 @@ root mods, the game manifest and the shaders. The folder starts wherever it is c
   ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](/docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)
   section 2, rule B-5).
 - Which mods belong to the game is said by `game.manifest.json`. The project repeats the list, because
-  MSBuild needs project files.
+  MSBuild needs project files. `OptionalMod` marks a mod that is shipped and is no root mod.
 - What a mod consists of is said by `mods/Directory.Build.targets`, for this folder and for a development
   build alike.
 - No code, no installer, no archive, no signing. It does not run CMake.
@@ -72,9 +73,10 @@ The game is `DualFrontier.Launcher` in that folder. Both folders are ignored by 
 
 | Tests | What they hold | Needs |
 | ----- | -------------- | ----- |
-| `RootModListTests` | the two lists of root mods are one | nothing |
+| `RootModListTests` | the two lists of root mods are one; every other mod of the project is marked optional | nothing |
 | `DistributionFolderTests`, `GatheredFilesTests`, `RefusedPublishTests` | only the right folder is deleted; what makes no distribution is refused, and before anything is written. They run targets of a copy of the project | nothing |
-| `Published/FolderContentTests` | the exact files (`PublishedFiles.cs` is the list), no part of the bridge in `dist/`, no mod with `hotReload` | the published folders |
+| `Published/FolderContentTests` | the exact files (`PublishedFiles.cs` is the list), no part of the bridge in `dist/`, only the optional mods with `hotReload` | the published folders |
+| `Published/OptionalModTests` | Weather goes into the running colony of `dist/` and out of it, and its load context is collected. It composes the engine of the test over the folder and starts no window | `dist/`, the native library |
 | `Published/PlayerStartTests` | a copy of `dist/` outside the repository shows a colony that moves until its window is closed; six broken copies each say in one line what is missing | `dist/`, Xvfb, the software Vulkan driver |
 | `Published/PictureTests` | a copy of `dist-devbridge/` after 60 ticks looks like the reference picture and ends cleanly | `dist-devbridge/` and the same |
 
