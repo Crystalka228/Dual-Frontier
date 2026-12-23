@@ -47,3 +47,7 @@ tests/DualFrontier.Core.Benchmarks/DualFrontier.Core.Native.dll
 # authoritative outcome lives in the closure commit message and MIGRATION_PROGRESS.md.
 /.k*_*_dotnet_test.log
 .claude/scheduled_tasks.lock
+.claude/settings.local.json
+
+# Captured output of a local run (smoke, test) at the root.
+/*.log
