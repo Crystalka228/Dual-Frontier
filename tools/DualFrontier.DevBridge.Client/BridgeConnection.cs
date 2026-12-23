@@ -27,6 +27,9 @@ internal sealed class BridgeConnection : IAsyncDisposable
     private ConnectionEndedException? _ended;
     private uint _lastId;
 
+    // A message was given up half way, so nothing more can be sent. The engine did not read; it did not leave.
+    private bool _cutShort;
+
     private BridgeConnection(Socket socket)
     {
         _socket = socket;
@@ -63,8 +66,12 @@ internal sealed class BridgeConnection : IAsyncDisposable
         }
     }
 
-    /// <summary>Sends one request and waits for its reply.</summary>
+    /// <summary>
+    /// Sends one request and waits for its reply. <paramref name="replyTimeout"/> bounds the sending and the
+    /// waiting each, because an engine that has stopped reading holds up both.
+    /// </summary>
     /// <exception cref="ConnectionEndedException">The connection ended first.</exception>
+    /// <exception cref="TimeoutException">The engine did not read the request, or did not answer it, in time.</exception>
     public async Task<BridgeReply> SendAsync(
         DevBridgeOp op, ReadOnlyMemory<byte> request, TimeSpan replyTimeout, CancellationToken cancellation)
     {
@@ -72,11 +79,7 @@ internal sealed class BridgeConnection : IAsyncDisposable
         uint id;
         lock (_gate)
         {
-            if (_ended is not null)
-            {
-                throw _ended;
-            }
-
+            ThrowIfOver();
             id = ++_lastId;
             _waiting.Add(id, (op, reply));
         }
@@ -94,15 +97,14 @@ internal sealed class BridgeConnection : IAsyncDisposable
             MemoryMarshal.Write(message.AsSpan(), in header);
             request.Span.CopyTo(message.AsSpan(HeaderLength));
 
-            await _writeGate.WaitAsync(cancellation).ConfigureAwait(false);
+            if (!await _writeGate.WaitAsync(replyTimeout, cancellation).ConfigureAwait(false))
+            {
+                throw new TimeoutException();
+            }
+
             try
             {
-                // Not cancelled half way: a message cut short would poison every later one.
-                await _stream.WriteAsync(message, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (IOException)
-            {
-                // The peer is gone. The reader notices too and says how.
+                await WriteAsync(message, replyTimeout, cancellation).ConfigureAwait(false);
             }
             finally
             {
@@ -120,17 +122,60 @@ internal sealed class BridgeConnection : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    private void ThrowIfOver()
+    {
+        if (_cutShort)
+        {
+            throw new TimeoutException();
+        }
+
+        if (_ended is not null)
+        {
+            throw _ended;
+        }
+    }
+
+    private async Task WriteAsync(byte[] message, TimeSpan timeout, CancellationToken cancellation)
+    {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(timeout);
+        try
+        {
+            await _stream.WriteAsync(message, limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Part of the message may be on its way, and the engine would read the next one as the rest of it.
+            lock (_gate)
+            {
+                _cutShort = true;
+            }
+
+            Shutdown();
+            cancellation.ThrowIfCancellationRequested();
+            throw new TimeoutException();
+        }
+        catch (IOException)
+        {
+            // The peer is gone. The reader notices too and says how.
+        }
+    }
+
+    private void Shutdown()
     {
         try
         {
             _socket.Shutdown(SocketShutdown.Both);
         }
-        catch (SocketException)
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
         {
             // Already gone.
         }
+    }
 
+    public async ValueTask DisposeAsync()
+    {
+        Shutdown();
         _socket.Dispose();
         await _reader.ConfigureAwait(false);
         _stream.Dispose();
@@ -190,9 +235,11 @@ internal sealed class BridgeConnection : IAsyncDisposable
         }
 
         List<TaskCompletionSource<BridgeReply>> abandoned = new();
+        bool cutShort;
         lock (_gate)
         {
             _ended = end;
+            cutShort = _cutShort;
             foreach ((DevBridgeOp _, TaskCompletionSource<BridgeReply> reply) in _waiting.Values)
             {
                 abandoned.Add(reply);
@@ -203,7 +250,7 @@ internal sealed class BridgeConnection : IAsyncDisposable
 
         foreach (TaskCompletionSource<BridgeReply> reply in abandoned)
         {
-            reply.TrySetException(end);
+            reply.TrySetException(cutShort ? new TimeoutException() : end);
         }
     }
 

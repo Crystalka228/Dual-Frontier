@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -39,11 +40,41 @@ public sealed class ProjectEvaluationTests
         named.Should().Contain(["DualFrontier.DevBridge.csproj", "LauncherDevBridge.cs", "DF_DEVBRIDGE"]);
     }
 
+    [Theory]
+    [InlineData("-p:DevBridge=true", true)]
+    [InlineData("", false)]
+    public async Task TheLauncherCarriesTheBridgeLibrary_ByThePropertyAlone(string property, bool carries)
+    {
+        // Not by what lies on the disk: with only the bridge library built, a bridge build has to take it.
+        JsonElement evaluated = await EvaluateToJsonAsync(Launcher, property, "-getItem:None", "-getProperty:Configuration");
+
+        List<string> carried = evaluated.GetProperty("Items").GetProperty("None").EnumerateArray()
+            .Select(item => item.GetProperty("Identity").GetString()!)
+            .Where(path => path.EndsWith("build-devbridge/DualFrontier.Core.Native.so", StringComparison.Ordinal))
+            .ToList();
+        carried.Should().HaveCount(carries ? 1 : 0);
+    }
+
     /// <summary>
     /// What the project refers to, compiles, trusts and defines. Names without their directories: the
     /// repository may lie in a directory that is named after the bridge.
     /// </summary>
     private static async Task<List<string>> EvaluateAsync(string project, string property)
+    {
+        JsonElement evaluated = await EvaluateToJsonAsync(
+            project, property, "-getItem:ProjectReference", "-getItem:Compile", "-getItem:InternalsVisibleTo",
+            "-getProperty:DefineConstants");
+        var names = new List<string>();
+        foreach (JsonProperty items in evaluated.GetProperty("Items").EnumerateObject())
+        {
+            foreach (JsonElement item in items.Value.EnumerateArray())
+                names.Add(Path.GetFileName(item.GetProperty("Identity").GetString()!));
+        }
+        names.AddRange(evaluated.GetProperty("Properties").GetProperty("DefineConstants").GetString()!.Split(';'));
+        return names;
+    }
+
+    private static async Task<JsonElement> EvaluateToJsonAsync(string project, string property, params string[] questions)
     {
         var info = new ProcessStartInfo(DotnetHost())
         {
@@ -51,14 +82,10 @@ public sealed class ProjectEvaluationTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in new[]
-                 {
-                     "msbuild", project + ".csproj", "-getItem:ProjectReference", "-getItem:Compile",
-                     "-getItem:InternalsVisibleTo", "-getProperty:DefineConstants",
-                 })
-        {
-            info.ArgumentList.Add(argument);
-        }
+        info.ArgumentList.Add("msbuild");
+        info.ArgumentList.Add(project + ".csproj");
+        foreach (string question in questions)
+            info.ArgumentList.Add(question);
         if (property.Length > 0)
             info.ArgumentList.Add(property);
 
@@ -90,15 +117,7 @@ public sealed class ProjectEvaluationTests
         }
         process.ExitCode.Should().Be(0, await errors + await output);
 
-        JsonElement evaluated = JsonDocument.Parse(await output).RootElement;
-        var names = new List<string>();
-        foreach (JsonProperty items in evaluated.GetProperty("Items").EnumerateObject())
-        {
-            foreach (JsonElement item in items.Value.EnumerateArray())
-                names.Add(Path.GetFileName(item.GetProperty("Identity").GetString()!));
-        }
-        names.AddRange(evaluated.GetProperty("Properties").GetProperty("DefineConstants").GetString()!.Split(';'));
-        return names;
+        return JsonDocument.Parse(await output).RootElement;
     }
 
     private static string DotnetHost()

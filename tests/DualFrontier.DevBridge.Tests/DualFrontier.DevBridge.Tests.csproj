@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CarriesNativeLibrary>true</CarriesNativeLibrary>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -47,13 +48,4 @@
     <Copy SourceFiles="@(ModFixtureFile)" DestinationFolder="$(OutDir)Fixtures\%(ModFixtureFile.FixtureName)\"
           SkipUnchangedFiles="true" />
   </Target>
-
-  <!-- The native library lies beside the tests (DEVELOPMENT_HYGIENE section 3, build commands). -->
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\DualFrontier.Core.Native.so"
-          Condition="Exists('$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\DualFrontier.Core.Native.so')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>DualFrontier.Core.Native.so</Link>
-    </None>
-  </ItemGroup>
 </Project>

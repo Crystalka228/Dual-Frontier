@@ -77,9 +77,20 @@ public sealed class DevBridgeClient : IAsyncDisposable
             }
 
             DevBridgeClient client = new(connection, options, observer);
-            BridgeResult<EngineHello> hello = await client
-                .SendAsync(DevBridgeOp.Hello, null, ReplyReader.Hello, options.ConnectTimeout, TimeSpan.Zero, cancellation)
-                .ConfigureAwait(false);
+            BridgeResult<EngineHello> hello;
+            try
+            {
+                hello = await client
+                    .SendAsync(DevBridgeOp.Hello, null, ReplyReader.Hello, options.ConnectTimeout, TimeSpan.Zero, cancellation)
+                    .ConfigureAwait(false);
+            }
+            catch
+            {
+                // The caller has no client to dispose, and an open connection would keep the one place there is.
+                await client.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+
             if (hello.IsOk && hello.Value!.ContractVersion >> 16 == DevBridgeContract.VersionMajor)
             {
                 client.Engine = hello.Value;

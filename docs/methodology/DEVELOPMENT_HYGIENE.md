@@ -186,8 +186,9 @@ native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
 
 **How the native library reaches managed output (Launcher and tests):**
 
-- The Launcher (`src/DualFrontier.Launcher/DualFrontier.Launcher.csproj`) and each native-dependent test project carry **two sibling `<None>` items** with `CopyToOutputDirectory=PreserveNewest`: the Windows one at `build\Release\DualFrontier.Core.Native.dll`, the Linux one at `build\DualFrontier.Core.Native.so`. Both are `Exists(...)`-guarded, so exactly one applies on a given host and no OS condition is needed (MSBuild normalises the backslash separators on Linux).
-- The 8 projects under `tests/` carrying this pair (`DualFrontier.DevBridge.Tests` carries the Linux item only): `DualFrontier.Modding.Tests`, `DualFrontier.Runtime.Tests`, `DualFrontier.Core.Tests`, `DualFrontier.Core.Interop.Tests`, `DualFrontier.Application.Tests`, `DualFrontier.Systems.Tests`, `DualFrontier.Core.Benchmarks`, `DualFrontier.Runtime.SmokeTest`.
+- A project that needs the library beside its output says so with `<CarriesNativeLibrary>true</CarriesNativeLibrary>`; the
+  root `Directory.Build.targets` does the rest, for Linux and for the Windows arm, in a normal build and in one with the bridge. The
+  carriers: `git grep -l CarriesNativeLibrary -- '*.csproj'`.
 - `DllImport` uses the bare name `"DualFrontier.Core.Native"` (`NativeMethods.cs`), which default .NET probing resolves to `<name>.so` on Linux -- no managed rename is needed.
 - Build the native tree BEFORE the managed solution: a missing library makes the `Exists` guard skip the copy silently, and the failure surfaces as `DllNotFoundException` at test time, not as a build error.
 - A git worktree carries none of the git-ignored build outputs. When the worktree's native inputs are identical to the donor checkout's (`git diff --quiet <donor-commit> <worktree-commit> -- native/` exits 0), copy the donor's built `DualFrontier.Core.Native.so` (and `df_native_selftest` where the selftest is to run) into the same relative path of the worktree instead of rebuilding. When they differ -- the work under review changes `native/` -- build the worktree's own native tree with the canonical commands above: a copied library would exercise the donor's code, not the change, and the suite and selftest would pass without testing it. A count taken in a worktree without the library is not a measurement.
@@ -306,7 +307,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 ## Change history
 
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
-- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. **PATCH** per section 8 rule 3.
+- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.
 - **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5

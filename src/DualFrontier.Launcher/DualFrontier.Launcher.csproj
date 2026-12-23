@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>DualFrontier.Launcher</AssemblyName>
     <RootNamespace>DualFrontier.Launcher</RootNamespace>
+    <CarriesNativeLibrary>true</CarriesNativeLibrary>
   </PropertyGroup>
   <ItemGroup>
     <!--
@@ -44,21 +45,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(DevBridge)' != 'true'">
     <Compile Remove="LauncherDevBridge.cs" />
-  </ItemGroup>
-
-  <!-- The composition of a session loads the native library from the output directory. -->
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\Release\DualFrontier.Core.Native.dll"
-          Condition="Exists('$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\Release\DualFrontier.Core.Native.dll')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>DualFrontier.Core.Native.dll</Link>
-    </None>
-    <!-- Linux. The Ninja build has one configuration, so the library lies at the root of the build tree
-         (DEVELOPMENT_HYGIENE section 3, build commands). -->
-    <None Include="$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\DualFrontier.Core.Native.so"
-          Condition="Exists('$(MSBuildThisFileDirectory)..\..\native\DualFrontier.Core.Native\build\DualFrontier.Core.Native.so')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>DualFrontier.Core.Native.so</Link>
-    </None>
   </ItemGroup>
 </Project>

@@ -234,4 +234,42 @@ public sealed class ClientFailureTests
         connected.Outcome.Should().Be(BridgeOutcome.Broken);
         connected.Message.Should().Contain("2.0").And.Contain("1.x");
     }
+
+    [Fact]
+    public async Task AnAttachmentThatIsCancelledBeforeHello_LeavesThePlaceFree()
+    {
+        using TempDirectory directory = new();
+        using FakeEngine engine = new(directory.File("s"));
+        using CancellationTokenSource giveUp = new();
+        engine.On(DevBridgeOp.Hello, (r, c) => giveUp.Cancel());
+
+        Func<Task> attach = () => DevBridgeClient.ConnectAsync(engine.SocketPath, cancellation: giveUp.Token);
+        await attach.Should().ThrowAsync<OperationCanceledException>();
+
+        engine.On(DevBridgeOp.Hello, engine.Healthy);
+        BridgeResult<DevBridgeClient> next = await DevBridgeClient.ConnectAsync(
+            engine.SocketPath, new DevBridgeClientOptions { BusyDeadline = TimeSpan.FromSeconds(20) },
+            new StubObserver { Alive = true, ExitCode = null });
+        next.IsOk.Should().BeTrue(next.Message);
+        await next.Value!.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task AnEngineThatStopsReading_IsUnresponsive_AlsoForARequestThatDoesNotFitThePipe()
+    {
+        using ManualResetEventSlim goOn = new();
+        await using Attached a = await Attached.ConnectAsync(
+            new DevBridgeClientOptions { ReplyTimeout = TimeSpan.FromSeconds(5) });
+        a.Engine.On(DevBridgeOp.SimPause, (r, c) => goOn.Wait());
+        Task<BridgeResult<SimState>> unread = a.Client.PauseAsync();
+
+        BridgeResult<System.Collections.Generic.IReadOnlyList<string>> large =
+            await a.Client.LogTailAsync(1, new string('x', 8 << 20)).WaitAsync(TimeSpan.FromMinutes(1));
+
+        large.Outcome.Should().Be(BridgeOutcome.Unresponsive);
+        (await unread).Outcome.Should().Be(BridgeOutcome.Unresponsive);
+        (await a.Client.StatusAsync()).Outcome.Should().Be(
+            BridgeOutcome.Unresponsive, "the engine hangs, and it is this side that gave the connection up");
+        goOn.Set();
+    }
 }
