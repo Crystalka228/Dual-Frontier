@@ -1,0 +1,103 @@
+# The words a module block may use for what a module can do (FRAMEWORK 14.3, 14.5). A capability is object.verb,
+# both from here. The list is closed: before you add a word, ask the map whether the thing exists already
+# (dotnet run --project tools/DualFrontier.Governance -- map who-does <word>).
+# A word that no module uses fails validate --armed.
+
+verbs: [access, apply, call, compare, deliver, discover, dispatch, find, hash, judge, parse, record, register, sort,
+  start, store, unload, validate]
+
+# is: one line. also: other names somebody may look for. trace: a pattern typical of the code that does it, and the
+# kinds of file it is for; a hit outside the owner and the modules that repeat it fails validate --armed.
+objects:
+  component-type:
+    is: The number a component type has in a world
+    also: [type id, component id, type registry]
+  compute:
+    is: A program for the graphics card that works on a field
+    also: [gpu, compute shader, diffusion]
+  dev-bridge:
+    is: The development bridge between a running engine and a tool
+    also: [socket, remote control]
+  directory:
+    is: A directory found by what lies in it, from a start upwards
+    also: [repository root, program directory, upward search, own files]
+    trace: {pattern: '\b(\w+)\s*=\s*\1\.Parent\b', in: [cs]}
+  engine-run:
+    is: One run of the game under a tool, from the start to the verdict
+    also: [verdict, exit code, launch, breakage]
+  entity-storage:
+    is: The entities and components of a world, in native memory
+    also: [world, component store, span, write batch]
+  event:
+    is: An event on its way from a publisher to its subscribers
+    also: [bus, subscription, event queue]
+  field:
+    is: A tile field of a world, one value for each tile
+    also: [tile map, grid]
+  graph:
+    is: Nodes put into an order that keeps every edge between them
+    also: [topological sort, dependency order, phases, load order]
+    trace: {pattern: '(?i)\bin_?degree\b', in: [cs, cpp, h]}
+  mod:
+    is: A mod from its folder to its place in the running session
+    also: [plugin, mod pipeline]
+  mod-fault:
+    is: An exception that code of a mod lets out
+    also: [mod error, mod crash]
+  mod-manifest:
+    is: The file mod.manifest.json
+    also: [mod.manifest.json, manifest parser]
+  name:
+    is: A name turned into a number
+    also: [fnv, hash function, id of a name]
+    trace: {pattern: '(?i)\b(?:16777619|0x0*1000193|1099511628211|0x0*100000001b3)', in: [cs, cpp, h]}
+  native-kernel:
+    is: The C++ library behind its C entry points
+    also: [c abi, p/invoke, bootstrap, native library]
+  picture:
+    is: A frame of the game as pixels
+    also: [screenshot, frame capture, image, png]
+  text:
+    is: A text kept once in a world and named by a handle
+    also: [interned string, string pool]
+
+# The modules that have no block yet. The list only shrinks: write the block and take the line off. A module that
+# repeats a capability says so here until it has a block, in the form of the block:
+#   - path/of/the/module:
+#       object.verb: the reason
+without_block:
+  - distribution
+  - mods/DualFrontier.Mod.Example
+  - mods/DualFrontier.Mod.Vanilla.Combat
+  - mods/DualFrontier.Mod.Vanilla.Core
+  - mods/DualFrontier.Mod.Vanilla.Inventory
+  - mods/DualFrontier.Mod.Vanilla.Magic
+  - mods/DualFrontier.Mod.Vanilla.Pawn
+  - mods/DualFrontier.Mod.Vanilla.Scenario
+  - mods/DualFrontier.Mod.Vanilla.World
+  - mods/DualFrontier.Mod.Weather
+  - mods/DualFrontier.Mod.Weather.Contracts
+  - native/DualFrontier.Core.Native
+  - src/DualFrontier.AI
+  - src/DualFrontier.Application
+  - src/DualFrontier.Application/Loop
+  - src/DualFrontier.Application/Modding
+  - src/DualFrontier.Components
+  - src/DualFrontier.Contracts
+  - src/DualFrontier.Core
+  - src/DualFrontier.Core.Interop
+  - src/DualFrontier.Crypto.Future
+  - src/DualFrontier.DevBridge
+  - src/DualFrontier.Events
+  - src/DualFrontier.Launcher
+  - src/DualFrontier.Persistence
+  - src/DualFrontier.Runtime
+  - src/DualFrontier.Runtime/Compute
+  - src/DualFrontier.Runtime/Native
+  - src/DualFrontier.Systems
+  - tools/DualFrontier.Analyzers
+  - tools/DualFrontier.DevBridge.Cli
+  - tools/DualFrontier.DevBridge.Client
+  - tools/DualFrontier.DevBridge.Mcp
+  - tools/DualFrontier.Governance
+  - tools/DualFrontier.Mod.ManifestRewriter

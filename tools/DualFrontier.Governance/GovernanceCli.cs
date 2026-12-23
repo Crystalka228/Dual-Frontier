@@ -6,6 +6,8 @@ namespace DualFrontier.Governance;
 /// are report-only unless <c>--armed</c> (FRAMEWORK 14.8). <c>migrate</c> is a
 /// dry-run corpus migration into schema-v2 frontmatter. Exit codes: 0 = green,
 /// 1 = blocking validation finding, 2 = tooling failure or unknown command.
+/// <c>map</c> answers a question about the modules and changes nothing; its exit
+/// codes are those of <see cref="MapAnswer"/>.
 /// </summary>
 public static class GovernanceCli
 {
@@ -19,9 +21,44 @@ public static class GovernanceCli
             "validate" => RegisterSync.Validate(ResolveRoot(args), armed, Console.Out),
             "sync" => RegisterSync.Sync(ResolveRoot(args), armed, ResolveRegisterVersion(args), Console.Out),
             "migrate" => Migrate(args, armed),
+            "map" => Map(args, Console.Out),
             "help" or "-h" or "--help" => Usage(),
             _ => Unknown(command),
         };
+    }
+
+    /// <summary>
+    /// Answers from the tree as it stands and not from the written map, so an answer is never older than the
+    /// code. Findings of the gate that shapes the map are named in the answer, because they are gaps in it.
+    /// </summary>
+    public static int Map(string[] args, TextWriter output)
+    {
+        string root = ResolveRoot(args);
+        var words = new List<string>();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--repo")
+            {
+                i++;
+            }
+            else if (args[i] != "--json")
+            {
+                words.Add(args[i]);
+            }
+        }
+
+        ModuleGate.Result modules = ModuleGate.Run(root, PathIndex.Walk(root), RegisterSync.LoadCorpus(root).Docs);
+        MapAnswer answer = modules is { Map: { } map, Vocabulary: { } vocabulary }
+            ? new MapQueries(map, vocabulary).Ask(words)
+            : new MapAnswer(2, new Dictionary<string, object?> { ["wrong_use"] = $"{root} has no {ModuleGate.VocabularyPath}, so it has no map" });
+        List<string> gaps = modules.Findings.Where(f => f.Severity != Severity.Monitor).Select(f => f.ToString()).ToList();
+        if (gaps.Count > 0)
+        {
+            answer = answer with { Fields = new Dictionary<string, object?>(answer.Fields) { ["the_map_itself_is_wrong_here"] = gaps } };
+        }
+
+        output.Write(args.Contains("--json") ? answer.ToJson() + "\n" : answer.ToText());
+        return answer.ExitCode;
     }
 
     /// <summary>
@@ -169,12 +206,19 @@ public static class GovernanceCli
         Console.WriteLine();
         Console.WriteLine("Commands:");
         Console.WriteLine("  validate   schema + gate validation over the corpus");
-        Console.WriteLine("  sync       regenerate the derived REGISTER.yaml + CURRENT_AUTHORITY_SURFACE.yaml");
+        Console.WriteLine("  sync       regenerate the derived REGISTER.yaml, CURRENT_AUTHORITY_SURFACE.yaml and MODULE_MAP.yaml");
         Console.WriteLine("  migrate    dry-run corpus migration into schema-v2 frontmatter (--target required)");
+        Console.WriteLine("  map        ask the module map; exit 0 answered, 1 nothing found, 2 wrong use:");
+        foreach (string line in MapQueries.Usage.Split('\n'))
+        {
+            Console.WriteLine($"               {line}");
+        }
+
         Console.WriteLine("  help       show this message");
         Console.WriteLine();
         Console.WriteLine("Options:");
         Console.WriteLine("  --repo <path>              operate on an explicit root (default: the repo containing DualFrontier.sln)");
+        Console.WriteLine("  --json                     print the answer of map as JSON");
         Console.WriteLine("  --armed                    make semantic gate findings exit-affecting (default report-only)");
         Console.WriteLine($"  --register-version <ver>   register_version stamped into the derived archive (sync; default {DefaultRegisterVersion})");
         return 0;

@@ -35,10 +35,13 @@ public static class LinkGate
     /// <summary>A link destination, where it stands in its block, and where the link ends.</summary>
     private readonly record struct Link(string Destination, int Start, int End);
 
-    /// <summary>Runs the gate over the enrolled documents of a root that are in force.</summary>
-    public static IReadOnlyList<Finding> Validate(string repoRoot, IReadOnlyList<Frontmatter> docs)
+    /// <summary>
+    /// Runs the gate over the enrolled documents of a root that are in force; the files of the root are
+    /// walked when <paramref name="index"/> does not bring them.
+    /// </summary>
+    public static IReadOnlyList<Finding> Validate(string repoRoot, IReadOnlyList<Frontmatter> docs, PathIndex? index = null)
     {
-        var tree = new Tree(repoRoot);
+        var tree = new Tree(repoRoot, index ?? PathIndex.Walk(repoRoot));
         var findings = new List<Finding>();
         foreach (Frontmatter doc in docs.Where(IsInForce))
         {
@@ -55,7 +58,7 @@ public static class LinkGate
     private static void Check(string path, Tree tree, List<Finding> findings)
     {
         Severity broken = path == ClosedRowsPath ? Severity.Monitor : Severity.Report;
-        string directory = path[..Math.Max(path.LastIndexOf('/'), 0)];
+        string directory = PathIndex.DirectoryOf(path);
         foreach (ProseBlock block in tree.Prose(path).Blocks)
         {
             void Add(int offset, Severity severity, string message) =>
@@ -233,10 +236,10 @@ public static class LinkGate
         private readonly Dictionary<string, MarkdownProse> _prose = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _lineCounts = new(StringComparer.Ordinal);
 
-        public Tree(string root)
+        public Tree(string root, PathIndex index)
         {
             _root = root;
-            Index = PathIndex.Walk(root);
+            Index = index;
         }
 
         public PathIndex Index { get; }

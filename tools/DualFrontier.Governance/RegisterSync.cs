@@ -4,7 +4,7 @@ namespace DualFrontier.Governance;
 /// The shared orchestration for <c>validate</c> and <c>sync</c>: walk the corpus,
 /// extract + parse frontmatter (no-frontmatter outside exclusions = ERROR), run
 /// the schema + gate catalog + globals validation, and -- for sync -- regenerate
-/// the two derived artifacts idempotently. Semantic gates are REPORT-ONLY unless
+/// the derived artifacts idempotently. Semantic gates are REPORT-ONLY unless
 /// <c>armed</c> (FRAMEWORK 14.8); schema / parse / no-frontmatter / duplicate-id
 /// errors are always exit-affecting.
 /// </summary>
@@ -56,17 +56,22 @@ public static class RegisterSync
     public static int Validate(string repoRoot, bool armed, TextWriter output)
     {
         CorpusLoad load = LoadCorpus(repoRoot);
-        List<Finding> findings = CollectFindings(load, repoRoot, LoadSupplement(repoRoot, load));
+        (List<Finding> findings, ModuleMap? map) = CollectFindings(load, repoRoot, LoadSupplement(repoRoot, load));
+        if (map is not null && ModuleGate.Stale(repoRoot, map) is { } stale)
+        {
+            findings.Add(stale);
+        }
+
         return ReportAndExit(findings, armed, load, output, "validate", wrote: null);
     }
 
-    /// <summary>Validate, then (if not blocked) regenerate the two derived artifacts idempotently.</summary>
+    /// <summary>Validate, then (if not blocked) regenerate the derived artifacts idempotently.</summary>
     public static int Sync(string repoRoot, bool armed, string registerVersion, TextWriter output)
     {
         CorpusLoad load = LoadCorpus(repoRoot);
         var globals = GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot));
         IReadOnlyList<Dictionary<string, object?>> supplement = LoadSupplement(repoRoot, load);
-        List<Finding> findings = CollectFindings(load, repoRoot, supplement, globals);
+        (List<Finding> findings, ModuleMap? map) = CollectFindings(load, repoRoot, supplement, globals);
 
         if (IsBlocking(findings, armed))
         {
@@ -77,8 +82,9 @@ public static class RegisterSync
         string surface = Validators.RenderAuthoritySurface(load.Docs);
         bool wroteArchive = WriteIfChanged(RepoPaths.RegisterPath(repoRoot), archive);
         bool wroteSurface = WriteIfChanged(RepoPaths.AuthoritySurfacePath(repoRoot), surface);
+        bool wroteMap = map is not null && WriteIfChanged(RepoPaths.ModuleMapPath(repoRoot), ModuleMapFile.Render(map));
 
-        return ReportAndExit(findings, armed, load, output, "sync", wrote: wroteArchive || wroteSurface);
+        return ReportAndExit(findings, armed, load, output, "sync", wrote: wroteArchive || wroteSurface || wroteMap);
     }
 
     /// <summary>Writes only when the LF-normalized content differs; returns whether a write occurred.</summary>
@@ -135,7 +141,8 @@ public static class RegisterSync
         public List<Dictionary<string, object?>>? documents { get; set; }
     }
 
-    private static List<Finding> CollectFindings(
+    // The module map comes along because the gate derives it and sync writes it; null when that gate is inert.
+    private static (List<Finding> Findings, ModuleMap? Map) CollectFindings(
         CorpusLoad load,
         string repoRoot,
         IReadOnlyList<Dictionary<string, object?>> supplement,
@@ -146,8 +153,11 @@ public static class RegisterSync
         findings.AddRange(Validators.SupplementPathFindings(supplement, path => IsFileUnder(repoRoot, path)));
         findings.AddRange((globals ?? GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot))).Validate());
         findings.AddRange(LedgerRowForm.Validate(repoRoot));
-        findings.AddRange(LinkGate.Validate(repoRoot, load.Docs));
-        return findings;
+        PathIndex index = PathIndex.Walk(repoRoot);
+        findings.AddRange(LinkGate.Validate(repoRoot, load.Docs, index));
+        ModuleGate.Result modules = ModuleGate.Run(repoRoot, index, load.Docs);
+        findings.AddRange(modules.Findings);
+        return (findings, modules.Map);
     }
 
     /// <summary>True when the path names a file inside the root; an absolute path or one that climbs out does not.</summary>
