@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.0.3
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: 6c696db
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. Section 4 and the title: CI exists, and no job in it runs a benchmark or a performance gate.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.0.2 -> 1.0.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-PERFORMANCE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; enforcement honesty stands (no CI; PerformanceGate fictional — AD-5 open obligation).
 ---
@@ -44,7 +44,7 @@ Performance is architectural, not a late-stage pass: К-L14 names it directly �
 
 ## 2. Frame budget
 
-`GameLoop` ticks the simulation at a fixed `TargetTps = 30f` (`GameLoop.cs:29`), independent of render FPS — a 33 ms/tick budget. Display-side latency invariants (intent-overlay ≤16 ms, combat-feedback event-to-visible ≈≤17 ms) are К-L15/К-L16/К-L17 law living in KERNEL_ARCHITECTURE.md/VULKAN_SUBSTRATE.md; this doc only inherits the 33 ms simulation figure that every row in §3 divides.
+`GameLoop` ticks the simulation at a fixed `TargetTps = 30f` (`GameLoop.cs`), independent of render FPS — a 33 ms/tick budget. Display-side latency invariants (intent-overlay ≤16 ms, combat-feedback event-to-visible ≈≤17 ms) are К-L15/К-L16/К-L17 law living in KERNEL_ARCHITECTURE.md/VULKAN_SUBSTRATE.md; this doc only inherits the 33 ms simulation figure that every row in §3 divides.
 
 ## 3. Budgets on the current substrate
 
@@ -67,7 +67,7 @@ Also worth naming: the managed `DependencyGraph` facade is the only scheduling s
 
 > **FENCED (target / planned — not current truth):** a CI-backed enforcement layer for the budgets in §3 is an **open obligation** (session report AD-5), not a shipped mechanism. Nothing below the line is aspirational; it is what exists today.
 
-The predecessor doc stated: "these values are pinned in CI through `PerformanceGate` — tests fail when regression exceeds 10%," and told authors to add a rule "in `tests/DualFrontier.Core.Benchmarks/PerformanceGates.cs`." Neither symbol exists anywhere in the repository — `grep -r PerformanceGate` outside documentation returns zero code matches. No CI job runs a benchmark or a performance gate: the workflows under `.github/workflows/` run governance validation with its tests and a secret scan, and neither builds the solution ([CODING_STANDARDS](../methodology/CODING_STANDARDS.md) §9; F-92). The benchmark suite says so about itself, `SchedulerStressBenchmarks.cs:15-16`: "xUnit tests give pass/fail invariants; these benchmarks give numbers — per-op latency, Gen0/1/2 collections, lock contentions, completed work items." Every budget in §3 is, today, an unenforced engineering obligation, not a gate anything currently fails.
+The predecessor doc stated: "these values are pinned in CI through `PerformanceGate` — tests fail when regression exceeds 10%," and told authors to add a rule "in `tests/DualFrontier.Core.Benchmarks/PerformanceGates.cs`." Neither symbol exists anywhere in the repository — `grep -r PerformanceGate` outside documentation returns zero code matches. No CI job runs a benchmark or a performance gate: `.github/workflows/suite.yml` builds the solution and runs the tests, no benchmark ([CODING_STANDARDS](../methodology/CODING_STANDARDS.md) §9). The benchmark suite says so about itself, `SchedulerStressBenchmarks.cs:15-16`: "xUnit tests give pass/fail invariants; these benchmarks give numbers — per-op latency, Gen0/1/2 collections, lock contentions, completed work items." Every budget in §3 is, today, an unenforced engineering obligation, not a gate anything currently fails.
 
 ## 5. Benchmark reality census
 
@@ -93,7 +93,7 @@ A cache without a documented invalidation source is worse than no cache. Verifie
 
 ### System graph cache (managed facade only)
 
-The managed `DependencyGraph` used by the mod-integration pipeline is built on a local instance, swapped in only after `Build()` succeeds (`ModIntegrationPipeline.cs:444`, `:726`, `:811`) — rebuilt on mod apply, not per tick. This is the managed facade's cache only; per §3, the authoritative native `system_graph.cpp` graph carries no documented budget or invalidation table of its own.
+The managed `DependencyGraph` used by the mod-integration pipeline is built on a local instance, swapped in only after `Build()` succeeds (`ModIntegrationPipeline.cs`) — rebuilt on mod apply, not per tick. This is the managed facade's cache only; per §3, the authoritative native `system_graph.cpp` graph carries no documented budget or invalidation table of its own.
 
 Rule, unchanged because it is sound: every cache is documented as `(key → value, invalidation sources, verified against code)`. An entry without that table does not belong in this section.
 
@@ -115,6 +115,7 @@ Budget numbers change by direct edit plus re-verification against the cited code
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §4 names the suite workflow, which builds and tests and runs no benchmark. Line numbers into source files that moved are gone; files and members are named. |
 | 1.0.2 | 2026-12-22 | REV_5A (CORPUS_REVISION_1): §4 and the title say that no CI job runs a performance gate, in place of saying that no CI exists. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-18..R3-21): §5 results location corrected (untracked `BenchmarkDotNet.Artifacts/` + curated sets in `docs/benchmarks/`; the cited `Results/` directory does not exist) and census completeness note added (V1 placeholder stub + LongRunDriftRunner); §1 К-L14 quote aligned to the Part 0 abbreviated row's actual wording; §3 P/Invoke-per-command attribution moved from Flush to recording. |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework: budgets re-attached to the native substrate in place of deleted managed-era rows; added §4 enforcement-honesty (no CI, no `PerformanceGate` anywhere); added §5 benchmark census; dropped the fictional `PathfindingService` cache; corrected `SpatialGrid` to its real unwired production status. |

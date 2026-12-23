@@ -3,71 +3,70 @@ namespace DualFrontier.Core.Bus;
 using System;
 using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
+using DualFrontier.Core.Randomness;
 
 /// <summary>
-/// Aggregates the managed domain-event dispatch behind the <see cref="IGameServices"/>
-/// service-locator surface. W2/BD-3 collapsed the former five genre buses
-/// (Combat/Inventory/Magic/Pawns/World) into ONE type-keyed <see cref="DomainEventBus"/>:
-/// the genre taxonomy no longer partitions routing, and every <see cref="IGameServices"/>
-/// getter returns the same unified dispatch through <see cref="UnifiedGenreBus"/>. The
-/// getters survive only as an engine-internal harness bridge, so the live harness systems
-/// keep their <c>Services.&lt;Bus&gt;.Publish</c> call shape until W5, when <c>SystemBase</c>
-/// (and this bridge) retires. Delivery is type-keyed, so merging the five per-genre
-/// subscriber tables into one preserves every existing publisher/subscriber pair -- no
-/// production event type spans genres -- while letting mod publication reach subscribers
-/// uniformly. Also implements internal <see cref="IDeferredFlush"/> so the scheduler can
-/// drain deferred events per phase without downcasting.
+/// The services of a session behind <see cref="IGameServices"/>. The bus is one
+/// type-keyed <see cref="DomainEventBus"/>, so an event published under either
+/// name reaches every subscriber of its type (EVENT_BUS section 1). The scheduler
+/// delivers deferred events through <see cref="IDeferredFlush"/>.
 /// </summary>
 internal sealed class GameServices : IGameServices, IDeferredFlush
 {
     private readonly DomainEventBus _bus = new();
     private readonly UnifiedGenreBus _genre;
+    private readonly RandomService _random;
+    private long _flushCount;
 
-    public GameServices() => _genre = new UnifiedGenreBus(_bus);
-
-    /// <inheritdoc/>
-    public ICombatBus Combat => _genre;
+    /// <param name="worldSeed">The seed of the world's randomness.</param>
+    /// <param name="simTick">
+    /// Reads the current simulation tick, which is what the draws are keyed by.
+    /// A caller that keeps no tick omits it: the number of completed flushes then
+    /// stands in, so that draws still change as a scheduler runs, though they do
+    /// not repeat for a saved tick.
+    /// </param>
+    public GameServices(int worldSeed = 0, Func<long>? simTick = null)
+    {
+        _genre = new UnifiedGenreBus(_bus);
+        _random = new RandomService(worldSeed, simTick ?? (() => _flushCount));
+    }
 
     /// <inheritdoc/>
     public IInventoryBus Inventory => _genre;
 
     /// <inheritdoc/>
-    public IMagicBus Magic => _genre;
-
-    /// <inheritdoc/>
     public IPawnBus Pawns => _genre;
 
-    /// <inheritdoc/>
-    public IWorldBus World => _genre;
+    RandomService IGameServices.Random => _random;
 
     /// <summary>
-    /// Clears the unified event bus. Should be called between scenes or during testing
-    /// to prevent stale events from affecting subsequent game states.
+    /// Drops every subscription and every queued deferred event.
     /// </summary>
     public void Clear() => _bus.Clear();
 
     /// <summary>
-    /// Drains the deferred queue of the unified bus. Called by
-    /// <c>ParallelSystemScheduler.ExecutePhase</c> after the parallel barrier of each
-    /// phase. See <see cref="DomainEventBus.FlushDeferred"/>.
+    /// Delivers the deferred queue; the scheduler calls it after the barrier of
+    /// each phase.
     /// </summary>
-    public void FlushDeferred() => _bus.FlushDeferred();
+    public void FlushDeferred()
+    {
+        _bus.FlushDeferred();
+        _flushCount++;
+    }
 
     /// <summary>
-    /// Drops the deferred queue of the unified bus without dispatching, returning the
-    /// total count discarded. Shutdown-transaction step S3 (EQ_A2).
+    /// Discards the deferred queue without delivering it and returns how many
+    /// events it held. The shutdown transaction calls it after its fence
+    /// (RESOURCE_OWNERSHIP_AND_LIFETIME section 4.1).
     /// </summary>
     public int DropDeferred() => _bus.DropDeferred();
 }
 
 /// <summary>
-/// The single managed dispatch behind all five <see cref="IGameServices"/> genre getters
-/// after the W2/BD-3 taxonomy collapse. It implements the five (empty) genre marker
-/// interfaces so the harness bridge's <c>Services.Combat</c> / <c>Services.Pawns</c> / ...
-/// call sites keep compiling unchanged, but each routes to the same type-keyed
-/// <see cref="DomainEventBus"/>. Retires with the genre markers at W5.
+/// The object every <see cref="IGameServices"/> getter returns: it carries the
+/// marker interfaces and forwards to the one <see cref="DomainEventBus"/>.
 /// </summary>
-internal sealed class UnifiedGenreBus : ICombatBus, IInventoryBus, IMagicBus, IPawnBus, IWorldBus
+internal sealed class UnifiedGenreBus : IInventoryBus, IPawnBus
 {
     private readonly DomainEventBus _bus;
 

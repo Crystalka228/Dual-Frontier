@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AwesomeAssertions;
+using DualFrontier.Application.Modding;
 using DualFrontier.Components.Items;
 using DualFrontier.Components.Pawn;
 using DualFrontier.Contracts.Core;
@@ -11,31 +12,9 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Vanilla;
 
 /// <summary>
-/// The placement rules the starting colony obeys.
-///
-/// <para>
-/// <b>Where this came from.</b> Two engine-side suites covered these rules until W4:
-/// RandomPawnFactoryTests, which had existed since K7, and ItemFactoryTests, which this cascade
-/// wrote as the behavioural floor ItemFactory had never had. Both took a concrete NativeWorld and
-/// a GameServices bus, which is exactly why the factories could not travel as written and why
-/// their tests could not either. The rules travelled instead, into
-/// <c>ScenarioSeeder</c>, and this is where they are pinned now.
-/// </para>
-///
-/// <para>
-/// <b>Why through the pipeline rather than against the class.</b> The seeder is a mod type. A
-/// test project that referenced the mod assembly directly would compile against a copy in the
-/// default load context while the wave gate loads another copy into a collectible one — two
-/// identities for one type, for no benefit. Driving the real pipeline avoids the question
-/// entirely and is the stronger oracle anyway: it pins what an installation does, including the
-/// world-seeder hook and the scheduler rebuild, not just what one class computes.
-/// </para>
-///
-/// <para>
-/// Every test declares its own <see cref="ScenarioConfig"/>. That is the shape of the wave: the
-/// starting state is data a distribution supplies, so asking for a different colony is a
-/// different manifest, not a different build.
-/// </para>
+/// The placement rules of the starting colony. They run through the pipeline and not against the
+/// seeder class: the seeder is a mod type, and a direct reference would test a second copy of it in
+/// the default load context. Each test asks for its colony through a <see cref="ScenarioConfig"/>.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class ScenarioSeedingTests
@@ -89,8 +68,7 @@ public sealed class ScenarioSeedingTests
     [Fact]
     public void ColonistsAreOnlyPlacedOnPassableTiles()
     {
-        // A dense scatter, so the assertion has something to catch: with few obstacles a placement
-        // bug would pass by luck.
+        // Dense, because with few obstacles a wrong placement would pass by luck.
         ScenarioConfig scenario = Scenario(pawns: 8, obstacles: 300, width: 30, height: 30);
         using var h = new ScenarioHarness(scenario);
         h.Apply().Success.Should().BeTrue();
@@ -143,8 +121,7 @@ public sealed class ScenarioSeedingTests
     [Fact]
     public void ItemsAreNeverPlacedOnAColonistTile()
     {
-        // The colonist tiles are excluded from the item pool. Without that exclusion the two
-        // shuffles are independent and collisions are near-certain at this density.
+        // At this density two independent shuffles would almost certainly collide.
         ScenarioConfig scenario = Scenario(pawns: 20, food: 20, water: 10, beds: 10, decorations: 5,
                                            width: 12, height: 12, obstacles: 0);
         using var h = new ScenarioHarness(scenario);
@@ -190,8 +167,7 @@ public sealed class ScenarioSeedingTests
     [Fact]
     public void DifferentSeedsProduceADifferentColony()
     {
-        // The falsifying companion to the determinism test: without it, a seeder that ignored its
-        // seeds entirely would satisfy the pair above.
+        // A seeder that ignored its seeds would pass the determinism test above.
         (List<GridVector> tiles, List<string> _) a = SeedAndDescribe(Scenario(factorySeed: 42, itemSeed: 43));
         (List<GridVector> tiles, List<string> _) b = SeedAndDescribe(Scenario(factorySeed: 7, itemSeed: 8));
 
@@ -212,43 +188,33 @@ public sealed class ScenarioSeedingTests
     }
 
     [Fact]
-    public void AScenarioThatCannotFitRefusesLoudlyAndSeedsNothing()
+    public void AScenarioThatCannotFitIsRefusedAndSeedsNothing()
     {
-        // A 4x4 map with every tile blocked leaves no room for a single colonist. The refusal
-        // happens before any entity is minted, and it surfaces out of Apply rather than as a
-        // failed PipelineResult: a distribution whose scenario cannot be realised is broken in a
-        // way no amount of continuing helps.
+        // Every tile is blocked. The seeder checks its pool before it creates the first entity.
         ScenarioConfig scenario = Scenario(pawns: 20, food: 0, water: 0, beds: 0, decorations: 0,
                                            width: 4, height: 4, obstacles: 400);
         using var h = new ScenarioHarness(scenario);
 
-        Action apply = () => h.Apply();
+        PipelineResult result = h.Apply();
 
-        apply.Should().Throw<InvalidOperationException>()
-            .WithMessage("*seeding-tests*", "the refusal names the scenario that asked")
-            .WithMessage("*20 colonists*", "and how many it asked for");
-
-        ScenarioHarness.AllStartingEntities(h.World).Should().BeEmpty(
-            "the pool is checked before the first entity is created");
+        result.Success.Should().BeFalse();
+        ValidationError error = result.Errors.Should().ContainSingle().Subject;
+        error.ModId.Should().Be("dualfrontier.vanilla.scenario");
+        error.Message.Should().Contain("seeding-tests", "the refusal names the scenario that asked")
+            .And.Contain("20 colonists", "and how many it asked for");
+        h.Pipeline.GetActiveMods().Should().BeEmpty();
+        ScenarioHarness.AllStartingEntities(h.World).Should().BeEmpty();
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────────
+    // ── reload ────────────────────────────────────────────────────────────────
 
     [Fact]
     public void AReloadKeepsTheTerrain()
     {
-        // The grid is rebuilt from scratch on every initialisation and a fresh one is wholly
-        // passable, so terrain has to be scattered on every registration. It used to be scattered
-        // inside the seeding path, behind the read-then-mint guard that exists to stop a reload
-        // re-populating the colony -- so a reload took the early return, and the movement system
-        // it had just been handed pathfound over a world with no walls in it.
-        //
-        // The colony cannot reveal this on its own: it is seeded on the FIRST apply, when the
-        // obstacles were still correct, so its starting tiles are legal either way. Movement is
-        // what reveals it, which is why this ticks. Obstacle density is deliberately high so a
-        // pathfinder let loose on an empty grid crosses a blocked tile almost immediately; with
-        // the terrain intact the count is exactly zero, always, because A* never routes onto an
-        // impassable tile.
+        // The mod builds a new grid at each load, and a new grid is passable everywhere. The seeder
+        // does not run again on a seeded world, so the terrain cannot depend on it. The starting
+        // tiles were chosen by the first load and prove nothing about the second; movement does,
+        // because a pathfinder on an empty grid soon crosses a blocked tile at this density.
         ScenarioConfig scenario = Scenario(
             pawns: 12, food: 4, water: 3, beds: 2, decorations: 1,
             width: 40, height: 40, obstacles: 900);
@@ -274,11 +240,7 @@ public sealed class ScenarioSeedingTests
     [Fact]
     public void AColonistLessScenarioIsStillSeededOnlyOnce()
     {
-        // The guard used to ask "is there a colonist?", which answers the real question only for
-        // scenarios that have colonists. A distribution may declare none -- the loader accepts a
-        // zero count deliberately, pinned by DistributionManifestLoaderTests -- and that world
-        // seeds its items, then reads as unseeded on the next reload and mints the whole set
-        // again. Every reload would add another full larder to a world that already had one.
+        // The check for a seeded world must not rest on colonists: a scenario may have none.
         ScenarioConfig scenario = Scenario(
             pawns: 0, food: 6, water: 4, beds: 3, decorations: 2);
 
@@ -298,6 +260,8 @@ public sealed class ScenarioSeedingTests
         ScenarioHarness.Ids<BedComponent>(h.World).Should().HaveCount(3);
         ScenarioHarness.Ids<DecorativeAuraComponent>(h.World).Should().HaveCount(2);
     }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
 
     private static (List<GridVector> Tiles, List<string> Names) SeedAndDescribe(ScenarioConfig scenario)
     {

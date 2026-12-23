@@ -2,27 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Bridge.Commands;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Application.Loop;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Bus;
+using DualFrontier.Core.Randomness;
 using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Loop;
 
 /// <summary>
-/// Serializes the GameLoop integration tests against the rest of the Modding assembly. The
-/// running-loop tests start the real GameLoop background thread and assert on commands published
-/// within a bounded wall budget; under xUnit intra-assembly parallelism the CPU-heavy Modding
-/// classes can starve that thread and empty a fixed sleep window. DisableParallelization keeps
-/// this collection from running concurrently with other collections so the loop always gets a
-/// quiet CPU (F-10 #2 fix; pairs with the poll-until-condition bodies below that replaced the
-/// former fixed Thread.Sleep windows).
+/// Suites that cannot share the process with others: they wait a bounded time for the thread of a
+/// real <see cref="GameLoop"/>, which CPU-heavy suites beside them would starve, or they unload mods
+/// through the native primitive, which refuses concurrent callers.
 /// </summary>
 [CollectionDefinition("GameLoopSerial", DisableParallelization = true)]
 public sealed class GameLoopSerialCollection
@@ -35,34 +35,14 @@ public sealed class GameLoopSerialCollection
 /// unit under test.
 ///
 /// <para>
-/// <b>What changed at W4.</b> This suite replaces the GameBootstrap one, and it is not a rename.
-/// The predecessor composed a session that already held the colony: 21 component registrations,
-/// two spawn factories, ten gameplay systems and five bus-to-render subscriptions, all named by
-/// the engine. Its tests could therefore assert on colonists straight out of CreateSession, and
-/// one of them did. This composer builds ENGINE parts only and then loads whatever mods the
-/// distribution manifest declares, so the equivalent assertion here is the inverse — an empty
-/// root set produces an empty world — and the colony is asserted where it now comes from, in the
-/// scenario mod's wave gate.
-/// </para>
-///
-/// <para>
-/// The two tests that asserted on PawnStateCommand went with the engine subscription that
-/// produced it. Their subject moved DOWN a level, onto the domain event the reporter system
-/// publishes, which is where the data actually exists; see the scenario wave gate.
-/// </para>
-///
-/// <para>
-/// Heavier mod-loading flows are covered by the controller-level suite (ModMenuControllerTests)
-/// and the pipeline-level suites. The scope here is "the production constructor chain produces a
-/// working session wired to the same scheduler / services / pipeline state, and refuses a
-/// distribution it cannot honour".
+/// The composer builds engine parts only and then loads the mods that the distribution manifest
+/// declares, so an empty root set gives an empty world. The colony comes from the scenario mod and is
+/// asserted in <c>ScenarioWaveGateTests</c>; the menu and the pipeline have suites of their own.
 /// </para>
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class EngineComposerIntegrationTests
 {
-    // ── the distribution under test ───────────────────────────────────────────
-
     private static readonly ScenarioConfig SmallScenario = new(
         Id: "composer-tests",
         WorldSeed: 0,
@@ -109,7 +89,7 @@ public sealed class EngineComposerIntegrationTests
             return d;
         }
 
-        /// <summary>A root with NO mods/ directory at all — the first-launch shape.</summary>
+        /// <summary>A root without a mods/ directory, as a first launch can find it.</summary>
         public static Distribution WithoutModsDirectory() => New();
 
         private static Distribution New()
@@ -150,7 +130,44 @@ public sealed class EngineComposerIntegrationTests
         }
     }
 
-    // ── session shape ─────────────────────────────────────────────────────────
+    [Fact]
+    public void CreateSession_KeysTheRandomServiceByTheWorldSeedAndTheSimulationTick()
+    {
+        const int Seed = 42;
+        using var d = Distribution.WithModsDirectory();
+        var bridge = new PresentationBridge();
+        DistributionManifest manifest = Manifest() with
+        {
+            Scenario = SmallScenario with { WorldSeed = Seed },
+        };
+        using EngineSession session = EngineComposer.CreateSession(bridge, manifest, d.Root);
+
+        int tick = 0;
+        session.Loop.Start();
+        bool advanced = SpinWait.SpinUntil(
+            () =>
+            {
+                bridge.DrainCommands(command =>
+                {
+                    if (command is TickAdvancedCommand advance) tick = advance.Tick;
+                });
+                return tick > 0;
+            },
+            TimeSpan.FromSeconds(10));
+        session.Loop.Stop();
+        bridge.DrainCommands(command =>
+        {
+            if (command is TickAdvancedCommand advance) tick = advance.Tick;
+        });
+
+        advanced.Should().BeTrue("the loop has to move for the tick to be observable");
+        var services = (IGameServices)typeof(EngineSession)
+            .GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(session)!;
+        var entity = new EntityId(3, 1);
+        services.Random.Stream(typeof(object), entity).NextUInt64().Should().Be(
+            new RandomService(Seed, () => tick).Stream(typeof(object), entity).NextUInt64());
+    }
 
     [Fact]
     public void CreateSession_ReturnsSessionWithLoopAndController()
@@ -193,10 +210,6 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void CreateSession_WithNoRootMods_DrawsNothing()
     {
-        // The inverse of the assertion this replaces. The predecessor spawned 50 colonists from
-        // inside the composition root and published one render command each, so the bridge was
-        // already full before the loop ran. The composer knows no content at all: with nothing
-        // declared, nothing is loaded, nothing is seeded and nothing is drawn.
         var bridge = new PresentationBridge();
         using var d = Distribution.WithModsDirectory();
         using EngineSession session = Compose(d, bridge);
@@ -207,8 +220,6 @@ public sealed class EngineComposerIntegrationTests
         observed.Should().BeEmpty(
             "the engine composes no content; every entity in the world arrives through a mod");
     }
-
-    // ── the mods root ─────────────────────────────────────────────────────────
 
     [Fact]
     public void CreateSession_WithEmptyModsRoot_GetEditableStateReturnsEmpty()
@@ -259,11 +270,8 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void TheModsRootIsTheModsDirectoryOfTheDistributionRoot()
     {
-        // The predecessor asserted, by reflection, that a modsRoot PARAMETER defaulted to the
-        // literal "mods" — a default that only resolved correctly when the process happened to be
-        // launched from the right working directory. There is no such parameter now: the root is
-        // derived from wherever the manifest was found. This pins both halves of that derivation,
-        // the name and the fact that only that one directory is searched.
+        // The root comes from where the manifest was found and not from the working directory of
+        // the process. Both halves are pinned: the name, and that no other directory is searched.
         EngineComposer.ModsDirectoryName.Should().Be("mods");
 
         using var d = Distribution.WithModsDirectory();
@@ -285,14 +293,10 @@ public sealed class EngineComposerIntegrationTests
                 "discovery reads <distributionRoot>/mods and nothing else");
     }
 
-    // ── the boot load ─────────────────────────────────────────────────────────
-
     [Fact]
     public void CreateSession_LoadsEveryRootModTheManifestDeclares()
     {
-        // The wave's headline behaviour: production loads mods at boot. Before W4 it loaded none
-        // — the pipeline was fully constructed and never asked to apply anything, because its
-        // only call site sat behind a menu the Launcher never opened.
+        // No host opens the mod menu, so what composition does not load is never loaded.
         using var d = Distribution.WithModsDirectory();
         d.CopyDeployedFixture(ScenarioAssembly);
 
@@ -309,8 +313,7 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void CreateSession_RefusesWhenADeclaredRootModIsAbsent()
     {
-        // A distribution missing part of its root set is not a degraded distribution, it is a
-        // broken one. The menu's warn-and-continue path exists for optional content.
+        // A distribution that lacks part of its root set is broken and not degraded.
         using var d = Distribution.WithModsDirectory();
 
         Action compose = () => Compose(d, bridge: null, "dualfrontier.absent");
@@ -323,9 +326,8 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void CreateSession_RefusesWhenTwoDirectoriesDeclareTheSameId()
     {
-        // Found by the first live boot of this path: a rename had left a stale directory beside
-        // the renamed one, both declaring the same id. Discovery returns filesystem order, so
-        // taking either would make the product depend on directory ordering.
+        // A renamed mod directory can leave the old one beside it. Discovery returns filesystem
+        // order, so taking either would make the product depend on that order.
         using var d = Distribution.WithModsDirectory();
         d.WriteManifestOnlyMod("copy-a", "tests.composer.twin");
         d.WriteManifestOnlyMod("copy-b", "tests.composer.twin");
@@ -338,16 +340,12 @@ public sealed class EngineComposerIntegrationTests
             .WithMessage("*copy-b*", "both paths are named so the stale one can be identified");
     }
 
-    // ── the running loop ──────────────────────────────────────────────────────
-
     [Fact]
     [Trait("Category", "Integration")]
     public void CreateSession_RunningLoop_PublishesTickAdvancedCommandsThroughBridge()
     {
-        // Locks the production publishing path GameLoop -> PresentationBridge ->
-        // (RenderCommandDispatcher.HandleTickAdvanced on the render thread). Poll-until-condition
-        // (F-10 #2): DrainCommands drains, so accumulate across polls up to a generous wall budget
-        // rather than asserting after one fixed sleep.
+        // Each drain empties the bridge, so the count adds up over the polls. The loop has a wide
+        // time limit, because one fixed sleep would fail on a loaded machine.
         var bridge = new PresentationBridge();
         using var d = Distribution.WithModsDirectory();
         using EngineSession session = Compose(d, bridge);
@@ -384,8 +382,6 @@ public sealed class EngineComposerIntegrationTests
         lastTickValue.Should().BeGreaterThanOrEqualTo(tickCommandCount - 1,
             $"expected monotonic tick values, last={lastTickValue}, count={tickCommandCount}");
     }
-
-    // ── the mod menu flow ─────────────────────────────────────────────────────
 
     [Fact]
     public void MenuFlow_OpenCommitClose_LeavesEditingFalse()
@@ -430,9 +426,8 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void MenuFlow_BeginEditing_PausesGameLoop()
     {
-        // MOD_OS_ARCHITECTURE §9.2 step 1 — the composer wires controller.OnEditingBegan to
-        // loop.SetPaused(true). The user-visible behaviour an F5 verification once surfaced as
-        // missing: the TICK counter kept advancing with the menu open.
+        // The pipeline's own flag does not stop the loop; the composer's hook does
+        // (MOD_OS_ARCHITECTURE section 9.2, hot reload through the menu).
         using var d = Distribution.WithModsDirectory();
         using EngineSession session = Compose(d);
 
@@ -472,50 +467,28 @@ public sealed class EngineComposerIntegrationTests
             "successful Commit fires OnEditingEnded which calls loop.SetPaused(false)");
     }
 
-    // ── what actually ships ───────────────────────────────────────────────────
-
     [Fact]
     public void DefaultModDiscoverer_FindsEveryShippedModInTheProductionModsRoot()
     {
-        // M8.1 — the vanilla mods are discoverable from the production mods/ directory. Locks the
-        // shipped set per MOD_OS_ARCHITECTURE v1.5 §1.3: 5 regular slices (Combat, Magic,
-        // Inventory, Pawn, World) + 1 shared (Vanilla.Core), alongside the preserved ExampleMod.
-        // Resolves the production mods/ directory via a repo-root walk so the result is
-        // independent of the test runner's working directory.
-        //
-        // W3 (C5): 7 -> 9. The Weather mod PAIR joined — dualfrontier.weather.contracts (shared
-        // vendor) + dualfrontier.weather (regular mechanic). This count is a deliberate pin on
-        // what ships in mods/, so the wave that adds a mod moves it and says why.
-        //
-        // W4: 9 -> 10. dualfrontier.vanilla.scenario joined. It is the mod the composition root
-        // dissolved INTO: it owns the 21 component registrations, the walkability grid, the
-        // pathfinding service, the world seeding and the ten gameplay system registrations the
-        // engine used to hold. Its arrival is the reason the engine can stop referencing the
-        // game's assemblies at all, so this is the one count movement in the wave that is the
-        // point rather than a side effect.
+        // Exact on purpose: a mod that joins or leaves mods/ has to be named here
+        // (MOD_OS_ARCHITECTURE section 1.1, three mod kinds).
         string modsRoot = Path.Combine(FindRepoRoot(), "mods");
         var discoverer = new DefaultModDiscoverer(modsRoot);
 
         IReadOnlyList<DiscoveredModInfo> discovered = discoverer.Discover();
 
-        discovered.Should().HaveCount(10,
-            "ExampleMod + 6 vanilla skeletons (5 regular + 1 shared) per §1.3, " +
-            "+ the W3 Weather pair (1 shared vendor + 1 regular mechanic), " +
-            "+ the W4 vanilla scenario mod");
+        discovered.Select(x => x.Manifest.Id).Should().BeEquivalentTo(
+            "dualfrontier.example",
+            "dualfrontier.vanilla.core",
+            "dualfrontier.vanilla.combat",
+            "dualfrontier.vanilla.magic",
+            "dualfrontier.vanilla.inventory",
+            "dualfrontier.vanilla.pawn",
+            "dualfrontier.vanilla.world",
+            "dualfrontier.weather.contracts",
+            "dualfrontier.weather",
+            ScenarioModId);
 
-        List<string> ids = discovered.Select(x => x.Manifest.Id).ToList();
-        ids.Should().Contain("dualfrontier.example");
-        ids.Should().Contain("dualfrontier.vanilla.core");
-        ids.Should().Contain("dualfrontier.vanilla.combat");
-        ids.Should().Contain("dualfrontier.vanilla.magic");
-        ids.Should().Contain("dualfrontier.vanilla.inventory");
-        ids.Should().Contain("dualfrontier.vanilla.pawn");
-        ids.Should().Contain("dualfrontier.vanilla.world");
-        ids.Should().Contain("dualfrontier.weather.contracts");
-        ids.Should().Contain("dualfrontier.weather");
-        ids.Should().Contain(ScenarioModId);
-
-        // W3 — the Weather pair is shaped exactly as the shared/regular split requires.
         DiscoveredModInfo weatherContracts = discovered.Single(
             x => x.Manifest.Id == "dualfrontier.weather.contracts");
         weatherContracts.Manifest.Kind.Should().Be(ModKind.Shared);
@@ -528,21 +501,19 @@ public sealed class EngineComposerIntegrationTests
             .Should().Contain("dualfrontier.weather.contracts",
                 "a regular mod must LIST the shared vendor whose event type it uses");
 
-        // Vanilla.Core is the shared mod with no IMod entry point.
         DiscoveredModInfo core = discovered.Single(
             x => x.Manifest.Id == "dualfrontier.vanilla.core");
-        core.Manifest.Kind.Should().Be(ModKind.Shared, "Vanilla.Core is the pure type vendor per §1.2");
-        core.Manifest.EntryAssembly.Should().BeEmpty("shared mods must have empty entryAssembly per §2.2");
-        core.Manifest.EntryType.Should().BeEmpty("shared mods must have empty entryType per §2.2");
+        core.Manifest.Kind.Should().Be(ModKind.Shared, "it vends the types the slices share");
+        core.Manifest.EntryAssembly.Should().BeEmpty("a shared mod has no entry point");
+        core.Manifest.EntryType.Should().BeEmpty("a shared mod has no entry point");
 
-        // Each regular vanilla slice is regular kind and depends on Vanilla.Core.
         foreach (string slice in new[] { "combat", "magic", "inventory", "pawn", "world" })
         {
             string id = $"dualfrontier.vanilla.{slice}";
             DiscoveredModInfo mod = discovered.Single(x => x.Manifest.Id == id);
-            mod.Manifest.Kind.Should().Be(ModKind.Regular, $"vanilla.{slice} is a regular mod per §1.3");
+            mod.Manifest.Kind.Should().Be(ModKind.Regular);
             mod.Manifest.Dependencies.Should().ContainSingle(
-                $"vanilla.{slice} declares only the shared-Core dependency in M8.1");
+                $"vanilla.{slice} uses no mod but the shared vendor");
             mod.Manifest.Dependencies[0].ModId.Should().Be("dualfrontier.vanilla.core");
         }
     }

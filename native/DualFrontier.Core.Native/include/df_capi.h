@@ -18,42 +18,43 @@ extern "C" {
 #endif
 
 /*
- * DualFrontier.Core.Native — flat C ABI for P/Invoke.
+ * DualFrontier.Core.Native -- flat C ABI for P/Invoke (K-L2).
  *
- * Entity encoding: an EntityId is packed into uint64_t as
- *     high 32 bits = Version (signed int, reinterpreted as uint32_t)
- *     low  32 bits = Index   (signed int, reinterpreted as uint32_t)
- * This matches the C# EntityId(Index, Version) record struct layout when
- * marshalled as a single 64-bit value.
+ * An EntityId crosses as one uint64_t: the high 32 bits are Version, the low 32
+ * are Index, each a signed int reinterpreted as uint32_t.
  *
- * Component storage: the native world is type-erased. The C# side chooses a
- * stable uint32_t type_id for each component type (e.g. a hash of the CLR
- * type's full name) and declares the component's byte size. The native side
- * copies `size` bytes on Add and on Get. For the PoC we assume blittable
- * structs; reference-type components remain on the C# side and are not
- * supported by this API (see docs/architecture/KERNEL_ARCHITECTURE.md
- * Part 0, K-L3 / K-L3.1 component storage paths).
+ * Component storage is type-erased: the caller picks a uint32_t type_id and a
+ * byte size, and Add and Get copy that many bytes. Components must be
+ * blittable; managed-class components stay on the C# side (K-L3, K-L3.1).
  *
  * Return codes:
- *   0 — failure / not found
- *   1 — success / present
+ *   0 -- failure / not found
+ *   1 -- success / present
  * Out-of-range inputs return 0 rather than crashing.
  */
 
 /*
- * df_status — materialized subset of the IDENTITY_AND_ABI_CONTRACT.md §4 status
- * space. New entry points return int32_t df_status: 0 = success; negative =
- * contract violation (caller bug, never retried); positive = runtime condition.
- * EQ_A3 materializes only the three constants its checked-destroy pair needs;
- * the full space stays proposed in that contract (F-43). The grandfathered 1/0
- * return-code block above is unchanged and continues to govern shipped entry
- * points — a df_status function must NEVER return 0 to signal failure.
+ * df_status, the codes of IDENTITY_AND_ABI_CONTRACT section 4 (error contract)
+ * in use: 0 success, negative a contract violation, positive a runtime
+ * condition. A df_status function never returns 0 to signal failure; the 1/0
+ * codes above stay with the entry points that declare int32_t.
  */
 typedef int32_t df_status;
 
 #define DF_OK                   0    /* success (DF_OK) */
 #define DF_ERR_INVALID_HANDLE  -1    /* negative: contract violation (bad handle) */
-#define DF_COND_WORLD_BUSY      6    /* positive/retryable: live spans or batches */
+#define DF_COND_WORLD_BUSY      6    /* positive: live spans or batches */
+
+/*
+ * ABI version, (MAJOR << 16) | MINOR (IDENTITY_AND_ABI_CONTRACT section 3.1,
+ * versioning and negotiation). The managed bootstrap reads it before any other
+ * entry point and refuses a MAJOR it was not built for. A new entry point
+ * raises MINOR; a removed entry point, a changed struct layout or a renumbered
+ * enum raises MAJOR.
+ */
+#define DF_ABI_VERSION_MAJOR 1
+#define DF_ABI_VERSION_MINOR 0
+DF_API int32_t df_abi_version(void);
 
 typedef void* df_world_handle;
 
@@ -61,17 +62,17 @@ DF_API df_world_handle df_world_create(void);
 DF_API void            df_world_destroy(df_world_handle world);
 
 /*
- * Checked world teardown (EQ_A3; ROL §6.2 wait-for-zero; K-L20 shutdown
- * transaction). df_world_destroy (above) REMAINS the unchecked finalizer
- * backstop primitive; the pair below is the production checked path.
+ * Checked world teardown. The rule is refuse, then fail fast
+ * (RESOURCE_OWNERSHIP_AND_LIFETIME section 6.2; K-L20): nothing here waits, and
+ * the session shutdown treats a refusal as fatal instead of retrying.
+ * df_world_destroy above checks nothing and is the finalizer's path.
  *
- * df_world_active_span_count — read-only probe of the component active-spans
- *   counter. Returns DF_OK with *out_count set, or DF_ERR_INVALID_HANDLE.
- * df_world_destroy_checked — REFUSE-NOT-FORCE. Destroys the world and returns
- *   DF_OK only when no component span AND no write batch is outstanding;
- *   otherwise the world is left intact and it returns DF_COND_WORLD_BUSY with
- *   *out_active_spans / *out_active_batches reporting the live counts. The two
- *   out-params are optional (caller-allocated, IAC §3.3); pass NULL to ignore.
+ * df_world_active_span_count -- reads the component span counter. Returns DF_OK
+ *   with *out_count set, or DF_ERR_INVALID_HANDLE.
+ * df_world_destroy_checked -- destroys the world and returns DF_OK only when no
+ *   component span and no write batch is outstanding; otherwise the world stays
+ *   intact and it returns DF_COND_WORLD_BUSY. The two out-params receive the
+ *   live counts and may be NULL.
  */
 DF_API df_status       df_world_active_span_count(df_world_handle world,
                                                   int32_t* out_count);
@@ -114,23 +115,15 @@ DF_API int32_t         df_world_component_count(
                            uint32_t type_id);
 
 /*
- * K1 batching primitives (added 2026-05-07).
+ * Bulk operations move many entities and components in one crossing.
  *
- * Bulk operations eliminate per-entity P/Invoke overhead by transmitting
- * arrays of entities + components in a single crossing.
- *
- * Span access provides direct read-only view into native dense storage.
- * The span pointer is valid until df_world_release_span is called OR
- * until any mutation (add/remove/destroy) is attempted (which will fail
- * while spans are active).
- *
- * Span lifetime contract:
- *   1. Caller calls df_world_acquire_span -> receives dense ptr + indices ptr + count.
- *   2. Caller iterates without further P/Invokes.
- *   3. Caller MUST call df_world_release_span before any mutation.
- *   4. Multiple concurrent spans (different type_ids OR same type_id) allowed.
- *   5. Mutation attempt while any span is active throws (caught at boundary,
- *      function returns 0 / no-op).
+ * A span is a read-only view of native dense storage (K-L7):
+ *   1. df_world_acquire_span returns the dense pointer, indices and count.
+ *   2. The caller reads without further P/Invokes.
+ *   3. df_world_release_span ends the view.
+ * Any number of spans may be held. While one is, component add and remove,
+ * entity destroy and flush are refused (void entry points do nothing); creating
+ * an entity is not.
  */
 
 DF_API void            df_world_add_components_bulk(
@@ -161,50 +154,29 @@ DF_API void            df_world_release_span(
                            uint32_t type_id);
 
 /*
- * ID-B versions view (added 2026-08-22; К-L22 entity-identity honesty,
- * IDENTITY_AND_ABI_CONTRACT §2 option 1). ADDITIVE — no shipped signature or
- * semantics changes.
+ * Versions view (K-L22; IDENTITY_AND_ABI_CONTRACT section 2, the version-0
+ * resolution). A read-only view of the world's per-slot version table: a span
+ * yields entity indices only, and this view supplies the true generation, so
+ * that no caller has to invent one.
  *
- * Read-only view over the world's per-slot versions_ table, under the same
- * acquire/release discipline as component spans. It exists so managed code can
- * stop FABRICATING the Version half of an EntityId: a span hands back entity
- * INDICES only, and a reconstruction that supplies its own version collapses
- * generation validation to "this index was never recycled" (the C10/N-22
- * defect). With this view a pair iterator reconstructs
- * (index, versions[index]) — the TRUE generation.
+ * out_versions_ptr is indexed by ENTITY INDEX, not by dense span position: read
+ * versions[indices[i]]. out_count is the table size, not the entity count.
  *
- * INDEXING: out_versions_ptr is indexed by ENTITY INDEX, not by dense span
- * position. It is NOT parallel to df_world_acquire_span's out_dense_ptr /
- * out_indices_ptr arrays. The correct read is versions[indices[i]].
- * out_count is the TABLE SIZE (versions_.size()), not df_world_entity_count.
+ * The pointer is valid until df_world_release_versions. Views may nest; a
+ * surplus release clamps at 0. While any view is held:
+ *   - df_world_create_entity returns 0 if it would have to grow the table (the
+ *     resize would move the buffer); a free slot or spare capacity still works;
+ *   - df_world_destroy_entity and df_world_flush_destroyed are refused.
  *
- * Lifetime contract:
- *   1. Caller calls df_world_acquire_versions -> receives versions ptr + count.
- *   2. Pointer is valid until df_world_release_versions.
- *   3. Multiple concurrent views are allowed; releases must match acquires
- *      (a surplus release is tolerated and clamps the counter at 0).
- *   4. While ANY view is held, a df_world_create_entity that would GROW the
- *      table is REFUSED (returns the 0 sentinel), because the resize would
- *      reallocate the buffer this view points into. Creating from the free list
- *      or into spare capacity writes nothing to the table and is permitted —
- *      the guard is deliberately narrow. df_world_destroy_entity and
- *      df_world_flush_destroyed are refused for the whole window, because they
- *      mutate table content and slot recyclability. The guard is carried by the
- *      view's OWN counter: creation under a plain component span remains legal,
- *      unchanged.
- *   5. A NEGATIVE entry is a TOMBSTONE: the slot's entity has been destroyed but
- *      its component row is not reclaimed until df_world_flush_destroyed, so the
- *      row is still in any span acquired meanwhile. df_world_is_alive rejects a
- *      tombstoned slot outright, so an id reconstructed from one fails closed —
- *      which is the correct answer for an entity the caller already destroyed.
- *      The flush lifts the tombstone to the destroyed entity's successor version
- *      immediately before the slot becomes recyclable, so the pair a recycle
- *      mints was never observable during the window (the ABA law, §1 note 1).
+ * A NEGATIVE entry is a tombstone: the entity is destroyed but its component
+ * row stays until df_world_flush_destroyed, so a span may still list it.
+ * df_world_is_alive rejects the slot, and the flush writes the successor
+ * version just before the slot becomes reusable, so no (index, version) pair is
+ * ever seen twice (IDENTITY_AND_ABI_CONTRACT section 1, note 1).
  *
- * Thread affinity: the world's mutation + view family (create / destroy / flush /
- * acquire_versions / release_versions) is serialized by an internal mutex. The
- * component add/remove/bulk paths are NOT, and remain sim-thread-only per
- * IDENTITY_AND_ABI_CONTRACT §3.6 — see ROADMAP F-61.
+ * Create, destroy, flush, acquire and release of a view share one mutex.
+ * Component add, remove and bulk are not serialized and stay sim-thread-only
+ * (IDENTITY_AND_ABI_CONTRACT section 3.6, thread affinity).
  */
 DF_API int32_t         df_world_acquire_versions(
                            df_world_handle world,
@@ -214,26 +186,12 @@ DF_API int32_t         df_world_acquire_versions(
 DF_API void            df_world_release_versions(df_world_handle world);
 
 /*
- * K2 explicit type registration (added 2026-05-07).
+ * Explicit component type registration (K-L4): the caller assigns the type_id
+ * and declares the size. Registering the same pair again succeeds; another size
+ * for a known id fails, as do type_id 0 and a null world. The component entry
+ * points also accept an unregistered id and create its store on first write.
  *
- * Replaces implicit FNV-1a hash-based type identification (K0 inheritance)
- * with explicit deterministic registry. Caller assigns sequential type_ids
- * (1, 2, 3, ...) and declares the byte size for each type.
- *
- * Native side:
- * - Records (type_id, size) mapping at registration time.
- * - Re-registration with same (type_id, size) is idempotent (no-op).
- * - Re-registration with same type_id but DIFFERENT size throws invalid_argument
- *   (caught at boundary, returns 0).
- * - type_id == 0 is reserved for "invalid" sentinel; registration with 0 fails.
- *
- * Migration note: existing functions (df_world_add_component, df_world_get_component,
- * df_world_acquire_span, etc.) accept type_ids whether or not they were
- * pre-registered. Pre-registration enables the registry-based path; legacy
- * FNV-1a-derived ids continue to work for backward compat with K0/K1 callers.
- *
- * Returns 1 on success, 0 on failure (invalid type_id, size mismatch, or
- * world disposed).
+ * Returns 1 on success, 0 on failure.
  */
 DF_API int32_t         df_world_register_component_type(
                            df_world_handle world,
@@ -241,64 +199,29 @@ DF_API int32_t         df_world_register_component_type(
                            int32_t component_size);
 
 /*
- * K3 engine bootstrap (added 2026-05-07).
- *
- * Single entry point that performs all native-side initialization:
- *   1. Allocate memory pools (placeholder — currently no-op, reserved).
- *   2. Construct the World instance (parallel with thread pool init).
- *   3. Initialize an internal thread pool (parallel with World init).
- *   4. Mark engine as ready.
- *
- * On success: returns an opaque World handle. Caller must call
- * df_world_destroy when done.
- *
- * On failure: returns nullptr. All partial state is rolled back via the
- * graph's per-task cleanup functions before returning. Managed-side caller
- * should treat IntPtr.Zero as a hard failure.
- *
- * Atomic: либо fully bootstrapped либо nullptr. No partial visibility.
- *
- * Calling df_engine_bootstrap on a process that already has a bootstrapped
- * engine creates a SECOND independent engine — handles are isolated. Multiple
- * concurrent engines are supported (each has its own World; the bootstrap
- * thread pool is an ephemeral construct, not retained).
+ * Engine bootstrap (K-L5): runs the declarative startup graph and returns a
+ * fully initialised world, which the caller releases through the destroy
+ * calls above. On failure every finished task is rolled back and the result is
+ * nullptr. The thread pools the graph uses are gone when the call returns, and
+ * each call creates an independent world.
  */
 DF_API df_world_handle df_engine_bootstrap(void);
 
 /*
- * K5 Command Buffer write batching (added 2026-05-08).
+ * Write batch: mutations are recorded as commands and applied together by
+ * df_batch_flush.
  *
- * Replaces direct in-place mutation rejected by Q2 architectural decision.
- * Managed code records mutations as commands; native side validates and
- * applies atomically at flush time.
+ *   1. df_world_begin_batch returns a batch handle for one component type.
+ *   2. df_batch_record_* record commands: 1 recorded, 0 refused.
+ *   3. df_batch_flush applies them and returns how many applied; a command for
+ *      a dead entity, or an update or remove of an absent component, does not.
+ *   4. df_batch_destroy releases the handle, flushing first unless the batch
+ *      was flushed or cancelled.
  *
- * Lifecycle:
- *   1. Caller calls df_world_begin_batch -> opaque batch handle.
- *   2. Caller records updates/adds/removes via df_batch_record_*.
- *      Each record is validated immediately (data not null), returns 1/0.
- *   3. Caller calls df_batch_flush -> all commands applied atomically.
- *      Returns count of successful commands (entities still alive at flush time).
- *   4. Caller calls df_batch_destroy -> releases batch handle.
- *
- * Auto-flush: df_batch_destroy on a non-flushed, non-cancelled batch
- * implicitly flushes (matches managed `using var batch` Dispose semantics).
- *
- * Cancellation: df_batch_cancel discards all recorded commands without
- * applying. Subsequent df_batch_destroy is no-op.
- *
- * Mutation rejection contract:
- *   While ANY active batch exists, direct mutations (df_world_add_component,
- *   df_world_remove_component, df_world_destroy_entity, df_world_flush_destroyed,
- *   df_world_add_components_bulk) are rejected. Multiple concurrent batches
- *   (same OR different type_id) are allowed. Spans and batches coexist
- *   (independent counters).
- *
- * Returns:
- *   df_world_begin_batch: batch handle on success, nullptr on failure.
- *   df_batch_record_*: 1 on success (recorded), 0 on failure (validation).
- *   df_batch_flush: count of successful commands (>=0), -1 on logic error.
- *   df_batch_destroy: void (failures absorbed).
- *   df_batch_cancel: void.
+ * While any batch is live, direct add, remove, bulk add, entity destroy and
+ * flush are refused. Batches and spans are counted separately; a flush under a
+ * held span that has something to apply returns -1 and its commands are lost.
+ * A second flush, or a flush after cancel, returns -1.
  */
 
 typedef void* df_batch_handle;
@@ -329,45 +252,25 @@ DF_API void            df_batch_cancel(df_batch_handle batch);
 DF_API void            df_batch_destroy(df_batch_handle batch);
 
 /*
- * K8.1 reference primitives (added 2026-05-09).
+ * Reference primitives: an interned string pool, a keyed map sorted by key, a
+ * per-entity composite (swap-with-last erase) and a sorted set. The world owns
+ * them: "Caller never frees" a handle, and it dies with the world.
  *
- * Four native-side primitives expose reference-style operations that
- * future K8.2 component redesigns will consume:
- *   * String pool — generational, mod-scoped interning.
- *   * Keyed map  — type-erased, sorted-by-key dictionary.
- *   * Composite  — per-entity variable-length data (swap-with-last erase).
- *   * Set        — type-erased, sorted-by-element set.
+ * begin/end_mod_scope bracket the intern() calls during which the mod is
+ * recorded as a co-owner of the ids it receives. clear_mod_scope reclaims the
+ * ids no other owner holds and bumps their generation, so a stale
+ * {id, generation} resolves to "not found".
  *
- * Lifetime ownership: World owns the primitives. Caller never frees the
- * returned df_keyed_map_handle / df_composite_handle / df_set_handle —
- * they're owned by the World and outlive the function call only as long
- * as the World does. Same convention as the existing K0-K7 raw store
- * pointers.
+ * Saves serialise string CONTENT, never ids (IDENTITY_AND_ABI_CONTRACT
+ * section 1, identity registry); a reload interns again.
  *
- * Mod scope:
- *   begin/end_mod_scope wrap a window during which intern() calls record
- *   the current mod as a co-owner of the resulting id. clear_mod_scope
- *   drops the window's IDs that aren't co-owned by another mod and bumps
- *   their generation tag so any stale {id, gen} reference resolves to
- *   "not found" instead of silently aliasing a reused slot.
+ * Iterate calls fill caller buffers of buffer_capacity elements and return the
+ * count written.
  *
- * String pool save/load semantics (LOCKED): callers serialise CONTENT,
- * not IDs. On reload they re-intern; a fresh {id, generation} pair is
- * issued. The generation tag is the safety net for any path that did
- * persist an id (e.g., in-memory snapshots taken across a mod reload).
- *
- * Iteration buffers: out_keys / out_values / out_elements buffers must be
- * sized for buffer_capacity * (key_size | value_size | element_size)
- * bytes. The function returns the count actually written, clipped to
- * buffer_capacity.
- *
- * Return codes follow existing conventions:
- *   0 — failure / not found / not inserted (already present)
- *   1 — success / present / newly inserted
- * Out-of-range or null inputs return 0.
+ * Returns 0 on failure, not found or already present, 1 on success.
  */
 
-/* String pool — 8 functions */
+/* String pool */
 
 DF_API uint32_t        df_world_intern_string(
                            df_world_handle world,
@@ -401,7 +304,7 @@ DF_API int32_t         df_world_string_pool_count(df_world_handle world);
 
 DF_API uint32_t        df_world_string_pool_current_generation(df_world_handle world);
 
-/* Keyed map — 7 functions */
+/* Keyed map */
 
 typedef void* df_keyed_map_handle;
 
@@ -435,7 +338,7 @@ DF_API int32_t         df_keyed_map_iterate(
 
 DF_API int32_t         df_keyed_map_clear(df_keyed_map_handle map);
 
-/* Composite — 7 functions */
+/* Composite */
 
 typedef void* df_composite_handle;
 
@@ -474,7 +377,7 @@ DF_API int32_t         df_composite_iterate(
                            void* out_elements_buffer,
                            int32_t buffer_capacity);
 
-/* Set — 6 functions */
+/* Set */
 
 typedef void* df_set_handle;
 
@@ -503,39 +406,21 @@ DF_API int32_t         df_set_iterate(
                            int32_t buffer_capacity);
 
 /*
- * K9 field storage.
+ * Field storage: dense 2D grids beside the component stores, keyed by a string
+ * id. The caller namespaces the id; the kernel does not check it. Which mod may
+ * touch which field is decided by the loader's capabilities
+ * (MOD_OS_ARCHITECTURE section 3, capability model).
  *
- * Field storage is a parallel abstraction alongside component stores. Each
- * field is a typed dense 2D grid keyed by string id. The id must be
- * mod-namespaced (caller's responsibility — kernel does not enforce); the
- * loader-side capability cross-check (MOD_OS_ARCHITECTURE.md §3.4) gates
- * which mods can register and access which fields.
+ * Each field holds a primary and a back buffer of width * height * cell_size
+ * bytes (the back one is the target of a swap), a float conductivity map
+ * (default 1.0) and storage flags (default off).
  *
- * Storage layout per field:
- *   - Primary buffer: width * height * cell_size bytes
- *   - Back buffer: identical layout (ping-pong target for compute kernels)
- *   - Conductivity map: width * height floats (default 1.0)
- *   - Storage flags: width * height bits, byte-packed (default 0)
+ * Registering again with the same dimensions succeeds, with other dimensions
+ * fails. While a span of a field is held, write_cell, set_conductivity,
+ * set_storage_flag and swap_buffers of that field fail. Unregister does not
+ * check for held spans: it frees the buffers under them.
  *
- * Lifecycle:
- *   - df_world_register_field — idempotent on identical dimensions; rejects
- *     mismatched re-registration.
- *   - df_world_field_unregister — removes the field; subsequent access
- *     to that id returns 0.
- *
- * Mutation rejection contract (parallels active_spans on component stores):
- *   While any span on the field is acquired, write_cell, set_conductivity,
- *   set_storage_flag, and swap_buffers all return 0 / no-op.
- *
- * Span lifetime contract:
- *   1. Caller calls df_world_field_acquire_span -> dense data ptr + dimensions.
- *   2. Caller iterates without further P/Invokes.
- *   3. Caller MUST call df_world_field_release_span before any mutation.
- *   4. Multiple concurrent spans on different field ids OR same field allowed.
- *   5. Mutation attempt while any span active returns 0 / no-op.
- *
- * Returns 1 on success, 0 on failure (out-of-bounds, size mismatch, field
- * not found, mutation during active span).
+ * Returns 1 on success, 0 on failure.
  */
 
 DF_API int32_t df_world_register_field(
@@ -610,29 +495,19 @@ DF_API int32_t df_world_field_count(
     df_world_handle world);
 
 /*
- * V0.B — Compute pipeline registration + field dispatch (per S-LOCK-3 of
- * V0.B brief). Bridges K9 field storage к Vulkan compute pipelines.
+ * Compute pipelines over field storage.
  *
- * V0.B scope: C ABI signatures fixed, native-side bookkeeping operational
- * (Vulkan handles received via df_world_attach_vulkan, pipeline registrations
- * tracked with SPIR-V bytecode + binding count, pipeline_id allocated
- * monotonically starting from 1). Actual VkPipeline creation +
- * VkCmdDispatch invocation deferred к V1+ when wired к field storage.
+ * df_world_attach_vulkan lends the world the caller's Vulkan instance, devices
+ * and async compute queue (K-L19); the world never destroys them.
  *
- * df_world_attach_vulkan stores opaque handles. Native side does not
- * interpret them; downstream code casts back к VkInstance/VkDevice/...
+ * df_world_register_compute_pipeline builds a pipeline whose bindings are all
+ * storage buffers and returns its id, from 1. It returns 0 with nothing
+ * attached, for a duplicate name, for empty or misaligned SPIR-V, or when
+ * Vulkan refuses. push_constant_size 0 means no push constants.
  *
- * df_world_register_compute_pipeline returns a non-zero pipeline_id on
- * success; 0 indicates failure (duplicate name, empty bytecode, misaligned
- * SPIR-V, or Vulkan object creation failure). V1+ creates real VkPipeline +
- * pipeline layout + descriptor set layout objects на registration;
- * push_constant_size sizes the pipeline layout's push constant range
- * (pass 0 if the shader does not use push constants).
- *
- * df_world_field_dispatch_compute returns 1 on success, 0 on failure.
- * V1+ implements actual VkCmdDispatch с descriptor sets bound к field
- * VkBuffers; push_constant_data + push_constant_size carry the pipeline's
- * push constant payload (V1 DiffusionPushConstants = 16 bytes, etc).
+ * df_world_field_dispatch_compute copies the field into device buffers, runs
+ * the pipeline, waits for the fence and copies the output back, all before it
+ * returns (K-L7). Returns 1 on success, 0 on failure.
  */
 
 DF_API int32_t df_world_attach_vulkan(
@@ -664,17 +539,15 @@ DF_API int32_t df_world_field_dispatch_compute(
 DF_API int32_t df_world_compute_pipeline_count(df_world_handle world);
 
 /*
- * K10.1 — Kernel scheduler system graph (Item 1).
+ * System graph (K-L12): one per process. A change of registrations drops the
+ * computed phases; the caller asks for them again.
  *
- * Process-global default scheduler graph singleton. Mirrors OS-faithful
- * «one kernel scheduler per process» model. Registration is incremental;
- * static graph is recomputed on demand (registration changes mark dirty).
- *
- * Return codes for compute operations:
- *    1 — success, phases computed
- *    0 — generic failure (caller may inspect last_error via diagnostics)
- *   -1 — write-write conflict on the same component type
- *   -2 — cyclic dependency detected
+ * Return codes of the compute calls:
+ *    1 -- phases computed
+ *    0 -- failure
+ *   -1 -- two systems write the same component type
+ *   -2 -- cyclic dependency
+ *   -3 -- refused: another thread is inside the graph
  */
 
 DF_API int32_t df_scheduler_register_system(
@@ -718,18 +591,16 @@ DF_API int32_t df_scheduler_per_tick_phase_systems(
     int32_t out_capacity);
 
 /*
- * K10.1 Item 3 — Wake-up registry (5 wake types per К-L13).
+ * Wake registry (K-L13): one per process. A fire call adds the matching
+ * subscribers to the runqueue; drain_runqueue returns the ids sorted and
+ * empties it. Subscriptions last until unsubscribe or clear.
  *
- * Process-global default wake registry singleton. Subscriptions persist
- * until unsubscribe() or clear(). Fire calls add matching subscribers к
- * the runqueue; drain_runqueue returns sorted ids and clears.
- *
- * Wake type enum (matches dualfrontier::WakeRegistry::WakeType):
- *   0 = Timer        (periodic by ticks_per_update / [TickRate])
- *   1 = Event        (bus publication subscription)
- *   2 = StateChange  (component value condition)
- *   3 = Init         (one-shot at startup)
- *   4 = Explicit     (API-driven wake by another system)
+ * Wake types:
+ *   0 = Timer        (every ticks_per_update ticks)
+ *   1 = Event        (event type id)
+ *   2 = StateChange  (component type id)
+ *   3 = Init         (once)
+ *   4 = Explicit     (woken by another system)
  */
 
 DF_API int32_t df_wake_registry_subscribe_timer(uint32_t system_id, uint32_t ticks_per_update);
@@ -753,11 +624,7 @@ DF_API int32_t df_wake_registry_subscription_count(int32_t wake_type);
 DF_API void    df_wake_registry_clear(void);
 
 /*
- * K10.1 Item 4 — Wake registry diagnostic API.
- *
- * Peek-only accessors over wake registry state. Distinct from drain in that
- * they do not consume the runqueue. Used by diagnostic tooling, integration
- * tests, and future Roslyn analyzer (A'.9) к verify wake declarations.
+ * Wake registry diagnostics: reads that leave the runqueue as it is.
  */
 
 // Peek the runqueue without draining it. Copies sorted ids into out_buffer;
@@ -770,15 +637,13 @@ DF_API int32_t df_scheduler_query_runnable(uint32_t* out_system_ids, int32_t out
 DF_API int32_t df_scheduler_query_wake_subscriptions(uint32_t system_id);
 
 /*
- * K10.1 Items 6+7+8 — Scheduling policies (priority + quotas + preemption).
+ * Scheduling policies and execution accounting, per system. A system with no
+ * policy is Normal class, without quota, cooperative. Accounting only counts: a
+ * quota violation throttles nothing (SCHEDULER_ARCHITECTURE section 2.4,
+ * priority classes and quotas).
  *
- * Per-system policy metadata + execution accounting. Default policy applies
- * when set_policy() not called for a given system (Normal class, no quota,
- * cooperative preemption — preserves K-L6-era behavior for un-attributed
- * systems).
- *
- * scheduling_class values: 0=RealTime, 1=High, 2=Normal, 3=Low, 4=Background.
- * preemption_mode values: 0=Cooperative, 1=Forced.
+ * scheduling_class: 0=RealTime, 1=High, 2=Normal, 3=Low, 4=Background.
+ * preemption_mode: 0=Cooperative, 1=Forced.
  */
 DF_API int32_t df_scheduler_policies_set(
     uint32_t system_id,
@@ -803,42 +668,35 @@ DF_API int32_t df_scheduler_policies_order_by_priority(
 DF_API void    df_scheduler_policies_clear(void);
 
 /*
- * K10.1 Item 11 — CPU affinity hints (per spec §3.3).
- * Stores the preferred core id для a system. К10.1 lands metadata;
- * thread-pool binding (pthread_setaffinity_np / SetThreadAffinityMask)
- * extends к К11+ when scheduling sites consume affinity.
- * affinity_core_id: -1 = no preference, 0..N-1 = specific core.
+ * Preferred core of a system, -1 for none. Stored only: no thread is bound.
  */
 DF_API int32_t df_scheduler_policies_set_affinity(uint32_t system_id, int32_t affinity_core_id);
 DF_API int32_t df_scheduler_policies_get_affinity(uint32_t system_id);
 
 /*
- * K10.1 Item 12 — Work stealing toggle (default enabled per К-L14).
- * К10.1 lands the policy toggle; per-thread deque implementation extends
- * к К11+ when contention measurements support architectural choice.
+ * Work-stealing flag, enabled by default. Stored only: nothing reads it to
+ * schedule.
  */
 DF_API int32_t df_scheduler_work_stealing_enabled(void);
 DF_API void    df_scheduler_set_work_stealing_enabled(int32_t enabled);
 
 /*
- * K10.1 Item 13 — Phase barrier semantics per spec §3.3.
- * BarrierType values: 0 = Full (default), 1 = Partial, 2 = None.
- * Per-phase barrier override applies к the static graph composition.
+ * Barrier type of a static phase: 0 = Full (default), 1 = Partial, 2 = None.
+ * Stored per phase index.
  */
 DF_API int32_t df_scheduler_set_phase_barrier(int32_t phase_index, int32_t barrier_type);
 DF_API int32_t df_scheduler_get_phase_barrier(int32_t phase_index);
 
 /*
- * K10.1 Items 19+20 — Observability hooks + scheduler intrinsics.
+ * Trace ring buffer and scheduler intrinsics.
  *
- * Item 19: lock-free trace ring buffer. Default off (zero overhead).
- *   Event types match dualfrontier::TraceEventType:
- *     0=SystemWoken / 1=SystemDispatched / 2=SystemCompleted /
- *     3=PhaseStarted / 4=PhaseCompleted / 5=QuotaViolation /
- *     6=FilterHit / 7=FilterMiss
+ * The trace is off by default; a dump returns the most recent events first.
+ * event_type: 0=SystemWoken, 1=SystemDispatched, 2=SystemCompleted,
+ * 3=PhaseStarted, 4=PhaseCompleted, 5=QuotaViolation, 6=FilterHit,
+ * 7=FilterMiss.
  *
- * Item 20: scheduler intrinsics (suspend/resume/panic/snapshot). Used during
- *   hot reload, state migration, debug snapshots, panic conditions.
+ * suspend, resume and panic_halt set flags that callers read; the library
+ * stops no work of its own because of them.
  */
 
 typedef struct {
@@ -866,11 +724,9 @@ DF_API int32_t df_scheduler_snapshot(char* out_buffer, int32_t out_capacity);
 DF_API void    df_scheduler_intrinsics_reset(void);
 
 /*
- * K10.1 Item 17 — Write-through hook (state change filter, S2 hybrid).
- *
- * Two-level filter (Level 1 atomic bitset + Level 2 sparse hint) backs the
- * NativeWorld.WriteBatch.Commit hook. К-L7 atomic-from-observer preserved
- * (hook fires at commit time, not per-write).
+ * State-change filter (K-L13): tells a commit path cheaply whether a component
+ * type has a subscriber. A type id of 256 or above cannot be subscribed and is
+ * always reported as possibly subscribed.
  */
 DF_API int32_t df_state_filter_may_have_subscribers(uint32_t component_type_id);
 DF_API int32_t df_state_filter_has_entity_specific_subscriber(uint32_t component_type_id, uint32_t entity_id);
@@ -885,17 +741,16 @@ DF_API int32_t df_state_filter_entity_subscriber_count(uint32_t component_type_i
 
 DF_API void    df_state_filter_clear(void);
 
-// Commit-time write-through hook entrypoint. Caller (NativeWorld batch commit)
-// invokes per committed entity. Internal: cold-path bypass when no subscribers.
+// For one committed entity: when the filter reports a subscriber for the type,
+// fires the StateChange wake in the wake registry. A batch flush does not call
+// it: the caller does.
 DF_API void    df_native_world_commit_hook(uint32_t component_type_id, uint32_t entity_id);
 
 /*
- * K10.1 Item 15 — Batched callback ABI (К-L12 cross-layer bridge).
- *
- * Native scheduler dispatches managed systems via batched reverse-P/Invoke.
- * One ABI crossing per phase per origin amortizes GC transition cost across
- * N systems in batch. See managed_callback.h for full constraints + perf
- * characteristics.
+ * Batched callback (K-L12): one reverse P/Invoke for a whole batch of managed
+ * systems. The callback takes blittable arguments only and lets no managed
+ * exception out (KERNEL_ARCHITECTURE section 5, C ABI conventions). A batch
+ * without user_data gets the one given at registration.
  */
 
 typedef struct {
@@ -913,12 +768,9 @@ DF_API int32_t df_scheduler_managed_callback_registered(void);
 DF_API void    df_scheduler_clear_managed_callback(void);
 
 /*
- * K10.1 Item 9 — Shared memory regions (К-L14 IPC primitive).
- *
- * Single-process shared memory registry. Region created with size; map
- * returns void* into the buffer; destroy clears. Single-writer / multi-reader
- * pattern enforced through register_writer convention (К10.1: metadata only,
- * not panic-enforced).
+ * Named memory regions inside the process. map returns a pointer into the
+ * region, valid until destroy or clear. register_writer records the writer;
+ * nothing enforces that only it writes.
  */
 DF_API int32_t df_shm_create(uint32_t region_id, int32_t size_bytes);
 DF_API void*   df_shm_map(uint32_t region_id);
@@ -931,20 +783,10 @@ DF_API int32_t df_shm_region_count(void);
 DF_API void    df_shm_clear(void);
 
 /*
- * K10.1 Item 5 — Per-tick scheduler orchestration (К-L12 + К-L13).
- *
- * The full per-tick scheduling sequence:
- *   1. Fire timer wakes for the current tick (rate divisibility).
- *   2. Drain the runqueue into the runnable subset.
- *   3. Compute the per-tick graph (Kahn topological sort on runnable subset).
- *
- * The result is queryable via the existing df_scheduler_per_tick_phase_*
- * accessors. Phase dispatch (thread pool submit + barrier) is wired в the
- * load-bearing Commit 14 (К-L6 supersession switch).
- *
- * Event / StateChange / Init / Explicit wakes fire from their own source
- * triggers between calls к df_scheduler_tick_begin(); the runqueue accumulates
- * across triggers and is drained here.
+ * One scheduling step (K-L12, K-L13): fires the timer wakes of current_tick,
+ * drains the runqueue and computes the per-tick graph of what it held, read
+ * through the df_scheduler_per_tick_phase_* calls. It dispatches nothing. Other
+ * wakes fired since the last call are in the runqueue already.
  */
 DF_API int32_t df_scheduler_tick_begin(uint64_t current_tick);
 

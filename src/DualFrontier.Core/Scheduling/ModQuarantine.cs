@@ -4,62 +4,49 @@ using System.Collections.Generic;
 namespace DualFrontier.Core.Scheduling;
 
 /// <summary>
-/// Session-local quarantine set for faulted mods (EQ_A1 / M1 — the immediate half
-/// of the ENGINE_LIFECYCLE_AND_TRANSACTIONS §2.3 two-stage split). When a mod
-/// system faults in <see cref="ParallelSystemScheduler.ExecutePhase"/>, its owning
-/// mod id is committed here so the scheduler skips that mod's systems on every
-/// subsequent tick this session. This is cheap (a set consulted by dispatch, no
-/// graph rebuild mid-tick) and atomic — the "quarantine = commit" stage ELT §2.3
-/// names.
+/// The mods whose systems the scheduler skips because they faulted
+/// (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 2.3, mod fault handling). A mod enters on its first
+/// fault and leaves when it is unloaded, so that the same id can run again. Skipping is all that
+/// can be done inside a tick: the graph cannot be rebuilt while its phases run.
 ///
-/// The queued-reclamation half is unchanged and owned by the Application layer: the
-/// §9.5 unload chain drained by <c>ModIntegrationPipeline.Apply</c> at the next menu
-/// open. Release from this set follows implicitly — a reclaimed mod's systems leave
-/// the graph, so their ids are never consulted again. No scheduler-side release API
-/// is wired (that Application-to-scheduler call is later-cascade scope).
-///
-/// This is the quarantine MECHANISM. As of EQ_A2 (Cascade B) it is LINKED to the
-/// session-scoped EngineHealth/Degraded surface (ELT §4.1): on the FIRST quarantine
-/// of a mod the scheduler fires <c>ParallelSystemScheduler.OnModQuarantined</c>, which
-/// the Application wires to <c>EngineSession.ReportDegraded</c> — the quarantined mod
-/// becomes a structured Degraded reason. The reason-removal (exit) path and any UI
-/// surfacing remain later-cascade scope.
-///
-/// Thread-safe: <see cref="ParallelSystemScheduler.ExecutePhase"/> reads and mutates
-/// this concurrently across the <c>Parallel.ForEach</c> fan-out, so every access is
-/// lock-guarded (the <c>ModFaultHandler</c> pattern).
+/// <para>
+/// Any thread may call any member. <see cref="IsQuarantined"/> runs before every mod system on
+/// every tick and takes no lock.
+/// </para>
 /// </summary>
 internal sealed class ModQuarantine
 {
-    private readonly object _lock = new();
-    private readonly HashSet<string> _quarantined = new(StringComparer.Ordinal);
+    private readonly object _writeLock = new();
 
-    /// <summary>
-    /// Commits a mod to quarantine. Idempotent — a mod that faults on several
-    /// systems (or on several ticks before the first skip takes effect) is added
-    /// once.
-    /// </summary>
-    /// <param name="modId">Owning mod id of the faulted system.</param>
-    /// <returns><see langword="true"/> iff this call NEWLY quarantined the mod (the first commit); <see langword="false"/> if it was already quarantined or <paramref name="modId"/> is null.</returns>
+    // Never changed after it is assigned: a writer puts a new set in its place. That is what lets
+    // the parallel phase read it without a lock.
+    private volatile HashSet<string> _quarantined = new(StringComparer.Ordinal);
+
+    /// <summary>Adds a mod. Returns true for the call that added it, so one caller can report it.</summary>
     internal bool Quarantine(string modId)
     {
-        if (modId is null) return false;
-        lock (_lock)
+        lock (_writeLock)
         {
-            return _quarantined.Add(modId);
+            if (_quarantined.Contains(modId))
+                return false;
+            _quarantined = new HashSet<string>(_quarantined, StringComparer.Ordinal) { modId };
+            return true;
         }
     }
 
-    /// <summary>
-    /// True if the mod is currently quarantined and its systems must be skipped.
-    /// </summary>
-    /// <param name="modId">Owning mod id to test.</param>
-    internal bool IsQuarantined(string modId)
+    /// <summary>Takes a mod out. An id that is not in the set is not an error.</summary>
+    internal void Release(string modId)
     {
-        if (modId is null) return false;
-        lock (_lock)
+        lock (_writeLock)
         {
-            return _quarantined.Contains(modId);
+            if (!_quarantined.Contains(modId))
+                return;
+            var remaining = new HashSet<string>(_quarantined, StringComparer.Ordinal);
+            remaining.Remove(modId);
+            _quarantined = remaining;
         }
     }
+
+    /// <summary>True while the systems of the mod must be skipped.</summary>
+    internal bool IsQuarantined(string modId) => _quarantined.Contains(modId);
 }

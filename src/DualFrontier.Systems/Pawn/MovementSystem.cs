@@ -9,15 +9,15 @@ using DualFrontier.Contracts.Math;
 using DualFrontier.Contracts.Services;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Randomness;
 using DualFrontier.Events.Pawn;
 
 namespace DualFrontier.Systems.Pawn;
 
 /// <summary>
-/// Moves pawns one tile per tick toward their target.
-/// Picks random wander target when idle.
-/// Publishes PawnMovedEvent after each step.
-/// Phase 3. Tick: NORMAL.
+/// Moves each pawn along its path one tile at a time, resting a few updates after
+/// a step. The target comes from the consume and sleep events; a pawn without one
+/// wanders to a random tile. Tick: NORMAL.
 /// </summary>
 [SystemAccess(
     reads:  new Type[0],
@@ -31,7 +31,6 @@ public sealed class MovementSystem : SystemBase
     private const int MapHeight = 200;
 
     private readonly IPathfindingService _pathfinding;
-    private readonly Random _rng = new(42);
 
     public MovementSystem(IPathfindingService pathfinding)
         => _pathfinding = pathfinding ?? throw new ArgumentNullException(nameof(pathfinding));
@@ -89,13 +88,10 @@ public sealed class MovementSystem : SystemBase
 
     public override void Update(float delta)
     {
-        // Snapshot the MovementComponent span and per-entity PositionComponent
-        // reads, then apply (Position, Movement) writes via two batches once
-        // the lease is released. Two BeginBatch scopes are needed because
-        // each batch is single-type.
+        // Read under the lease and write after its release: the world refuses
+        // mutation while a lease is held, and a batch carries one component type.
         var movePending = new List<(EntityId Entity, MovementComponent Move)>();
         var posPending = new List<(EntityId Entity, PositionComponent Pos)>();
-        var movedEvents = new List<PawnMovedEvent>();
 
         var snapshot = new List<(EntityId Entity, MovementComponent Move, PositionComponent Pos)>();
         using (SpanLease<MovementComponent> moves = NativeWorld.AcquireSpan<MovementComponent>())
@@ -123,10 +119,8 @@ public sealed class MovementSystem : SystemBase
                 continue;
             }
 
-            // W4 -- the component now carries a composite HANDLE (an id) rather than the
-            // engine wrapper (an id plus a raw pointer). The wrapper is re-bound from the id on
-            // demand, which is what the kernel does anyway: df_world_get_composite mints the
-            // pointer FROM the id, so nothing is recomputed that was previously cached.
+            // The component keeps the composite's id; the wrapper is bound from it
+            // on each use.
             int pathCount = move.Path.IsValid
                 ? NativeWorld.GetComposite<GridVector>(move.Path.CompositeId).CountFor(entity)
                 : 0;
@@ -148,9 +142,10 @@ public sealed class MovementSystem : SystemBase
                 }
                 else
                 {
+                    RandomStream random = Services.Random.Stream(typeof(MovementSystem), entity);
                     target = new GridVector(
-                        _rng.Next(0, MapWidth),
-                        _rng.Next(0, MapHeight));
+                        random.NextInt(0, MapWidth),
+                        random.NextInt(0, MapHeight));
                     isExternalTarget = false;
                 }
 
@@ -186,12 +181,6 @@ public sealed class MovementSystem : SystemBase
 
             posPending.Add((entity, pos));
             movePending.Add((entity, move));
-            movedEvents.Add(new PawnMovedEvent
-            {
-                PawnId = entity,
-                X      = next.X,
-                Y      = next.Y,
-            });
         }
 
         if (posPending.Count > 0)
@@ -206,8 +195,6 @@ public sealed class MovementSystem : SystemBase
             foreach ((EntityId entity, MovementComponent move) in movePending)
                 batch.Update(entity, move);
         }
-        foreach (PawnMovedEvent evt in movedEvents)
-            Services.Pawns.Publish(evt);
     }
 
     private void ResetPath(ref MovementComponent move, EntityId entity)

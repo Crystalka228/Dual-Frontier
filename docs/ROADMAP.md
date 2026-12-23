@@ -5,17 +5,17 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.0.0
+version: 2.0.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q2
 title: Roadmap
 supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: rewritten as the plan of what is next; the old body is kept whole in docs/reports/ROADMAP_HISTORY_REPORT.md.'
+last_review_date: 2026-12-23
+last_review_event: 'LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The lines of the rows LEDGER_1 closed are gone; those of F-42, F-97 and F-98 say what is left.'
 reviewer: Crystalka
 ---
 
@@ -40,7 +40,7 @@ This file says what will be done, why it waits, and where the detail lives. It h
 | 3 | UI_1 | DIST_1, and the operator's answer to its opening question; it brings the input bridge with it |
 | 4 | W5 | UI_1, and the operator's answers to its three questions |
 | 5 | W6 | W5, and the K-L17 layer framework |
-| 6 | W7 | W5, the RNG service (F-42), and ratification of the persistence contract |
+| 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
 | 7 | W8 | W6 and W7 |
 
 Beside this line stands the engine work under
@@ -57,16 +57,13 @@ a question to the operator: the brief, re-anchored on the current main.
 - Readable startup failures and a settled order of manifest, window and assets.
 - The Weather mod pair's own deployment targets, brought under that project.
 - Cut the `InternalsVisibleTo` grant from Core to Systems, the last engine-to-game edge.
-- Delete dead code: F-63, F-76 and the same defect in F-22.
 
 ## UI_1
 
 The mod menu as one vertical slice. It opens with a question to the operator: its charter.
 
 - A second sprite renderer, a glyph atlas, the mod menu screen, protection of root mods.
-- The apply boundary as one transactional design: F-82, F-83, F-87.
-- A contained mod fault becomes visible: F-97. The message and a log line need no UI and can land
-  earlier.
+- A contained mod fault becomes visible in the game: F-97.
 - What V0 left open: text and UI primitives, a debug overlay with a frame timer, pause on focus loss, and input
   forwarding (see the input bridge below).
 
@@ -91,7 +88,7 @@ open. Three questions open the wave:
 3. Whether W5 rewrites only the systems that run today, or every system under `src/`, stubs
    included.
 
-Rows the wave owns or must check: F-78, F-79, F-86, F-91, F-100, F-102, F-103.
+Rows the wave owns or must check: F-42 (the SDK member), F-91, F-100, F-102, F-103, F-104.
 
 ### W6 -- presentation, input, assets
 
@@ -125,14 +122,13 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - World mutation under parallel dispatch and the empty native graph, designed together with
   GATE-S1: F-61, F-70.
 - K10.4, the TLA+ verification of the native scheduler and bus.
-- The native bus becomes the authority: F-57, with F-62 before it.
+- The native bus becomes the authority: F-57.
 - EQ-c, the cutover gates GATE-S1 to S4 and GATE-B1 to B4
   ([EXECUTION_AUTHORITY_MATRIX](/docs/architecture/EXECUTION_AUTHORITY_MATRIX.md) section 3).
-  They cover the dispatch switch, access-set marshalling and the wake wire-up (F-37 belongs
-  here).
+  They cover the dispatch switch, access-set marshalling and the wake wire-up.
 - A subscriber registry for `[WakeOnSlotTransition]`
   ([THREADING](/docs/architecture/THREADING.md) section 2).
-- EQ-d, wiring and comments: F-35, F-38; an owner for the bounded-queue law
+- An owner for the bounded-queue law
   ([CONCURRENCY_AND_MEMORY_MODEL](/docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 9).
 - Input bridge: drained input events reach the simulation
   ([TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 7).
@@ -142,8 +138,9 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
 - The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
   step here holds it, so whether it precedes W5 is a question for the operator.
-- A seeded RNG service: F-42. ABI version negotiation: F-43.
-- Shutdown that can be observed: F-98.
+- The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
+  F-43.
+- An exit code and the teardown checks of the shutdown: F-98.
 - K8.5, preparation of the mod ecosystem for migration.
 - Unassigned K10 extensions, with no design: NUMA, hot patching, real-time guarantees, and the
   migration of Core deferred to K11 or later.
@@ -185,7 +182,7 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
-- F-47, F-65, F-94, and with F-47 a rule against `async` in systems
+- A rule against LINQ and `async` in systems
   ([CODING_STANDARDS](/docs/methodology/CODING_STANDARDS.md) section 2.7).
 - The native reentry detector extended to the scheduling-policy and event-type registries
   ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
@@ -218,7 +215,7 @@ Debts that are open in the code, each with the step that pays it.
 - An idle colonist wanders while its job reads `Idle`. W5.
 - The launcher draws no colonist detail and no tick label; the reporter sends only the top skills.
   UI_1.
-- No item is drawn. W6.
+- No item and no obstacle is drawn. W6.
 - Colonists are drawn as generated tiles, not sprites. W6.
 - There is no render command for a projectile or a spell, and no alert, build or inspector UI. W6.
 
@@ -240,10 +237,9 @@ These documents carry their own queue of amendments, in the text before their fi
 - [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md)
 - [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md)
 
-Candidates for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
+Candidate for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
 the code does more than the text says:
 
-- A failed `Commit` leaves the simulation paused and the editing session open.
 - The menu pauses two things, the pipeline's run flag and `GameLoop`; the text names one.
 
 ## Beyond ship

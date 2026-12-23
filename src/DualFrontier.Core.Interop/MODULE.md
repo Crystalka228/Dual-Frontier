@@ -35,6 +35,9 @@ storage through it.
 
 ## What the code does not show
 
+- Only `Bootstrap.Run` checks the library's ABI version; `new NativeWorld()` does not. A
+  wrapper that calls an entry point added in a later MINOR needs `Bootstrap` to require that
+  MINOR.
 - `NativeWorld` is not thread safe.
 - `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a
   borrow that must not outlive the world, and nothing checks it. `NativeMap`, `NativeSet` and

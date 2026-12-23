@@ -9,39 +9,28 @@ using DualFrontier.Runtime.Sprite;
 namespace DualFrontier.Launcher;
 
 /// <summary>
-/// Production <see cref="IRenderer"/> implementation. Wraps Vulkan substrate
-/// (<see cref="Runtime.Runtime"/>) + drains <see cref="PresentationBridge"/>
-/// per frame, dispatching commands к <see cref="RenderCommandDispatcher"/>
-/// (updates <see cref="SceneState"/>), then records + submits Vulkan sprite
-/// frame from SceneState's active sprites.
+/// The product's <see cref="IRenderer"/>. Each frame drains <see cref="PresentationBridge"/> into
+/// <see cref="SceneState"/> through <see cref="RenderCommandDispatcher"/>, then draws the scene and
+/// presents it.
 ///
-/// К-extensions cascade #3 (2026-05-23): real visual implementation для pawn-3
-/// dispatch arms via <c>Runtime.RecordSpritesFrame</c> batched
-/// API (V0.C.2 per S-LOCK-9). Camera2D default-configured к view a 200×200 tile
-/// map (assumption documented in <see cref="Initialize"/>; cascade-#3-minimum-
-/// scope choice; future cascade ratifies camera control mechanism).
-///
-/// Per-frame sync pattern mirrors SmokeTest reference (RunStressTest10K в
-/// tests/DualFrontier.Runtime.SmokeTest/Program.cs): per-image renderFinished
-/// semaphore (Vulkan binary semaphore reuse constraint) + shared imageAvailable
-/// semaphore + frame fence (К-L7 atomic-from-observer simple form).
+/// One frame is in flight: <see cref="RenderFrame"/> waits for the GPU before it returns, and that
+/// wait is what lets the next frame overwrite the sprite vertices and reuse the one command buffer
+/// and acquire semaphore (VULKAN_SUBSTRATE section 5.3, graphics-side frame synchronization).
 /// </summary>
 internal sealed class LauncherRenderer : IRenderer, IDisposable
 {
     /// <summary>
-    /// Camera setup assumption: 200×200 tile map at 16 px/tile = 3200×3200 world
-    /// units. Camera zoom auto-fits this к swapchain viewport. Future cascade
-    /// replaces с domain-driven camera control.
+    /// The map size the camera is fitted to. Nothing tells the renderer the real one, so a map of
+    /// another size is drawn off-centre.
     /// </summary>
     private const float AssumedMapWidthTiles = 200f;
     private const float AssumedMapHeightTiles = 200f;
 
-    /// <summary>
-    /// The scene's untinted clear colour. W3/G2 modulates this and every sprite tint by the
-    /// dispatcher's ambient multiplier, so at strength 0 the frame is byte-identical to the
-    /// pre-W3 frame.
-    /// </summary>
+    /// <summary>The clear colour before the ambient modulation of <see cref="RenderFrame"/>.</summary>
     private static readonly Vector4 BaseClearColor = new(0.05f, 0.10f, 0.20f, 1.0f);
+
+    private static readonly Vector2 MapWorldSize =
+        new Vector2(AssumedMapWidthTiles, AssumedMapHeightTiles) * RenderCommandDispatcher.WorldUnitsPerTile;
 
     private readonly Runtime.Runtime _runtime;
     private readonly PresentationBridge _bridge;
@@ -51,7 +40,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
 
     private VulkanCommandBuffer? _commandBuffer;
     private VulkanSemaphore? _imageAvailable;
-    private VulkanSemaphore[]? _renderFinishedPerImage;
+    private PerImageSemaphores? _renderFinished;
     private VulkanFence? _frameFence;
 
     private bool _initialized;
@@ -72,9 +61,8 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
     }
 
     /// <summary>
-    /// Initialize per-frame sync primitives + configure Camera2D defaults.
-    /// Atlas texture composition happens в Program.Main() (passed via constructor)
-    /// — caller owns atlasTexture lifetime.
+    /// Centres the camera on the assumed map and creates the synchronization objects, which
+    /// <see cref="Shutdown"/> releases. The atlas texture stays the caller's.
     /// </summary>
     public void Initialize()
     {
@@ -84,35 +72,21 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
             throw new InvalidOperationException("LauncherRenderer.Initialize called twice.");
         }
 
-        // Camera2D: center on assumed-map-center, auto-zoom к fit viewport.
-        // Cascade-#3-minimum-scope defaults; future cascade introduces camera control.
-        float mapWorldWidth = AssumedMapWidthTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-        float mapWorldHeight = AssumedMapHeightTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-        float viewportWidth = _runtime.Swapchain.Width;
-        float viewportHeight = _runtime.Swapchain.Height;
-
-        _runtime.Camera.Position = new Vector2(mapWorldWidth * 0.5f, mapWorldHeight * 0.5f);
-        _runtime.Camera.ViewportSize = new Vector2(viewportWidth, viewportHeight);
-        _runtime.Camera.Zoom = MathF.Min(viewportWidth / mapWorldWidth, viewportHeight / mapWorldHeight);
+        _runtime.Camera.Position = MapWorldSize * 0.5f;
         _runtime.Camera.Rotation = 0f;
+        FitCameraToSwapchain();
 
-        // Per-frame sync primitives. Per-image renderFinished semaphore (binary
-        // semaphores cannot be reused while still pending в present).
         _commandBuffer = _runtime.GraphicsCommandPool.AllocateBuffer();
         _imageAvailable = new VulkanSemaphore(_runtime.VulkanDevice);
-        _renderFinishedPerImage = new VulkanSemaphore[_runtime.Swapchain.ImageCount];
-        for (int i = 0; i < _renderFinishedPerImage.Length; i++)
-        {
-            _renderFinishedPerImage[i] = new VulkanSemaphore(_runtime.VulkanDevice);
-        }
+        _renderFinished = new PerImageSemaphores(_runtime.VulkanDevice, _runtime.Swapchain.ImageCount);
         _frameFence = new VulkanFence(_runtime.VulkanDevice);
 
         _initialized = true;
     }
 
     /// <summary>
-    /// Per-frame rendering: drain Bridge commands → dispatcher updates SceneState,
-    /// then record + submit Vulkan sprite frame от SceneState active sprites.
+    /// Drains the bridge, draws the scene and presents it. When the swapchain is out of date it is
+    /// recreated: at acquire this frame is not drawn, at present it was drawn and may not be shown.
     /// </summary>
     public void RenderFrame(double deltaSeconds)
     {
@@ -122,35 +96,18 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
             throw new InvalidOperationException("LauncherRenderer.RenderFrame called before Initialize.");
         }
 
-        // 1. Drain Bridge commands → dispatcher updates SceneState (pawn-3 active;
-        //    PawnState/ItemSpawned/TickAdvanced silent stubs per S-LOCK-4 amended).
         _bridge.DrainCommands(_dispatcher.Dispatch);
 
-        // 2. Acquire next swapchain image.
         uint imageIndex = _runtime.Swapchain.AcquireNextImage(
             _imageAvailable!.Handle, IntPtr.Zero, out bool outOfDate);
         if (outOfDate)
         {
-            // Window may be closing — skip recreation if surface gone (shutdown race).
-            if (!_runtime.Window.IsOpen) return;
-            _runtime.VulkanDevice.WaitIdle();
-            _runtime.Swapchain.Recreate((uint)_runtime.Window.Width, (uint)_runtime.Window.Height);
-            _runtime.RecreateFramebuffersForSwapchain();
-            // Recompute zoom + viewport on resize.
-            float mapWorldWidth = AssumedMapWidthTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-            float mapWorldHeight = AssumedMapHeightTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-            float vw = _runtime.Swapchain.Width;
-            float vh = _runtime.Swapchain.Height;
-            _runtime.Camera.ViewportSize = new Vector2(vw, vh);
-            _runtime.Camera.Zoom = MathF.Min(vw / mapWorldWidth, vh / mapWorldHeight);
+            RecreateSwapchain();
             return;
         }
 
-        // 3. Build sprite list from SceneState и record frame.
-        //    W3/G2 — whole-scene ambient modulation. One multiplier drives BOTH the sprite
-        //    tints and the clear colour, so the tint reads as light over the whole scene
-        //    rather than a filter on the pawns alone. At strength 0 the multiplier is exactly
-        //    (1,1,1): white tint, base clear colour, frame unchanged.
+        // The ambient multiplier scales the sprite tints and the clear colour alike, so it reads as
+        // light over the whole scene. At strength 0 it is exactly one and changes nothing.
         Vector3 ambient = _dispatcher.AmbientModulation;
         uint ambientTint = SpriteVertex.PackTintRgba(
             (byte)(ambient.X * 255f), (byte)(ambient.Y * 255f), (byte)(ambient.Z * 255f), 255);
@@ -179,8 +136,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
                 BaseClearColor.W));
         _commandBuffer.End();
 
-        // 4. Submit + present.
-        IntPtr renderFinishedHandle = _renderFinishedPerImage![imageIndex].Handle;
+        IntPtr renderFinishedHandle = _renderFinished![imageIndex].Handle;
         _commandBuffer.SubmitTo(
             _runtime.VulkanDevice.GraphicsQueue,
             waitSemaphore: _imageAvailable.Handle,
@@ -191,48 +147,51 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
         bool presentOutOfDate = _runtime.Swapchain.Present(
             _runtime.VulkanDevice.GraphicsQueue, renderFinishedHandle, imageIndex);
 
-        // 5. Wait + reset fence для next frame BEFORE swapchain recreation (К-L7
-        // atomic-from-observer simple form — fence guards GPU completion of the
-        // submission we just issued; safe к do even if outOfDate triggered).
+        // Whatever present reported, the submission above was made and will signal the fence, so the
+        // wait comes before any recreation.
         _frameFence!.Wait();
         _frameFence.Reset();
 
         if (presentOutOfDate)
         {
-            // Window may be closing — skip recreation if surface gone (shutdown race
-            // protection: vkGetPhysicalDeviceSurfaceCapabilitiesKHR fails VK_ERROR_UNKNOWN
-            // when surface destroyed mid-frame).
-            if (!_runtime.Window.IsOpen) return;
-            _runtime.VulkanDevice.WaitIdle();
-            _runtime.Swapchain.Recreate((uint)_runtime.Window.Width, (uint)_runtime.Window.Height);
-            _runtime.RecreateFramebuffersForSwapchain();
-            float mapWorldWidth = AssumedMapWidthTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-            float mapWorldHeight = AssumedMapHeightTiles * RenderCommandDispatcher.WorldUnitsPerTile;
-            float vw = _runtime.Swapchain.Width;
-            float vh = _runtime.Swapchain.Height;
-            _runtime.Camera.ViewportSize = new Vector2(vw, vh);
-            _runtime.Camera.Zoom = MathF.Min(vw / mapWorldWidth, vh / mapWorldHeight);
+            RecreateSwapchain();
         }
+    }
+
+    // Everything sized by the swapchain follows it here: the framebuffers by its views, the semaphores
+    // by its image count, the camera by its extent.
+    private void RecreateSwapchain()
+    {
+        // A closing window may have lost its surface already, and then every surface query fails.
+        if (!_runtime.Window.IsOpen)
+        {
+            return;
+        }
+
+        _runtime.VulkanDevice.WaitIdle();
+        _runtime.Swapchain.Recreate((uint)_runtime.Window.Width, (uint)_runtime.Window.Height);
+        _runtime.RecreateFramebuffersForSwapchain();
+        _renderFinished!.Resize(_runtime.Swapchain.ImageCount);
+        FitCameraToSwapchain();
+    }
+
+    private void FitCameraToSwapchain()
+    {
+        var viewport = new Vector2(_runtime.Swapchain.Width, _runtime.Swapchain.Height);
+        _runtime.Camera.ViewportSize = viewport;
+        _runtime.Camera.Zoom = MathF.Min(viewport.X / MapWorldSize.X, viewport.Y / MapWorldSize.Y);
     }
 
     public void Shutdown()
     {
         if (_disposed) return;
 
-        if (_initialized)
-        {
-            _runtime.VulkanDevice.WaitIdle();
-            if (_renderFinishedPerImage is not null)
-            {
-                foreach (VulkanSemaphore s in _renderFinishedPerImage)
-                {
-                    s.Dispose();
-                }
-            }
-            _frameFence?.Dispose();
-            _imageAvailable?.Dispose();
-            _commandBuffer?.Dispose();
-        }
+        // Not gated on _initialized: an Initialize that threw part way leaves objects to release.
+        _runtime.VulkanDevice.WaitIdleForTeardown();
+        _renderFinished?.Dispose();
+        _frameFence?.Dispose();
+        _imageAvailable?.Dispose();
+        _commandBuffer?.Dispose();
         _disposed = true;
     }
 

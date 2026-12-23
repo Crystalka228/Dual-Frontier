@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using DualFrontier.Application.Bus;
 using DualFrontier.Application.Modding;
@@ -9,10 +11,8 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Application.Loop;
 
 /// <summary>
-/// Ordered steps of the world-shutdown transaction, surfaced to the optional
-/// <see cref="ShutdownTransactionHooks.OnStep"/> recorder so tests can assert the
-/// sequence (EQ_A2 / К-L20 falsifiability (b): a teardown-order assertion must
-/// fail if any step runs before the fence passes).
+/// The steps of the shutdown transaction, in the order <see cref="EngineSession.Dispose"/> takes
+/// them. A test records them through <see cref="ShutdownTransactionHooks.OnStep"/>.
 /// </summary>
 internal enum ShutdownStep
 {
@@ -26,17 +26,15 @@ internal enum ShutdownStep
 }
 
 /// <summary>
-/// Structured diagnostics recorded when the shutdown transaction aborts: either
-/// the fence failed (EQ_A2 / D4 -- thread not stopped or pipeline not quiescent),
-/// or the CHECKED world teardown refused because borrows were still outstanding
-/// AFTER a passed fence (EQ_A3 / К-L20 -- a quiescence-invariant violation).
+/// Why the shutdown was aborted: the fence was missed, or the world refused its destruction after a
+/// passed fence (К-L20).
 /// </summary>
-/// <param name="ThreadStopped">Whether the sim thread observed cancellation and exited within the fence deadline.</param>
-/// <param name="PipelineQuiescent">Whether the compute pipeline reached quiescence within the fence deadline.</param>
-/// <param name="FenceDeadline">The bounded-join deadline that was applied.</param>
-/// <param name="WorldBusy">True when the abort is an S7 checked-destroy refusal (spans/batches outstanding after a passed fence).</param>
-/// <param name="ActiveSpans">Live component spans reported by the refusal (0 for a fence abort).</param>
-/// <param name="ActiveBatches">Live write batches reported by the refusal (0 for a fence abort).</param>
+/// <param name="ThreadStopped">Whether the simulation thread ended within the deadline.</param>
+/// <param name="PipelineQuiescent">Whether the compute pipeline became quiescent within the deadline.</param>
+/// <param name="FenceDeadline">The deadline of the whole fence.</param>
+/// <param name="WorldBusy">True when the world refused; the fence had passed then.</param>
+/// <param name="ActiveSpans">Component spans still leased when the world refused.</param>
+/// <param name="ActiveBatches">Write batches still open when the world refused.</param>
 internal sealed record ShutdownAbortReport(
     bool ThreadStopped,
     bool PipelineQuiescent,
@@ -45,7 +43,7 @@ internal sealed record ShutdownAbortReport(
     int ActiveSpans = 0,
     int ActiveBatches = 0)
 {
-    /// <summary>Busy-world abort AFTER a passed fence (EQ_A3 / К-L20): live borrows despite proven quiescence.</summary>
+    /// <summary>The report of a world that refused after a passed fence.</summary>
     public static ShutdownAbortReport ForBusyWorld(int activeSpans, int activeBatches, TimeSpan fenceDeadline)
         => new(ThreadStopped: true, PipelineQuiescent: true, fenceDeadline,
                WorldBusy: true, ActiveSpans: activeSpans, ActiveBatches: activeBatches);
@@ -62,62 +60,51 @@ internal sealed record ShutdownAbortReport(
 }
 
 /// <summary>
-/// Optional injection seams for the shutdown transaction. Production constructs
-/// <see cref="EngineSession"/> with <see langword="null"/> hooks (all defaults);
-/// tests supply an instance to drive the fence deterministically and observe the
-/// transaction without terminating the host (EQ_A2 C5 seams -- H-SEAM resolution).
+/// Test seams of the shutdown transaction. Production passes none, and each one left null keeps the
+/// real behaviour.
 /// </summary>
 internal sealed class ShutdownTransactionHooks
 {
-    /// <summary>Overrides the named fence deadline (default <see cref="EngineSession.DefaultFenceDeadline"/>).</summary>
+    /// <summary>Replaces <see cref="EngineSession.DefaultFenceDeadline"/>.</summary>
     public TimeSpan? FenceDeadline { get; init; }
 
-    /// <summary>Replaces the sim-thread fence (<c>GameLoop.TryStop</c>). Inject <c>_ =&gt; false</c> to simulate a join timeout.</summary>
+    /// <summary>Replaces the clock that measures the fence.</summary>
+    public TimeProvider? Clock { get; init; }
+
+    /// <summary>Replaces the stop and join of the simulation thread.</summary>
     public Func<TimeSpan, bool>? SimFenceOverride { get; init; }
 
-    /// <summary>Replaces the pipeline-quiescence predicate (default: the real К-L18 check via <see cref="SimulationStateController"/>).</summary>
+    /// <summary>Replaces the question whether the compute pipeline is quiescent.</summary>
     public Func<bool>? PipelineQuiescentOverride { get; init; }
 
-    /// <summary>Replaces the abort action (default: record diagnostics + <see cref="Environment.FailFast(string)"/>). Inject a recorder so abort-not-teardown is observable without killing the host.</summary>
+    /// <summary>Replaces the end of the process on an abort.</summary>
     public Action<ShutdownAbortReport>? OnAbort { get; init; }
 
-    /// <summary>Optional step recorder for order assertions.</summary>
+    /// <summary>Hears each step when it is done.</summary>
     public Action<ShutdownStep>? OnStep { get; init; }
 
-    /// <summary>
-    /// Replaces the S7 checked world-teardown (default:
-    /// <see cref="NativeWorld.DisposeChecked"/>). Inject a result with
-    /// <c>Destroyed == false</c> to drive the busy-refusal -> Abort route without
-    /// a real busy native world (EQ_A3 H-SEAM resolution).
-    /// </summary>
+    /// <summary>Replaces the checked destruction of the world.</summary>
     public Func<WorldTeardownResult>? WorldTeardownOverride { get; init; }
+
+    /// <summary>Replaces standard error as the place of the shutdown log.</summary>
+    public TextWriter? Log { get; init; }
 }
 
 /// <summary>
-/// The engine composition root (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md B-5).
-/// Owns the engine's runtime resources end-to-end -- the native world/kernel, the
-/// managed&lt;-&gt;native bus bridge, the domain-bus aggregator, and the
-/// mod-integration pipeline -- and releases them as one ordered transaction on
-/// <see cref="Dispose"/>.
+/// One running game: owns the native world, the bus bridge, the domain buses, the mod pipeline and
+/// the loop, and releases them as one transaction. It names engine types only
+/// (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY, rule B-5); <see cref="EngineComposer"/> builds it.
 ///
-/// <see cref="Dispose"/> runs the world-shutdown TRANSACTION per
-/// RESOURCE_OWNERSHIP_AND_LIFETIME.md section 4.4 and CONCURRENCY_AND_MEMORY_MODEL.md
-/// section 6.2: <b>quiesce -&gt; fence -&gt; teardown</b>. The fence is a bounded,
-/// checked join of the simulation thread plus a pipeline-quiescence gate; on a
-/// missed fence the transaction ABORTS -- structured diagnostics then fail-fast --
-/// WITHOUT native teardown, because dismantling native state under a live sim
-/// thread is worse than leaking on abort (EQ_A2 / D4; seats К-L20). Because the
-/// fence is self-contained (it proves quiescence before any teardown), world
-/// disposal is safe irrespective of renderer-teardown timing.
-///
-/// Game-vocabulary-free by discipline (B-5): this class names only engine types. So does
-/// <see cref="EngineComposer"/>, which constructs it. W4 dissolved the sacrificial harness that
-/// used to hold the vanilla-content knowledge, and the engine-to-game assembly edges the ratchet
-/// once froze are now measured at zero.
+/// <para>
+/// <see cref="Dispose"/> is the law of К-L20, quiesce, fence, teardown, with the step order of
+/// RESOURCE_OWNERSHIP_AND_LIFETIME section 4.1 (the eight steps). No native state is dismantled
+/// while the simulation thread may still run: a missed fence ends the process instead, because a
+/// leak on exit is harmless and a use after free is not.
+/// </para>
 /// </summary>
 internal sealed class EngineSession : IDisposable
 {
-    /// <summary>The named shutdown-fence deadline (EQ_A2 / D4): the bounded budget for the sim-thread join plus pipeline quiescence.</summary>
+    /// <summary>The time the whole fence may take: the join of the thread and the wait for the pipeline.</summary>
     public static readonly TimeSpan DefaultFenceDeadline = TimeSpan.FromSeconds(5);
 
     private static readonly TimeSpan QuiescencePollInterval = TimeSpan.FromMilliseconds(10);
@@ -130,6 +117,10 @@ internal sealed class EngineSession : IDisposable
     private readonly ModMenuController _controller;
     private readonly ShutdownTransactionHooks? _hooks;
     private readonly SimulationStateController _quiescence;
+
+    private readonly object _healthLock = new();
+    private readonly List<DegradedReason> _degradedReasons = new();
+
     private bool _disposed;
 
     public EngineSession(
@@ -153,30 +144,21 @@ internal sealed class EngineSession : IDisposable
             isPipelineQuiescentOverride: hooks?.PipelineQuiescentOverride);
     }
 
-    /// <summary>The simulation loop. The Launcher starts it; the session fences it in <see cref="Dispose"/>.</summary>
+    /// <summary>The simulation loop. The host starts it; <see cref="Dispose"/> stops it.</summary>
     public GameLoop Loop => _loop;
 
-    /// <summary>The mod-menu controller (edit-session hooks for the mod UI).</summary>
+    /// <summary>The editing session of the mod menu.</summary>
     public ModMenuController Controller => _controller;
 
-    // --- M7 EngineHealth (ELT section 4.1): the session-scoped Degraded annotation.
-    // NOT a sixth session/mod state; the LOCKED five-state diagrams are untouched.
-    // Transition-refusal ("a Degraded session refuses transitions whose safety
-    // assumptions the reason invalidates") depends on the section 3.2 session state
-    // machine, which is not built -- this cascade lands the queryable annotation +
-    // the quarantine link + the lifecycle event; enforcement wiring is later scope.
-    private readonly object _healthLock = new();
-    private readonly List<DegradedReason> _degradedReasons = new();
-
     /// <summary>
-    /// Raised on every Degraded entry/exit (ELT section 4.1 lifecycle event). No UI
-    /// obligation this cascade -- the event is the queryable/observable seam.
+    /// Raised when a Degraded reason comes or goes, on the thread that caused it. For a faulting mod
+    /// that is a simulation thread, so a handler must be thread-safe and short.
     /// </summary>
     public event Action<EngineHealthChanged>? HealthChanged;
 
     /// <summary>
-    /// The current session-health snapshot (ELT section 4.1): Normal, or Degraded
-    /// with the accumulated structured reasons. Queryable by UI and diagnostics.
+    /// The current health (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1, making Degraded real).
+    /// Any thread may read it.
     /// </summary>
     public EngineHealth Health
     {
@@ -192,11 +174,8 @@ internal sealed class EngineSession : IDisposable
     }
 
     /// <summary>
-    /// Records a Degraded reason (ELT section 4.1 escalation entry). Mod-origin
-    /// reasons dedupe by <see cref="DegradedReason.ModId"/> -- a mod contributes one
-    /// reason however many of its systems fault. Fires <see cref="HealthChanged"/>
-    /// with Entered = true on the Normal -&gt; Degraded transition. Thread-safe: the
-    /// scheduler calls this from inside its parallel phase fan-out.
+    /// Records a reason. A mod has one at a time: a second one for the same mod is ignored. Any
+    /// thread may call it.
     /// </summary>
     public void ReportDegraded(DegradedReason reason)
     {
@@ -211,7 +190,7 @@ internal sealed class EngineSession : IDisposable
                 foreach (DegradedReason existing in _degradedReasons)
                 {
                     if (string.Equals(existing.ModId, reason.ModId, StringComparison.Ordinal))
-                        return; // already recorded for this mod
+                        return;
                 }
             }
             entered = _degradedReasons.Count == 0;
@@ -221,12 +200,8 @@ internal sealed class EngineSession : IDisposable
     }
 
     /// <summary>
-    /// Clears every Degraded reason contributed by <paramref name="modId"/> (ELT
-    /// section 4.1 exit path: "exited only by the action named in the advice; a
-    /// successful retry removes its own reason"). Fires <see cref="HealthChanged"/>
-    /// with Entered = false, ResultingKind = Normal when this clears the last reason.
-    /// The caller that resolves a quarantined mod is later-cascade scope; this is the
-    /// exit mechanism the C5 tests drive.
+    /// Removes the reason of a mod. The pipeline calls it when the mod is unloaded, which is what
+    /// the advice of the reason asks for. A mod without a reason is not an error.
     /// </summary>
     public void ClearDegradedForMod(string modId)
     {
@@ -257,8 +232,8 @@ internal sealed class EngineSession : IDisposable
     }
 
     /// <summary>
-    /// Runs the world-shutdown transaction and releases every owned engine
-    /// resource. Idempotent -- a second call is a no-op.
+    /// Runs the shutdown transaction. What it dropped and what warned goes to standard error, with
+    /// one closing line that is written only when every step has run. A second call does nothing.
     /// </summary>
     public void Dispose()
     {
@@ -266,16 +241,15 @@ internal sealed class EngineSession : IDisposable
             return;
         _disposed = true;
 
-        // --- QUIESCE + FENCE (S1/S2) ---------------------------------------
-        // Stop admitting sim work, then a bounded, CHECKED join of the sim
-        // thread, then a pipeline-quiescence gate. The whole fence shares one
-        // deadline. On failure the transaction aborts -- never teardown under a
-        // live mutator (CMM section 6.2 abandoned-thread prohibition).
+        // S1 and S2: stop the intake, then the fence. Its two waits share one deadline, so the
+        // second gets what the first left.
         TimeSpan deadline = _hooks?.FenceDeadline ?? DefaultFenceDeadline;
         Func<TimeSpan, bool> fence = _hooks?.SimFenceOverride ?? _loop.TryStop;
+        TimeProvider clock = _hooks?.Clock ?? TimeProvider.System;
+        long fenceStart = clock.GetTimestamp();
 
         bool threadStopped = fence(deadline);
-        bool quiescent = threadStopped && WaitPipelineQuiescent(deadline);
+        bool quiescent = threadStopped && WaitPipelineQuiescent(clock, fenceStart, deadline);
         if (!threadStopped || !quiescent)
         {
             Abort(new ShutdownAbortReport(threadStopped, quiescent, deadline));
@@ -283,28 +257,20 @@ internal sealed class EngineSession : IDisposable
         }
         Step(ShutdownStep.FencePassed);
 
-        // --- TEARDOWN (S3 -> S7), reverse acquisition order ----------------
-        // S3: drop deferred domain events -- no handler may run post-quiesce --
-        // counted for the exit diagnostics (the S8 exit-log consumer is the
-        // Launcher's, out of this cascade's managed scope).
-        _services.DropDeferred();
+        // S3: no handler may run any more, so what is queued is dropped and not delivered.
+        int droppedEvents = _services.DropDeferred();
         Step(ShutdownStep.DeferredDropped);
 
-        // S4: unload mods -- UnloadAll's first production caller (EQ_A2 / M2).
-        //
-        // Pause first. UnloadAll refuses while the pipeline's running flag is set, and that flag
-        // belongs to the MOD-EDITING protocol, not to the simulation: ModMenuController sets it
-        // back to running on every Commit and every Cancel. By S4 it can only be stale, because
-        // the fence above has already stopped the sim thread and proven the pipeline quiescent --
-        // so honouring the refusal here would mean refusing to shut down because a player once
-        // opened the mod menu and closed it again. W4 found this by disposing a session after a
-        // menu flow, which nothing had done before: the transaction is recent, and its first
-        // production caller is the only one that reaches this line.
+        // S4. The pipeline refuses to unload while its running flag is set, and the mod menu sets
+        // that flag whenever it closes. Behind the fence nothing runs, whatever the flag says.
         _pipeline.Pause();
-        _pipeline.UnloadAll();
+        int unloadedMods = _pipeline.GetActiveMods().Count;
+        IReadOnlyList<ValidationWarning> warnings = _pipeline.UnloadAll();
+        foreach (ValidationWarning warning in warnings)
+            WriteLog($"[SHUTDOWN][WARNING][{warning.ModId}] {warning.Message}");
         Step(ShutdownStep.ModsUnloaded);
 
-        // S5: native scheduler/graph/wake teardown, then native bus clear.
+        // S5.
         SystemGraphInterop.Clear();
         WakeRegistryInterop.Clear();
         SchedulerAdapter.ClearCallback();
@@ -313,13 +279,9 @@ internal sealed class EngineSession : IDisposable
         _busBridge.Shutdown();
         Step(ShutdownStep.NativeBusCleared);
 
-        // S7: dispose the native world deterministically on the thread that
-        // observed quiescence, via the CHECKED path (EQ_A3 / ROL section 6.2
-        // wait-for-zero; К-L20). A WORLD_BUSY refusal AFTER a passed fence means
-        // live borrows despite proven quiescence -- a К-L20 invariant violation:
-        // record structured diagnostics (incl. the counts) and route through
-        // Abort (fail-fast). NEVER loop-retry -- a spin here would be a kostyl
-        // hiding the breach. The finalizer stays a leak-reporter backstop only.
+        // S7. The world refuses while a span or a batch is live. After a passed fence that is a
+        // broken invariant and not something to wait for, so there is no retry
+        // (RESOURCE_OWNERSHIP_AND_LIFETIME section 6.2, refuse, then fail fast).
         WorldTeardownResult teardown =
             _hooks?.WorldTeardownOverride?.Invoke() ?? _world.DisposeChecked();
         if (!teardown.Destroyed)
@@ -329,20 +291,22 @@ internal sealed class EngineSession : IDisposable
             return;
         }
         Step(ShutdownStep.WorldDisposed);
+
+        WriteLog($"[SHUTDOWN] session closed: {droppedEvents} deferred event(s) dropped, " +
+                 $"{unloadedMods} mod(s) unloaded, {warnings.Count} warning(s).");
     }
 
     /// <summary>
-    /// Polls the К-L18 pipeline-quiescence predicate until quiescent or the
-    /// deadline elapses. Depth-0 (uninitialised pipeline) is vacuously quiescent.
+    /// Polls until the compute pipeline is quiescent (К-L18) or the deadline of the fence, counted
+    /// from <paramref name="fenceStart"/>, has passed. It asks at least once.
     /// </summary>
-    private bool WaitPipelineQuiescent(TimeSpan deadline)
+    private bool WaitPipelineQuiescent(TimeProvider clock, long fenceStart, TimeSpan deadline)
     {
-        DateTime end = DateTime.UtcNow + deadline;
         while (true)
         {
             if (_quiescence.IsPipelineQuiescent())
                 return true;
-            if (DateTime.UtcNow >= end)
+            if (clock.GetElapsedTime(fenceStart) >= deadline)
                 return false;
             Thread.Sleep(QuiescencePollInterval);
         }
@@ -357,10 +321,21 @@ internal sealed class EngineSession : IDisposable
             return;
         }
 
-        // Default: fail-fast WITHOUT native teardown (D4). Environment.FailFast
-        // routes the message to WER / the event log and terminates the process --
-        // never console output; keeps the src console-write census pinned at 2.
+        // It writes the message to standard error and ends the process without another step.
         Environment.FailFast(report.Describe());
+    }
+
+    /// <summary>Writes one line. A log that fails must not leave the later steps unrun.</summary>
+    private void WriteLog(string line)
+    {
+        try
+        {
+            (_hooks?.Log ?? Console.Error).WriteLine(line.ReplaceLineEndings(" "));
+        }
+        catch (Exception)
+        {
+            // There is no better place to report a broken log to.
+        }
     }
 
     private void Step(ShutdownStep step) => _hooks?.OnStep?.Invoke(step);

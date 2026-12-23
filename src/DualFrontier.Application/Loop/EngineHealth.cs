@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DualFrontier.Application.Loop;
 
-/// <summary>Origin of a Degraded reason (ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §4.1 structured field).</summary>
+/// <summary>Who caused a Degraded reason.</summary>
 internal enum DegradedSource
 {
     Mod,
@@ -11,10 +11,14 @@ internal enum DegradedSource
 }
 
 /// <summary>
-/// A structured Degraded reason (ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §4.1:
-/// <c>(source, faultClass, tickId, advice)</c>). <see cref="ModId"/> is populated for
-/// mod-origin reasons so the exit path can remove a specific mod's reason.
+/// One reason why the session is degraded (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1, making
+/// Degraded real). Doing what <paramref name="Advice"/> says must end the reason.
 /// </summary>
+/// <param name="Source">Who caused it.</param>
+/// <param name="FaultClass">What happened, in a few words.</param>
+/// <param name="TickId">The tick on which it happened.</param>
+/// <param name="Advice">What the player can do about it.</param>
+/// <param name="ModId">The mod at fault, by which the reason is found again; null for a core reason.</param>
 internal sealed record DegradedReason(
     DegradedSource Source,
     string FaultClass,
@@ -22,42 +26,35 @@ internal sealed record DegradedReason(
     string Advice,
     string? ModId = null)
 {
-    /// <summary>
-    /// The reason a quarantined mod contributes (EQ_A2 / M7): source = Mod, advised
-    /// action = reload-or-remove-then-restart. The scheduler supplies the tick on
-    /// which the mod was first quarantined.
-    /// </summary>
+    /// <summary>The reason of a mod whose systems are skipped since <paramref name="tickId"/>.</summary>
     public static DegradedReason ForQuarantinedMod(string modId, long tickId) =>
         new(
             DegradedSource.Mod,
-            FaultClass: "mod-system-fault (quarantined)",
+            FaultClass: "mod fault (quarantined)",
             TickId: tickId,
-            Advice: $"reload or remove mod '{modId}', then restart the session",
+            Advice: $"reload or remove mod '{modId}'",
             ModId: modId);
 }
 
-/// <summary>Health kind: an annotation, NOT a sixth session/mod state (ELT §4.1).</summary>
+/// <summary>Whether the session has a Degraded reason. It is an annotation and not a session state.</summary>
 internal enum EngineHealthKind
 {
     Normal,
     Degraded,
 }
 
-/// <summary>
-/// A queryable snapshot of session health (ELT §4.1: "a session-scoped EngineHealth
-/// value: Normal | Degraded(reasons)"). Produced by <see cref="EngineSession.Health"/>.
-/// </summary>
+/// <summary>A snapshot of the health of a session, from <see cref="EngineSession.Health"/>.</summary>
 internal sealed record EngineHealth(EngineHealthKind Kind, IReadOnlyList<DegradedReason> Reasons)
 {
-    /// <summary>The Normal (no-reasons) health value.</summary>
+    /// <summary>Health without a reason.</summary>
     public static readonly EngineHealth Normal =
         new(EngineHealthKind.Normal, Array.Empty<DegradedReason>());
 }
 
-/// <summary>
-/// Lifecycle event raised on every Degraded entry/exit (ELT §4.1: "every entry/exit
-/// emits a §5 lifecycle event"). <see cref="Entered"/> is true when the transition
-/// crossed Normal -&gt; Degraded (first reason) and false on Degraded -&gt; Normal
-/// (last reason cleared); <see cref="Reason"/> is the reason added or removed.
-/// </summary>
+/// <summary>A reason came or went.</summary>
+/// <param name="Entered">
+/// True when <paramref name="Reason"/> is the first one, so the session has just become degraded.
+/// </param>
+/// <param name="Reason">The reason that came or went.</param>
+/// <param name="ResultingKind">The health after the change.</param>
 internal sealed record EngineHealthChanged(bool Entered, DegradedReason Reason, EngineHealthKind ResultingKind);

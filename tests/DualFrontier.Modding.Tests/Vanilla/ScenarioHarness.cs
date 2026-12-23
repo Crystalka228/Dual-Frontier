@@ -62,7 +62,7 @@ internal sealed class ScenarioHarness : IDisposable
         var graph = new DependencyGraph();
         graph.Build();
 
-        Services = new GameServices();
+        Services = new GameServices(scenario.WorldSeed, () => Ticks.CurrentTick);
         Scheduler = SchedulerTestFixture.BuildIsolated(
             graph.GetPhases(), Ticks, World, services: Services);
 

@@ -6,41 +6,21 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Application.Loop;
 
 /// <summary>
-/// К10.3 v2 Item 42 — К-L18 quiescent state helper layer (per S-LOCK-12
-/// helpers-only scope).
-///
-/// Programmatic API для pausing the simulation thread, waiting for pipeline
-/// slots к reach quiescent state, и resuming. Wraps the lower-level
-/// primitives:
-/// <list type="bullet">
-///   <item><see cref="ModUnloadInterop.SetSimPaused"/> — К10.2 К-L18 sim
-///       pause flag.</item>
-///   <item><see cref="PipelineSlotInterop.IsQuiescent"/> — К10.3 v2 Item 33
-///       pipeline slot quiescence check.</item>
-/// </list>
-///
-/// Consumers (mod management UI, hot reload tooling) compose
-/// <see cref="PauseAsync"/> → <see cref="WaitForQuiescenceAsync"/> →
-/// (perform mod operation) → <see cref="ResumeAsync"/>. The native
-/// <c>df_scheduler_unload_mod_native_state</c> primitive enforces К-L18
-/// precondition independently (Item 41); this controller exists к make
-/// the precondition reachable from managed callers без forcing every site
-/// к poll the pipeline directly.
-///
-/// К10.3 v2 boundary per S-LOCK-12: full settings menu / preferences UI =
-/// V-cycle or К-extensions scope. К10.3 v2 lands this helper plus the
-/// existing <see cref="DualFrontier.Application.Modding.ModMenuController"/>
-/// pause hook integration; settings menu deferred.
+/// The managed side of the К-L18 quiescent state: sets the native sim-paused
+/// flag and asks whether the pipeline slots are quiescent
+/// (SCHEDULER_ARCHITECTURE section 4.2, graph rebuild under quiescence). The
+/// shutdown transaction uses <see cref="IsPipelineQuiescent"/> for its fence.
 /// </summary>
 public sealed class SimulationStateController
 {
-    /// <summary>Default quiescence wait timeout (5 seconds).</summary>
+    /// <summary>
+    /// The wait of <see cref="WaitForQuiescenceAsync"/> when none is given.
+    /// </summary>
     public static readonly TimeSpan DefaultQuiescenceTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Polling interval used by <see cref="WaitForQuiescenceAsync"/>. Set
-    /// short enough that quiescence is detected promptly without burning
-    /// CPU; defaults к 10ms (≈1 native pipeline tick at 100Hz sim).
+    /// The time between two checks while waiting: about a third of a simulation
+    /// tick.
     /// </summary>
     public static readonly TimeSpan DefaultQuiescencePollInterval = TimeSpan.FromMilliseconds(10);
 
@@ -48,12 +28,9 @@ public sealed class SimulationStateController
     private readonly Func<bool>? _isPipelineQuiescent;
 
     /// <summary>
-    /// Constructs the controller. Pass <paramref name="onPausedChanged"/>
-    /// к receive pause/resume notifications (e.g. the composer wires this
-    /// к <see cref="GameLoop.SetPaused"/>); pass
-    /// <paramref name="isPipelineQuiescentOverride"/> = <see langword="null"/>
-    /// к use <see cref="PipelineSlotInterop.IsQuiescent"/> (default; production
-    /// path). Tests inject а deterministic delegate.
+    /// <paramref name="onPausedChanged"/> hears each pause and resume.
+    /// <paramref name="isPipelineQuiescentOverride"/> replaces the native query;
+    /// null asks <see cref="PipelineSlotInterop"/>.
     /// </summary>
     public SimulationStateController(
         Action<bool>? onPausedChanged = null,
@@ -64,9 +41,8 @@ public sealed class SimulationStateController
     }
 
     /// <summary>
-    /// Sets the К-L18 sim-paused flag к <see langword="true"/> и invokes the
-    /// optional pause notification delegate. Idempotent. К10.2 native bus
-    /// + К10.3 v2 native pipeline check use this flag.
+    /// Sets the native sim-paused flag, which the native mod unload requires
+    /// (К-L18), and calls the pause delegate.
     /// </summary>
     public Task PauseAsync()
     {
@@ -76,8 +52,7 @@ public sealed class SimulationStateController
     }
 
     /// <summary>
-    /// Sets the К-L18 sim-paused flag к <see langword="false"/> и invokes
-    /// the optional resume notification delegate. Idempotent.
+    /// Clears the native sim-paused flag and calls the pause delegate.
     /// </summary>
     public Task ResumeAsync()
     {
@@ -87,25 +62,20 @@ public sealed class SimulationStateController
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> if the pipeline is quiescent — either
-    /// pipeline не initialized (depth=0) или all slots Empty / ReadableAsTail
-    /// per К-L18 spec verbatim. Reads from the injected override delegate
-    /// если provided, otherwise calls <see cref="PipelineSlotInterop.IsQuiescent"/>.
+    /// True when the pipeline is not initialised, or no slot has compute in flight
+    /// (К-L18).
     /// </summary>
     public bool IsPipelineQuiescent()
     {
         if (_isPipelineQuiescent is not null) return _isPipelineQuiescent();
-        // Pre-init (depth=0) → vacuously quiescent (matches native mod unload
-        // primitive treatment per Item 41 — no pipeline means no in-flight
-        // compute by definition). Post-init → all slots Empty/ReadableAsTail.
+        // No pipeline means no compute in flight.
         if (PipelineSlotInterop.GetDepth() == 0) return true;
         return PipelineSlotInterop.IsQuiescent();
     }
 
     /// <summary>
-    /// Polls <see cref="IsPipelineQuiescent"/> until <see langword="true"/>
-    /// или <paramref name="timeout"/> elapses. Returns <see langword="true"/>
-    /// on quiescence; <see langword="false"/> on timeout.
+    /// Polls <see cref="IsPipelineQuiescent"/> until it is true or the timeout
+    /// elapses, and returns whether it became true.
     /// </summary>
     public async Task<bool> WaitForQuiescenceAsync(
         TimeSpan? timeout = null,
@@ -132,12 +102,9 @@ public sealed class SimulationStateController
 }
 
 /// <summary>
-/// К10.3 v2 Item 42 — exception thrown by callers wrapping а timeout failure
-/// of <see cref="SimulationStateController.WaitForQuiescenceAsync"/>. Кernel
-/// itself returns the boolean result; consumers may choose к raise this
-/// instead. Per MOD_OS §11.2 К-L18 amendment, the equivalent
-/// <c>PipelineQuiescenceTimeout</c> validation error kind covers the
-/// load-time path; this exception covers the runtime path.
+/// For a caller that turns a false from
+/// <see cref="SimulationStateController.WaitForQuiescenceAsync"/> into an
+/// exception.
 /// </summary>
 public sealed class PipelineQuiescenceTimeoutException : Exception
 {

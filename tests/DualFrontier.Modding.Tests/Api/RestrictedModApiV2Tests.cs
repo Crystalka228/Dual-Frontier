@@ -20,7 +20,6 @@ public sealed class RestrictedModApiV2Tests
 {
     private const string TestModId = "test.mod";
 
-    // 1
     [Fact]
     public void CapabilityViolationException_MessageCtor_PreservesMessage()
     {
@@ -28,11 +27,6 @@ public sealed class RestrictedModApiV2Tests
         ex.Message.Should().Be("custom msg");
     }
 
-    // 2 (former tests 2-5 removed at W2 C3: EventBusAttribute + ModBusRouter are deleted
-    // with the genre taxonomy -- the mod path now routes by type to the unified dispatch,
-    // proven by the round-trip test below rather than by attribute/router resolution.)
-
-    // 6
     [Fact]
     public void Publish_NullEvent_ThrowsArgumentNullException()
     {
@@ -41,7 +35,6 @@ public sealed class RestrictedModApiV2Tests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    // 7
     [Fact]
     public void Publish_V2ManifestWithCapability_DoesNotThrow()
     {
@@ -50,20 +43,17 @@ public sealed class RestrictedModApiV2Tests
         act.Should().NotThrow();
     }
 
-    // 8
     [Fact]
     public void Publish_V2ManifestWithoutCapability_ThrowsCapabilityViolation()
     {
-        // v2 manifest with subscribe-only token, missing publish.
         var (api, _) = BuildApi(V2CapsSubscribeOnly());
         Action act = () => api.Publish(new TestCombatEvent(1));
         act.Should().Throw<CapabilityViolationException>()
             .Which.Message.Should().Contain("kernel.publish:");
     }
 
-    // 9
     [Fact]
-    public void Publish_V1EmptyManifest_LogsWarningAndProceeds()
+    public void Publish_ManifestWithNoCapabilities_LogsWarningAndProceeds()
     {
         var (api, _) = BuildApi(ManifestCapabilities.Empty);
         var output = new StringWriter();
@@ -78,10 +68,11 @@ public sealed class RestrictedModApiV2Tests
         {
             Console.SetOut(originalOut);
         }
-        output.ToString().Should().Contain($"[WARNING][{TestModId}]");
+        output.ToString().Should().Contain($"[WARNING][{TestModId}]")
+            .And.Contain("declares no capabilities")
+            .And.NotContain("v1 manifest", "the parser refuses such a manifest, so none gets here");
     }
 
-    // 10
     [Fact]
     public void Subscribe_NullHandler_ThrowsArgumentNullException()
     {
@@ -90,7 +81,6 @@ public sealed class RestrictedModApiV2Tests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    // 11
     [Fact]
     public void Subscribe_V2ManifestWithCapability_TracksSubscription()
     {
@@ -99,7 +89,6 @@ public sealed class RestrictedModApiV2Tests
         api.SubscriptionCount.Should().Be(1);
     }
 
-    // 12
     [Fact]
     public void Subscribe_V2ManifestWithoutCapability_ThrowsCapabilityViolation()
     {
@@ -109,7 +98,6 @@ public sealed class RestrictedModApiV2Tests
             .Which.Message.Should().Contain("kernel.subscribe:");
     }
 
-    // 13
     [Fact]
     public void PublishSubscribe_RoundTrip_DeliversEventToHandler()
     {
@@ -121,7 +109,6 @@ public sealed class RestrictedModApiV2Tests
         received!.Value.Should().Be(42);
     }
 
-    // 14
     [Fact]
     public void UnsubscribeAll_AfterSubscribe_HandlerNotInvokedOnPublish()
     {
@@ -133,7 +120,6 @@ public sealed class RestrictedModApiV2Tests
         callCount.Should().Be(0);
     }
 
-    // 15
     [Fact]
     public void UnsubscribeAll_AfterSubscribe_SubscriptionCountIsZero()
     {
@@ -143,7 +129,6 @@ public sealed class RestrictedModApiV2Tests
         api.SubscriptionCount.Should().Be(0);
     }
 
-    // 16
     [Fact]
     public void GetOwnManifest_ReturnsConstructorManifest()
     {
@@ -158,7 +143,6 @@ public sealed class RestrictedModApiV2Tests
         api.GetOwnManifest().Should().BeSameAs(manifest);
     }
 
-    // 17
     [Fact]
     public void GetKernelCapabilities_ReturnsRegistryCapabilities_SameInstanceAcrossCalls()
     {
@@ -168,7 +152,6 @@ public sealed class RestrictedModApiV2Tests
         second.Should().BeSameAs(first);
     }
 
-    // 18
     [Fact]
     public void Log_AnyLevel_DoesNotThrow()
     {
@@ -189,9 +172,8 @@ public sealed class RestrictedModApiV2Tests
         }
     }
 
-    // --- Subscribe handler wrapping (MOD_OS_ARCHITECTURE §4.3) -----------
+    // --- Subscribe handler wrapping --------------------------------------
 
-    // 19
     [Fact]
     public void Subscribe_with_active_context_invokes_handler_with_same_context()
     {
@@ -215,7 +197,6 @@ public sealed class RestrictedModApiV2Tests
         observed.Should().BeSameAs(ctx);
     }
 
-    // 20
     [Fact]
     public void Subscribe_without_active_context_invokes_handler_with_null_context()
     {
@@ -235,7 +216,6 @@ public sealed class RestrictedModApiV2Tests
         observed.Should().BeNull();
     }
 
-    // 21
     [Fact]
     public void Subscribe_handler_context_is_popped_after_handler_returns()
     {
@@ -257,7 +237,6 @@ public sealed class RestrictedModApiV2Tests
         SystemExecutionContext.Current.Should().BeNull();
     }
 
-    // 22
     [Fact]
     public void Subscribe_handler_context_is_popped_when_handler_throws()
     {
@@ -276,21 +255,18 @@ public sealed class RestrictedModApiV2Tests
         }
 
         try { api.Publish(new TestCombatEvent(1)); }
-        catch (InvalidOperationException) { /* propagated from handler — ignore */ }
+        catch (InvalidOperationException) { /* the handler's own */ }
 
         SystemExecutionContext.Current.Should().BeNull();
     }
 
-    // 23 — W2/BD-10 self-access: a mod is auto-granted its OWN registered types.
     [Fact]
     public void Publish_SelfOwnedType_IsAutoGranted_WithoutManifestDeclaration()
     {
-        // A ledger where THIS mod owns TestCombatEvent (registered under its owner namespace).
         var ledger = new KernelCapabilityRegistry();
         ledger.RegisterOwner($"mod.{TestModId}", typeof(TestCombatEvent).Assembly);
 
-        // A NON-empty manifest (so not the grace path) that declares only an UNRELATED token --
-        // it does NOT declare kernel.publish:TestCombatEvent.
+        // Not empty, or the leniency for a manifest without capabilities would admit the event.
         var manifest = new ModManifest
         {
             Id = TestModId,
@@ -305,11 +281,9 @@ public sealed class RestrictedModApiV2Tests
             "a mod is auto-granted its own registered types (self-access) without declaring them");
     }
 
-    // 24 — W2/BD-10: a type that is neither self-owned nor declared is still gated.
     [Fact]
     public void Publish_NotSelfOwned_AndUndeclared_StillThrows()
     {
-        // Empty ledger -> the mod owns nothing; non-empty manifest that does not declare the type.
         var manifest = new ModManifest
         {
             Id = TestModId,
@@ -324,13 +298,9 @@ public sealed class RestrictedModApiV2Tests
             "cross-owner access without a declared capability is still gated");
     }
 
-    // 25 — W2/BD-10 (PR #48 Codex review): a cross-owner event declared with the correct
-    // owner-namespaced token is admitted (the gate resolves the registered owner, not hard-coded kernel).
     [Fact]
     public void Publish_CrossOwnerEvent_WithOwnerNamespacedToken_IsAdmitted()
     {
-        // TestCombatEvent is registered under a DIFFERENT owner (a provider mod) -- not this mod
-        // (so self-access does NOT fire) and not kernel. The consumer declares the owner token.
         var ledger = new KernelCapabilityRegistry();
         ledger.RegisterOwner("mod.provider", typeof(TestCombatEvent).Assembly);
         string ownerToken = $"mod.provider.publish:{typeof(TestCombatEvent).FullName}";
@@ -349,8 +319,6 @@ public sealed class RestrictedModApiV2Tests
             "the gate resolves the event's registered owner and admits the owner-namespaced token");
     }
 
-    // 26 — the same cross-owner event with ONLY the kernel token declared is still rejected:
-    // a mod-owned event needs its owner token, and the pre-fix hard-coded kernel.* no longer masks that.
     [Fact]
     public void Publish_CrossOwnerEvent_WithKernelTokenOnly_StillThrows()
     {

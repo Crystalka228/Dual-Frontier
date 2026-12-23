@@ -22,8 +22,7 @@ reviewer: Crystalka
 
 > **Retired.** This is the history of the migration to 2026-07. Its status lines and tables are
 > not current. What is next: [ROADMAP](/docs/ROADMAP.md).
-> One rule here is still cited: decision D3, native organicity. It stays the citable text of that
-> rule until the work of ledger row F-99 gives it a home.
+> One rule here is still cited: decision D3, native organicity. This is its only citable text.
 
 **Status**: LIVE document (не LOCKED) — обновляется при каждом milestone closure
 **Created**: 2026-05-07

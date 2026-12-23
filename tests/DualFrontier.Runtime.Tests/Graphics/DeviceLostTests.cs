@@ -6,17 +6,13 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Graphics;
 
 /// <summary>
-/// Device-free unit tests for the M9 device-lost route (D1: fail-fast + structured diagnostic, no
-/// recovery in v1). They exercise the classifier (<see cref="DeviceLost.ThrowIfLost"/>) and the
-/// render-loop boundary (<see cref="DeviceLossBoundary.RunGuarded"/>) with an injected OnDeviceLost
-/// recorder -- observing the diagnostic payload and the fail-fast route WITHOUT a real lost GPU and
-/// WITHOUT calling <see cref="Environment.FailFast(string)"/> (mirrors the EngineSession OnAbort
-/// seam). The production null-hook path (real fail-fast) is exercised by the C7 real-GPU run.
+/// The device-loss route: the classifier (<see cref="DeviceLost.ThrowIfLost"/>), the render-loop
+/// boundary (<see cref="DeviceLossBoundary.RunGuarded"/>), what an idle wait does with each result
+/// and which of those rules each wait of <see cref="VulkanDevice"/> applies. The boundary gets an
+/// injected recorder; its production default, which ends the process, is not run here.
 /// </summary>
 public sealed class DeviceLostTests
 {
-    // --- Classifier: DeviceLost.ThrowIfLost ---------------------------------
-
     // VkResult is internal (visible here via InternalsVisibleTo), but a public xUnit test method
     // cannot expose it in its signature (CS0051) -- so pass the raw int and cast inside.
     [Theory]
@@ -51,7 +47,61 @@ public sealed class DeviceLostTests
         act.Should().Throw<DeviceLostException>().Which.Context.Should().Be(context);
     }
 
-    // --- Boundary: DeviceLossBoundary.RunGuarded ----------------------------
+    [Theory]
+    [InlineData((int)VkResult.VK_ERROR_OUT_OF_HOST_MEMORY)]
+    [InlineData((int)VkResult.VK_ERROR_OUT_OF_DEVICE_MEMORY)]
+    public void A_failed_idle_wait_throws_outside_teardown_and_is_reported_in_it(int rawResult)
+    {
+        var result = (VkResult)rawResult;
+        var log = new StringWriter();
+
+        Action quiesce = () => VulkanDevice.ThrowUnlessIdle(result);
+        Action teardown = () => VulkanDevice.ReportUnlessIdle(result, log);
+
+        quiesce.Should().Throw<InvalidOperationException>().WithMessage($"*{result}*");
+        teardown.Should().NotThrow();
+        log.ToString().Should().Contain(result.ToString());
+    }
+
+    [Fact]
+    public void Device_loss_throws_from_both_idle_waits()
+    {
+        var log = new StringWriter();
+
+        Action quiesce = () => VulkanDevice.ThrowUnlessIdle(VkResult.VK_ERROR_DEVICE_LOST);
+        Action teardown = () => VulkanDevice.ReportUnlessIdle(VkResult.VK_ERROR_DEVICE_LOST, log);
+
+        quiesce.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
+        teardown.Should().Throw<DeviceLostException>().Which.Context.Call.Should().Be(VulkanCall.DeviceWaitIdle);
+    }
+
+    // The static rules above say nothing of which one a wait applies, so the result of the
+    // driver's wait is put behind a real device.
+    [RequiresVulkanFact]
+    public void A_failed_wait_throws_from_WaitIdle_and_not_from_the_teardown_wait()
+    {
+        using var instance = new VulkanInstance(enableValidation: false);
+        using var device = new VulkanDevice(instance);
+        device.DeviceWaitIdle = _ => VkResult.VK_ERROR_OUT_OF_HOST_MEMORY;
+
+        Action quiesce = device.WaitIdle;
+        Action teardown = device.WaitIdleForTeardown;
+
+        quiesce.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*{VkResult.VK_ERROR_OUT_OF_HOST_MEMORY}*");
+        teardown.Should().NotThrow();
+    }
+
+    [Fact]
+    public void A_successful_idle_wait_is_silent()
+    {
+        var log = new StringWriter();
+
+        VulkanDevice.ThrowUnlessIdle(VkResult.VK_SUCCESS);
+        VulkanDevice.ReportUnlessIdle(VkResult.VK_SUCCESS, log);
+
+        log.ToString().Should().BeEmpty();
+    }
 
     [Fact]
     public void RunGuarded_OnDeviceLost_InvokesRecorderWithDiagnostic_WithoutFailFast()
@@ -64,8 +114,7 @@ public sealed class DeviceLostTests
             frame: () => throw new DeviceLostException(
                 new DeviceLostContext(VulkanCall.QueuePresent, 800, 600, 2)));
 
-        // The process is still alive (the recorder replaced Environment.FailFast), and the
-        // diagnostic carries the throw-site context plus the loop-owned frame index.
+        // The throw site knows the call and the swapchain, the loop knows the frame index.
         recorded.Should().NotBeNull();
         recorded!.Context.Call.Should().Be(VulkanCall.QueuePresent);
         recorded.FrameIndex.Should().Be(42);

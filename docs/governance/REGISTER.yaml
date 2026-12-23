@@ -32,7 +32,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.4
+  version: 1.1.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -45,7 +45,7 @@ documents:
   last_modified_commit: edb267a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.3 -> 1.1.4. Citations of finished phases point at the ROADMAP history report. No rule, severity or shipped ID changes.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -91,7 +91,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -102,7 +102,7 @@ documents:
   last_modified_commit: f5c5e97
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The Systems and mods rows, the scheduling and event-routing paragraphs, the AI and Persistence paragraphs and the fault sentence are re-measured, and section 2.1 states the grant rule and its test: one DomainEventBus, EngineComposer in place of the deleted composition root, AI referenced by the Scenario mod only.'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 - register_id: DOC-A-A_PRIME_0_7_AMENDMENT_PLAN
@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -245,7 +245,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.1
+  version: 2.2.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -255,7 +255,7 @@ documents:
   - DOC-A-CONTRACTS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.2.0 -> 2.2.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 3 states what the shipped mods share, section 5 says what CI runs instead of saying there is none, and section 6 numbers the reserved Mod API analyzer family DFK021. No lifecycle transition (LOCKED).'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 2.2.1 -> 2.2.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 - register_id: DOC-A-ECS
@@ -283,7 +283,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.3
+  version: 1.3.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -293,7 +293,7 @@ documents:
   - DOC-A-ECS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.3.2 -> 1.3.3. Section 1 names the composition and ownership of the world (EngineComposer, EngineSession); section 6 describes the seeding path that runs, ScenarioSeeder.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.3.3 -> 1.3.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -339,7 +339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.2
+  version: 1.2.3
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -349,7 +349,7 @@ documents:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.1 -> 1.2.2: section 9 names the ledger row that owns the unbuilt lease registry. No lifecycle transition (LOCKED).'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
@@ -359,7 +359,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.1
+  version: 1.2.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -368,7 +368,7 @@ documents:
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1. The amendment queue is recorded in this document, and the two citations of EQ-b name where the shipped part is recorded; P3 of section 4 names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -459,7 +459,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.4
+  version: 1.0.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -469,7 +469,7 @@ documents:
   - DOC-A-FIELDS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.3 -> 1.0.4. Section 11 cites the ROADMAP section by name instead of quoting a row that is gone.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.0.4 -> 1.0.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -479,7 +479,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.0
+  version: 2.4.0
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.2.0 -> 2.3.0 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the transition Live to EXECUTED for a dated record filed as live (operator ruling 2026-12-22); the form of the two date fields; the two generated leftovers leave the tables. No gate change. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): six checks land; the 2.4.0 row of the history lists them. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -504,15 +504,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-18
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
   review_cadence: on-change+annual
-  last_review_date: 2026-07-18
-  last_review_event: 'REV_0 2026-11-21 -- PATCH. Section 3 ownership matrix: the Systems family stock is re-counted to 27 (classes deriving SystemBase under src/DualFrontier.Systems/), replacing 30, which counted every class under that folder (the two ManaLease helpers included) and was not decremented when W3 deleted the Weather stub; the migration plan section 5 map carries the same figure and the predicate. Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. B-1 records that the four engine->game ProjectReference edges are CUT (baseline 4 -> 0); the IVT and the test-fixture leak remain. Section 3 ownership row for scenario configuration flips to DONE: the manifest owns it and the orphan DTOs were deleted rather than migrated.'
+  last_review_date: 2026-12-22
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The ownership matrix no longer counts the exports of df_capi.h. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-A-GODOT_INTEGRATION
   path: docs/architecture/historical/GODOT_INTEGRATION.md
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.4
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+  last_review_event: LEDGER_1 2026-12-22 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.4
+  version: 1.4.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.4.3 -> 1.4.4. The cross-reference table sends the K-series record to the ROADMAP history report.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.4.4 -> 1.4.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -623,7 +623,6 @@ documents:
   - REQ-K-L3
   - REQ-K-L4
   - REQ-K-L5
-  - REQ-K-L6
   - REQ-K-L7
   - REQ-K-L7_1
   - REQ-K-L8
@@ -822,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -833,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.1.0 -> 1.1.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the examples match the present SDK -- no bus attribute, apiVersion ^2.0.0, owner-namespaced capability tokens, the full IModApi member list. No lifecycle transition (LOCKED).'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -870,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.5.1
+  version: 1.6.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -882,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.5.0 -> 1.5.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): closed milestones are cited in the ROADMAP history report, open ones in ROADMAP. No lifecycle transition (LOCKED).'
+  last_review_event: LEDGER_1 2026-12-22 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -946,7 +945,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.0.3
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -957,7 +956,7 @@ documents:
   last_modified_commit: 6c696db
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. Section 4 and the title: CI exists, and no job in it runs a benchmark or a performance gate.'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.0.2 -> 1.0.3. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-PERFORMANCE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; enforcement honesty stands (no CI; PerformanceGate fictional — AD-5 open obligation).
 - register_id: DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
@@ -967,7 +966,7 @@ documents:
   tier: 1
   lifecycle: AUTHORED
   owner: Crystalka
-  version: 0.1.5
+  version: 0.1.6
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -976,7 +975,7 @@ documents:
   last_modified_commit: 6888246
   review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.4 -> 0.1.5: two passages that quoted the old Persistence README follow the new one. The document stays AUTHORED and is not ratified.'
+  last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 0.1.5 -> 0.1.6: a save carries the world seed and the tick, and no RNG stream state. The document stays AUTHORED.'
   reviewer: Crystalka
   special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 - register_id: DOC-A-PHASE_A_PRIME_SEQUENCING
@@ -1043,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.0
+  version: 2.0.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1051,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MAJOR 1.0.2 -> 2.0.0: the document is rewritten from the engine that ships, with the ownership tree, the per-resource table, the shutdown transaction (S7 before S6) and the targets not built measured against the code.'
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 2.0.0 -> 2.0.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1061,7 +1060,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1072,7 +1071,7 @@ documents:
   last_modified_commit: 3993dc9
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. The Mod API lock cascade is K-L21 where it was called K-L20, and the TLA+ note names the two workflows that exist.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 - register_id: DOC-A-SYNTHESIS_RATIONALE
@@ -1119,7 +1118,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1130,7 +1129,7 @@ documents:
   last_modified_commit: ff24980
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. The shutdown transaction is described as built, and the native-graph, wake, fault-routing, system-declaration, tick-rate and analyzer statements follow the code.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL
@@ -1140,7 +1139,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.1.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1149,7 +1148,7 @@ documents:
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+  last_review_event: LEDGER_1 2026-12-22 -- MINOR 1.0.2 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1159,7 +1158,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 1.6.0
+  version: 1.6.1
   first_authored: 2026-07-18
   last_modified: 2026-12-22
   content_language: en
@@ -1167,7 +1166,7 @@ documents:
   title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
   review_cadence: on-change
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.
+  last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.6.0 -> 1.6.1: the remaining getters, the render commands that exist, and no batching helper.'
   reviewer: Crystalka
 - register_id: DOC-A-VISUAL_ENGINE
   path: docs/architecture/historical/VISUAL_ENGINE.md
@@ -1229,7 +1228,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.9
+  version: 1.1.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1239,7 +1238,7 @@ documents:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.8 -> 1.0.9: the pointers at forward work name the ROADMAP sections V substrate and UI_1. No lifecycle transition (LOCKED).'
+  last_review_event: LEDGER_1 2026-12-22 -- MINOR 1.0.9 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1265,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.2.1
+  version: 4.2.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1273,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 4.2.0 -> 4.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 5.2 cites the ROADMAP history report for the dissolved Phase 6. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_event: PATCH 4.2.1 -> 4.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1282,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.2.1
+  version: 3.2.2
   first_authored: 2026-06-29
   last_modified: 2026-12-22
   content_language: en
@@ -1290,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 3.2.0 -> 3.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the repository map and section 3 no longer name the root logs and the two generated files, which are removed. No lifecycle transition (LOCKED).'
+  last_review_event: PATCH 3.2.1 -> 3.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1339,15 +1338,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.1
+  version: 2.0.2
   first_authored: 2026-07-17
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: mixed
   next_review_due: 2027-06-11
   title: Dual Frontier development methodology
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-23
+  last_review_event: 'PATCH 2.0.1 -> 2.0.2 2026-12-23 (LEDGER_1): section 5.2 names the workflow that builds the solution and runs the suite. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A07-6
@@ -1424,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.5
+  version: 2.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1432,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_event: MINOR 2.3.5 -> 2.4.0 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1461,7 +1460,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
@@ -1478,7 +1477,7 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
@@ -1511,17 +1510,17 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.0.0
+  version: 2.0.1
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: Roadmap
   supersedes:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: rewritten as the plan of what is next; the old body is kept whole in docs/reports/ROADMAP_HISTORY_REPORT.md.'
+  last_review_date: 2026-12-23
+  last_review_event: LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The lines of the rows LEDGER_1 closed are gone; those of F-42, F-97 and F-98 say what is left.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -3272,6 +3271,21 @@ documents:
   reviewer: Crystalka
   risks_referenced:
   - RISK-009
+- register_id: DOC-D-LEDGER_1_BRIEF
+  path: tools/briefs/LEDGER_1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'LEDGER_1 -- the piled-up findings are paid: every live ledger row that can honestly be closed is closed, by a change with a test, by proof that the code already did it, or as an accepted fact'
+  authored_by: Claude Opus (architect session)
+  basis: operator instruction of 2026-12-22 to take on the ledger and close what has piled up; triage reports L1 to L4 of 2026-12-22 (/mnt/Work/Temporal/ledger1-run/recon/); architect rulings (/mnt/Work/Temporal/ledger1-run/RULINGS.md)
 - register_id: DOC-D-LINUX_PRESENT_1_BRIEF
   path: tools/briefs/LINUX_PRESENT_1_BRIEF.md
   project: Dual Frontier
@@ -6065,41 +6079,27 @@ requirements:
   verification_date: 2026-05-08
   verification_milestone: K4 closure
 - id: REQ-K-L5
-  title: Span protocol (zero-copy enumeration)
+  title: Declarative bootstrap graph
   source_document: DOC-A-KERNEL
   source_section: Part 0, K-L5
   requirement_text: >
-    Component enumeration via Span<T> with lifetime-scoped SpanLease;
-
-    no per-iteration allocation; no GC pressure on hot path.
+    Engine bootstrap is a native declarative graph of tasks with explicit dependencies, run in parallel where the dependencies allow; no implicit startup order.
   verified_by:
-  - file: src/DualFrontier.Core.Interop/SpanLease.cs
-    test_method: lifetime semantics
+  - file: native/DualFrontier.Core.Native/src/bootstrap_graph.cpp
+    test_method: add_task refuses an unknown dependency; run executes each level on a pool and rolls back on failure
     verification_type: code_inspection
-  - file: tests/DualFrontier.Core.Interop.Tests/SpanLeaseTests.cs
+  - file: src/DualFrontier.Core.Interop/Bootstrap.cs
+    test_method: 'Run calls df_engine_bootstrap: ready world or exception'
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Core.Interop.Tests/BootstrapTests.cs
     test_method: '*'
     verification_type: behavioral
-  - file: docs/reports/PERFORMANCE_REPORT_K7.md
-    test_method: V3 metrics
-    verification_type: empirical_evidence
+  - file: native/DualFrontier.Core.Native/test/selftest.cpp
+    test_method: scenario_bootstrap_basic + double_rejected + graph_topological + graph_parallel + rollback_on_failure
+    verification_type: native_test
   verification_status: VERIFIED
-  verification_date: 2026-05-08
-  verification_milestone: K5 closure
-- id: REQ-K-L6
-  title: Mod rebuild capability (load/unload/reload without process restart)
-  source_document: DOC-A-KERNEL
-  source_section: Part 0, K-L6
-  requirement_text: >
-    Mods can be loaded, unloaded, and reloaded at runtime via ALC isolation;
-
-    pause-rebuild-resume contract via ModIntegrationPipeline.
-  verified_by:
-  - file: src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs
-    test_method: Apply/UnloadMod
-    verification_type: code_inspection
-  verification_status: VERIFIED
-  verification_date: 2026-05-09
-  verification_milestone: K6 closure
+  verification_date: 2026-12-22
+  verification_milestone: K3 closure; text re-stated from Part 0 on 2026-12-22
 - id: REQ-K-L7
   title: Read-only spans + write batching
   source_document: DOC-A-KERNEL
@@ -6115,6 +6115,12 @@ requirements:
   - file: tests/DualFrontier.Core.Interop.Tests/WriteBatchTests.cs
     test_method: '*'
     verification_type: behavioral
+  - file: src/DualFrontier.Core.Interop/SpanLease.cs
+    test_method: lifetime semantics
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Core.Interop.Tests/SpanLeaseTests.cs
+    test_method: '*'
+    verification_type: behavioral
   - file: tests/DualFrontier.Core.Interop.Tests/BulkOperationsTests.cs
     test_method: '*'
     verification_type: behavioral
@@ -6122,58 +6128,59 @@ requirements:
   verification_date: 2026-05-08
   verification_milestone: K5 closure
 - id: REQ-K-L8
-  title: Native scheduler (parallel system execution)
+  title: Component lifetime (native owns storage)
   source_document: DOC-A-KERNEL
   source_section: Part 0, K-L8
   requirement_text: >
-    System scheduler runs in native code; parallel execution per
-
-    dependency graph; no managed thread-pool overhead on hot path.
+    Native code owns component storage; managed code holds the opaque NativeWorld handle and keeps no component pool or lifetime tracking of its own for that storage. The opt-in Path beta store (K-L3.1) is the one managed component store.
   verified_by:
-  - file: docs/reports/PERFORMANCE_REPORT_K7.md
-    test_method: scheduler benchmarks
-    verification_type: empirical_evidence
-  verification_status: PARTIAL
-  verification_date: 2026-05-08
-  verification_milestone: 'K3 closure; PARTIAL since REV_5A: no evidence shows that production systems are scheduled natively (F-70)'
+  - file: src/DualFrontier.Core.Interop/NativeWorld.cs
+    test_method: holds the native world as an opaque IntPtr; Dispose and DisposeChecked release it
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Core.Interop.Tests/NativeWorldTests.cs
+    test_method: '*'
+    verification_type: behavioral
+  - file: tests/DualFrontier.Core.Interop.Tests/CheckedDestroyTests.cs
+    test_method: '*'
+    verification_type: behavioral
+  verification_status: VERIFIED
+  verification_date: 2026-12-22
+  verification_milestone: K0 closure; text re-stated from Part 0 on 2026-12-22
 - id: REQ-K-L9
-  title: Performance threshold met (V3 dominates V2 by 4-32× across metrics)
+  title: Mod parity (vanilla content registers as mods do)
   source_document: DOC-A-KERNEL
   source_section: Part 0, K-L9
   requirement_text: >
-    K7 performance evaluation demonstrates native kernel dominates
-
-    managed baseline by factor 4-32× across §8 metrics on weak-hardware target.
+    Vanilla mods register components and systems through the same IModApi as third-party mods; there is no vanilla-only registration surface, scheduler authority or bus access.
   verified_by:
-  - file: docs/reports/PERFORMANCE_REPORT_K7.md
-    test_method: §8 V2 vs V3 comparison
-    verification_type: empirical_evidence
-  - file: docs/benchmarks/k7-bdn-tick-report.md
-    test_method: long-run data
-    verification_type: empirical_evidence
-  verification_status: VERIFIED
-  verification_date: 2026-05-09
-  verification_milestone: K7 closure
+  - file: src/DualFrontier.Contracts/Modding/IModApi.cs
+    test_method: the one registration surface
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Modding.Tests/Vanilla/ScenarioWaveGateTests.cs
+    test_method: the scenario mod loads and registers through the real pipeline
+    verification_type: behavioral
+  - file: tests/DualFrontier.Modding.Tests/Vanilla/VanillaSliceLoadTests.cs
+    test_method: TheSixVanillaSlices_LoadThroughTheRealPipeline
+    verification_type: behavioral
+  verification_status: PARTIAL
+  verification_date: 2026-12-22
+  verification_milestone: 'K0 closure; PARTIAL since 2026-12-22: the six vanilla domain slices load and register nothing yet, and no rule checks for a vanilla privilege'
 - id: REQ-K-L10
-  title: Native organicity Lvl 1 (each native artifact independent)
+  title: Decision rule (responsiveness and stability metrics)
   source_document: DOC-A-KERNEL
-  source_section: Part 0, K-L10 (foundational pattern from D3)
+  source_section: Part 0, K-L10
   requirement_text: >
-    Each native artifact: independent .dll, independent CMake, independent C ABI,
-
-    independent managed bridge. No shared native infrastructure between artifacts.
-
-    Coordination only on managed side via interfaces.
+    A go/no-go performance decision uses GC pause time, p99 frame latency and long-run drift on weak hardware; these supersede a mean-speed threshold.
   verified_by:
-  - file: native/DualFrontier.Core.Native/CMakeLists.txt
-    test_method: standalone build
-    verification_type: build_evidence
-  - file: docs/MIGRATION_PROGRESS.md
-    test_method: D3 decision rationale
+  - file: docs/architecture/KERNEL_ARCHITECTURE.md
+    test_method: Part 0 K-L10
     verification_type: spec_inspection
-  verification_status: VERIFIED
-  verification_date: 2026-05-07
-  verification_milestone: K0 closure (D3 codification)
+  - file: docs/reports/PERFORMANCE_REPORT_K7.md
+    test_method: 'section 8 rule application: one decision taken by the rule'
+    verification_type: empirical_evidence
+  verification_status: PARTIAL
+  verification_date: 2026-12-22
+  verification_milestone: 'K0 closure; PARTIAL since 2026-12-22: one recorded application, and no standing instrument measures the three metrics'
 - id: REQ-K-L11
   title: Single NativeWorld backbone — production storage
   source_document: DOC-A-KERNEL
@@ -6364,7 +6371,7 @@ requirements:
     test_method: Item 29 — per-tier load-time validation; BusTierMismatch / BackgroundCoalesceMissing diagnostics
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
-    test_method: К10.2 bus scenarios — fast publish/subscribe roundtrip, normal batched drain, background coalesce, per-mod bulk unsubscribe, save-integrated round-trip
+    test_method: scenario_bus_fast_publish_subscribe_roundtrip + bus_normal_publish_batched_drain + bus_background_publish_stores_pending + bus_per_mod_bulk_unsubscribe
     verification_type: native_test
   - file: tests/DualFrontier.Core.Tests/Bus/ManagedBusBridgeTests.cs
     test_method: Managed bus facade tier-aware dispatch verification (12 tests)
@@ -6375,131 +6382,40 @@ requirements:
   - file: tests/DualFrontier.Modding.Tests/Capability/KernelCapabilityRegistryTierTests.cs
     test_method: Tier-prefixed token generation + S-LOCK-4 backward compatibility (4 scenarios)
     verification_type: managed_test
-  verification_status: VERIFIED
-  verification_date: 2026-05-18
-  verification_milestone: K10.2 closure (architecturally established; sovereign authority switch deferred к K10.4 closure / А'.8 per managed-facade-preserved strategy — К10.1 precedent applied)
+  verification_status: PARTIAL
+  verification_date: 2026-12-22
+  verification_milestone: 'K10.2 closure; PARTIAL since 2026-12-22: the native substrate evidence holds, production events travel the managed bus (F-57)'
 - id: REQ-K-L15_1
-  title: Three-tier independence (К-L15.1 sub-invariant, 2-layer formulation)
+  title: Three-tier independence (K-L15.1 sub-invariant)
   source_document: DOC-A-KERNEL
-  source_section: "Part 0, K-L15 (+К-L15.1) row + Part 0 status footnote (v2.4 amendment, А'.7.x К-extensions cascade #0)"
+  source_section: Part 0, K-L15.1
   requirement_text: >
-    Каждый bus tier (Fast / Normal / Background) maintains architectural isolation
-
-    at two structural layers:
-
-
-    STATE LAYER. Each tier owns its own state struct (FastTierState, NormalTierState,
-
-    BackgroundTierState — bus_native_internal.h) with separate std::mutex, separate
-
-    next_seq counter, separate subscriber map (std::unordered_map<uint32_t,
-
-    std::vector<SubscriberRecord>>), and where applicable separate pending queue.
-
-    No shared mutable state between tiers. Types co-located в shared internal header
-
-    для accessor visibility к cross-tier consumers (mod_unload.cpp per-mod
-
-    unsubscribe + background_queue.cpp policy layer); shared header does NOT
-
-    introduce shared state, only shared type visibility.
-
-
-    RUNTIME LAYER. Tier subscription ID space uses high 8 bits = tier identifier +
-
-    low 56 bits = per-tier sequential counter. Cross-tier collisions structurally
-
-    impossible — tier-bit disambiguates. `df_bus_unsubscribe` single-ID API reads
-
-    tier-bit and dispatches к per-tier unsubscribe path. `df_bus_clear` acquires
-
-    three tier mutexes в fixed fast→normal→background order для deadlock safety,
-
-    clears each tier state. Cross-tier publish semantics: Fast tier subscriber
-
-    callback MAY publish events к any tier (re-entrant safe through mutex
-
-    isolation — Fast publish acquires only fast mutex; Normal/Background publish
-
-    from Fast callback acquires only the destination tier mutex). Cross-tier re-
-
-    entrancy was structural deadlock hazard pre-А'.7.x (single shared mutex
-
-    prevented re-entrant publish); post-А'.7.x re-entrancy is safe и tested (S10
-
-    cross-tier re-entrancy probe at SchedulerExtremeTests.cs:1007).
-
-
-    K-L15 parent invariants preserved: single DLL (К-L2 unchanged), single C ABI
-
-    surface (bus_native.h 16 functions unchanged), native bus authority, three-
-
-    tier dispatch semantics (Fast synchronous / Normal batched / Background
-
-    coalesced idle-slot). К-L15.1 strengthens К-L15 by making tier independence
-
-    explicit at behavioral level (state isolation + runtime isolation + cross-
-
-    tier re-entrancy safety).
-
-
-    Falsifiability: К-L15.1 falsified if a subsequent cascade demonstrates tier
-
-    dependence at state level (e.g., shared mutex between tiers reintroduced),
-
-    tier dependence at runtime level (e.g., shared subscription ID counter, tier-
-
-    bit disambiguation broken), or cross-tier re-entrancy deadlock (S10 probe
-
-    regresses). Each falsification mode is observable behavioral condition,
-
-    recordable в cascade closure metrics. Compile-time isolation via per-tier
-
-    source files was considered as а 3rd layer at brief-authoring time, но
-
-    rejected per gap audit G-2 Option B 2026-05-21 — К-L invariants describe
-
-    load-bearing behavior, not aspirational code organization. The investigation
-
-    empirically verified state + runtime isolation; compile-time isolation lives
-
-    в А'.7.5 sub-milestone as engineering-aesthetic follow-up без К-L impact.
-
-
-    Sub-invariant LOCK semantics: К-L15.1 LOCKS at А'.7.x closure while К-L15
-
-    (parent) stays AUTHORED candidate until A'.8 closure (mirrors К-L7.1 precedent).
-
-    If К-L15 is modified или superseded at A'.8 closure, К-L15.1 inherits the
-
-    scope change; sub-invariant text is conditionally bound к parent invariant
-
-    semantics.
+    Each bus tier (fast, normal, background) is isolated at three layers: its own state struct, mutex, sequence counter and subscriber map; a tier tag in the high 8 bits of a subscription id; its own translation unit. A fast-tier callback may publish to any tier without deadlock.
   verified_by:
-  - test: tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.S10_Bus_CrossTier_FastCallback_PublishesNormal_NoDeadlock
-    test_method: S10 cross-tier re-entrancy probe — Fast subscriber callback publishes Normal event; must not deadlock and must complete ≤100 ms (was deadlock-prone pre-А'.7.x single mutex split).
+  - file: tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs
+    test_method: S10_Bus_CrossTier_FastCallback_PublishesNormal_NoDeadlock (returns early below 8 logical cores)
     verification_type: behavioral
   - file: native/DualFrontier.Core.Native/test/selftest.cpp
-    test_method: bus scenarios — fast publish/subscribe roundtrip, normal batched drain, background coalesce, per-mod bulk unsubscribe, save-integrated round-trip; post per-tier split all 33 scenarios ALL PASSED.
+    test_method: scenario_bus_fast_publish_subscribe_roundtrip + bus_normal_publish_batched_drain + bus_background_publish_stores_pending + bus_per_mod_bulk_unsubscribe
     verification_type: native_test
-  - test: tests/DualFrontier.Core.Benchmarks/Stress/SchedulerStressBenchmarks
-    test_method: S3 throughput probe pre vs post bus refactor — +45% empirical at 16 producers × 3 tiers / 5M events.
-    verification_type: empirical_evidence
   - file: native/DualFrontier.Core.Native/src/bus_native_internal.h
-    test_method: state isolation inspection — 3 separate TierState structs (FastTierState/NormalTierState/BackgroundTierState) each с own mutex + next_seq + subscribers + pending where applicable; BusNative::fast()/normal()/background() accessors replace prior BusNative::instance() singleton; encode_id() uses (TierTag << 56) | (seq & ID_MASK).
+    test_method: 'FastTierState, NormalTierState, BackgroundTierState: own mutex, next_seq and subscribers; encode_id puts the tier tag above bit 56'
     verification_type: code_inspection
   - file: native/DualFrontier.Core.Native/src/bus_common.cpp
-    test_method: runtime isolation inspection — df_bus_unsubscribe dispatches by decode_tier(); df_bus_clear acquires lf/ln/lb in fixed fast→normal→background order; per-tier publish/subscribe (bus_fast.cpp, bus_normal.cpp, bus_background.cpp) acquires only the tier mutex.
+    test_method: df_bus_unsubscribe dispatches by decode_tier; df_bus_clear locks fast, normal, background in that order
     verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/src/background_queue.cpp
-    test_method: cross-tier consumer inspection — background_queue.cpp uses BusNative::background() directly (not BusNative::instance()), acquires only tier.mutex; df_background_queue_dispatch_idle_slot drains via Background tier accessor.
+  - file: native/DualFrontier.Core.Native/src/bus_fast.cpp
+    test_method: locks the fast tier mutex only
     verification_type: code_inspection
-  - file: native/DualFrontier.Core.Native/src/mod_unload.cpp
-    test_method: cross-tier consumer inspection — mod_unload calls df_bus_unsubscribe_*_by_mod public C ABI (each acquires only relevant tier mutex); BusNative::background() direct access for diagnostic event-preserved count; no shared bus mutex critical section across tiers anywhere.
+  - file: native/DualFrontier.Core.Native/src/bus_normal.cpp
+    test_method: locks the normal tier mutex only
+    verification_type: code_inspection
+  - file: native/DualFrontier.Core.Native/src/bus_background.cpp
+    test_method: locks the background tier mutex only
     verification_type: code_inspection
   verification_status: VERIFIED
-  verification_date: 2026-05-21
-  verification_milestone: "А'.7.x К-extensions cascade #0 closure (К-L15.1 sub-invariant LOCKED at γ4 LOAD-BEARING commit 08d0bba; falsifiability committed in canonical text)"
+  verification_date: 2026-12-22
+  verification_milestone: K-L15.1 lock 2026-05-21, compile-time layer 2026-05-22; text re-stated from Part 0 on 2026-12-22
 - id: REQ-K-L19
   title: Hardware tier commitment (Vulkan 1.3 + async compute queue family mandate)
   source_document: DOC-A-KERNEL
@@ -6707,21 +6623,7 @@ requirements:
     preserved unchanged).
 
 
-    Mod-registered layers declare via [Layer(LayerType.Intent | CombatFeedback)]
-
-    attribute (DualFrontier.Contracts.Display.LayerAttribute) + capability tokens:
-      - kernel.layer.intent:{FQN}
-      - kernel.layer.combat_feedback:{FQN}
-    granular per FQN per tier per S3-Q5 + S8-Q3 pattern. SimState/Static tiers
-
-    use existing renderer-level capabilities (V substrate primitives) и do не
-
-    surface layer capability tokens here.
-
-
-    Per К-L9 «Vanilla = mods», vanilla layers register through the same attribute
-
-    + capability pattern as third-party mods.
+    Mod layers declare [Layer(LayerType.Intent | CombatFeedback)] (DualFrontier.Contracts.Display.LayerAttribute); the registry emits <owner>.layer.intent:{FQN} or <owner>.layer.combat_feedback:{FQN} descriptors, which a manifest cannot declare. SimState and Static layers carry no layer token. Vanilla layers register through the same attribute as third-party layers (K-L9).
   verified_by:
   - file: docs/architecture/KERNEL_ARCHITECTURE.md
     test_method: Part 0 K-L17 row (К10.3 v2 load-bearing amendment, v2.3 partial)
@@ -6768,9 +6670,9 @@ requirements:
   - file: tests/DualFrontier.Modding.Tests/Capability/KernelCapabilityRegistryLayerTests.cs
     test_method: '6 tests: Intent/CombatFeedback emit correct tokens; SimState/Static emit none; types without attribute emit none; granular per FQN per tier'
     verification_type: managed_test
-  verification_status: VERIFIED
-  verification_date: 2026-05-20
-  verification_milestone: К10.3 v2 load-bearing commit 2/3 (К-L17 display composition framework + Items 38-40 implementation backing)
+  verification_status: PARTIAL
+  verification_date: 2026-12-22
+  verification_milestone: 'K10.3 closure; PARTIAL since 2026-12-22: the framework and its tests hold, no production code composes a layer'
 - id: REQ-K-L18
   title: Mod lifecycle quiescent state (К-L18, К10.3 v2 load-bearing 3/3)
   source_document: DOC-A-KERNEL
@@ -16366,3 +16268,142 @@ audit_trail:
     - F-95
     - F-101
     - F-103
+- id: EVT-2026-12-23-LEDGER_1
+  date: 2026-12-23
+  event: LEDGER_1 executed -- the first code cascade after CORPUS_REVISION_1. Of 57 live findings 41 are closed, seven say what is left of them, nine stay with a named step or the operator, and one is new. Apply is one transaction; an id names one mod; a contained fault is seen, kept and ends with its mod; the shutdown has one deadline and says how it ended; a frame holds many textures; draws come from the world seed; the native library says its ABI version; comments, containers of types and mod references are held by tests; CI builds the solution and runs the suite.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-C-ROADMAP
+  - DOC-H-TRANSLATION_GLOSSARY
+  - DOC-A-ANALYZER_RULES_V2
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS_V2
+  - DOC-A-ECS_V2
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-FIELDS_V2
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PERFORMANCE_V2
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-SCHEDULER_ARCHITECTURE
+  - DOC-A-THREADING_V2
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-METHODOLOGY
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-NATIVE-CORE
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-SYSTEMS
+  - DOC-D-LEDGER_1_BRIEF
+  commits:
+    range: 91f63cc..(the closure commit carries this entry)
+    key_commits:
+    - 78943f0
+    - b72a4e1
+    - 1e5815c
+    - d008a5a
+    - a153f1e
+    - 53311ca
+    - 0becfc7
+    - 9412974
+    - 423f299
+    - f67e7fc
+    - 4ad2c4a
+    - a28e9fe
+    - ab1eadc
+    - 547772c
+    - 7b78dc8
+    - 7963e25
+    - 484ec8c
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: take on the ledger and close what has piled up. The merge was delegated the same night ("the ledger too, merge it on your own"), on the standing conditions of CODING_STANDARDS 8.4. The brief left the technical choices of the triage to the architect, because each is undone by a small change; rulings H-1 to H-19 are in the run home.
+
+
+    LEDGER. 41 closed and relocated: 30 by a change with a test or a text, three that the code had already paid or that were false when written, eight accepted with the reason and with what reopens them. Rewritten: F-42, F-43, F-57, F-91, F-97, F-98, F-100. Minted: F-104. F-11, the merged branches, waits for the operator.
+
+
+    FOUND ON THE WAY. An active shared mod could lose its capability tokens to a regular mod of the same id; neither a version constraint on a shared mod nor its API version was checked; a second texture in a frame was not drawn; three Vulkan objects leaked on a failed construction; colonists stood still for the first 255 ticks, because their draws did not depend on the tick.
+
+
+    REVIEW. Lens A 18 findings (two P1), lens B 14, a lens over the repairs 13, a lens of the record against the tree 14; all accepted and repaired, but for one line in an EXECUTED document.
+
+
+    GATES. Over the last code commit: build 0 warnings, 0 errors; ten test projects, 1760 total = 1755 passed + 0 failed + 5 skipped (the load probes, opt-in); native selftest ALL PASSED; SmokeTest PASS with no validation message; the Launcher on a virtual display ended by its timeout with a clean log, and the frames of second 2 and second 8 differ where colonists walk. BenchmarkDotNet 0.15.8, owed since the tool update, runs: two suites completed. Their figures are no baseline, because another session loaded the machine.
+
+
+    FRICTION, short form. (1) The architect wrote the closing text of two rows before their tests existed and named tests that were never made; the record lens found it. (2) A landing script went on after a failed step and committed without two edits; the local commit was amended. (3) Line numbers in living documents went stale under eight landings and cost a pass of their own over 18 documents. (4) A lens over the repairs found what both first lenses had passed: the same blind spot, a judgement that looks at regular mods only, in a third place. (5) Another session kept the load above 200 for hours; nothing failed for it, since no test holds a tight limit of wall time. Measured: repairs of lens A 1730 s, the two ratchets 2173 s, the lens over the repairs 2160 s, the record lens 302 s.
+  cross_references:
+    ledger_rows:
+    - F-4
+    - F-11
+    - F-20
+    - F-22
+    - F-28
+    - F-30
+    - F-31
+    - F-32
+    - F-35
+    - F-37
+    - F-38
+    - F-41
+    - F-42
+    - F-43
+    - F-44
+    - F-45
+    - F-47
+    - F-48
+    - F-52
+    - F-53
+    - F-57
+    - F-62
+    - F-63
+    - F-64
+    - F-65
+    - F-66
+    - F-67
+    - F-68
+    - F-69
+    - F-71
+    - F-73
+    - F-74
+    - F-75
+    - F-76
+    - F-78
+    - F-79
+    - F-80
+    - F-82
+    - F-83
+    - F-86
+    - F-87
+    - F-91
+    - F-92
+    - F-94
+    - F-95
+    - F-97
+    - F-98
+    - F-99
+    - F-100
+    - F-102
+    - F-104

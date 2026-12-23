@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.3
+version: 1.3.4
 first_authored: 2026-07-15
-last_modified: '2026-12-22'
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Entity Component System (authored rework; version-0 identity defect documented)
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-ECS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.3.2 -> 1.3.3. Section 1 names the composition and ownership of the world (EngineComposer, EngineSession); section 6 describes the seeding path that runs, ScenarioSeeder.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.3.3 -> 1.3.4. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ECS per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; session C10 teaching defect fixed (no EntityId(index,0) fabrication in examples).
 ---
@@ -39,7 +39,7 @@ The entity/component storage model: `NativeWorld` as the single production backe
 
 ## §1 NativeWorld — the single production backend
 
-Dual Frontier uses classical ECS: an entity is an identifier, components are pure data, systems are logic. `NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs:28`) is the **sole production component-storage backend** after the К8.3+К8.4 cutover (A'.5 closure 2026-05-14) — the К-L11 single-source-of-truth invariant, analyzer-policed by DFK011 ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1). The prior managed `World` is retired and survives only as a test fixture (`tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs`). Production constructs the world via `Bootstrap.Run(useRegistry: true)` in `EngineComposer.CreateSession`, which hands it to `ParallelSystemScheduler`; `EngineSession` owns and disposes it; systems reach it through `SystemBase.NativeWorld` (§6).
+Dual Frontier uses classical ECS: an entity is an identifier, components are pure data, systems are logic. `NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs`) is the **sole production component-storage backend** after the К8.3+К8.4 cutover (A'.5 closure 2026-05-14) — the К-L11 single-source-of-truth invariant, analyzer-policed by DFK011 ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1). The prior managed `World` is retired and survives only as a test fixture (`tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs`). Production constructs the world via `Bootstrap.Run(useRegistry: true)` in `EngineComposer.CreateSession`, which hands it to `ParallelSystemScheduler`; `EngineSession` owns and disposes it; systems reach it through `SystemBase.NativeWorld` (§6).
 
 The surface systems use — signatures verified; the constraint is `unmanaged`, not `unmanaged, IComponent` (the `IComponent` marker sits on component types, not on this API):
 
@@ -72,13 +72,13 @@ A naive `T[]` per component wastes memory (most entities lack a given component)
 
 `AcquireSpan<T>()` returns a `SpanLease<T>`: `Span` (read-only dense component view, `SpanLease.cs:50`), `Indices` (parallel entity-**index** array — indices only, no versions, `:63`), `Count` (`:44`). `BeginBatch<T>()` returns a `WriteBatch<T>` recording commands (`Update`/`Add`/`Remove`, `WriteBatch.cs:79,93,106`) applied atomically at `Flush` (`:122`) or auto-flushed on `Dispose` (`:163-170`); `Cancel` discards (`:139`).
 
-**Mutation-rejection contract.** While any span or batch is active, direct mutations (`AddComponent`/`RemoveComponent`/`DestroyEntity`/`FlushDestroyedEntities`/`AddComponents`) are silently no-op'd — the native throw is caught at the C ABI boundary (`NativeWorld.cs:337`; `WriteBatch.cs:39-47`; rejection sites `world.cpp:85-88,96-98,112-115`). Dispose leases before mutating. Recorded batch commands are invisible until `Flush` (`WriteBatch.cs:196`).
+**Mutation-rejection contract.** While any span or batch is active, direct mutations (`AddComponent`/`RemoveComponent`/`DestroyEntity`/`FlushDestroyedEntities`/`AddComponents`) are silently no-op'd — the native throw is caught at the C ABI boundary (`NativeWorld.cs`; `WriteBatch.cs:39-47`; rejection sites `world.cpp:85-88,96-98,112-115`). Dispose leases before mutating. Recorded batch commands are invisible until `Flush` (`WriteBatch.cs:196`).
 
 The canonical read pattern — **bulk work walks the span without entity identity; per-entity identity operations use ids the world actually issued** (factory returns, event payloads), validated via `TryGetComponent`/`IsAlive`:
 
 ```csharp
 [SystemAccess(reads: new[] { typeof(HealthComponent), typeof(PositionComponent) },
-              writes: Array.Empty<Type>(), bus: nameof(IGameServices.Combat))]
+              writes: Array.Empty<Type>())]
 public sealed class HealthReporterSystem : SystemBase
 {
     private readonly List<EntityId> _wounded = new(); // ids from DamageEvent payloads
@@ -147,7 +147,7 @@ Enforcement note: there is **no runtime permission check** relating this code to
 
 **Creation.** `NativeWorld.CreateEntity`. Production seeding creates one entity per call and writes components in batches: `ScenarioSeeder` (the Scenario mod) calls `ISystemContext.CreateEntity` per entity and writes each component type through one `WriteScope<T>` batch (`ScenarioSeeder.Write`). `NativeWorld.AddComponents` attaches one component type to many entities in one call and has no caller in `src/` or `mods/`. Natively the id comes from the free list (recycled index, current version) or `next_index_++`; index 0 is never live, which is also why `EntityId.IsValid` is `Index > 0` (ID_B alignment, IDENTITY_AND_ABI_CONTRACT §2). While a versions view is held — a `SpanLease` holds one for its lifetime — a creation that would GROW the entity table is REFUSED, because the resize would invalidate the view's pointer; creating from the free list or into spare capacity is permitted. The refusal is an **exception**, not a silent `EntityId.Invalid`: a sentinel returned quietly would let a caller attach components to a nonexistent entity and lose the spawn without a word.
 
-**Destruction.** `DestroyEntity(id)` marks: the version increments immediately (`world.cpp:90`) — `IsAlive`/`TryGetComponent` fail from that moment — and the id joins a pending queue. Component removal and index recycling are deferred to `flush_destroyed` (`world.cpp:95-108`) via `FlushDestroyedEntities` (`NativeWorld.cs:148`); both are rejected while any span or batch is active (§4), and since ID_B also while any versions view is held — which a `SpanLease` now takes for its lifetime. **Between `DestroyEntity` and the flush the slot is TOMBSTONED**: its version-table entry goes negative, `IsAlive` rejects the slot outright, and an id a span reconstructs for the surviving row therefore fails closed. The flush lifts the tombstone to the destroyed entity's successor version immediately before the index becomes recyclable, so the pair a later recycle mints was never observable during the window — which is what keeps the ABA law (IDENTITY_AND_ABI_CONTRACT §1 note 1) true rather than merely intended. The predecessor tied removal to "the next scheduler phase boundary" — no such scheduler hook exists; flush runs when a caller invokes it.
+**Destruction.** `DestroyEntity(id)` marks: the version increments immediately (`world.cpp:90`) — `IsAlive`/`TryGetComponent` fail from that moment — and the id joins a pending queue. Component removal and index recycling are deferred to `flush_destroyed` (`world.cpp:95-108`) via `FlushDestroyedEntities`; both are rejected while any span or batch is active (§4), and since ID_B also while any versions view is held — which a `SpanLease` now takes for its lifetime. **Between `DestroyEntity` and the flush the slot is TOMBSTONED**: its version-table entry goes negative, `IsAlive` rejects the slot outright, and an id a span reconstructs for the surviving row therefore fails closed. The flush lifts the tombstone to the destroyed entity's successor version immediately before the index becomes recyclable, so the pair a later recycle mints was never observable during the window — which is what keeps the ABA law (IDENTITY_AND_ABI_CONTRACT §1 note 1) true rather than merely intended. The predecessor tied removal to "the next scheduler phase boundary" — no such scheduler hook exists; flush runs when a caller invokes it.
 
 **The SDK surface (W3).** A mod reaches all three through `ISystemContext` — `CreateEntity()` / `DestroyEntity(EntityId)` / `IsEntityAlive(EntityId)` — implemented by `SystemContextView` as straight delegations to the `NativeWorld` members above, so mod-side semantics are the engine's semantics, not a parallel model. Two consequences worth stating plainly, because they are what a mod author gets wrong:
 
@@ -158,7 +158,7 @@ Enforcement note: there is **no runtime permission check** relating this code to
 
 ## §7 SystemBase
 
-`SystemBase` (`src/DualFrontier.Core/ECS/SystemBase.cs`) defines three lifecycle hooks plus the storage/bus accessors. The К8.3+К8.4 cutover statement is canonical in its class doc comment (`:12-17`): the managed-`World` surface (`GetComponent`/`SetComponent`/`Query`/`GetSystem`) is removed; systems use span/batch exclusively.
+`SystemBase` (`src/DualFrontier.Core/ECS/SystemBase.cs`) defines three lifecycle hooks plus the storage/bus accessors. The managed-`World` surface (`GetComponent`/`SetComponent`/`Query`/`GetSystem`) is removed (К8.3+К8.4 cutover); systems use span/batch exclusively.
 
 ```csharp
 // Abridged from src/DualFrontier.Core/ECS/SystemBase.cs (verified at HEAD).
@@ -171,7 +171,7 @@ protected ManagedStore<T>? ManagedStore<T>() // :126 — Path β; null for Core 
     where T : class, IComponent;             //   missing resolver, or unregistered T
 ```
 
-`Services` and `NativeWorld` route through the active `SystemExecutionContext` and throw `InvalidOperationException` outside a scheduler context (`:74-76`, `:97-99`) — e.g. from the renderer main thread, or after an illegal `async` resumption ([THREADING.md](./THREADING.md), async-ban section). An access declaration is mandatory: `[SystemAccess(reads: […], writes: […], bus: nameof(IGameServices.X))]`, read once at registration for graph building ([THREADING.md](./THREADING.md)).
+`Services` and `NativeWorld` route through the active `SystemExecutionContext` and throw `InvalidOperationException` outside a scheduler context — e.g. from the renderer main thread, or after an illegal `async` resumption ([THREADING.md](./THREADING.md), async-ban section). An access declaration is mandatory: `[SystemAccess(reads: […], writes: […])]`, read once at registration for graph building ([THREADING.md](./THREADING.md)).
 
 ### §7.1 The SDK system contract (W1)
 
@@ -182,7 +182,7 @@ W1 (VANILLA_SEPARATION_MIGRATION_PLAN BD-1) added `DualFrontier.Contracts.Sdk.IS
 - **Caching a `NativeWorld` reference in system state** (e.g. a constructor parameter stored in a field). Systems receive the world only through the execution context; a cached reference survives graph rebuilds and mod hot-reloads that invalidate it.
 - **Fabricating an `EntityId` from a span index.** `new EntityId(indices[i], 0)` was the §5 defect and is now a build error (**DFK022**, К-L22). Read the generation from the world instead: `new EntityId(indices[i], versions[indices[i]])`, or just iterate `lease.Pairs`. Note that `versions[i]` is the same mistake wearing a fix — `Versions` is entity-index-keyed, not dense-keyed.
 - **NOT an anti-pattern: holding an `EntityId` across ticks.** The first bullet binds engine OBJECT references — a `NativeWorld`, an `ISystemContext`, anything reached through one. An `EntityId` is WORLD IDENTITY, a value the world resolves, and a mod may legitimately keep one (the W3 Weather mod holds its singleton across ticks). What a held id cannot promise is that the entity is still there, so probe it with `IsEntityAlive` before use. Conflating the two reads this section as forbidding stable identity, which would make persistent mod state impossible.
-- **Calling another system directly.** `GetSystem<T>()` does not exist post-К8.3+К8.4. Cross-system communication routes through the domain buses — `Services.Combat.Publish(…)` etc. ([CONTRACTS.md](./CONTRACTS.md)).
+- **Calling another system directly.** `GetSystem<T>()` does not exist post-К8.3+К8.4. Cross-system communication routes through the domain buses — `Services.Pawns.Publish(…)` etc. ([CONTRACTS.md](./CONTRACTS.md)).
 - **Logic in a component.** Damage math lives in `DamageSystem`; the component stays data. Post-cutover motivation: Path α components must remain `unmanaged` structs to cross the native boundary.
 - **Recording a write and reading it back in the same scope.** Batch commands are invisible until `Flush` (`WriteBatch.cs:196`) — `TryGetComponent` immediately after `batch.Add(id, …)` reads pre-flush state. Record in this pass, read next pass (or `Flush` first). The predecessor's version of this example called `batch.Set(…)`, which does not exist — the recording surface is `Update`/`Add`/`Remove` (§4).
 
@@ -205,6 +205,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.4** | 2026-12-22 | **PATCH -- LEDGER_1.** The examples drop an argument of `[SystemAccess]` that no longer exists and a getter that is gone; the statement on the removed managed surface stands here, not in a code comment. |
 | **1.3.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §1 names `EngineComposer.CreateSession` and `EngineSession` for the world; §6 Creation describes `ScenarioSeeder` in place of the deleted factories. |
 | **1.3.2** | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the citation of F-59, a CLOSED row, names `docs/LEDGER_ARCHIVE.md` where it named ROADMAP. Pointer correction; no rule changes. |
 | **1.3.1** | 2026-08-22 | **PATCH — ID_B_ENTITY_VERSIONS, PR #51 review fixes.** §6 records the pending-destroy **tombstone** (negative version-table entry; `IsAlive` rejects the slot; the flush lifts it to the successor version before the index becomes recyclable) and that the create refusal is an exception, not a silent `EntityId.Invalid`. §5 gains the hazard the fix nearly created: reading TRUE versions is not automatically safe, because the component row outlives `DestroyEntity` and the naive reconstruction named the pair a recycle would mint — a fail-OPEN where fabrication had been fail-closed by accident. Recorded rather than quietly fixed, because the lesson generalises: making a value truthful widens what it reaches, and the new reach needs its own audit. |

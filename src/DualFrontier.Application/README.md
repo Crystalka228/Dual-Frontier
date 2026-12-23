@@ -17,8 +17,8 @@ one-way bridge to presentation. The Launcher is its host. The game reaches it on
 
 ## What the code does not show
 
-- Two commands carry game nouns (`PawnStateCommand`, `ItemSpawnedCommand`); nothing creates them,
-  and the Launcher's handlers for them and for the tick counter are silent stubs.
+- The Launcher's handler for the tick counter is a silent stub: the loop enqueues
+  `TickAdvancedCommand` every tick and nothing draws it.
 - `SaveSystem` looks like an implementation: `Save` and `Load` both throw. Application does not
   reference Persistence.
 - `IInputSource` has no implementer. The Launcher drains input and discards it.

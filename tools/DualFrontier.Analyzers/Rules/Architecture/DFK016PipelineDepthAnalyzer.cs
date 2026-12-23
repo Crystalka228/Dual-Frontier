@@ -6,28 +6,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK016 — К-L16 pipeline depth invariant. Pipeline depth D ∈ {1, 2, 3}
-/// (default 2) is exposed via <c>PipelineSlotInterop.DefaultDepth</c> and
-/// <c>PipelineSlotInterop.MaxDepth</c> constants; hardcoded literals diverge
-/// from the canonical surface.
+/// DFK016: reports a literal 1, 2 or 3 passed explicitly as the <c>depth</c>
+/// argument of <c>PipelineSlotInterop.Init</c>. A hardcoded depth elsewhere is not
+/// detected.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.3 (Phase β secondary, retain α per Q-L-16 + Phase 0 §2.1).
-/// </para>
-/// <para>
-/// Anchor file (Phase β empirical target): <c>src/DualFrontier.Core.Interop/PipelineSlotInterop.cs</c>
-/// (DefaultDepth=2, MaxDepth=3 constants per Phase 0 closure report §2.1).
-/// </para>
-/// <para>
-/// Severity = Info (Warning post-promotion).
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L16; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK016PipelineDepthAnalyzer : DiagnosticAnalyzer
@@ -43,8 +27,7 @@ public sealed class DFK016PipelineDepthAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Per К-L16, pipeline depth D ∈ {1, 2, 3} is canonical surface exposed via " +
         "PipelineSlotInterop.DefaultDepth (2) and PipelineSlotInterop.MaxDepth (3). " +
-        "Managed paths hardcoding literal 1/2/3 для pipeline depth bypass the canonical surface. " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "Managed paths hardcoding literal 1/2/3 для pipeline depth bypass the canonical surface.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -66,11 +49,6 @@ public sealed class DFK016PipelineDepthAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L16: pipeline depth D ∈ {1,2,3} is canonical surface via
-        // PipelineSlotInterop.DefaultDepth (2) / .MaxDepth (3). A hardcoded integer
-        // literal 1/2/3 passed as the depth argument bypasses that surface. A named
-        // constant reference (DefaultDepth) is a field reference, not a literal, so
-        // the compliant call stays silent.
         context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
     }
 
@@ -91,9 +69,8 @@ public sealed class DFK016PipelineDepthAnalyzer : DiagnosticAnalyzer
 
         foreach (IArgumentOperation argument in invocation.Arguments)
         {
-            // Only explicitly-passed arguments — an omitted optional parameter's
-            // default value surfaces as a synthesized literal in the operation tree
-            // and must NOT be flagged (that is the compliant Init() default path).
+            // An omitted optional argument surfaces as a synthesized literal and is the
+            // compliant default, so only explicit arguments count.
             if (argument.Parameter?.Name != DepthParameterName
                 || argument.ArgumentKind != ArgumentKind.Explicit)
             {

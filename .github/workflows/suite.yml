@@ -1,0 +1,71 @@
+name: Suite
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The native kernel, its selftest, the solution build and the test projects on a
+# host with no GPU and no display: the tests gated on those skip at discovery.
+# The fast default sweep of TESTING_STRATEGY section 8, so no Stress and no
+# Extreme tests. The Launcher smoke stays local.
+
+jobs:
+  suite:
+    name: Native kernel, solution build, headless tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      MSBUILDDISABLENODEREUSE: "1"
+      CXX: g++-14
+      # No Vulkan driver: the capability probe finds no device.
+      VK_DRIVER_FILES: /dev/null
+      VK_ICD_FILENAMES: /dev/null
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install the SDK global.json names
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Native toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-14 cmake ninja-build libvulkan-dev libxcb1 libxkbcommon0 libxkbcommon-x11-0
+
+      - name: Build the native kernel
+        run: |
+          cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/DualFrontier.Core.Native/build
+
+      - name: Native selftest
+        run: native/DualFrontier.Core.Native/build/df_native_selftest
+
+      - name: Build the solution
+        run: dotnet build DualFrontier.sln -c Release
+
+      # Never piped: a lingering testhost holds the pipe open. The verdict is the
+      # exit code and one TRX for each test project.
+      - name: Test
+        run: |
+          rc=0
+          timeout --kill-after=30s 25m dotnet test DualFrontier.sln -c Release --no-build \
+            --filter "Category!=Stress&Category!=Extreme" \
+            --logger "trx;LogFilePrefix=ci" --results-directory "$RUNNER_TEMP/trx" \
+            > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/test.log"
+          expected=$(git ls-files 'tests/*.csproj' | xargs grep -l 'Microsoft.NET.Test.Sdk' | wc -l)
+          actual=$(find "$RUNNER_TEMP/trx" -name '*.trx' | wc -l)
+          echo "exit code $rc; TRX files $actual of $expected"
+          test "$rc" -eq 0
+          test "$actual" -eq "$expected"

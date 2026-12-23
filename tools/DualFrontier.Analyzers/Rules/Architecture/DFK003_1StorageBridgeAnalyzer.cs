@@ -7,29 +7,12 @@ using Microsoft.CodeAnalysis.Operations;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK003_1 — К-L3.1 storage bridge invariant. Managed bridge surface preserves
-/// native ownership; bridge facade discipline binding native owned storage to
-/// managed read-side surface.
+/// DFK003_1: reports <c>new ManagedStore&lt;T&gt;(...)</c> outside
+/// <c>DualFrontier.Application.Modding</c>, whose per-mod provider owns those
+/// stores; a system reads them through <c>SystemBase.ManagedStore&lt;T&gt;()</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L3.1 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// Descriptor ID and class name both use the underscore form (DFK003_1). A
-/// dotted or hyphenated diagnostic ID is rejected by Roslyn ReportDiagnostic
-/// as an invalid identifier — adjudicated 2026-07-01 (ANALYZER_RULES §4.1).
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L3.1; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK003_1StorageBridgeAnalyzer : DiagnosticAnalyzer
@@ -46,7 +29,7 @@ public sealed class DFK003_1StorageBridgeAnalyzer : DiagnosticAnalyzer
         "Storage bridge facade binds native-owned storage к managed read surface " +
         "per К-L3.1. Bridge must not allocate, copy, or mutate native storage outside " +
         "the sanctioned span/buffer protocol. Bridge contract preserved across mod load/unload " +
-        "lifecycles. Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "lifecycles.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -68,10 +51,6 @@ public sealed class DFK003_1StorageBridgeAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // Direct `new ManagedStore<T>(...)` is sanctioned only in the per-mod storage
-        // provider (RestrictedModApi, DualFrontier.Application.Modding). Anywhere else
-        // bypasses the SystemBase.ManagedStore<T>() / resolver API — the К-L3.1 bridge
-        // discipline. (Save-path persistence + cross-mod access are documented refinements.)
         context.RegisterOperationAction(AnalyzeObjectCreation, OperationKind.ObjectCreation);
     }
 

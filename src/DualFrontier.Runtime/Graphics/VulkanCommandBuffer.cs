@@ -3,17 +3,23 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// Primary VkCommandBuffer wrapper. Begin/End around recording; Reset rewinds к unrecorded state.
-/// SubmitTo submits the buffer к a queue с optional wait/signal semaphores + fence.
+/// A primary VkCommandBuffer. It knows whether its current recording was submitted, so the owner of
+/// memory the recording reads can refuse to overwrite it. It does not know when the GPU has
+/// finished; that is the fence given to <see cref="SubmitTo"/>.
 /// </summary>
 public sealed class VulkanCommandBuffer : IDisposable
 {
     private readonly IntPtr _device;
     private readonly IntPtr _commandPool;
     private IntPtr _buffer;
+    private ulong _submittedRecording;
     private bool _disposed;
 
     public IntPtr Handle => _buffer;
+
+    /// <summary>Names the current recording; changes when <see cref="Begin"/> or
+    /// <see cref="Reset"/> discards it.</summary>
+    internal ulong Recording { get; private set; }
 
     internal unsafe VulkanCommandBuffer(VulkanCommandPool pool, IntPtr device)
     {
@@ -39,6 +45,14 @@ public sealed class VulkanCommandBuffer : IDisposable
         _buffer = buffer;
     }
 
+    /// <summary>
+    /// True while <paramref name="recording"/> can still be submitted for the first time: it is the
+    /// current one, no <see cref="SubmitTo"/> of it has succeeded, and the buffer is alive.
+    /// </summary>
+    internal bool AwaitsSubmission(ulong recording)
+        => !_disposed && recording == Recording && recording != _submittedRecording;
+
+    /// <summary>Starts a new recording and discards the previous one.</summary>
     public void Begin(VkCommandBufferUsageFlagsPublic usage = VkCommandBufferUsageFlagsPublic.OneTimeSubmit)
     {
         var info = new VkCommandBufferBeginInfo
@@ -53,6 +67,7 @@ public sealed class VulkanCommandBuffer : IDisposable
         {
             throw new InvalidOperationException($"vkBeginCommandBuffer failed: {result}");
         }
+        Recording++;
     }
 
     public void End()
@@ -71,12 +86,12 @@ public sealed class VulkanCommandBuffer : IDisposable
         {
             throw new InvalidOperationException($"vkResetCommandBuffer failed: {result}");
         }
+        Recording++;
     }
 
     /// <summary>
-    /// Submit this buffer к the given queue. Optional wait semaphore + stage mask + signal
-    /// semaphore + signaling fence. V0.B exits через synchronous fence wait per К-L7
-    /// atomic-from-observer.
+    /// Submits the current recording. <paramref name="fence"/> signals when the GPU has finished with
+    /// it; until then neither the recording nor the memory it reads may change.
     /// </summary>
     public unsafe void SubmitTo(
         IntPtr queue,
@@ -110,9 +125,10 @@ public sealed class VulkanCommandBuffer : IDisposable
         {
             throw new InvalidOperationException($"vkQueueSubmit failed: {result}");
         }
+        _submittedRecording = Recording;
     }
 
-    /// <summary>Wrapper for vkCmdDispatch (compute pipeline dispatch on this command buffer).</summary>
+    /// <summary>Records a dispatch of the bound compute pipeline.</summary>
     public void Dispatch(uint groupCountX, uint groupCountY, uint groupCountZ)
     {
         VkApi.vkCmdDispatch(_buffer, groupCountX, groupCountY, groupCountZ);
@@ -134,7 +150,7 @@ public sealed class VulkanCommandBuffer : IDisposable
     }
 }
 
-/// <summary>Public-facing mirror of VkCommandBufferUsageFlags.</summary>
+/// <summary>Public mirror of VkCommandBufferUsageFlags.</summary>
 [Flags]
 public enum VkCommandBufferUsageFlagsPublic : uint
 {
@@ -143,7 +159,7 @@ public enum VkCommandBufferUsageFlagsPublic : uint
     SimultaneousUse = 0x00000004,
 }
 
-/// <summary>Public-facing mirror of VkPipelineStageFlags (V0.B subset).</summary>
+/// <summary>Public mirror of the VkPipelineStageFlags the runtime uses.</summary>
 [Flags]
 public enum VkPipelineStageFlagsPublic : uint
 {

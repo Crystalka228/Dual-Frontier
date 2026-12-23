@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.5
+version: 2.4.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.3.5 -> 2.4.0 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -47,7 +47,7 @@ When execution encounters a testing question this document does not answer, the 
 
 The managed test stack is **xUnit 2.9.3 + AwesomeAssertions 9.6.0 + Microsoft.NET.Test.Sdk 18.13.0 + xunit.runner.visualstudio 4.0.2** (AwesomeAssertions is the Apache-2.0 community fork that replaced FluentAssertions 6.12.1 at the 2026-07-17 STACK_UPDATE cascade — the FluentAssertions package id is never used again; its 8.x line is paid-commercial), all version-resolved through Central Package Management (`Directory.Packages.props` at repo root). The analyzer-test project additionally references **Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit 1.1.2** plus an explicit **Microsoft.CodeAnalysis.CSharp.Workspaces 5.9.0** override (the override forces the CPM-pinned Workspaces to win over the testing package's transitive 1.0.1 — without it MEF composition fails at first run; recorded in `tests/DualFrontier.Analyzers.Tests/DualFrontier.Analyzers.Tests.csproj`). The native test stack is a standalone C++ selftest executable built by CMake (§2.5).
 
-CI truth: two workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project, on every pull request and every push to `main`; `.github/workflows/gitleaks.yml` is the secret scan. No CI job builds the solution or runs the full suite -- the ledger row F-92 owns that gap. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. Every other build and test gate named in this document is executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
+CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU and no display, where the tests gated on those skip. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the gated tests or the Launcher smoke. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the gated tests and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
 
 ### §1.4 — Authority chain
 
@@ -70,7 +70,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 
 | Project | Role | Layer (section 3) |
 |---|---|---|
-| `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the F-30/F-31 quarantines (section 2.6) | section 3.1, section 3.7 |
+| `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the opt-in load probes (section 2.6) | section 3.1, section 3.7 |
 | `DualFrontier.Core.Interop.Tests` | P/Invoke boundary suite | section 3.2 |
 | `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates | section 3.3, section 3.4 |
 | `DualFrontier.Runtime.Tests` | Runtime and presentation substrate; carries the host-capability-gated tests (section 2.6 item 3) | section 3.1, section 3.3 |
@@ -111,27 +111,20 @@ The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.
 
 ### §2.6 -- Honesty register: known-failing and quarantined tests
 
-As of the F-29 native-scheduler cascade (2026-07-04) the F-29 defects are resolved and this register
-states the current honest state. No test fails deterministically in per-project isolation, and the full
-Core.Tests run is green + stable. Two quarantine categories and one host-capability class remain,
-declared here so no cascade silently absorbs them (F-ledger: docs/LEDGER.md).
+As of 2026-12-22 no test fails deterministically in per-project isolation. Two groups of opt-in load probes
+and one host-capability class are declared here, so no cascade silently absorbs them.
 
-1. Quarantined -- do not run (managed marathon, F-30). One SchedulerExtremeTests scenario: S2
-   (S2_ParallelSystemScheduler_..., 200,000-tick TPL steady-state over a pre-built 80-system phase
-   list). It is a managed ParallelSystemScheduler marathon, NOT a native-scale scenario -- the native
-   graph is trivial and built once; its non-completion is the 200k-tick wall-clock, unrelated to the
-   native scheduler. Carries [Fact(Skip = "F-30: ...")]; disposition (tick-trim vs opt-in marathon
-   excluded from the default sweep) is architect-owned. Recorded, not absorbed.
+1. Opt-in, managed marathon. `SchedulerExtremeTests` S2 (a long `ParallelSystemScheduler` steady state over a
+   phase list built once). Its run time is minutes, so it does not belong in a default run.
 
-2. Quarantined -- do not run (extreme-bus-load runtime-stress artifact, F-31). Four SchedulerExtremeTests
-   bus ceiling-probes: S3 (5M events / 3 tiers), S4 (12.8M events x 64 producer threads), S5a/S5b
-   (~1.6M latency samples). Co-resident with SchedulerStressTests in one testhost they cumulatively
-   over-stress the .NET runtime (thread-pool / GC) into a managed-heap corruption that crashes the test
-   host -- root-caused at the F-29 cascade as NOT a project memory-safety bug (native bus/scheduler paths
-   and the managed-output-buffer interops audit clean; an AddressSanitizer-instrumented native DLL finds
-   no per-op overrun; it is a cumulative-load threshold, each probe passing in isolation and alongside
-   the lighter bus tests). Carry [Fact(Skip = "F-31: ...")]; re-tuning (down-scale, or a process-isolated
-   harness) is architect-owned. Recorded, not absorbed.
+2. Opt-in, bus ceiling probes. `SchedulerExtremeTests` S3, S4, S5a and S5b. Sharing a testhost with
+   `SchedulerStressTests` they have crashed it in managed code; each passes with its class run alone.
+
+Both groups carry `[ExtremeLoadFact]`, which skips them unless `DF_EXTREME_LOAD=1`. Opt in with a filter on
+the class alone, so no other heavy class shares the testhost, and allow at least 15 minutes:
+
+    DF_EXTREME_LOAD=1 timeout --kill-after=30s 15m dotnet test tests/DualFrontier.Core.Tests -c Release \
+        --no-build --filter "FullyQualifiedName~SchedulerExtremeTests" > <log outside the tree> 2>&1
 
 3. Host-capability skips -- skipped by design where the host lacks the capability, never failed. Tests
    carrying the capability-probing attributes of
@@ -145,10 +138,8 @@ declared here so no cascade silently absorbs them (F-ledger: docs/LEDGER.md).
    the display-gated tests also skip, so the baseline of section 2.7 is only comparable from a session that
    has one.
 
-The `Skip = "F-<n>: ..."` reasons of items 1 and 2 are a legacy form: an F-# id appears in code only in the
-forms `CODING_STANDARDS.md` section 5.2 admits, and a Skip reason is not one of them. A new quarantine names
-its ledger row in a `TODO(F-<n>): <what remains>` marker on the skipped test and states the cause in its
-Skip reason without the id.
+A quarantine names its ledger row in a `TODO(F-<n>): <what remains>` marker on the skipped test and states
+the cause in its Skip reason without the id (`CODING_STANDARDS.md` section 5.2).
 
 RESOLVED at the F-29 cascade (both were recorded here at 2.1.0). (a) The F-29(b) scale non-completers S1
 (50k x 3k) and S7 (250k) now complete and are un-quarantined -- the O(N^2) graph rebuild is O(N+E)
@@ -168,7 +159,7 @@ hazard, not a test hang -- and is codified in §8.
 
 ### §2.7 — Grand total at survey
 
-Suite baseline 1441 passed / 0 failed / 6 skipped. Measured across the section 2.1 projects (Release, `dotnet test DualFrontier.sln`, at the REV_0 closure on `032c587`; `src/`, `tests/` and `native/` are identical at the later `54a9577`). The six skips are the five section 2.6 quarantines (items 1-2) and the one host-gated validation-layer test (item 3). This number is a survey snapshot, not a pin: test counts move with every cascade and are tracked per-brief via the section 6.1 count delta.
+Suite baseline 1441 passed / 0 failed / 6 skipped. Measured across the section 2.1 projects (Release, `dotnet test DualFrontier.sln`, at the REV_0 closure on `032c587`; `src/`, `tests/` and `native/` are identical at the later `54a9577`). The six skips are the five section 2.6 probes (items 1-2) and the one host-gated validation-layer test (item 3). This number is a survey snapshot, not a pin: test counts move with every cascade and are tracked per-brief via the section 6.1 count delta.
 
 ### §2.8 — Shared-native-singleton test isolation
 
@@ -284,7 +275,10 @@ assert shape, not behavior.
 Current state (2026-07-02): realized. CensusMetaTests (tests/DualFrontier.Analyzers.Tests/CensusMetaTests.cs,
 landed at A'.9.1 Phase beta) asserts the §4 census pins -- reserved-surface (§4.1), the five marker
 families (§4.2), and the DFK-WAIVER count (§4.3) -- from inside the compiled suite at every run; the
-registered rg expressions remain the closure-audit cross-check (§7). The fixture-deployment guard
+registered rg expressions remain the closure-audit cross-check (§7). Two ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
+the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
+holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
+unloaded mod's load context alive; a new one is made weak or is listed with its reason. The fixture-deployment guard
 (FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) asserts that every
 fixture the Modding suite consumes is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
@@ -312,13 +306,13 @@ This section owns the census pins; `CODING_STANDARDS.md` section 5 registers the
 
 ### §4.1 — Reserved-surface census pin
 
-**Composition rule (canonical, quoted by briefs verbatim):** The reserved-surface census counts `[ReservedStub` attribute application sites in `src/**/*.cs` (rg --type cs), excluding the attribute definition file `src/DualFrontier.Contracts/Analyzer/ReservedStubAttribute.cs`, matching rg pattern `\[ReservedStub`; current pin: **34 application sites across 13 files**.
+**Composition rule (canonical, quoted by briefs verbatim):** The reserved-surface census counts `[ReservedStub` attribute application sites in `src/**/*.cs` (rg --type cs), excluding the attribute definition file `src/DualFrontier.Contracts/Analyzer/ReservedStubAttribute.cs`, matching rg pattern `\[ReservedStub`; current pin: **32 application sites across 13 files**.
 
 (Measured 2026-06-11; the definition file contributes 0 matches to the pattern, so the exclusion is currently vacuous but remains part of the rule.)
 
 **The meta-test contract:**
 
-1. A census meta-test asserts the **EXACT** pin — `34/13` today — not a bound.
+1. A census meta-test asserts the **EXACT** pin — `32/13` today — not a bound.
 2. Any commit that changes the count updates the pin **in the same commit**, with a `Skeleton revisions` / census-delta record in the commit body, per `RESERVED_SURFACE_MUTABILITY.md` and `CODING_STANDARDS.md §8`.
 3. **Monotonicity is NOT asserted.** Reserved stubs close per-feature as consumers materialize (Lesson #25), and reserved surface may legitimately grow when a cascade ships new structural-ahead-of-implementation surface (Lesson #N12). EXACTNESS, not direction, is the invariant — a census that only forbids growth would incentivize hiding stubs; a census that pins exactly forces every delta through a recorded decision.
 
@@ -330,7 +324,7 @@ public void ReservedSurfaceCensus_MatchesExactPin()
 {
     // Count [ReservedStub application sites under src/**/*.cs per the §4.1
     // composition rule (definition file excluded).
-    // Assert sites == 34 AND files == 13 — EXACT equality, not a bound.
+    // Assert sites == 32 AND files == 13 — EXACT equality, not a bound.
     // Failure message instructs: update the pin AND record the census delta
     // (Skeleton revisions) in the same commit — per RESERVED_SURFACE_MUTABILITY.md.
 }
@@ -344,11 +338,11 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
-| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 51 / 20 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 86 / 53 |
+| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 37 / 17 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 63 / 41 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
-| `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 10 / 9 |
+| `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 8 / 7 |
 
 Same exactness-pin contract as §4.1: a commit that moves a family's count records the delta in its commit body (`CODING_STANDARDS.md §8`); the closure audit re-measures all five (§7). The baselines impose **no retroactive cleanup obligation** — existing sites are baseline-registered and brought to the forward rule when a landing edits their file (`CODING_STANDARDS.md` sections 5.2 and 6.3); the census exists so that drift is visible, not to manufacture work. Implementation state: compiled meta-tests assert all five families since Phase β; the rg expressions remain the closure-audit cross-check (§7). A comment rewritten in a touched file (`CODING_STANDARDS.md` section 6.3, touched-file rule) may move a family's count; the commit moves the pin and records the delta (section 4.1 rule 2) -- the pins track the tree, they do not protect the words.
 
@@ -372,6 +366,13 @@ Every increase requires the full waiver form and authority citation of `CODING_S
 Every S-LOCK declared by an active brief names its **verifying artifact**: a test, a grep-gate (registered expression), or a build property. An S-LOCK whose verifying artifact does not exist on disk is a gap; gaps become F-ledger entries (`docs/LEDGER.md`) at the closure that detects them — never silent debt.
 
 **2026-06-11 audit result (recorded):** the A'.9.1 S-LOCK set was audited against disk. All artifact-checkable locks verified: S-LOCK-4 — 17 rule files present under `tools/DualFrontier.Analyzers/Rules/`; S-LOCK-10 — no DFK010 file exists; S-LOCK-6/7/8/9/11/12 — required absences/presences confirmed on disk. No hard gaps. The `DualFrontier.Analyzers.Tests` gate is placeholder-level pending Phase β — **by design** (Phase α scoped it to assembly identity; §3.5 governs its population), so it is recorded here as known state, not as a gap.
+
+### §4.5 -- Comment-law and type-container ratchets
+
+Both follow the exactness contract of section 4.1, and both carry their values themselves: documents name
+the test and not the numbers. `CommentLawMetaTests`: a commit that moves a count, up or down, sets the pin
+in the same commit; the failure message prints the measured values. `StrongTypeContainerMetaTests`: an
+entry that leaves the tree leaves the list in the same commit.
 
 ## §5 — Validation-criteria mapping
 
@@ -485,8 +486,9 @@ Which commits run the full suite is the per-commit duty by tier of `DEVELOPMENT_
 Under load a testhost can linger in shutdown holding the write end of an inherited stdout pipe; a
 `dotnet test ... | <consumer>` pipeline then blocks forever on an EOF that never arrives (observed as
 a ~50-minute shell wedge on an all-passing suite -- no crash or hang required, F-10 recon 2026-07-02).
-Persistent MSBuild node-reuse nodes inherit redirected pipes the same way and hang tests that spawn
-child builds (`M74BuildPipelineTests`, F-48); `MSBUILDDISABLENODEREUSE=1` prevents that. The durable
+Persistent MSBuild node-reuse nodes inherit redirected pipes the same way; set
+`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build turns node reuse and the shared compiler off
+for it and bounds the wait for its output (`M74BuildPipelineTests`). The durable
 result is the TRX, written per test assembly and independently of stdout: a lost console loses no
 verdict that a TRX holds, but an assembly that never finished has no TRX (completeness, below).
 
@@ -535,10 +537,9 @@ Heavy-test exclusion (fast default sweep) and inclusion -- append to the shape a
     --filter "Category=Stress"
     --filter "Category=Extreme"
 
-The fast default sweep excludes both Stress and Extreme (both are heavy). Five Extreme scenarios are
-additionally Skip-guarded (§2.6) -- S2 under F-30 (managed marathon) and the S3/S4/S5 bus ceiling-probes
-under F-31 (runtime-stress artifact) -- so even an explicit Category=Extreme run completes (6 pass /
-5 skipped) rather than hanging or crashing the host. Trait values available for filtering are those
+The fast default sweep excludes both Stress and Extreme (both are heavy). The S2,
+S3, S4, S5a and S5b probes of `SchedulerExtremeTests` also skip unless `DF_EXTREME_LOAD=1` (section 2.6),
+so a `Category=Extreme` run without it reports them as skipped. Trait values available for filtering are those
 of section 3.7: `Stress`, `Extreme` and `Integration` are carried by real tests; `ReservedStub`, the
 fourth value there, is carried by no real test (it occurs only inside a verifier-test source string).
 
@@ -568,6 +569,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

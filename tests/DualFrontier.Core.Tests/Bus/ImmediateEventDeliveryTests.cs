@@ -32,9 +32,9 @@ public sealed class ImmediateEventDeliveryTests : IDisposable
     {
         var services = new GameServices();
         int count = 0;
-        services.Combat.Subscribe<ImmediateTestEvent>(_ => count++);
+        services.Pawns.Subscribe<ImmediateTestEvent>(_ => count++);
 
-        services.Combat.Publish(new ImmediateTestEvent());
+        services.Pawns.Publish(new ImmediateTestEvent());
 
         count.Should().Be(1, "[Immediate] events must run before Publish returns");
     }
@@ -44,9 +44,9 @@ public sealed class ImmediateEventDeliveryTests : IDisposable
     {
         var services = new GameServices();
         var observed = new List<string>();
-        services.Combat.Subscribe<ImmediateTestEvent>(e => observed.Add(e.Tag));
+        services.Pawns.Subscribe<ImmediateTestEvent>(e => observed.Add(e.Tag));
 
-        services.Combat.Publish(new ImmediateTestEvent { Tag = "first" });
+        services.Pawns.Publish(new ImmediateTestEvent { Tag = "first" });
         observed.Should().BeEquivalentTo(new[] { "first" });
 
         ((IDeferredFlush)services).FlushDeferred();

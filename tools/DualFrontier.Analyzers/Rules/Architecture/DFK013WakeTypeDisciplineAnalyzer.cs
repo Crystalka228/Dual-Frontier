@@ -5,28 +5,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK013 — К-L13 on-demand activation discipline (wake type). Each system
-/// declares its activation via <c>[WakeOnEvent]</c>, <c>[WakeOnState]</c>,
-/// <c>[WakeOnInit]</c>, <c>[WakeOnExplicit]</c>, or <c>[TickRate]</c>; absence
-/// defaults to eager Timer tick — an efficiency anti-pattern, not a correctness violation.
+/// DFK013: reports a concrete <c>SystemBase</c> subclass that carries neither
+/// <c>[TickRate]</c> nor a <c>[WakeOn*]</c> attribute. What
+/// <c>Initialize()</c> does is not inspected. A warning: efficiency, not correctness.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.3 (Phase β secondary).
-/// </para>
-/// <para>
-/// Anchor file (Phase β empirical target): <c>src/DualFrontier.Contracts/Scheduling/WakeAttributes.cs</c>
-/// (4 attribute classes mapping native 5 wake types per Phase 0 closure report §2.2).
-/// </para>
-/// <para>
-/// Severity = Info (Warning post-promotion) — efficiency, not correctness.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L13; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK013WakeTypeDisciplineAnalyzer : DiagnosticAnalyzer
@@ -37,15 +21,12 @@ public sealed class DFK013WakeTypeDisciplineAnalyzer : DiagnosticAnalyzer
         "К-L13 wake type discipline — SystemBase missing [WakeOn*]/[TickRate] defaults к eager Timer";
 
     private static readonly LocalizableString MessageFormat =
-        "System '{0}' missing wake discipline: no [WakeOn*]/[TickRate] annotation, or eager Initialize() pattern";
+        "System '{0}' missing wake discipline: no [WakeOn*] or [TickRate] annotation";
 
     private static readonly LocalizableString Description =
         "Per К-L13, systems declare activation explicitly via WakeAttributes. " +
-        "SystemBase subclasses без [WakeOnEvent]/[WakeOnState]/[WakeOnInit]/[WakeOnExplicit] " +
-        "or [TickRate] default к Timer rate 1 (eager every-tick activation). " +
-        "Initialize() performing component-iteration outside wake-triggered flow is the same " +
-        "anti-pattern. Severity warning post-promotion (К-L13 is efficiency discipline, не correctness). " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "A SystemBase subclass without [WakeOnEvent], [WakeOnState], [WakeOnInit], [WakeOnExplicit] " +
+        "or [TickRate] runs every tick. A warning: К-L13 is a matter of efficiency, not correctness.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -67,11 +48,6 @@ public sealed class DFK013WakeTypeDisciplineAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L13 (efficiency, not correctness): a concrete SystemBase subclass declares
-        // its activation via [TickRate] or a [WakeOn*] attribute. One lacking all of
-        // them relies on full-inventory dispatch. Abstract intermediates are exempt.
-        // The codebase is thoroughly annotated (recon real = 0; the lone proxy hit is a
-        // doc-comment example, which is not a symbol and stays silent here).
         context.RegisterSymbolAction(AnalyzeSystem, SymbolKind.NamedType);
     }
 

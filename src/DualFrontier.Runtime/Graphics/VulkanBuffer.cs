@@ -3,9 +3,8 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkBuffer + bound device memory wrapper. Allocates VkBuffer, queries memory requirements,
-/// allocates region via <see cref="MemoryAllocator"/>, binds memory. Disposed releases the
-/// VkBuffer (memory remains owned by the allocator; allocator.Reset/Dispose handles those).
+/// A VkBuffer with memory from a <see cref="MemoryAllocator"/>. Disposing destroys the buffer; its
+/// memory stays with the allocator.
 /// </summary>
 public sealed class VulkanBuffer : IDisposable
 {
@@ -62,11 +61,19 @@ public sealed class VulkanBuffer : IDisposable
         }
 
         VkApi.vkGetBufferMemoryRequirements(_device, _buffer, out VkMemoryRequirements memReqs);
-        _allocation = allocator.Allocate(memReqs.size, memReqs.alignment, (VkMemoryPropertyFlags)(uint)memoryProperties, memReqs.memoryTypeBits);
+        try
+        {
+            _allocation = allocator.Allocate(memReqs.size, memReqs.alignment, (VkMemoryPropertyFlags)(uint)memoryProperties, memReqs.memoryTypeBits);
+        }
+        catch
+        {
+            VkApi.vkDestroyBuffer(_device, _buffer, IntPtr.Zero);
+            _buffer = IntPtr.Zero;
+            throw;
+        }
         VkResult bindResult = VkApi.vkBindBufferMemory(_device, _buffer, _allocation.DeviceMemory, _allocation.Offset);
         if (bindResult != VkResult.VK_SUCCESS)
         {
-            // Best-effort cleanup of buffer; memory remains in allocator (no free list anyway).
             VkApi.vkDestroyBuffer(_device, _buffer, IntPtr.Zero);
             _buffer = IntPtr.Zero;
             throw new InvalidOperationException($"vkBindBufferMemory failed: {bindResult}");
@@ -89,9 +96,8 @@ public sealed class VulkanBuffer : IDisposable
 }
 
 /// <summary>
-/// Public-facing mirror of <c>VkBufferUsageFlags</c>. Mirrors values bit-for-bit so callers
-/// don't have к pull in internal Vulkan enums. Cast at construction boundary inside
-/// <see cref="VulkanBuffer"/>.
+/// The values of <c>VkBufferUsageFlags</c> for callers outside this assembly, which do not see the
+/// Vulkan enums.
 /// </summary>
 [Flags]
 public enum VkBufferUsageFlagsPublic : uint

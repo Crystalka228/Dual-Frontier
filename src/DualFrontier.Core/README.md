@@ -3,7 +3,8 @@
 ## Purpose
 
 The managed half of the running engine: the system scheduler with its dependency graph and tick
-rates, the per-thread execution context, the domain event bus and the capability ledger.
+rates, the per-thread execution context, the domain event bus, the seeded random service and the
+capability ledger.
 Application composes it; game systems derive from `SystemBase`. Entity storage is not here, it is
 `NativeWorld` in Core.Interop.
 
@@ -18,28 +19,36 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 
 - One bus is live. The genre properties of `IGameServices` return the same object over one
   `DomainEventBus` ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 1 and 4).
+- The bus remembers the delivery mode of an event type weakly and drops the type's subscriber list
+  with its last subscriber. The unload of a mod removes what was subscribed through the mod API;
+  a subscription through `SystemBase.Services` stays and holds the mod (F-102). Every strong container
+  of `Type` in `src/` is listed, with its reason, by `StrongTypeContainerMetaTests`.
 - A synchronous handler runs on the publisher's thread, inside a parallel phase, under the
   publisher's execution context. A handler subscribed through `SystemBase.Services` therefore sees
   the publisher's world and identity. One subscribed through `IModApi` or `ISystemContext` runs
   under its own captured context. Handlers must not block.
 - `[Deferred]` events wait for the end of the current phase; one published during that flush waits
   for the next.
+- Chance comes from `IGameServices.Random`. A draw depends on the world seed, the system's type,
+  the tick and the entity, so no stream position exists to be saved
+  ([TIME_AND_CONSISTENCY_MODEL](../../docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 6).
+  Only systems under `src/` reach it. A `GameServices` built without a tick reader counts flushes
+  instead, so a session passes one.
 - Subscribing an equal delegate twice does nothing. A system that subscribes owes an
   `Unsubscribe` in `OnDispose`; the gameplay systems do not do it (LEDGER F-102).
 - One component type has one writer across the whole graph, and a second system of the same type
   is rejected at build.
 - `Services` and `NativeWorld` work only on a thread the scheduler set up. An `await` inside a
   system loses the context.
-- A fault in a mod system's `Update` quarantines the mod for the rest of the session, a reload
-  included. A mod fault inside event delivery is only reported. A core fault is rethrown (LEDGER F-97;
-  [CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
+- A fault in a mod system, in `Update` or in an event handler, quarantines the mod until it is
+  unloaded. A core fault is written to standard error and rethrown
+  ([CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
 - The capability ledger starts empty: the engine owns no component or event type.
-- `IntentBatcher`, `SpatialGrid`, `ComponentRegistry` and `SystemRegistry` have no user in
-  production. Native component ids are issued in Core.Interop, not by `ComponentRegistry`.
+- `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 
 ## Tests
 
-`tests/DualFrontier.Core.Tests`, under `Bus` and `Scheduling`. Mod fault routing and the ledger
+`tests/DualFrontier.Core.Tests`, under `Bus`, `Randomness` and `Scheduling`. Mod fault routing and the ledger
 are pinned in `tests/DualFrontier.Modding.Tests`.
 
 ---

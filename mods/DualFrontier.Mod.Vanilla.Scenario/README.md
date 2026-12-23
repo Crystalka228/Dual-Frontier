@@ -20,8 +20,8 @@ because a mod's load context cannot find them in the mod directory.
 - Unloading leaves the colony entities in the world.
 - The gameplay systems subscribe to the bus outside the mod's records, so unload does not
   remove those subscriptions ([ledger](/docs/LEDGER.md) F-102).
-- A throw in one system's update quarantines this mod, which silently stops all of the game's
-  systems ([ledger](/docs/LEDGER.md) F-97).
+- A throw in one system, in its update or in an event handler, quarantines this mod, which stops
+  all of the game's systems; only a line on standard error says so ([ledger](/docs/LEDGER.md) F-97).
 - The presentation system compares the world with what it last drew, and does not subscribe to
   events. Only colonists are drawn; items are not.
 

@@ -8,43 +8,33 @@ using DualFrontier.Runtime.Sprite;
 namespace DualFrontier.Launcher;
 
 /// <summary>
-/// Dispatches drained <see cref="IRenderCommand"/> instances к scene state mutations
-/// (consumed by <see cref="LauncherRenderer"/> per frame). К-extensions cascade #3
-/// (2026-05-23): real implementations для pawn-3 arms (PawnSpawned/Moved/Died);
-/// PawnState/ItemSpawned/TickAdvanced are silent stubs per S-LOCK-4 amendment
-/// (Crystalka mid-cascade ratification 2026-05-23 — defensive throws would crash
-/// Launcher in production composition flow; see brief §1 S-LOCK-4 amendment narrative).
+/// Turns a drained <see cref="IRenderCommand"/> into a change of the scene state
+/// or of the ambient tint, which <see cref="LauncherRenderer"/> reads when it
+/// records the frame. It runs on the render thread only, and a command type
+/// without an arm throws.
 ///
-/// Pawn sprite mapping (S-LOCK-2 procedural-only):
-/// - Each pawn assigned deterministic tileIndex from PawnId hash → AtlasRegion
-///   selected from <see cref="LauncherProceduralAtlas"/> (256 distinct tile types,
-///   visually distinct per pawn, reproducible across runs).
-/// - World position = tile coord × <see cref="WorldUnitsPerTile"/> (16 px/tile).
-///
-/// Composition (S-LOCK-10): instance constructed в Program.Main() and passed
-/// <see cref="SceneState"/> via constructor injection. No singletons.
+/// A sprite takes its atlas region among the procedural tiles of
+/// <see cref="LauncherProceduralAtlas"/> from a hash of the entity id, so one
+/// entity keeps its look. Its world position is the tile coordinate times
+/// <see cref="WorldUnitsPerTile"/>.
 /// </summary>
 internal sealed class RenderCommandDispatcher
 {
-    /// <summary>Pixels per tile in world space. Matches ProceduralAtlas tile dimensions.</summary>
+    /// <summary>World units per tile, the size of one tile of the procedural atlas.</summary>
     public const float WorldUnitsPerTile = 16f;
 
     private readonly SceneState _sceneState;
 
     /// <summary>
-    /// Current whole-scene ambient tint: colour in XYZ, strength in W. Written here by
-    /// <see cref="AmbientTintCommand"/> dispatch, read by <see cref="LauncherRenderer"/>
-    /// when it records the frame. Same single-thread discipline as <see cref="SceneState"/>
-    /// (commands drain on the render thread only), so no locking. Default (1,1,1,0) is
-    /// strength 0 -- untinted.
+    /// The whole-scene tint: colour in XYZ, strength in W. It starts at strength 0,
+    /// which leaves the scene untinted.
     /// </summary>
     public Vector4 AmbientTint { get; private set; } = new Vector4(1f, 1f, 1f, 0f);
 
     /// <summary>
-    /// The per-channel multiplier the ambient tint applies to the whole scene:
-    /// lerp(white, tint colour, strength). At strength 0 this is exactly (1,1,1), so every
-    /// sprite keeps its white tint and the clear colour is untouched -- that identity IS the
-    /// "strength 0 restores the untinted scene" contract, not an approximation of it.
+    /// The per-channel factor of the tint: white blended toward the colour by the
+    /// strength. At strength 0 it is exactly (1,1,1), so sprites and the clear
+    /// colour stay as they are.
     /// </summary>
     public Vector3 AmbientModulation
     {
@@ -71,8 +61,6 @@ internal sealed class RenderCommandDispatcher
             case EntityAppearedCommand cmd: HandlePawnSpawned(cmd); break;
             case EntityMovedCommand cmd: HandlePawnMoved(cmd); break;
             case EntityVanishedCommand cmd: HandlePawnDied(cmd); break;
-            case PawnStateCommand cmd: HandlePawnState(cmd); break;
-            case ItemSpawnedCommand cmd: HandleItemSpawned(cmd); break;
             case TickAdvancedCommand cmd: HandleTickAdvanced(cmd); break;
             case AmbientTintCommand cmd: HandleAmbientTint(cmd); break;
             default:
@@ -95,22 +83,19 @@ internal sealed class RenderCommandDispatcher
 
     private void HandlePawnMoved(EntityMovedCommand cmd)
     {
-        // Silent miss tolerated — domain may emit Moved before Spawned в edge races.
+        // A move of an entity that was never shown is ignored.
         _sceneState.MovePawn(cmd.Entity, new Vector2(cmd.X, cmd.Y) * WorldUnitsPerTile);
     }
 
     private void HandlePawnDied(EntityVanishedCommand cmd)
     {
-        // Silent miss tolerated — same race tolerance as Moved.
+        // Hiding an entity that has no sprite is ignored too.
         _sceneState.DespawnPawn(cmd.Entity);
     }
 
     /// <summary>
-    /// W3/G2 — store the whole-scene tint the renderer applies next frame. Unlike the three
-    /// silent-accept handlers below, this arm has real observable behavior: the command is
-    /// engine-generic (a colour, no game meaning) and the renderer consumes
-    /// <see cref="AmbientModulation"/> every frame. Channels and strength are clamped here so
-    /// a mod cannot drive the renderer out of range.
+    /// Stores the tint the renderer applies from the next frame. The values are
+    /// clamped here, so a mod cannot drive the renderer out of range.
     /// </summary>
     private void HandleAmbientTint(AmbientTintCommand cmd)
     {
@@ -121,52 +106,12 @@ internal sealed class RenderCommandDispatcher
             Math.Clamp(cmd.Strength, 0f, 1f));
     }
 
-    // ===========================================================================
-    // Silent stubs per S-LOCK-4 amendment (Crystalka mid-cascade ratification 2026-05-23).
-    // Defensive throws would crash Launcher в production composition flow (these
-    // commands fire actively at startup / every tick / per pawn state change).
-    // ===========================================================================
-
     [ReservedStub(
         ReservedStubPurpose.BuildComposition,
-        "Cascade #3 silent stub (Lesson #N12 sub-pattern B) — the HUD pawn detail panel (name, " +
-        "needs, mood, job label, top skills) has no consumer yet. Since W4 nothing enqueues this " +
-        "command either: the engine's composition root was the only producer and it is gone, so " +
-        "the arm is unreachable rather than merely inert. It stays because the command type stays, " +
-        "and the dispatcher's default arm throws. " +
-        "Activation: HUD pawn detail consumer materialization (UI program).")]
-    private void HandlePawnState(PawnStateCommand cmd)
-    {
-        // CASCADE #3 STUB, unreachable since W4 -- no producer remains. DO NOT TEST: the stub has
-        // no observable behavior, so a test would lie by passing trivially (Q-H-6 discipline).
-    }
-
-    [ReservedStub(
-        ReservedStubPurpose.BuildComposition,
-        "Cascade #3 silent stub (Lesson #N12 sub-pattern B) — item visuals need an item registry " +
-        "no mod defines yet. The engine's composition root used to emit around 255 of these at " +
-        "startup into this empty handler, so no item has ever been drawn; W4 removed the producer, " +
-        "and the mod that seeds items now reports none. The arm is unreachable and preserves " +
-        "exactly the visual that shipped. " +
-        "Activation: Item visual consumer materialization (Vanilla-mods cascade).")]
-    private void HandleItemSpawned(ItemSpawnedCommand cmd)
-    {
-        // CASCADE #3 STUB, unreachable since W4 -- no producer remains. DO NOT TEST.
-    }
-
-    [ReservedStub(
-        ReservedStubPurpose.BuildComposition,
-        "Cascade #3 silent stub (Lesson #N12 sub-pattern B) — pending post-architecture cascade. " +
-        "HUD tick label requires HUD primitives which не yet materialized. Silent accept в " +
-        "production composition per S-LOCK-4 amendment (Crystalka mid-cascade ratification " +
-        "2026-05-23); defensive throw would crash Launcher within milliseconds от GameLoop's " +
-        "33ms tick cadence (30 TPS). " +
-        "Activation: HUD primitives cascade materialization.")]
+        "The HUD tick label has no renderer: the font and UI design is open (VULKAN_SUBSTRATE " +
+        "section 8, open questions). The loop enqueues this command every tick, so the arm " +
+        "accepts it; without one the default arm would throw.")]
     private void HandleTickAdvanced(TickAdvancedCommand cmd)
     {
-        // CASCADE #3 STUB — pending post-architecture cascade.
-        // HUD tick label requires HUD primitives which не yet materialized. Silent
-        // accept в production composition (GameLoop emits this every 33ms at 30 TPS;
-        // defensive throw would crash Launcher within milliseconds). DO NOT TEST.
     }
 }

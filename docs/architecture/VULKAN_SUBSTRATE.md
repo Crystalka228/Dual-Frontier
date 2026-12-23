@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.9
+version: 1.1.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.8 -> 1.0.9: the pointers at forward work name the ROADMAP sections V substrate and UI_1. No lifecycle transition (LOCKED).'
+last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.0.9 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -44,11 +44,11 @@ The architectural authority for Dual Frontier's unified Vulkan 1.3 layer — one
 The V substrate runs on exactly one hardware tier and refuses to start on anything below it. Per К-L19 (KERNEL_ARCHITECTURE.md Part 0), the mandate is **Vulkan 1.3 API + a compute-capable queue family**, and the enforcement is **fail-fast at startup, not graceful degradation**. Two shipped enforcement sites, both verified at HEAD `35364c2`:
 
 1. **Instance-level version gate** — `VulkanInstance` verifies `vkEnumerateInstanceVersion` ≥ `VK_API_VERSION_1_3` before creating the instance and throws with a driver-upgrade diagnostic otherwise (`src/DualFrontier.Runtime/Graphics/VulkanInstance.cs:26-40`).
-2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs:82-83`); it re-checks the 1.3 version (`src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs:23-33`) and requires a resolved async-compute queue family index (`HardwareCapabilityCheck.cs:36-47`), throwing `HardwareCapabilityException` with the named hardware tier (NVIDIA Turing+, AMD RDNA 1+, Intel Arc Alchemist+) when absent. No further substrate composition occurs after a rejection.
+2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs`); it re-checks the 1.3 version (`src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs:23-33`) and requires a resolved async-compute queue family index (`HardwareCapabilityCheck.cs:36-47`), throwing `HardwareCapabilityException` with the named hardware tier (NVIDIA Turing+, AMD RDNA 1+, Intel Arc Alchemist+) when absent. No further substrate composition occurs after a rejection.
 
 The hardware-tier exclusion is an accepted architectural choice, not an oversight: the corresponding CPU execution story is an equivalence *oracle*, never a runtime fallback (§6). Revisiting the tier floor is an audience-driven decision tracked in [ROADMAP §Hardware tier expansion cascade](../ROADMAP.md); nothing in this document creates a fallback obligation.
 
-One additional startup gate ships beyond К-L19's letter: after surface creation, `Runtime.Create` validates that the selected graphics queue family can actually present to the window surface (`vkGetPhysicalDeviceSurfaceSupportKHR`) and fails fast with a diagnostic if not (`Runtime.cs:95-111`, recorded as F06). Dual Frontier currently requires a graphics family that also presents; separate present-family *selection* is a recorded follow-up (§8).
+One additional startup gate ships beyond К-L19's letter: after surface creation, `Runtime.Create` validates that the selected graphics queue family can actually present to the window surface (`vkGetPhysicalDeviceSurfaceSupportKHR`) and fails fast with a diagnostic if not (in `Runtime.Create`). Dual Frontier currently requires a graphics family that also presents; separate present-family *selection* is a recorded follow-up (§8).
 
 ### 0.2 Foundation locks (L1–L10)
 
@@ -82,13 +82,13 @@ Everything in this section is evidence-marked current truth at HEAD `35364c2`. F
 | Primitive | Title | State — evidence |
 |---|---|---|
 | **V0** | Vulkan substrate foundation (rendering + compute plumbing) | **Shipped.** Sub-closures V0.A/V0.B 2026-05-18, V0.C.1/V0.C.2 2026-05-19; V0 substrate close 2026-05-19 per Q8 ratification (chronicle: `docs/MIGRATION_PROGRESS.md`, V-series table). Text/overlay scope was explicitly excluded from V0 — §1.6. |
-| **V1** | Scalar field + diffusion shader (isotropic + anisotropic in one template) | **Shipped.** Closure 2026-05-19 (PR #40, recorded merge `88aebf2`). On disk: `tools/shaders/diffusion.comp` + `assets/shaders/diffusion.comp.spv`, `src/DualFrontier.Runtime/Compute/V1DiffusionPipeline.cs`, `DiffusionPushConstants.cs`, `Runtime.CreateFieldStorageBinding` / `Runtime.CreateV1DiffusionPipeline` factories (`Runtime.cs:392,416`), CPU oracle kernels (§6.2). |
+| **V1** | Scalar field + diffusion shader (isotropic + anisotropic in one template) | **Shipped.** Closure 2026-05-19 (PR #40, recorded merge `88aebf2`). On disk: `tools/shaders/diffusion.comp` + `assets/shaders/diffusion.comp.spv`, `src/DualFrontier.Runtime/Compute/V1DiffusionPipeline.cs`, `DiffusionPushConstants.cs`, `Runtime.CreateFieldStorageBinding` / `Runtime.CreateV1DiffusionPipeline` factories (`Runtime.cs`), CPU oracle kernels (§6.2). |
 | **V2** | Scalar field + wave shader (routed, breakable, distance/direction side products) | **Not on disk.** `tools/shaders/` contains no `wave.comp`; `assets/shaders/` contains no `wave.comp.spv`. Design rationale preserved in §4.4 (FENCED). |
 | V close | Multi-field coexistence acceptance criterion | Pending — gated on V2; criteria tracked in ROADMAP. |
 
 Two orthogonal truths complete the census honestly:
 
-- **V1 has no production consumer today.** The only callers of the V1 factories are the smoke-test executable and the Runtime test suite (`tests/DualFrontier.Runtime.SmokeTest/Program.cs:709-710,815-816`; `tests/DualFrontier.Runtime.Tests/Compute/`). No Launcher/Application/mod code constructs a field binding or dispatches diffusion. The consumer wiring arrives with the demonstration mods (§3.1, FENCED; ROADMAP).
+- **V1 has no production consumer today.** The only callers of the V1 factories are the smoke-test executable and the Runtime test suite (`tests/DualFrontier.Runtime.SmokeTest/Program.cs`; `tests/DualFrontier.Runtime.Tests/Compute/`). No Launcher/Application/mod code constructs a field binding or dispatches diffusion. The consumer wiring arrives with the demonstration mods (§3.1, FENCED; ROADMAP).
 - **The rendering use case is in production every frame.** `DualFrontier.Launcher` is the shipping host: window, swapchain, batched sprite path, camera — §2.
 
 ### 1.2 On-disk tree (verified at `35364c2`)
@@ -124,6 +124,7 @@ src/
       VulkanRenderPass.cs / VulkanFramebuffer.cs / VulkanGraphicsPipeline.cs / VulkanPipelineLayout.cs
       VulkanCommandPool.cs / VulkanCommandBuffer.cs / VulkanShaderModule.cs
       VulkanBuffer.cs / VulkanImage.cs / VulkanSampler.cs / VulkanSemaphore.cs / VulkanFence.cs
+      PerImageSemaphores.cs
       TextureUploader.cs / MemoryAllocator.cs / ValidationLayer.cs
       HardwareCapabilityCheck.cs / HardwareCapabilityException.cs        // К-L19 fail-fast (§0.1)
       PhysicalDeviceInfo.cs / PhysicalDeviceType.cs / QueueFamilyInfo.cs
@@ -186,7 +187,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 ### 1.3 Module map and dependency rules
 
-**`DualFrontier.Runtime` (top-level facade).** Generic 2D Vulkan substrate — window management, instance/device/queues, rendering primitives, batched sprite rendering, texture loading, input events, compute pipeline plumbing, scalar-field compute primitives. Knows nothing of Domain gameplay. Public surface via `Runtime.cs`: `Create(RuntimeOptions)` (full composition with fail-safe disposal + the К-L19 and F06 gates), `Window`/`InputQueue`, frame recording (`RecordSpritesFrame` batched Camera2D-driven production path; `BeginRenderPassForSprites`/`EndSpriteRenderPass` multi-cycle; `RecordSpriteFrame` single-sprite backward-compat shim), `RecreateFramebuffersForSwapchain`, compute (`ComputePipelines` registry property, `CreateFieldStorageBinding(NativeWorld)`, `CreateV1DiffusionPipeline(...)`).
+**`DualFrontier.Runtime` (top-level facade).** Generic 2D Vulkan substrate — window management, instance/device/queues, rendering primitives, batched sprite rendering, texture loading, input events, compute pipeline plumbing, scalar-field compute primitives. Knows nothing of Domain gameplay. Public surface via `Runtime.cs`: `Create(RuntimeOptions)` (full composition with fail-safe disposal + the К-L19 and F06 gates), `Window`/`InputQueue`, frame recording (`RecordSpritesFrame` batched Camera2D-driven production path; `BeginRenderPassForSprites`/`EndSpriteRenderPass` for a caller that fills the frame's one batch itself; `RecordSpriteFrame` for a single sprite), `RecreateFramebuffersForSwapchain`, compute (`ComputePipelines` registry property, `CreateFieldStorageBinding(NativeWorld)`, `CreateV1DiffusionPipeline(...)`).
 
 **Sub-modules.**
 
@@ -228,9 +229,9 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 Domain tests are untouched by substrate work (L10). The substrate's own suites, verified on disk in `tests/DualFrontier.Runtime.Tests/`:
 
 - **Assets:** `PngDecoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; path smart-resolve.
-- **Sprite:** `SpriteRendererTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
+- **Sprite:** `SpriteRendererTests`, `SpriteDrawPixelTests` (draws off screen and reads the pixels back), `VertexBufferRingTests`, `TileMapTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
 - **Input:** `VirtualKeyMapperTests`.
-- **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, per-wrapper lifecycle suites.
+- **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, per-wrapper lifecycle suites.
 - **Compute:** `ComputePipelineRegistrationTests` (register/dispatch round-trip), `FieldStorageBindingTests`, `DiffusionPushConstantsTests`, `V1DiffusionFactoryTests`, `V1DiffusionIntegrationTests`, and `V1DiffusionEquivalenceTests` — CPU oracle vs GPU output on synthetic grids, tolerance-bounded (§6.2). A V2 equivalence suite is bound to land with V2 (§6.4 law).
 
 **GPU-dependent verification** runs through `tests/DualFrontier.Runtime.SmokeTest` (stress scene, 200×200 tile-map scene, V1 isotropic and anisotropic wire-path field scenes) plus the committed manual visual-verification protocols. Validation-layer output captured to the `ValidationLog`; **clean validation output is the success criterion and a pre-commit check owned by this document** (§6.4). The native kernel side is exercised by `native/DualFrontier.Core.Native/test/selftest.cpp` (includes the V0.B compute registration round-trip scenario).
@@ -263,12 +264,14 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 
 **Device and queue selection.** `VulkanDevice` selects the physical device and resolves two queue handles:
 
-- **Graphics queue** — `GraphicsQueue` / `GraphicsQueueFamilyIndex` (`Graphics/VulkanDevice.cs:27-28`). Drives the render path and — via `TextureUploader` — staging uploads (`Graphics/TextureUploader.cs:121` submits to the graphics queue).
-- **Async compute queue** — `AsyncComputeQueue` / `AsyncComputeQueueFamilyIndex` (`VulkanDevice.cs:36,42`). Selection prefers a **dedicated compute-only family** and falls back to any compute-capable family (`VulkanDevice.cs:183-202`). On hardware without a dedicated compute-only family, the async compute queue **aliases the graphics queue handle** — a single queue create-info is used and Vulkan returns the same `VkQueue` (`VulkanDevice.cs:222,285`).
+- **Graphics queue** — `GraphicsQueue` / `GraphicsQueueFamilyIndex` (`Graphics/VulkanDevice.cs`). Drives the render path and — via `TextureUploader` — staging uploads (`Graphics/TextureUploader.cs:121` submits to the graphics queue).
+- **Async compute queue** — `AsyncComputeQueue` / `AsyncComputeQueueFamilyIndex` (`VulkanDevice.cs`). Selection prefers a **dedicated compute-only family** and falls back to any compute-capable family (`VulkanDevice.cs`). On hardware without a dedicated compute-only family, the async compute queue **aliases the graphics queue handle** — a single queue create-info is used and Vulkan returns the same `VkQueue` (`VulkanDevice.cs`).
 
 Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.cs:36-47`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
 
-**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (`maxSpritesPerFrame: 10_000`) → `Camera2D` (`Runtime.cs:63-186`). Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits the device idle, then tears down in strict reverse construction order (`Runtime.cs:438-479`).
+**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
+
+**Sprite batch.** A frame's sprites go into one batch, grouped by texture. A renderer serves at most 64 textures over its whole life, disposed ones included; the next one throws. The index buffer covers 10,000 quads from vertex 0, so a longer group is drawn in several calls that differ only in their vertex offset. The vertices live in a ring with one slot per swapchain image of the first swapchain. The ring refuses a slot whose batch is recorded and not submitted; that the GPU has finished with a submitted batch is known only to the caller's frame fence (§5.3).
 
 **P/Invoke pattern.** All Vulkan and Win32 entry points are hand-written `[LibraryImport]` declarations (source-generated marshalling), e.g.:
 
@@ -297,19 +300,19 @@ while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
 }
 ```
 
-(`src/DualFrontier.Launcher/Program.cs:79-84`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
+(`src/DualFrontier.Launcher/Program.cs`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs:80`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
-**Shipped mechanics.** `VulkanSwapchain` owns the swapchain and its image views: `AcquireNextImage(signalSemaphore, signalFence, out bool outOfDate)` surfaces `VK_ERROR_OUT_OF_DATE_KHR` as a flag while treating `VK_SUBOPTIMAL_KHR` as success (`Graphics/VulkanSwapchain.cs:59-64`); `Present(queue, waitSemaphore, imageIndex)` returns an out-of-date flag likewise (`VulkanSwapchain.cs:93`); `Recreate(width, height)` rebuilds the swapchain (`VulkanSwapchain.cs:43`). `Runtime.RecreateFramebuffersForSwapchain` rebuilds the framebuffer list to match the recreated swapchain (`Runtime.cs:193-206`), and its doc comment carries the only protocol statement that exists: caller must invoke it after `Swapchain.Recreate` + `VulkanDevice.WaitIdle` (`Runtime.cs:188-192`).
+**Shipped mechanics.** `VulkanSwapchain` owns the swapchain and its image views: `AcquireNextImage(signalSemaphore, signalFence, out bool outOfDate)` surfaces `VK_ERROR_OUT_OF_DATE_KHR` as a flag while treating `VK_SUBOPTIMAL_KHR` as success (`Graphics/VulkanSwapchain.cs:59-64`); `Present(queue, waitSemaphore, imageIndex)` returns an out-of-date flag likewise (`VulkanSwapchain.cs:93`); `Recreate(width, height)` rebuilds the swapchain (`VulkanSwapchain.cs:43`). `Runtime.RecreateFramebuffersForSwapchain` rebuilds the framebuffer list over the new images. Every `Swapchain.Recreate` must be followed by it, with the device idle, before the next frame is recorded: the old framebuffers name destroyed image views, and recording a render pass over them crashes in the driver.
 
-**Production recreation flow.** `LauncherRenderer.RenderFrame` handles both out-of-date sites — acquire (`LauncherRenderer.cs:123-139`) and present (`LauncherRenderer.cs:172-196`) — with the same inline sequence: skip if the window is closing (shutdown-race guard), `VulkanDevice.WaitIdle()`, `Swapchain.Recreate(w,h)`, `RecreateFramebuffersForSwapchain()`, then re-fit `Camera2D` viewport/zoom to the new extent.
+**Production recreation flow.** `LauncherRenderer.RenderFrame` meets an out-of-date swapchain at acquire, where it skips the frame, and at present, after it has waited for the frame's fence. Both call `LauncherRenderer.RecreateSwapchain`: return if the window is closing (shutdown-race guard), `VulkanDevice.WaitIdle()`, `Swapchain.Recreate(w,h)`, `RecreateFramebuffersForSwapchain()`, `PerImageSemaphores.Resize(imageCount)`, then re-fit the `Camera2D` viewport and zoom. A failed wait throws and nothing is replaced.
 
-**Recreation transaction (Realized — EQ_A4 / Cascade D).** Swapchain recreation is a prepare-before-reclaim transaction. `VulkanSwapchain.Recreate` builds the new swapchain + image views into locals (with `oldSwapchain` as the hint), commits them onto the instance in one infallible field assignment, then reclaims the old set; `Runtime.RecreateFramebuffersForSwapchain` builds the new framebuffer list, swaps it in, then disposes the old set (`Runtime.cs:193-206`). Both reuse the all-or-nothing `PrepareBeforeReclaim.Build` primitive, so a mid-prepare failure rolls back the partial new work and leaves the old set intact — no zero-framebuffer window, no rollback gap. The seven-stage transaction law is owned by ELT §2.5 (Realized at EQ_A4).
+**Recreation transaction (Realized — EQ_A4 / Cascade D).** Swapchain recreation is a prepare-before-reclaim transaction. `VulkanSwapchain.Recreate` builds the new swapchain + image views into locals (with `oldSwapchain` as the hint), commits them onto the instance in one infallible field assignment, then reclaims the old set; `Runtime.RecreateFramebuffersForSwapchain` builds the new framebuffer list, swaps it in, then disposes the old set. Both, and `PerImageSemaphores.Resize`, reuse the all-or-nothing `PrepareBeforeReclaim.Build` primitive, so a mid-prepare failure rolls back the partial new work and leaves the old set intact — no zero-framebuffer window, no rollback gap. The seven-stage transaction law is owned by ELT §2.5 (Realized at EQ_A4).
 
 The prepare-before-reclaim recreation transaction (build new swapchain/views/framebuffers alongside via Vulkan's `oldSwapchain`, quiesce, commit by single-assignment swap, then best-effort reclaim of the old set) is specified in [ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.5 (seven-stage vocabulary) and **Realized at EQ_A4 / Cascade D** — §8 OQ-V3 CLOSED. (Converted from FENCED to current truth: code on disk at the amending HEAD, anchors re-verified.)
 
@@ -333,7 +336,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 │      + frame fence Wait/Reset each frame (§5.3)                  │
 │                                                                  │
 │  Simulation thread (GameLoop — self-ticking background thread,   │
-│  30 TPS fixed step; GameLoop.cs:29)                              │
+│  30 TPS fixed step; GameLoop.cs)                              │
 │    system execution per THREADING.md (native graph authority     │
 │    per К-L12; managed executor as current wiring)                │
 │    → PresentationBridge.Enqueue (any-thread producer)            │
@@ -346,8 +349,8 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 │    graphics queue — recorded command buffers + staging uploads   │
 │    fences signal completion back to CPU                          │
 │                                                                  │
-│  Worker threads — native kernel thread pool + managed phase      │
-│  parallelism (THREADING.md owns this model)                      │
+│  Worker threads — managed phase parallelism                      │
+│  (THREADING.md owns this model)                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -415,7 +418,7 @@ disk PNG file
   → Sprite instances → SpriteRenderer.Submit   (consumed by the Launcher's SceneState)
 ```
 
-`AssetManager` owns root-directory smart-resolve; `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs:136-141`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs:48-52`); atlas metadata format (code vs data file) remains an open decision (§8).
+`AssetManager` owns root-directory smart-resolve; `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
 
 ### 2.8 Relationship to the K substrate
 
@@ -509,7 +512,7 @@ DF_API int32_t  df_world_field_set_storage_flag / _get_storage_flag(…, const c
 DF_API int32_t  df_world_field_swap_buffers(df_world_handle, const char* field_id);
 DF_API int32_t  df_world_field_count(df_world_handle);
 
-/* Compute surface (V0.B; df_capi.h:551-577) */
+/* Compute surface (V0.B; df_capi.h) */
 DF_API int32_t  df_world_attach_vulkan(df_world_handle,
                     void* vk_instance, void* vk_physical_device, void* vk_device,
                     void* vk_async_compute_queue, uint32_t async_compute_queue_family_index);
@@ -527,9 +530,9 @@ Identity law as shipped: **fields are addressed by string id everywhere**; a com
 
 **Managed layers above the ABI.**
 
-- `DualFrontier.Core.Interop`: `NativeWorld.Fields` (`NativeWorld.cs:118`) → `FieldRegistry` (`Register<T>(string id, int, int)` at `FieldRegistry.cs:33`, `Get<T>`/`TryGet<T>`/`IsRegistered`/`Unregister`/`Count`) → `FieldHandle<T>` (`ReadCell`/`WriteCell` at `FieldHandle.cs:43,63`, `AcquireSpan()` returning the ref-struct `FieldSpanLease<T>` at `:82`, `SetConductivity`/`GetConductivity` at `:103,120`, `SetStorageFlag`/`GetStorageFlag` at `:134,152`, `SwapBuffers` at `:166`). Semantics (mutation rejection while spans are active, span lifetime, ping-pong law) are FIELDS.md's.
+- `DualFrontier.Core.Interop`: `NativeWorld.Fields` (`NativeWorld.cs`) → `FieldRegistry` (`Register<T>(string id, int, int)` at `FieldRegistry.cs:33`, `Get<T>`/`TryGet<T>`/`IsRegistered`/`Unregister`/`Count`) → `FieldHandle<T>` (`ReadCell`/`WriteCell` at `FieldHandle.cs:43,63`, `AcquireSpan()` returning the ref-struct `FieldSpanLease<T>` at `:82`, `SetConductivity`/`GetConductivity` at `:103,120`, `SetStorageFlag`/`GetStorageFlag` at `:134,152`, `SwapBuffers` at `:166`). Semantics (mutation rejection while spans are active, span lifetime, ping-pong law) are FIELDS.md's.
 - `DualFrontier.Runtime.Compute`: `FieldStorageBinding` wraps world attachment and pipeline registration — `Attach(VulkanInstance, VulkanDevice)` (`FieldStorageBinding.cs:31`) hands the instance/physical-device/device/async-compute-queue handles to the kernel via `df_world_attach_vulkan`; `Register(name, spirv, bindingCount, pushConstantSize)` (`:54`) wraps pipeline registration; `DispatchField(...)` (`:66`) wraps dispatch. `V1DiffusionPipeline` composes on top: construction registers the diffusion pipeline (3 bindings, 16-byte push range) and `ExecuteIteration(fieldName, pushConstants, dispatchX, dispatchY)` performs one synchronous iteration; the consumer owns the iteration loop (typical gameplay use 5–10 iterations per dispatch tick). The kernel copies the result back into the primary buffer, so the next iteration reads it as it is; a `SwapBuffers` between iterations would replace it with the back buffer, which no dispatch writes.
-- `Runtime` facade factories: `CreateFieldStorageBinding(NativeWorld)` (`Runtime.cs:392` — world ownership stays with the caller; validates attachment) and `CreateV1DiffusionPipeline(binding, pipelineName)` (`Runtime.cs:416` — loads `diffusion.comp.spv` once via the AssetManager root and caches the bytecode for subsequent registrations).
+- `Runtime` facade factories: `CreateFieldStorageBinding(NativeWorld)` (`Runtime.cs` — world ownership stays with the caller; validates attachment) and `CreateV1DiffusionPipeline(binding, pipelineName)` (`Runtime.cs` — loads `diffusion.comp.spv` once via the AssetManager root and caches the bytecode for subsequent registrations).
 
 **Native dispatch flow (К-L7 sync path).** `dispatch_compute_field` maintains per-field shadow `VkBuffer`s (input + output + conductivity), uploads CPU field state, records and submits the dispatch to the attached async-compute queue, **blocks on the dispatch `VkFence`**, then reads the GPU result back into the field's primary CPU buffer (`native/DualFrontier.Core.Native/include/compute_dispatch.h:1-11`; fence wait at `src/compute_dispatch.cpp:326-332`). Two architectural consequences: the **CPU-side `RawTileField` remains the canonical state at every instant the call is not executing** (the GPU is a transient executor, which is what makes the CPU oracle and the future save story coherent — §6.2, §7), and dispatch is a blocking simulation-thread operation by design (§5.1). Failure modes returned as `false`/0: unknown pipeline id, unregistered field, Vulkan operation failure, push-constant overflow, world not Vulkan-attached.
 
@@ -595,11 +598,11 @@ For pipeline-managed fields (§2.5), sim-thread reads bind to the slot tail: `df
 
 ### 5.3 Graphics-side frame synchronization
 
-The production frame loop uses the smoke-test-proven pattern (`LauncherRenderer.cs:24-27,92-101`): one **shared `imageAvailable` semaphore**, **per-swapchain-image `renderFinished` semaphores** (a binary semaphore cannot be reused while still pending in present — the reason for per-image allocation), and a **frame fence** that the loop waits and resets every frame *before* any recreation decision (`LauncherRenderer.cs:175-179`) — guaranteeing GPU completion of the just-issued submission before the CPU proceeds (К-L7 atomic-from-observer, simple form). Submission waits `imageAvailable` at the color-attachment-output stage and signals the per-image semaphore consumed by present.
+The production frame loop (`LauncherRenderer`) keeps one frame in flight: one **shared `imageAvailable` semaphore**, **per-swapchain-image `renderFinished` semaphores** (`PerImageSemaphores`; a binary semaphore cannot be reused while still pending in present, and the set is resized when a recreation changes the image count), and a **frame fence** that the loop waits and resets every frame *before* any recreation. The fence is what allows the next frame to overwrite its sprite vertices and reuse the command buffer (К-L7 atomic-from-observer, simple form). The vertex ring guards only the step before it: a slot whose batch is recorded and not submitted is refused. A second frame in flight would need a fence per frame, waited before its slot is begun. Submission waits `imageAvailable` at the color-attachment-output stage and signals the per-image semaphore consumed by present.
 
 ### 5.4 Device-wide waitIdle census
 
-`vkDeviceWaitIdle` is deliberately rare. Every **production** call site at HEAD, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation, both triggers (`LauncherRenderer.cs:129,187`); renderer shutdown (`LauncherRenderer.cs:205`); runtime disposal (`Runtime.cs:446`). The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
+`vkDeviceWaitIdle` is deliberately rare. Every **production** call site, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation (`LauncherRenderer.RecreateSwapchain`), renderer shutdown (`LauncherRenderer.Shutdown`) and runtime disposal (`Runtime.Dispose`). Recreation uses `WaitIdle`, which throws on any failure, so nothing is replaced under a busy device. The other two use `WaitIdleForTeardown`, which writes a failure to standard error and lets the release go on: teardown has no old state to keep (ENGINE_LIFECYCLE_AND_TRANSACTIONS §1.1, corollary 2). Device loss throws from both. The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
 
 ### 5.5 Why relaxed read visibility is acceptable (carried rationale)
 
@@ -717,6 +720,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) (v1.0.6 → v1.0.7 PATCH): §3.2 `IModApi.Fields` is not wired in production; the §3.2 mod census and the title say what is on disk; §3.3 pointer to the lifetime document. |
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
+| 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |

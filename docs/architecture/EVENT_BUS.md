@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.2
+version: 1.2.3
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,14 +15,14 @@ supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.1 -> 1.2.2: section 9 names the ledger row that owns the unbuilt lease registry. No lifecycle transition (LOCKED).'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
 
 # Event Buses
 
-The dual bus architecture: one managed `DomainEventBus` carrying every production event today (five cosmetic `IGameServices` getters bridge to it — the genre split was retired at W2/BD-3), and the sovereign native three-tier kernel bus (К-L15) that exists fully behind a C ABI but carries almost none of that traffic yet.
+The dual bus architecture: one managed `DomainEventBus` carrying every production event today (the `IGameServices` getters `Inventory` and `Pawns` are names over it — the genre split was retired at W2/BD-3), and the sovereign native three-tier kernel bus (К-L15) that exists fully behind a C ABI but carries almost none of that traffic yet.
 
 > **Ratified successor (LOCKED v1.0.0 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION, 2026-07-17).** Successor of `docs/architecture/historical/EVENT_BUS.md` (DOC-A-EVENT_BUS, now SUPERSEDED). Produced by the corpus rework of 2026-07-15 (session report: [ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)); content verified against code at HEAD `35364c2`.
 
@@ -46,17 +46,17 @@ Events are the only horizontal link between systems — direct system-to-system 
 - **The contention never materialized.** No shipped or stress workload approached the ~100-system threshold the split was hedging against; the five-way partition bought nothing measurable, only per-genre subscriber tables to keep in step.
 - **The partition silently dropped deliveries.** Genre-keyed routing meant an event published on one bus was invisible to a subscriber on another — a correctness footgun for mods, which carry no genre affiliation.
 
-Today there is **one `DomainEventBus`** (`src/DualFrontier.Core/Bus/GameServices.cs`). `IGameServices` and its five getters survive as **cosmetic source-compatibility bridges**: every getter returns the same underlying bus, so an event subscribed via any getter is delivered when published via any other (proven by `UnifiedBusParityTests`). The interfaces relocated out of `DualFrontier.Contracts` into `DualFrontier.Core.Bus` at BD-3a — the 2.0.0 MAJOR bump (CONTRACTS.md §2). The `[SystemAccess(bus: …)]` form that named a publish-genre is deleted (F-54); `[SystemAccess]` now carries reads/writes only. (The historical sixth `IPowerBus` was deleted with the Power subsystems at К8.3+К8.4, before the collapse.)
+Today there is **one `DomainEventBus`** (`src/DualFrontier.Core/Bus/GameServices.cs`). `IGameServices` survives as a **cosmetic source-compatibility bridge** with the getters `Inventory` and `Pawns` (the getters nothing used are deleted): both return the same underlying bus, so an event subscribed via any getter is delivered when published via any other (proven by `UnifiedBusParityTests`). The interface also carries the session's `RandomService`, which is not a bus getter (TIME_AND_CONSISTENCY_MODEL §6). The interfaces relocated out of `DualFrontier.Contracts` into `DualFrontier.Core.Bus` at BD-3a — the 2.0.0 MAJOR bump (CONTRACTS.md §2). The `[SystemAccess(bus: …)]` form that named a publish-genre is deleted (F-54); `[SystemAccess]` now carries reads/writes only. (The historical sixth `IPowerBus` was deleted with the Power subsystems at К8.3+К8.4, before the collapse.)
 
 ## §2 Managed delivery: synchronous, `[Deferred]`, `[Immediate]`
 
-`DomainEventBus` (`src/DualFrontier.Core/Bus/DomainEventBus.cs`) resolves a delivery mode per event type from attributes, cached per type (`ResolveDeliveryMode`, `:192-199`):
+`DomainEventBus` (`src/DualFrontier.Core/Bus/DomainEventBus.cs`) resolves a delivery mode per event type from attributes, cached per type (`ResolveDeliveryMode`):
 
-- **Synchronous (default).** `Publish` invokes every subscriber inline before returning (`DeliverSync`, `:147-167`): subscriber list snapshotted under `lock`, callbacks invoked outside it. A handler must not block — it stalls the phase.
-- **`[Deferred]`.** `Publish` enqueues onto a `ConcurrentQueue<DeferredItem>` (`:96-99`) instead. Delivery happens at the next `FlushDeferred()` call — in production, the sole call site is `ParallelSystemScheduler.cs:166-167`, immediately after the phase's `Parallel.ForEach` barrier. `DeathEvent` is `[Deferred]` so every parallel system has finished reading `HealthComponent` first; the Inventory mutation flow (`ItemAddedEvent`/`ItemRemovedEvent`/`ItemReservedEvent`) works the same way.
-- **`[Immediate]`.** The attribute and its resolver branch exist (`ImmediateAttribute.cs`, `DeliveryMode.Immediate`), but `Publish` routes `Sync` and `Immediate` through the identical `DeliverSync` call (`:91-103`) — no behavioral difference exists in code today, and no production event type carries the attribute. It is a declared, unused escape hatch, functionally equal to default synchronous delivery.
+- **Synchronous (default).** `Publish` invokes every subscriber inline before returning (`DeliverSync`): subscriber list snapshotted under `lock`, callbacks invoked outside it. A handler must not block — it stalls the phase.
+- **`[Deferred]`.** `Publish` enqueues onto a `ConcurrentQueue<DeferredItem>` instead. Delivery happens at the next `FlushDeferred()` call — in production, the sole call site is `ParallelSystemScheduler.cs`, immediately after the phase's `Parallel.ForEach` barrier. `DeathEvent` is `[Deferred]` so every parallel system has finished reading `HealthComponent` first; the Inventory mutation flow (`ItemAddedEvent`/`ItemRemovedEvent`/`ItemReservedEvent`) works the same way.
+- **`[Immediate]`.** The attribute and its resolver branch exist (`ImmediateAttribute.cs`, `DeliveryMode.Immediate`), but `Publish` routes `Sync` and `Immediate` through the identical `DeliverSync` call — no behavioral difference exists in code today, and no production event type carries the attribute. It is a declared, unused escape hatch, functionally equal to default synchronous delivery.
 
-Delivery mechanics: `Subscribe<T>` captures the calling `SystemExecutionContext` alongside the handler (`:36-58`; delegate-value-equality dedupe, since a method-group handler allocates a fresh delegate per conversion). `FlushDeferred` (`:115-135`) drains a snapshot of the queue; for each event, each subscriber's *captured* context is re-pushed for the handler's duration and popped in `finally` (`InvokeDeferred`, `:169-187`) — the handler runs under its own system's identity, not the publisher's. That is why a publisher with `writes: []` can publish `[Deferred] ItemRemovedEvent` and the mutation happens in `InventorySystem`'s own context one phase later. Re-entrancy is bounded: a `[Deferred]` event published from inside a deferred handler delivers on the *next* flush (`:111-113`), not the current one.
+Delivery mechanics: `Subscribe<T>` captures the calling `SystemExecutionContext` alongside the handler (delegate-value-equality dedupe, since a method-group handler allocates a fresh delegate per conversion). `FlushDeferred` drains a snapshot of the queue; for each event, each subscriber's *captured* context is re-pushed for the handler's duration and popped in `finally` (`InvokeDeferred`) — the handler runs under its own system's identity, not the publisher's. That is why a publisher with `writes: []` can publish `[Deferred] ItemRemovedEvent` and the mutation happens in `InventorySystem`'s own context one phase later. Re-entrancy is bounded: a `[Deferred]` event published from inside a deferred handler delivers on the *next* flush, not the current one.
 
 ## §3 The native three-tier bus (К-L15)
 
@@ -72,7 +72,7 @@ The kernel owns sovereign event routing for kernel-space and cross-layer events 
 
 **EQ_A2 / D6 — `df_bus_clear` promoted to a production teardown step.** The clear is no longer test-only: `EngineSession.Dispose` calls `ManagedBusBridge.Shutdown` → `df_bus_clear` as shutdown-transaction step S5 (RESOURCE_OWNERSHIP_AND_LIFETIME §4.4; managed caller only — the native export is unchanged). *Fast-tier-on-clearing-thread semantics*: the clear runs on the shutdown thread AFTER the fence, so the simulation is stopped and no publisher races it; and because Fast callbacks fire outside the per-tier mutex (no callback runs under a bus mutex, К-L15.1), clearing the Fast tier on the clearing thread is safe. The `// test-only` marker at the ABI (`bus_native.h:155`) is now stale — its correction is native-file scope, deferred to Cascade C.
 
-Cross-tier re-entrancy is safe by construction: a Fast subscriber may publish to any tier from inside its callback because Fast callbacks fire outside the per-tier mutex — the pre-split single shared mutex made this a deadlock hazard, closed at А'.7.x and held by the S10 probe (`tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs:1009-1010`).
+Cross-tier re-entrancy is safe by construction: a Fast subscriber may publish to any tier from inside its callback because Fast callbacks fire outside the per-tier mutex — the pre-split single shared mutex made this a deadlock hazard, closed at А'.7.x and held by the S10 probe (`tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs`).
 
 Every subscriber record carries a `mod_id` (`0` for Core/vanilla), enabling per-mod bulk unsubscribe (`df_bus_unsubscribe_{fast,normal,background}_by_mod`) — consumed by the native mod-unload primitive (§10). Fast/Background publish/subscribe additionally require per-FQN per-tier capability tokens in the manifest (MOD_OS_ARCHITECTURE.md §3.2; token construction in `KernelCapabilityRegistry`).
 
@@ -81,8 +81,8 @@ Every subscriber record carries a `mod_id` (`0` for Core/vanilla), enabling per-
 What actually routes where, verified on disk:
 
 - **Managed events take the managed path.** Systems publish through `SystemBase.Services` → the one `DomainEventBus` (§1); mods publish/subscribe through `IModApi`, which routes **by event type** to that same unified dispatch after a capability check in `RestrictedModApi.EnforceCapability` (MOD_OS_ARCHITECTURE.md §3.6). The former `ModBusRouter` (which reflected `IGameServices` properties against each event's `[EventBus]` attribute) and the `[EventBus]` attribute itself were **deleted with the genre taxonomy at W2/BD-3b** — with one bus to route to, there is no genre to resolve. Every delivery mechanic in §2 is live production behavior.
-- **The managed→native routing facade exists but is dormant.** `BusFacade` (`src/DualFrontier.Application/Bus/BusFacade.cs`) maps event types to FNV-1a type ids (`Fnv1a32`, `:176-187`), reads the tier, and publishes through `ManagedBusBridge` — but only when `UseNativeBusForDispatch` is set, and it **defaults `false`** (`:49`). No production code constructs a `BusFacade`; the native dispatch path is exercised only by the scheduler stress/extreme test suites (e.g. S10, §3).
-- **Three native-bus touchpoints are live in production.** (1) `GameLoop` drains the Background tier after every fixed step with whatever tick budget remains (`ManagedBusBridge.DrainBackgroundBatch`, called at `GameLoop.cs:118-128`). (2) The mod-unload chain invokes the native unload primitive: `ModIntegrationPipeline.cs:668` calls `ModUnloadInterop.UnloadModNativeState`, which wraps native `df_scheduler_unload_mod_native_state` (`mod_unload.cpp:45-121`) — its T1/T2/T3 steps call the three per-tier `_by_mod` unsubscribes (`:83,87-89,93`), vacuously today since production registers no native subscribers. (3) `EngineSession.Dispose` (the EQ_A2 shutdown transaction) clears the native bus via `ManagedBusBridge.Shutdown` → `df_bus_clear` (promoted out of test-only) as teardown step S5 — the first production caller of the clear.
+- **The managed→native routing facade exists but is dormant.** `BusFacade` (`src/DualFrontier.Application/Bus/BusFacade.cs`) maps event types to FNV-1a type ids (`Fnv1a32`), reads the tier, and publishes through `ManagedBusBridge` — but only when `UseNativeBusForDispatch` is set, and it **defaults `false`**. No production code constructs a `BusFacade`; the native dispatch path is exercised only by the scheduler stress/extreme test suites (e.g. S10, §3).
+- **Three native-bus touchpoints are live in production.** (1) `GameLoop` drains the Background tier after every fixed step with whatever tick budget remains (`ManagedBusBridge.DrainBackgroundBatch`, called at `GameLoop.cs`). (2) The mod-unload chain invokes the native unload primitive: `ModIntegrationPipeline.cs` calls `ModUnloadInterop.UnloadModNativeState`, which wraps native `df_scheduler_unload_mod_native_state` (`mod_unload.cpp:45-121`) — its T1/T2/T3 steps call the three per-tier `_by_mod` unsubscribes (`:83,87-89,93`), vacuously today since production registers no native subscribers. (3) `EngineSession.Dispose` (the EQ_A2 shutdown transaction) clears the native bus via `ManagedBusBridge.Shutdown` → `df_bus_clear` (promoted out of test-only) as teardown step S5 — the first production caller of the clear.
 
 > **FENCED (target / planned — not current truth):** the sovereign-authority switch — native tiers becoming the dispatch path for managed events per К-L15 — is Planned; scheduling in `docs/ROADMAP.md`, cutover gates per EXECUTION_AUTHORITY_MATRIX.md §3. `BusFacade` and the bridge are the cutover scaffolding for that switch, not cruft — they carry their deletion trigger with the gates, not before.
 
@@ -90,11 +90,11 @@ What actually routes where, verified on disk:
 
 `DomainEventBus.DeliverSync` and `InvokeDeferred` catch per subscriber and route the exception through `SystemExecutionContext.RouteFault`. A mod-origin fault is reported to the `IModFaultSink` and delivery continues with the next subscriber. A core-origin fault, or one from a subscription that captured no context, is rethrown.
 
-The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here does not quarantine the mod, and nothing shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
+The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here quarantines the mod like a fault in `Update`; nothing in the game shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
 
 ## §6 Capacity truths
 
-**Managed queues are unbounded.** `DomainEventBus` backs subscribers with a plain `ConcurrentDictionary<Type, List<Subscription>>` and deferred items with a plain `ConcurrentQueue<DeferredItem>` (`DomainEventBus.cs:27-28`) — no depth cap, no byte cap, anywhere in the managed path.
+**Managed queues are unbounded.** `DomainEventBus` backs subscribers with a plain `ConcurrentDictionary<Type, List<Subscription>>` and deferred items with a plain `ConcurrentQueue<DeferredItem>` (`DomainEventBus.cs`) — no depth cap, no byte cap, anywhere in the managed path.
 
 **The native Background tier's 10 MB cap is enforced in exactly one function.** `background_queue.cpp` defines `DEFAULT_MAX_BYTES = 10u*1024u*1024u` with an 80% warn threshold (`:15-16`) and an `apply_drop_oldest_locked` helper (`:100-109`) — called **only** inside `df_background_queue_force_coalesce` (`:312-332`). It is **not** on the publish path (`df_bus_publish_background` appends unconditionally, `bus_background.cpp:31-44`) and **not** on the dispatch path (`df_background_queue_dispatch_idle_slot`, `:139-189`, coalesces but checks only a per-event time budget, never the byte cap). Nothing in the tick loop calls `force_coalesce` automatically — §4's live drain touchpoint is `dispatch_idle_slot`. Absent an explicit `force_coalesce` call, the Background queue grows without a size check.
 
@@ -112,7 +112,7 @@ Net effect: the 100%-of-production-traffic managed path is a runtime black box; 
 
 Synchronous request/response inside a multithreaded phase is a trap: either a blocking call (kills parallelism) or `TaskCompletionSource` machinery (breaks the declaration model). The architecture uses intents and batch resolution: **(1) Intent phase** — the requester publishes an intent and does not block (`ManaIntent`, `AmmoIntent`, on disk in `src/DualFrontier.Events/`). **(2) Resolution phase** — the owning system collects the phase's intents and answers `ManaGranted`/`ManaRefused`, `AmmoGranted`/`AmmoRefused`; the requester reacts one phase later.
 
-`IntentBatcher` (`src/DualFrontier.Core/Bus/IntentBatcher.cs`) carries the batching: intents enqueue during a phase and flush as a typed snapshot, so a resolver walks its cache once per phase, not once per request. Vocabulary and batcher are on disk; several Magic-domain resolution handlers are explicit roadmap stubs marked as such in source. Multi-bus requests compose through two-phase commit — COMPOSITE_REQUESTS.md.
+The resolving system collects its intents through its own subscription and answers them in its own pass; the engine has no batching helper. Several Magic-domain resolution handlers are explicit roadmap stubs marked as such in source. Multi-bus requests compose through two-phase commit — COMPOSITE_REQUESTS.md.
 
 ## §9 Lease model
 
@@ -158,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.3 | 2026-12-22 | **PATCH -- LEDGER_1.** §1 names the two `IGameServices` getters that remain; §8 no longer describes a batching helper, which nothing used and which is deleted. §1 names the random service the interface carries. §5 says that a fault contained in delivery quarantines the mod. Line numbers into source files that moved are gone; files and members are named. |
 | 1.2.2 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** §9 names the ledger row that owns the unbuilt lease registry, in place of line numbers. |
 | 1.2.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5 states that both delivery modes isolate a faulting subscriber; it said that deferred delivery had no catch. The title follows. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-15/16/17): §9 gains the wiring-truth sentence — lease mechanics are the designed contract over an all-stub `ManaLeaseRegistry`, mirroring §8's Intent-model disclosure (truth-law repair); §6 comment anchor `:124-130`→`:125-130` with the quote's trailing truncation closed; §5 CMM corroboration reworded to overlapping-anchors truth. |

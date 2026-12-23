@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.1.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -14,7 +14,7 @@ title: Time & Consistency Model — canonical time vocabulary, visibility table,
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.0.2 -> 1.1.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -43,7 +43,7 @@ Seven terms. Every statement about time or visibility in the architecture corpus
 
 **SimTick** — the monotonic simulation tick counter, advanced once per fixed step on the dedicated simulation thread at 30 Hz.
 
-- Owner: `TickScheduler.CurrentTick` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs:36`); driver: `GameLoop` (`src/DualFrontier.Application/Loop/GameLoop.cs:29-31` — `TargetTps = 30f`, `FixedDelta = 1/30`); [THREADING](./THREADING.md) §3 (phase barrier), §6 (tick rates and wakes).
+- Owner: `TickScheduler.CurrentTick` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs:36`); driver: `GameLoop` (`src/DualFrontier.Application/Loop/GameLoop.cs` — `TargetTps = 30f`, `FixedDelta = 1/30`); [THREADING](./THREADING.md) §3 (phase barrier), §6 (tick rates and wakes).
 - `[TickRate]` periods (REALTIME=1, FAST=3, NORMAL=15, SLOW=60, RARE=3600; [THREADING](./THREADING.md) §6) stretch a *producer's cadence* in SimTicks; they do not change visibility semantics.
 
 **PhaseId** — the ordinal of a dependency-graph phase within one SimTick.
@@ -66,21 +66,21 @@ Seven terms. Every statement about time or visibility in the architecture corpus
 **FlushGeneration** — the per-bus counter of deferred-queue drains, one per phase boundary per domain bus.
 
 - A specification device: no such counter exists in code today ([EVENT_BUS](./EVENT_BUS.md) §7 (observability is inverted) — "The managed `DomainEventBus` keeps no counters").
-- The physical mechanism is the snapshot drain in `DomainEventBus.FlushDeferred` (`src/DualFrontier.Core/Bus/DomainEventBus.cs:115-135`: the queue is emptied into a local batch *before* any handler runs).
+- The physical mechanism is the snapshot drain in `DomainEventBus.FlushDeferred` (`src/DualFrontier.Core/Bus/DomainEventBus.cs`: the queue is emptied into a local batch *before* any handler runs).
 - An event deferred during flush generation F is delivered at F+1, never F ([EVENT_BUS](./EVENT_BUS.md) §2 (snapshot re-entrancy)).
 
-**FrameIndex** — the render-frame counter on the presentation main thread (`src/DualFrontier.Launcher/Program.cs:70-92` main loop).
+**FrameIndex** — the render-frame counter on the presentation main thread (`src/DualFrontier.Launcher/Program.cs` main loop).
 
-- Deliberately unsynchronized to SimTick: the sim thread enqueues one `TickAdvancedCommand` per SimTick (`GameLoop.cs:116`); the renderer drains the bridge once per frame. A frame may observe zero, one, or several ticks' worth of commands.
+- Deliberately unsynchronized to SimTick: the sim thread enqueues one `TickAdvancedCommand` per SimTick (`GameLoop.cs`); the renderer drains the bridge once per frame. A frame may observe zero, one, or several ticks' worth of commands.
 
 **Catch-up window** — the bounded backlog of fixed steps the sim thread may execute back-to-back after a stall.
 
-- The accumulator is clamped to `MaxAccumulator = FixedDelta * 5` (`GameLoop.cs:31`, applied at `:110`), so at most 5 consecutive steps run; wall time beyond the clamp is discarded — under sustained overload sim time slips relative to wall time, it never bursts more than 5 steps.
-- Pause accumulates no debt: paused iterations consume the clock (`GameLoop.cs:101-107`), so resume replays nothing.
+- The accumulator is clamped to `MaxAccumulator = FixedDelta * 5` (`GameLoop.cs`), so at most 5 consecutive steps run; wall time beyond the clamp is discarded — under sustained overload sim time slips relative to wall time, it never bursts more than 5 steps.
+- Pause accumulates no debt: paused iterations consume the clock (`GameLoop.cs`), so resume replays nothing.
 
 Three deliberately overloaded words, to be qualified on every use:
 
-- **"slot"** — a K-L16 `PipelineSlot` is unrelated to the Background tier's "idle-slot dispatch", which is an *intra-tick CPU budget window* (`df_background_queue_dispatch_idle_slot(budget_micros)`, [EVENT_BUS](./EVENT_BUS.md):59; budget computed per tick at `GameLoop.cs:118-128`).
+- **"slot"** — a K-L16 `PipelineSlot` is unrelated to the Background tier's "idle-slot dispatch", which is an *intra-tick CPU budget window* (`df_background_queue_dispatch_idle_slot(budget_micros)`, [EVENT_BUS](./EVENT_BUS.md):59; budget computed per tick at `GameLoop.cs`).
 - **"snapshot"** — four distinct things today: the `_Previous` component copy (THREADING §7 / FEEDBACK_LOOPS), the consistent phase view after a `WriteBatch` flush ([ECS](./ECS.md) §4), the subscriber-list array copy taken during dispatch (EVENT_BUS), and the per-slot world/fields snapshot (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 33).
 - **"tick"** — always SimTick below; "display tick" is DisplayTick; `[TickRate]` multiples are cadences, not a second clock.
 
@@ -99,10 +99,10 @@ Three deliberately overloaded words, to be qualified on every use:
 | "phase boundary" | ECS §4/§6; EVENT_BUS §2 | PhaseId boundary (phase commit) |
 | "delivered at the next phase boundary" / "the next flush" | EVENT_BUS §2 | FlushGeneration F+1 |
 | `Phase_Update` / `Phase_Compute` / `Phase_Display` | `phase_compute.h:49-51` | native macro-PhaseId values |
-| "frame", per-frame bridge drain | `PresentationBridge.cs`; `Program.cs:70-92` | FrameIndex |
+| "frame", per-frame bridge drain | `PresentationBridge.cs`; `Program.cs` | FrameIndex |
 | "one-tick stale data is invisible" | VULKAN §5 (sync semantics) | sync-path staleness ≤ 1 SimTick |
-| "idle-slot dispatch", `budget_micros` | EVENT_BUS §3 (Background tier); `GameLoop.cs:118-128` | intra-tick budget window (NOT a PipelineSlot) |
-| `MaxAccumulator` clamp | `GameLoop.cs:31` | catch-up window |
+| "idle-slot dispatch", `budget_micros` | EVENT_BUS §3 (Background tier); `GameLoop.cs` | intra-tick budget window (NOT a PipelineSlot) |
+| `MaxAccumulator` clamp | `GameLoop.cs` | catch-up window |
 
 ## 2. The visibility table
 
@@ -114,14 +114,14 @@ One row per producer class. "Publication boundary" is the moment after which the
 | 2 | Entity creation / component add | Same `WriteBatch` flush at PhaseId boundary (ECS §4/§6) | New entity invisible to parallel readers until PhaseId+1; "create + write this phase, read next phase" is the documented split |
 | 3 | Entity destroy | Deferred to PhaseId boundary; version bump (ECS §6 (entity lifecycle)) | From PhaseId+1: `TryGetComponent` false, `IsAlive` false; writes staged against the dead `EntityId` are **silently dropped at flush** (ECS §6) |
 | 4 | Managed sync event (default) | None — handlers run inside `Publish`, publisher's thread, current PhaseId (EVENT_BUS §2 (managed delivery)) | Immediate; handler exceptions caught and logged, publication continues to remaining subscribers |
-| 5 | Managed `[Deferred]` event | Queue-snapshot drain at the phase barrier: after `Parallel.ForEach` completes, `IDeferredFlush.FlushDeferred()` (EVENT_BUS §2; THREADING §3; `DomainEventBus.cs:115-135`) | Handlers run at FlushGeneration F+1 under the *subscriber's* captured context; a deferred event published from inside a deferred handler lands at F+2 (EVENT_BUS §2) |
+| 5 | Managed `[Deferred]` event | Queue-snapshot drain at the phase barrier: after `Parallel.ForEach` completes, `IDeferredFlush.FlushDeferred()` (EVENT_BUS §2; THREADING §3; `DomainEventBus.cs`) | Handlers run at FlushGeneration F+1 under the *subscriber's* captured context; a deferred event published from inside a deferred handler lands at F+2 (EVENT_BUS §2) |
 | 6 | Previous-tick snapshot component (`*Snapshot`, e.g. `ManaSnapshot`) | Tick finalization: scheduler copies `ManaComponent → ManaSnapshot` at the tick boundary (THREADING §7 (normative rule); FEEDBACK_LOOPS §2 (mechanic application)) | Readers on SimTick N+1 get `ManaSnapshot[N]` — the post-drain state of tick N; +1 SimTick latency by design (FEEDBACK_LOOPS §2/§4) |
 | 7 | Pipeline-managed field (K-L7.1 opt-in) | Fence completion + slot publish: `FenceCompleted → ReadableAsTail` (`pipeline_slot.h:107`; historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 33) | Declared slot tail: sim tick T+D reads dispatched-at-(T+D−1) state (К-L7.1); display reads generation SimTick−D (К-L16). Lag bounded and deterministic in depth |
 | 8 | Sync-path field dispatch (K-L7, V1 default) | Fence wait *inside the dispatch call* — "consumer call returns after fence signals" (VULKAN §5.1 (К-L7 sync path)) | Immediate: a subsequent `ReadCell` sees the dispatched result. **The call BLOCKS the sim thread** — the predecessor FIELDS "non-blocking" wording was corrected by the successor (FIELDS §10 (CPU/GPU exclusion): "Sync dispatch blocks; it does not return early") — §7.1, closed |
 | 9 | Native Normal-tier event | Batch drain: `df_bus_drain_normal_batch` at a phase boundary (EVENT_BUS §3 (native tiers)) | Post-drain, atomic-from-observer within the drained batch (K-L7-within-batch, EVENT_BUS §3). Dormant: no production call site today — production events travel the managed path (EVENT_BUS §4 (division of labor)) |
-| 10 | Native Background-tier event | Coalesce by `(type_id, coalesce_key)` + idle-slot dispatch within remaining tick budget (`df_background_queue_dispatch_idle_slot(budget_micros)`, EVENT_BUS §3; drained after every fixed step, `GameLoop.cs:118-128`; EVENT_BUS §4) | Eventually, coalesced; no per-event deadline; drop-oldest with warning counter at the size cap (default 10 MB, warn at 80%) |
-| 11 | Presentation command | `PresentationBridge.Enqueue` into an **unbounded** `ConcurrentQueue` (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`); one `TickAdvancedCommand` per SimTick (`GameLoop.cs:116`) | Next FrameIndex drain on the render main thread (`DrainCommands`); strictly one-way; queue depth observable but uncapped |
-| 12 | Player input | **TODAY: never.** The Launcher pumps and drains `InputEventQueue`, then discards every event — "Future cascade will forward" (`Program.cs:81-84`; VULKAN §2.2 (window and input truth)) | Nothing reaches the simulation. The K-L17 intent overlay reads input at display time (≤16 ms, VULKAN §2.6 (display composition)) but no input→sim boundary exists; marked explicitly as a hole, §7.3 |
+| 10 | Native Background-tier event | Coalesce by `(type_id, coalesce_key)` + idle-slot dispatch within remaining tick budget (`df_background_queue_dispatch_idle_slot(budget_micros)`, EVENT_BUS §3; drained after every fixed step, `GameLoop.cs`; EVENT_BUS §4) | Eventually, coalesced; no per-event deadline; drop-oldest with warning counter at the size cap (default 10 MB, warn at 80%) |
+| 11 | Presentation command | `PresentationBridge.Enqueue` into an **unbounded** `ConcurrentQueue` (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`); one `TickAdvancedCommand` per SimTick (`GameLoop.cs`) | Next FrameIndex drain on the render main thread (`DrainCommands`); strictly one-way; queue depth observable but uncapped |
+| 12 | Player input | **TODAY: never.** The Launcher pumps and drains `InputEventQueue`, then discards every event — "Future cascade will forward" (`Program.cs`; VULKAN §2.2 (window and input truth)) | Nothing reaches the simulation. The K-L17 intent overlay reads input at display time (≤16 ms, VULKAN §2.6 (display composition)) but no input→sim boundary exists; marked explicitly as a hole, §7.3 |
 
 Reading rules for the table:
 
@@ -158,7 +158,7 @@ Reading rules for the table:
 
 ### 4.1 Pause — two operations, one word
 
-- **Flag pause**: `GameLoop.SetPaused(true)` sets a volatile flag; the in-flight tick completes; the loop then sleeps without advancing (`GameLoop.cs:80,103-107`). Fire-and-forget — the caller gets no acknowledgement that the tick finished.
+- **Flag pause**: `GameLoop.SetPaused(true)` sets a volatile flag; the in-flight tick completes; the loop then sleeps without advancing (`GameLoop.cs`). Fire-and-forget — the caller gets no acknowledgement that the tick finished.
 - **Acknowledged quiesce** (K-L18): `SimulationStateController.PauseAsync → WaitForQuiescenceAsync(timeout)` (К-L18; THREADING §8). The native predicate is `df_pipeline_is_quiescent` — quiescent ⇔ every slot is `Empty` or `ReadableAsTail`, none `Dispatched`/`FenceCompleted` (`pipeline_slot.h:112-117`; consumed by the mod-unload primitive, `native/DualFrontier.Core.Native/src/mod_unload.cpp:65-67`; historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 41).
 - Pause converges naturally: sim completes the current tick, dispatches nothing new, pipeline depth absorbs already-dispatched work (VULKAN §7.1 (GPU save protocol); historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34).
 - Mod load/unload requires acknowledged quiesce, never just the flag (K-L18 precondition: `sim_state == Paused && pipeline_slots_quiescent()`).
@@ -175,8 +175,8 @@ Reading rules for the table:
 
 - Fields restore from serialized primary buffers; back buffers restore to zero — in-flight ping-pong state is lost by contract (FIELDS §12 (save/load) — now a FENCED target deferring to PERSISTENCE_SNAPSHOT_CONTRACT).
 - The pipeline **refills incrementally**: sim starts at the saved SimTick, display unblocks once D slots are populated (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34); resume-from-pause refills from the pause point.
-- RNG state is **unspecified today** — production RNG is ad-hoc across four fixed-seed sites — `MovementSystem._rng` (`new(42)`), and in the Scenario mod `ScenarioTerrain.Scatter`, `ScenarioSeeder.SeedPawns` and `ScenarioSeeder.SeedItems`, seeded from the manifest values `obstacleSeed`, `factorySeed` and `itemFactorySeed` — none world-derived, none persisted, so a loaded game does not reproduce the pre-save trajectory (§6 fixes this; flagged §7.7).
-- Catch-up after resume: none from the pause itself (paused iterations consume the clock, `GameLoop.cs:101-107`); stall-induced backlog is bounded by the catch-up window to 5 back-to-back steps (`GameLoop.cs:31,110-131`).
+- RNG at load: the systems' draws are a function of the world seed and the SimTick (section 6), so there is no stream state to restore; no save path records the two yet, so a loaded game does not reproduce the pre-save trajectory (flagged section 7.7). The three world-creation sites of the Scenario mod (`ScenarioTerrain.Scatter`, `ScenarioSeeder.SeedPawns` and `SeedItems`) are seeded from `obstacleSeed`, `factorySeed` and `itemFactorySeed` and run once.
+- Catch-up after resume: none from the pause itself (paused iterations consume the clock, `GameLoop.cs`); stall-induced backlog is bounded by the catch-up window to 5 back-to-back steps (`GameLoop.cs`).
 
 ## 5. Determinism classes
 
@@ -184,8 +184,8 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 
 **D0 — best-effort.** No cross-run guarantees.
 
-- Within-phase system execution order is unordered (`Parallel.ForEach`, THREADING §3; MaxDoP = N−2, `ParallelSystemScheduler.cs:90`; admitted as the nondeterminism source by COMBO_RESOLUTION §5 (why sort and not a queue)).
-- RNG is ad-hoc: four fixed-seed `Random` instances (canonical worst example `MovementSystem._rng`, `new(42)`), each with consumption order coupled to iteration/tick interleaving and position never persisted. There is no RNG service.
+- Within-phase system execution order is unordered (`Parallel.ForEach`, THREADING §3; MaxDoP = N−2, `ParallelSystemScheduler.cs`; admitted as the nondeterminism source by COMBO_RESOLUTION §5 (why sort and not a queue)).
+- The systems' RNG is seeded and independent of iteration order (section 6). The Scenario mod's world creation holds three fixed-seed `Random` instances.
 - GPU float results vary across hardware/driver — "floating-point ordering, parallel reduction differences, and driver optimizations" (VULKAN §7.2 (determinism posture)).
 - Structural invariants still hold under D0 — e.g. K-L7.1's "one-tick lag bounded и deterministic" is *lag-depth* determinism, not bit determinism.
 - **This is the engine's current class, everywhere.**
@@ -194,7 +194,7 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 
 - This is VULKAN's own requirement — "Save/load must produce reproducible state on load" (VULKAN §7.2).
 - D1 constrains *state at the save boundary*, not future evolution: two sessions resumed from one save may diverge.
-- Needs (none currently met): canonical CPU field state at save per the VULKAN §7.2 design mitigation; a seeded RNG service whose state is derivable or serialized (§6); no GPU-derived bytes in the saved state; Item 31 background persist wired; a save path at all (Persistence is orphaned from production today).
+- Needs (none currently met): canonical CPU field state at save per the VULKAN §7.2 design mitigation; the world seed and SimTick recorded by the save (§6); no GPU-derived bytes in the saved state; Item 31 background persist wired; a save path at all (Persistence is orphaned from production today).
 
 **D2 — replay / byte-identical.** Identical initial state + identical input stream ⇒ byte-identical event stream across runs (and across hardware, if claimed).
 
@@ -208,7 +208,7 @@ The corpus asserts three incompatible strengths of "deterministic" without namin
 |---|---|---|---|
 | "byte-identical `DamageEvent` stream between runs" | COMBO_RESOLUTION §4 (LOCKED; design-intent hedge + "aspirational D2, effective D0" note citing this contract) | D2 | D0 (`ComboResolutionSystem` throws `NotImplementedException`) |
 | "reproducible combat, correct replay, and stable tests" | FEEDBACK_LOOPS §4 (cost) | D2 vocabulary | snapshot rule supports D1/D2; delivers neither alone |
-| "Save/load must produce reproducible state on load" | VULKAN §7.2 | D1 | unmet — no field save path, RNG unspecified |
+| "Save/load must produce reproducible state on load" | VULKAN §7.2 | D1 | unmet — no field save path, no save records the world seed |
 | "single-player, no replays"; cross-hardware GPU variance accepted | VULKAN §7.2 (cedes class vocabulary to this contract) | caps engine at D1 | consistent with D0 reality |
 | "One-tick lag bounded и deterministic" | К-L7.1 (KERNEL_ARCHITECTURE Part 0) | structural (lag depth) | holds; orthogonal to D1/D2 |
 | "Determinism >> latency" (successor wording: "determinism is worth a tick of delay") | FEEDBACK_LOOPS §4 | design priority | priority honored; class undefined |
@@ -231,29 +231,56 @@ Two LOCKED documents conflict at the class level: COMBO promises D2 for the dama
 
 Until one option is ratified, COMBO's determinism guarantee is to be read as **aspirational D2, effective D0** — the COMBO successor §4 now states exactly this reading itself, citing this section's C1–C6; FEEDBACK_LOOPS "correct replay" (§4) inherits the same downgrade.
 
-## 6. RNG law (proposal)
+## 6. RNG law
 
-One rule kills the ad-hoc pattern: **no system constructs its own RNG.** `MovementSystem._rng` (`new(42)`) is the canonical worst example of four fixed-seed instances today and the one a system holds; the other three are in the Scenario mod (`ScenarioTerrain.Scatter`; `ScenarioSeeder.SeedPawns` and `SeedItems`, run as a world seeder outside the system graph) (F-42). The canonical example exhibits every failure at once: fixed seed regardless of world, consumption order coupled to iteration order, position lost on load, stream unshareable and uncapturable.
+One rule kills the ad-hoc pattern: **no system constructs its own RNG.** A draw is a pure function of the
+world seed, the system, the SimTick, the entity and the number of the draw.
 
-Proposed service (Contracts surface, injected like other `IGameServices` members; mods get the same surface per K-L9):
+**What ships** (engine side, `src/DualFrontier.Core/Randomness/`):
 
-1. `IRandomService.Stream(SystemId, SimTick)` returns a small counter-based generator seeded by `hash(WorldSeed, SystemId, SimTick)` (SplitMix64/PCG-class mix).
-2. **Keying by SimTick makes stream position stateless**: nothing to serialize but `WorldSeed`. D1 save-reproducibility of RNG comes for free, and no cross-tick position drift can occur.
-3. `WorldSeed` is created at new-game and stored in the save header. Today `game.manifest.json` declares `scenario.worldSeed`, carried as `ScenarioConfig.WorldSeed`, and no RNG service consumes it (F-42).
-4. Per-(system, tick) streams are independent by construction, so within-phase parallelism cannot interleave draws across systems. *Within* one system's tick, draw order must itself be deterministic — companion rule: iterate entities in index order when drawing.
-5. Enforcement: an analyzer rule banning system-constructed RNG in `src/DualFrontier.Systems/**` (DFL discipline family, [ANALYZER_RULES](./ANALYZER_RULES.md) §1.1 registry / §4 deferred registry) plus migration of the four existing call sites. The ban must be **semantic (type-based), not textual** — a `new System.Random` regex misses target-typed construction (`MovementSystem._rng` is `new(42)`).
+1. `RandomService`, engine-internal, one per session, reached by the systems under `src/` as
+   `IGameServices.Random`. `Stream(Type system, EntityId entity)` returns a `RandomStream` for the current
+   SimTick.
+2. The key is the system type's full name, never a load-order number. A generic type is refused, so an
+   adapter cannot give several systems one key.
+3. The generator is SplitMix64, written out in the code and pinned by known-answer tests; the BCL's `Random`
+   is free to change its sequence. The starting state folds the world seed, the FNV-1a hash of the key, the
+   SimTick and the entity (index and version), one SplitMix64 finalizer per input.
+4. **No stream position is stored.** A `RandomStream` is a value: its position lives in the local that holds
+   it. What a save has to carry is the world seed and the SimTick.
+5. Draws do not depend on the order in which entities or systems are visited. Asking twice for the same
+   system, entity and tick gives the same draws, so a system takes all its draws for an entity from one
+   stream.
+6. The world seed is `scenario.worldSeed` of `game.manifest.json`.
+7. `MovementSystem` draws from the service.
 
-D1 requires exactly this much. Option B of §5.2 additionally requires the damage island to draw only from streams keyed to captured inputs — satisfied by the same `(WorldSeed, SystemId, SimTick)` derivation.
+**What stays a proposal:**
+
+- **The SDK member.** Mods get the same capability per K-L9 through a Contracts surface, added with its first
+  consumer. Its key also names the mod: two mod assemblies can declare the same type name.
+- **The ban.** An analyzer rule against system-constructed RNG in `src/DualFrontier.Systems/**` (DFL
+  discipline family, [ANALYZER_RULES](./ANALYZER_RULES.md) section 1.1 registry / section 4 deferred
+  registry). It must be semantic (type-based): a `new System.Random` text match misses target-typed
+  construction. Until it exists the rule holds by review.
+- **The seed in the save header.** `SaveMeta` declares `Tick` and `WorldSeed`; no production save path writes
+  them, and nothing restores the tick counter on load.
+
+Outside the rule: the three `new Random(seed)` sites of the Scenario mod (`ScenarioTerrain.Scatter`;
+`ScenarioSeeder.SeedPawns` and `SeedItems`). They run at world creation, outside the system graph, seeded
+from manifest values other than `worldSeed`. What is left of this section is tracked at F-42.
+
+D1 requires exactly the above and the save header. Option B of section 5.2 additionally requires the damage
+island to draw only from streams keyed to captured inputs, in a deterministic order within each stream.
 
 ## 7. Open questions and LOCKED-doc conflicts
 
 1. **FIELDS "non-blocking" wording — RESOLVED by the rework.** The predecessor's "field dispatches are non-blocking" (retired; historical/FIELDS.md) was corrected by the FIELDS successor §10 (CPU/GPU exclusion — sync-dispatch fence semantics): "Sync dispatch blocks; it does not return early" — exactly this contract's proposed amendment, landed. Rows 7/8 of §2 and the successor agree; no live conflict remains.
 2. **COMBO vs VULKAN determinism class conflict — REFRAMED.** Both LOCKED texts now defer to this contract: the COMBO successor §4 hedges to design-intent and states "aspirational D2, effective D0" citing §5.2 C1–C6; VULKAN §7.2 keeps "single-player, no replays" but cedes the class vocabulary here. The Option A/B decision is owned by this contract — a live decision, no longer a LOCKED-vs-LOCKED contradiction. FEEDBACK_LOOPS §4 ("correct replay") amends in the same stroke as the chosen option.
-3. **Input path absent.** Row 12: input is drained and discarded (`Program.cs:81-84`); no input→sim visibility contract exists, while K-L17 already grants input a *display*-side latency contract (≤16 ms). When the input bridge lands (ROADMAP §Native foundation tracks), its row in §2 must state the boundary. Proposal: enqueue to sim, visible at the next SimTick start, before its first PhaseId.
+3. **Input path absent.** Row 12: input is drained and discarded (`Program.cs`); no input→sim visibility contract exists, while K-L17 already grants input a *display*-side latency contract (≤16 ms). When the input bridge lands (ROADMAP §Native foundation tracks), its row in §2 must state the boundary. Proposal: enqueue to sim, visible at the next SimTick start, before its first PhaseId.
 4. **K-L16 row vs Item 34 save-drain wording — STILL LIVE, reconciliation delegated.** "Pipeline drain orderly at save/pause" (К-L16, KERNEL_ARCHITECTURE Part 0) vs "pipeline drain не required" at save (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34; VULKAN §7.1). §4.2 resolves by specificity; the K-L16 row should say "drain at pause; tail snapshot without drain at save" — and VULKAN §7.1 now explicitly delegates the reconciliation to PERSISTENCE_SNAPSHOT_CONTRACT §1 (PS-2).
 5. **Dangling phase vocabulary — RESOLVED by the rework.** The predecessor "Phase 5"/"Phase 4" anchors are retired (historical/FEEDBACK_LOOPS.md, historical/COMBO_RESOLUTION.md); THREADING §7 now owns the tick-boundary anchor for the snapshot copy and the COMBO successor §2 carries the phase-numbering disambiguation footnote. The copy-pass mechanism itself is still unbuilt (THREADING §7 "Not implemented", citing CONCURRENCY_AND_MEMORY_MODEL §9 item 4) — a build item, not a vocabulary dangle.
 6. **Deferred-queue residue at save.** Deferred-from-deferred events pending at tick end are unpersisted (managed queues have no save path; Item 31 covers only the native Background tier). Either flush-to-empty becomes a save precondition (drain FlushGenerations until quiescent) or the residue must serialize.
-7. **RNG state at load unspecified** (§4.3, §6) — until the RNG law lands, D1 is unreachable in principle, not merely unimplemented.
+7. **RNG at load** (section 4.3, section 6) -- the draws derive from the seed and the tick; no save path records them, so D1 stays unmet.
 8. **Native Normal tier has no production driver.** `df_bus_drain_normal_batch` (row 9) is fully specified but never called in production (EVENT_BUS §4 (division of labor)); when the sovereign switch lands, its drain point must be pinned to a named PhaseId boundary so rows 5 and 9 stay equivalent.
 9. **"Slot" and "snapshot" overloading** (§1) — low-cost wording hazard; fold the disambiguation list into THREADING together with the vocabulary.
 
@@ -261,6 +288,7 @@ D1 requires exactly this much. Option B of §5.2 additionally requires the damag
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.0** | 2026-12-22 | **MINOR -- LEDGER_1.** Section 6 is law for the engine-side random service and `MovementSystem`; the SDK member, the analyzer ban and the seed in the save header stay a proposal. Sections 4.3, 5 and 7 follow. Line numbers into source files that moved are gone; files and members are named. |
 | **1.0.2** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.0.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 4.3, 5 and 6 name the four RNG sites where they are, the scenario seeder included, and the manifest seed that exists. The scope of the section 6 rule is unchanged. |
 

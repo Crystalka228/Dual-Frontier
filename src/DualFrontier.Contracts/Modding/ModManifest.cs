@@ -24,28 +24,9 @@ public enum ModKind
 public sealed class ModManifest
 {
     /// <summary>
-    /// K8.3+K8.4 — Manifest schema version. Distinguishes the IModApi
-    /// surface available to the mod:
-    /// <list type="bullet">
-    ///   <item>"3" — IModApi v3 (the only supported version post-K8.3+K8.4).
-    ///         RegisterComponent&lt;T&gt; constrained to unmanaged structs;
-    ///         RegisterManagedComponent&lt;T&gt; available for Path β class
-    ///         shapes annotated with [ManagedStorage]; Fields,
-    ///         ComputePipelines accessible.</item>
-    /// </list>
-    /// Post-K8.3+K8.4 combined milestone, only "3" is accepted by
-    /// <c>ManifestParser</c>. v1/v2 manifests are rejected with an
-    /// <c>InvalidOperationException</c> at parse time (carries the
-    /// <c>ValidationErrorKind.IncompatibleContractsVersion</c> semantic in
-    /// the message). No grace period; no deprecation warnings; no
-    /// backward compatibility — per Crystalka direction 2026-05-13.
-    ///
-    /// Default value "3" applies to programmatic construction (e.g. tests
-    /// that instantiate <see cref="ModManifest"/> with <c>new { Id = "x", ... }</c>).
-    /// On-disk JSON manifests must explicitly declare
-    /// <c>"manifestVersion": "3"</c> — <c>ManifestParser.Parse</c> enforces
-    /// presence and exact value even though the C# default would otherwise
-    /// fire for a JSON object missing the field.
+    /// Manifest schema version. <c>ManifestParser</c> accepts <c>"3"</c> and nothing else, and a
+    /// manifest on disk must state it (MOD_OS_ARCHITECTURE section 2, Manifest v3). The default
+    /// serves code that builds a manifest object itself.
     /// </summary>
     public string ManifestVersion { get; init; } = "3";
 
@@ -72,13 +53,10 @@ public sealed class ModManifest
     public string Author { get; init; } = string.Empty;
 
     /// <summary>
-    /// v1 field — minimum required <c>DualFrontier.Contracts</c> version in
-    /// <c>MAJOR.MINOR.PATCH</c> format. Kept for backward compatibility; v2
-    /// manifests should populate <see cref="ApiVersion"/> instead. Read by
-    /// <see cref="EffectiveApiVersion"/> as a fallback when
-    /// <see cref="ApiVersion"/> is <see langword="null"/>. The default tracks the
-    /// current contract major, so a manifest that omits a version targets the
-    /// shipped contract (W2/BD-3 bumped it 1.0.0 -> 2.0.0 alongside ContractsVersion).
+    /// Lowest <c>DualFrontier.Contracts</c> version the mod accepts, as <c>MAJOR.MINOR.PATCH</c>.
+    /// Read through <see cref="EffectiveApiVersion"/> when <see cref="ApiVersion"/> is absent; a
+    /// new manifest declares <see cref="ApiVersion"/>. The default is the lowest version of the
+    /// current contract major, so a manifest that names no version targets the shipped contract.
     /// </summary>
     public string RequiresContractsVersion { get; init; } = "2.0.0";
 
@@ -110,9 +88,8 @@ public sealed class ModManifest
     public ModKind Kind { get; init; } = ModKind.Regular;
 
     /// <summary>
-    /// v2 API-version constraint against <c>DualFrontier.Contracts</c>. When
-    /// <see langword="null"/> (v1 compatibility), the loader falls back to
-    /// parsing <see cref="RequiresContractsVersion"/>.
+    /// Version constraint against <c>DualFrontier.Contracts</c>. When it is
+    /// <see langword="null"/>, <see cref="RequiresContractsVersion"/> applies.
     /// </summary>
     public VersionConstraint? ApiVersion { get; init; }
 
@@ -133,17 +110,20 @@ public sealed class ModManifest
     public IReadOnlyList<string> Replaces { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// Required and provided capabilities declared by the manifest. Defaults
-    /// to <see cref="ManifestCapabilities.Empty"/> for v1 manifests that do
-    /// not declare any capabilities.
+    /// Required and provided capabilities declared by the manifest;
+    /// <see cref="ManifestCapabilities.Empty"/> when it declares none.
     /// </summary>
     public ManifestCapabilities Capabilities { get; init; } = ManifestCapabilities.Empty;
 
     /// <summary>
-    /// Returns the effective API version constraint for this manifest.
-    /// Prefers <see cref="ApiVersion"/> when set; falls back to parsing
-    /// <see cref="RequiresContractsVersion"/> for v1 manifests.
+    /// The constraint the loader applies: <see cref="ApiVersion"/>, or else
+    /// <see cref="RequiresContractsVersion"/> read as a caret constraint, because that field names
+    /// a lowest version within a major and not one exact version (MOD_OS_ARCHITECTURE section 7,
+    /// axis 1).
     /// </summary>
+    /// <exception cref="FormatException">
+    /// <see cref="RequiresContractsVersion"/> applies and is not a version.
+    /// </exception>
     public VersionConstraint EffectiveApiVersion =>
-        ApiVersion ?? VersionConstraint.Parse(RequiresContractsVersion);
+        ApiVersion ?? VersionConstraint.Parse($"^{ContractsVersion.Parse(RequiresContractsVersion)}");
 }

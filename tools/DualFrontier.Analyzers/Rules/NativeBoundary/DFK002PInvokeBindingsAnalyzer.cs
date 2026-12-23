@@ -4,31 +4,13 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace DualFrontier.Analyzers.Rules.NativeBoundary;
 
-// §8 federated interop-surface list is shared with DFK001 via SanctionedInteropSurface.
 
 /// <summary>
-/// DFK002 — К-L2 P/Invoke bindings invariant. Native interop flows through the
-/// canonical P/Invoke surface in <c>DualFrontier.Core.Interop</c>; no ad-hoc
-/// <c>[DllImport]</c> declarations outside the sanctioned location.
+/// DFK002: reports a <c>[DllImport]</c> or <c>[LibraryImport]</c> method declared
+/// outside <see cref="SanctionedInteropSurface"/>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// Anchor file (Phase β empirical target): <c>src/DualFrontier.Core.Interop/*.cs</c>
-/// (P/Invoke surface).
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L2 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L2; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK002PInvokeBindingsAnalyzer : DiagnosticAnalyzer
@@ -44,7 +26,7 @@ public sealed class DFK002PInvokeBindingsAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Per К-L2, native interop is centralized в DualFrontier.Core.Interop; ad-hoc " +
         "[DllImport] declarations или [LibraryImport] sources outside this assembly violate " +
-        "К-L2. Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "К-L2.";
 
     private const string Category = "DualFrontier.NativeBoundary";
 
@@ -66,10 +48,6 @@ public sealed class DFK002PInvokeBindingsAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // A P/Invoke method ([DllImport]/[LibraryImport]) is compliant iff its
-        // containing namespace is under a sanctioned interop surface (§8 federated
-        // model — SanctionedInteropSurface). ManagedBusBridge
-        // (DualFrontier.Application.Bus) is the one genuine violation, triaged at C9.
         context.RegisterSymbolAction(AnalyzePInvokeMethod, SymbolKind.Method);
     }
 

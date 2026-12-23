@@ -5,28 +5,14 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Sprite;
 
 /// <summary>
-/// V0.C.2 batched sprite renderer per S-LOCK-7 (90% rewrite from V0.C.1 single-sprite).
-///
-/// API:
-///   BeginFrame(uint frameIndex) — starts batch on ring buffer chunk N (frameIndex % frameCount)
-///   Submit(Sprite) — accumulates sprite into atlas group bucket
-///   EndFrame(VulkanCommandBuffer, Camera2D) — writes vertices, records commands,
-///     issues one vkCmdDrawIndexed per atlas group, MVP = camera.ViewProjectionMatrix
-///
-/// Vertex layout (per quad, consumed via uint16 index pattern 0,1,2,2,3,0):
-///   [0] TL = top-left   (pos - halfSize, uv(U0,V0))
-///   [1] TR = top-right  (pos.X + halfSize.X, pos.Y - halfSize.Y, uv(U1,V0))
-///   [2] BR = bottom-right (pos + halfSize, uv(U1,V1))
-///   [3] BL = bottom-left (pos.X - halfSize.X, pos.Y + halfSize.Y, uv(U0,V1))
-///
-/// Single-atlas optimization (R.2 10K stress): all sprites share one SpriteTexture key
-/// → single dictionary entry → single vkCmdDrawIndexed. Verifiable в RenderDoc.
-///
-/// Per-frame descriptor pool reset NOT implemented in V0.C.2 (per-frame state hassle);
-/// descriptor pool sized к 64 keeps cached sets across frames per V0.C.1 precedent.
+/// Draws one batch of sprites per frame: <see cref="BeginFrame"/>, <see cref="Submit"/> for each
+/// sprite, <see cref="EndFrame(VulkanCommandBuffer, Camera2D)"/>. Sprites are grouped by texture, so
+/// sprites of different textures are not drawn in the order they were submitted. All sprites of a
+/// frame belong in one batch; <see cref="VertexBufferRing"/> says when the next batch may begin.
 /// </summary>
 public sealed class SpriteRenderer : IDisposable
 {
+    // One descriptor set per texture, kept until the renderer is disposed; the next texture throws.
     private const uint DescriptorPoolCapacity = 64;
     private const int DefaultMaxSpritesPerFrame = 10_000;
 
@@ -71,10 +57,9 @@ public sealed class SpriteRenderer : IDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(swapchainImageCount));
         }
-        if (maxSpritesPerFrame <= 0 || maxSpritesPerFrame > SpriteIndexBuffer.MaxUint16Quads)
+        if (maxSpritesPerFrame <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxSpritesPerFrame),
-                $"Must be 1..{SpriteIndexBuffer.MaxUint16Quads}.");
+            throw new ArgumentOutOfRangeException(nameof(maxSpritesPerFrame), "Must be positive.");
         }
 
         _device = device;
@@ -82,8 +67,19 @@ public sealed class SpriteRenderer : IDisposable
         _maxSpritesPerFrame = maxSpritesPerFrame;
 
         _vertexRing = new VertexBufferRing(device, allocator, swapchainImageCount, maxSpritesPerFrame);
-        _indexBuffer = new SpriteIndexBuffer(device, allocator, maxSpritesPerFrame);
-        CreateDescriptorPool();
+        // A failed construction hands the caller nothing to dispose.
+        try
+        {
+            _indexBuffer = new SpriteIndexBuffer(
+                device, allocator, Math.Min(maxSpritesPerFrame, SpriteIndexBuffer.MaxUint16Quads));
+            CreateDescriptorPool();
+        }
+        catch
+        {
+            _indexBuffer?.Dispose();
+            _vertexRing.Dispose();
+            throw;
+        }
     }
 
     private unsafe void CreateDescriptorPool()
@@ -110,7 +106,10 @@ public sealed class SpriteRenderer : IDisposable
         }
     }
 
-    /// <summary>Begin batched frame. frameIndex typically = swapchain image index.</summary>
+    /// <summary>
+    /// Starts a batch in the vertex slot of <paramref name="frameIndex"/>, usually the swapchain image
+    /// index. Throws while a batch recorded for that slot is not submitted.
+    /// </summary>
     public void BeginFrame(uint frameIndex)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -125,24 +124,7 @@ public sealed class SpriteRenderer : IDisposable
         _frameActive = true;
     }
 
-    /// <summary>
-    /// Marks a swapchain-generation boundary so the next <see cref="BeginFrame"/> may reuse the
-    /// frame index the previous generation ended on (F-51). Call after the swapchain is
-    /// replaced; <c>Runtime.RecreateFramebuffersForSwapchain</c> does this.
-    /// </summary>
-    public void ResetFrameTracking()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_frameActive)
-        {
-            throw new InvalidOperationException(
-                "SpriteRenderer.ResetFrameTracking called with a frame active; call EndFrame first.");
-        }
-
-        _vertexRing.ResetFrameTracking();
-    }
-
-    /// <summary>Submit sprite для batched rendering. Sprites grouped by SpriteTexture key.</summary>
+    /// <summary>Adds a sprite to the batch; throws when <see cref="MaxSpritesPerFrame"/> is reached.</summary>
     public void Submit(Sprite sprite)
     {
         if (!_frameActive)
@@ -157,8 +139,8 @@ public sealed class SpriteRenderer : IDisposable
         if (CurrentFrameSubmissionCount >= _maxSpritesPerFrame)
         {
             throw new InvalidOperationException(
-                $"SpriteRenderer frame capacity exceeded ({_maxSpritesPerFrame} per S-LOCK-3a hard cap). " +
-                "Multiple BeginFrame/EndFrame cycles required.");
+                $"SpriteRenderer frame capacity exceeded ({_maxSpritesPerFrame} sprites). " +
+                "Construct the renderer with a larger maxSpritesPerFrame.");
         }
 
         if (!_frameAtlasGroups.TryGetValue(sprite.Texture, out var list))
@@ -169,10 +151,7 @@ public sealed class SpriteRenderer : IDisposable
         list.Add(sprite);
     }
 
-    /// <summary>
-    /// Record draw commands к command buffer. One vkCmdDrawIndexed per atlas group.
-    /// MVP push constant = camera.ViewProjectionMatrix.
-    /// </summary>
+    /// <summary>Records the batch as seen by <paramref name="camera"/>.</summary>
     public unsafe void EndFrame(VulkanCommandBuffer commandBuffer, Camera2D camera)
     {
         ArgumentNullException.ThrowIfNull(camera);
@@ -180,10 +159,8 @@ public sealed class SpriteRenderer : IDisposable
     }
 
     /// <summary>
-    /// Record draw commands using an explicit MVP push constant instead of deriving it from a
-    /// <see cref="Camera2D"/>. Lets callers that already hold a matrix — e.g. the V0.C.1
-    /// backward-compat single-sprite shim — pass it straight through. One vkCmdDrawIndexed per
-    /// atlas group.
+    /// Records the batch with an explicit model-view-projection matrix, inside the render pass the
+    /// caller began on <paramref name="commandBuffer"/>.
     /// </summary>
     public unsafe void EndFrame(VulkanCommandBuffer commandBuffer, Matrix4x4 mvp)
     {
@@ -195,29 +172,24 @@ public sealed class SpriteRenderer : IDisposable
 
         try
         {
-            // 1. Write vertices к ring buffer chunk grouped by atlas.
-            var atlasDrawRanges = new List<(SpriteTexture Texture, int VertexOffset, int IndexCount)>();
+            var atlasDrawRanges = new List<(SpriteTexture Texture, int FirstQuad, int QuadCount)>();
             int totalSpritesWritten = 0;
 
             foreach (var kvp in _frameAtlasGroups)
             {
                 SpriteTexture texture = kvp.Key;
                 List<Sprite> sprites = kvp.Value;
-                int vertexOffset = totalSpritesWritten * 4;
-                int indexCount = sprites.Count * SpriteIndexBuffer.IndicesPerQuad;
+                atlasDrawRanges.Add((texture, totalSpritesWritten, sprites.Count));
 
                 foreach (Sprite sprite in sprites)
                 {
                     WriteSpriteVertices(sprite);
                     totalSpritesWritten++;
                 }
-
-                atlasDrawRanges.Add((texture, vertexOffset, indexCount));
             }
 
-            ulong vertexChunkOffset = _vertexRing.EndFrame();
+            ulong vertexChunkOffset = _vertexRing.EndFrame(commandBuffer);
 
-            // 2. Bind pipeline + push constants + vertex/index buffers.
             VkApi.vkCmdBindPipeline(
                 commandBuffer.Handle,
                 VkPipelineBindPoint.VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -246,8 +218,6 @@ public sealed class SpriteRenderer : IDisposable
                 offset: 0,
                 VkIndexType.VK_INDEX_TYPE_UINT16);
 
-            // 3. Issue one vkCmdDrawIndexed per atlas group.
-            int currentFirstIndex = 0;
             foreach (var range in atlasDrawRanges)
             {
                 IntPtr descriptorSet = GetOrCreateDescriptorSet(range.Texture);
@@ -262,15 +232,19 @@ public sealed class SpriteRenderer : IDisposable
                     dynamicOffsetCount: 0,
                     pDynamicOffsets: null);
 
-                VkApi.vkCmdDrawIndexed(
-                    commandBuffer.Handle,
-                    indexCount: (uint)range.IndexCount,
-                    instanceCount: 1,
-                    firstIndex: (uint)currentFirstIndex,
-                    vertexOffset: range.VertexOffset,
-                    firstInstance: 0);
-
-                currentFirstIndex += range.IndexCount;
+                // The index buffer covers QuadCapacity quads from vertex 0, so every draw starts at
+                // index 0 and the vertex offset alone selects the quads.
+                for (int drawn = 0; drawn < range.QuadCount; drawn += _indexBuffer.QuadCapacity)
+                {
+                    int quads = Math.Min(range.QuadCount - drawn, _indexBuffer.QuadCapacity);
+                    VkApi.vkCmdDrawIndexed(
+                        commandBuffer.Handle,
+                        indexCount: (uint)(quads * SpriteIndexBuffer.IndicesPerQuad),
+                        instanceCount: 1,
+                        firstIndex: 0,
+                        vertexOffset: (range.FirstQuad + drawn) * 4,
+                        firstInstance: 0);
+                }
             }
         }
         finally
@@ -286,7 +260,7 @@ public sealed class SpriteRenderer : IDisposable
         AtlasRegion uv = sprite.Region;
         uint tint = sprite.Transform.TintRgba;
 
-        // Vulkan NDC +Y down: TL has smaller Y; BR has larger Y.
+        // Vulkan clip space has +Y down, so the top edge is the smaller Y.
         SpriteVertex tl = new(new Vector2(pos.X - halfSize.X, pos.Y - halfSize.Y), new Vector2(uv.U0, uv.V0), tint);
         SpriteVertex tr = new(new Vector2(pos.X + halfSize.X, pos.Y - halfSize.Y), new Vector2(uv.U1, uv.V0), tint);
         SpriteVertex br = new(new Vector2(pos.X + halfSize.X, pos.Y + halfSize.Y), new Vector2(uv.U1, uv.V1), tint);

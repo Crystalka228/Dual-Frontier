@@ -18,8 +18,7 @@ public sealed class RuntimeCompositionTests
         instance.Handle.Should().NotBe(IntPtr.Zero);
         window.IsOpen.Should().BeTrue();
 
-        // IWindow.Handle retired: the window's platform binding is now proven by the thing that
-        // handle existed for — it can produce a real VkSurfaceKHR against this instance.
+        // The window exposes no platform handle; that it is bound to a real one shows in the surface.
         using var surface = new VulkanSurface(instance, window);
         surface.Handle.Should().NotBe(IntPtr.Zero);
     }
@@ -77,7 +76,6 @@ public sealed class RuntimeCompositionTests
 
         runtime.VulkanInstance.ValidationLayerEnabled.Should().BeTrue();
         runtime.ValidationLayer.Should().NotBeNull();
-        // Validation layer present + clean instance creation expected at composition time.
         runtime.ValidationLayer!.Log.ErrorCount.Should().Be(0);
     }
 
@@ -99,11 +97,8 @@ public sealed class RuntimeCompositionTests
     [RequiresDisplayFact]
     public void Consecutive_frames_may_record_the_same_swapchain_image_index()
     {
-        // F-51 wiring pin, in the production shape. Acquire indices repeat legitimately -- a
-        // swapchain recreate restarts the sequence, and MAILBOX present can release an image
-        // immediately so the next acquire returns the index just used. Both are safe (a submit
-        // and a fence wait separate the batches) and both used to kill the Launcher on the
-        // VertexBufferRing reuse guard. Recording twice on one index is exactly that case.
+        // A mailbox present can release an image at once, so the next acquire may return the index
+        // just used. A guard that compared indices would refuse this legal frame.
         var options = new RuntimeOptions
         {
             Window = new WindowOptions { Title = "Ring reuse", Width = 400, Height = 300 },
@@ -126,7 +121,7 @@ public sealed class RuntimeCompositionTests
     [RequiresDisplayFact]
     public void Recreating_the_swapchain_does_not_break_sprite_recording()
     {
-        // The other index-repeat route: a recreate restarts the acquire sequence at 0.
+        // A recreated swapchain restarts its image indices, so the index repeats here too.
         var options = new RuntimeOptions
         {
             Window = new WindowOptions { Title = "Ring recreate", Width = 400, Height = 300 },
@@ -146,6 +141,28 @@ public sealed class RuntimeCompositionTests
 
         Action act = () => RecordOneFrame(runtime, commandBuffer, noSprites, clearColor);
         act.Should().NotThrow("a swapchain recreate restarts acquire at image 0");
+    }
+
+    [RequiresDisplayFact]
+    public void Recording_an_image_index_over_an_unsubmitted_batch_throws()
+    {
+        var options = new RuntimeOptions
+        {
+            Window = new WindowOptions { Title = "Ring overwrite", Width = 400, Height = 300 },
+            EnableValidationLayer = false,
+        };
+        using var runtime = Runtime.Create(options);
+
+        VulkanCommandBuffer first = runtime.GraphicsCommandPool.AllocateBuffer();
+        VulkanCommandBuffer second = runtime.GraphicsCommandPool.AllocateBuffer();
+        var noSprites = new List<global::DualFrontier.Runtime.Sprite.Sprite>();
+        var clearColor = new Vector4(0f, 0f, 0f, 1f);
+
+        RecordOneFrame(runtime, first, noSprites, clearColor);
+
+        Action act = () => RecordOneFrame(runtime, second, noSprites, clearColor);
+        act.Should().Throw<InvalidOperationException>(
+            "the first batch would be drawn from the second batch's vertices");
     }
 
     private static void RecordOneFrame(

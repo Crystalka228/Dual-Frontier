@@ -2,7 +2,7 @@ using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
-/// <summary>Public-facing mirror of VkMemoryPropertyFlags. Bit-for-bit cast.</summary>
+/// <summary>The values of VkMemoryPropertyFlags for callers outside this assembly.</summary>
 [Flags]
 public enum VkMemoryPropertyFlagsPublic : uint
 {
@@ -14,14 +14,11 @@ public enum VkMemoryPropertyFlagsPublic : uint
 }
 
 /// <summary>
-/// V0.B bumper linear allocator (per S-LOCK-4 of V0.B brief). One VkDeviceMemory block per
-/// memory type; allocations bump pointer forward — no free list. Allocator disposed releases
-/// all blocks; <see cref="Reset"/> rewinds offsets к zero for reuse cycle (e.g., swapchain
-/// recreation). Free-list / pool allocator deferred к V0.C or later.
+/// Device memory in one block for each memory type, handed out from front to back. Nothing is given
+/// back on its own: <see cref="Reset"/> empties every block at once, and disposing frees them.
 /// </summary>
 public sealed class MemoryAllocator : IDisposable
 {
-    /// <summary>Default per-memory-type block size (64 MB). Sufficient для V0.B exit criteria.</summary>
     private const ulong DefaultBlockSize = 64UL * 1024UL * 1024UL;
 
     private readonly IntPtr _device;
@@ -37,12 +34,11 @@ public sealed class MemoryAllocator : IDisposable
     }
 
     /// <summary>
-    /// Allocate a region of <paramref name="size"/> bytes с specified <paramref name="alignment"/>
-    /// + memory property requirements. Returns the allocation descriptor that the caller binds
-    /// to a buffer/image via <c>vkBindBufferMemory</c> / <c>vkBindImageMemory</c>.
+    /// Takes a region from the block of the first memory type that fits. The caller binds it to a
+    /// buffer or an image.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Block exhausted (V0.B bumper allocator does
-    /// not have a free list — caller must Reset or wait для V0.C/free-list upgrade).</exception>
+    /// <exception cref="InvalidOperationException">The block has no room left, or the region is larger
+    /// than a block.</exception>
     public MemoryAllocation Allocate(
         ulong size,
         ulong alignment,
@@ -77,7 +73,9 @@ public sealed class MemoryAllocator : IDisposable
                 throw new InvalidOperationException(
                     $"vkAllocateMemory failed: {result} (size={DefaultBlockSize}, memoryTypeIndex={memoryTypeIndex})");
             }
+            // Kept at once: the region may not fit, and the block must be freed all the same.
             block = new MemoryBlock(memory, DefaultBlockSize, 0);
+            _blocks[memoryTypeIndex] = block;
         }
 
         ulong alignedOffset = AlignUp(block.UsedBytes, alignment);
@@ -87,7 +85,7 @@ public sealed class MemoryAllocator : IDisposable
             throw new InvalidOperationException(
                 $"MemoryAllocator bumper exhausted (memoryTypeIndex={memoryTypeIndex}, " +
                 $"requested {size} bytes aligned {alignment}, available {block.Capacity - alignedOffset}). " +
-                "V0.B bumper does not support free list; Reset() or wait для V0.C/free-list upgrade.");
+                "Only Reset() gives memory back.");
         }
 
         _blocks[memoryTypeIndex] = block with { UsedBytes = newUsedBytes };
@@ -95,8 +93,7 @@ public sealed class MemoryAllocator : IDisposable
     }
 
     /// <summary>
-    /// Rewind all bumper offsets to zero. Caller MUST ensure no buffer/image still references
-    /// this memory — typically called после <c>vkDeviceWaitIdle</c> before swapchain recreation.
+    /// Empties every block. No buffer or image may still use this memory, so the device must be idle.
     /// </summary>
     public void Reset()
     {
@@ -147,11 +144,7 @@ public sealed class MemoryAllocator : IDisposable
     }
 }
 
-/// <summary>
-/// Allocation descriptor returned by <c>MemoryAllocator.Allocate</c>. Carries the
-/// underlying <c>VkDeviceMemory</c> block handle + offset within the block — caller binds
-/// via <c>vkBindBufferMemory</c> / <c>vkBindImageMemory</c>.
-/// </summary>
+/// <summary>A region of a block: what vkBindBufferMemory and vkBindImageMemory take.</summary>
 public readonly record struct MemoryAllocation(IntPtr DeviceMemory, ulong Offset, ulong Size, uint MemoryTypeIndex);
 
 internal record struct MemoryBlock(IntPtr DeviceMemory, ulong Capacity, ulong UsedBytes);

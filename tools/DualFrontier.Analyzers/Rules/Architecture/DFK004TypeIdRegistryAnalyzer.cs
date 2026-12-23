@@ -7,23 +7,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK004 — К-L4 type ID registry invariant. ComponentTypeRegistry is the
-/// single source of truth for component type identity mapping (managed ↔ native).
+/// DFK004: reports a <c>GetHashCode()</c> call on an expression that contains
+/// <c>typeof(...)</c>, that is, a type id derived from a hash.
+/// A numeric literal id or a second registry is not detected.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L4 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L4; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK004TypeIdRegistryAnalyzer : DiagnosticAnalyzer
@@ -39,8 +28,7 @@ public sealed class DFK004TypeIdRegistryAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Per К-L4, ComponentTypeRegistry is the canonical mapping between managed " +
         "component type and native type ID. Direct numeric literal type IDs, alternate " +
-        "registry surfaces, or per-system type ID caching outside the registry violate К-L4. " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "registry surfaces, or per-system type ID caching outside the registry violate К-L4.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -62,10 +50,6 @@ public sealed class DFK004TypeIdRegistryAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L4: component type ids are explicit (ComponentTypeRegistry), never derived
-        // implicitly. The violation shape is a hash taken over a typeof(...) expression:
-        // typeof(X).GetHashCode() / typeof(X).FullName.GetHashCode() / .Name.GetHashCode().
-        // Plain typeof(X) (137 legitimate sites) is NOT flagged.
         context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
     }
 

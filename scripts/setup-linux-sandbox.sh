@@ -11,8 +11,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
-SDK_PIN="10.0.204"          # SDK anchor per tools/DualFrontier.Governance csproj + STACK_UPDATE brief
-RUNTIME8_CHANNEL="8.0"      # net8.0 test hosts need a Microsoft.NETCore.App 8.x runtime
+SDK_PIN="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$REPO_ROOT/global.json")"   # the SDK floor, read from its one home
 NATIVE_DIR="$REPO_ROOT/native/DualFrontier.Core.Native"
 NATIVE_BUILD="$NATIVE_DIR/build"
 
@@ -38,20 +37,13 @@ else
   log "apt packages present"
 fi
 
-# --- 2. .NET SDK (exact pin) + .NET 8 runtime ---
+# --- 2. .NET SDK (the version global.json names) ---
 if [ ! -d "$DOTNET_ROOT/sdk/$SDK_PIN" ]; then
   log "installing .NET SDK $SDK_PIN"
   curl -fsSL --retry 4 https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
   bash /tmp/dotnet-install.sh --version "$SDK_PIN" --install-dir "$DOTNET_ROOT"
 else
   log ".NET SDK $SDK_PIN present"
-fi
-if ! ls "$DOTNET_ROOT/shared/Microsoft.NETCore.App"/8.0.* >/dev/null 2>&1; then
-  log "installing .NET 8 runtime (latest $RUNTIME8_CHANNEL.x)"
-  [ -f /tmp/dotnet-install.sh ] || curl -fsSL --retry 4 https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-  bash /tmp/dotnet-install.sh --runtime dotnet --channel "$RUNTIME8_CHANNEL" --install-dir "$DOTNET_ROOT"
-else
-  log ".NET 8 runtime present"
 fi
 run_root ln -sf "$DOTNET_ROOT/dotnet" /usr/local/bin/dotnet
 # Register the install location so framework-dependent apphosts (dotnet tools)
@@ -71,8 +63,8 @@ for f in "$HOME/.bashrc" "$HOME/.profile"; do
       echo "export DOTNET_ROOT=\"$DOTNET_ROOT\""
       echo 'export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"'
       echo "export DOTNET_CLI_TELEMETRY_OPTOUT=1"
-      # Persistent nodeReuse MSBuild nodes inherit redirected pipes and deadlock
-      # tests that spawn child dotnet builds (M74BuildPipelineTests WaitForExit).
+      # A persistent MSBuild node inherits a redirected pipe and can hang a
+      # caller that waits for that pipe to close.
       echo "export MSBUILDDISABLENODEREUSE=1"
       echo "export LD_LIBRARY_PATH=\"$NATIVE_BUILD\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
       echo "# <<< $BLOCK_MARK <<<"
@@ -82,8 +74,8 @@ done
 
 # --- 4. native library build + loader discovery ---
 # The lib-prefixed symlink + ld.so.conf.d entry make the .so discoverable by the
-# standard DllImport probing without LD_LIBRARY_PATH (the csproj <None> copy step
-# only covers the Windows build/Release/*.dll layout).
+# standard DllImport probing without LD_LIBRARY_PATH, for a host process that runs
+# from a directory the csproj copy step did not fill.
 log "building native library (Release)"
 cmake -S "$NATIVE_DIR" -B "$NATIVE_BUILD" -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$NATIVE_BUILD" -j"$(nproc)" >/dev/null

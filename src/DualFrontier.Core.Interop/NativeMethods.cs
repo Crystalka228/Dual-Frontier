@@ -4,8 +4,9 @@ using System.Runtime.InteropServices;
 namespace DualFrontier.Core.Interop;
 
 /// <summary>
-/// Flat P/Invoke surface for <c>DualFrontier.Core.Native</c>.
-/// Mirrors <c>native/DualFrontier.Core.Native/include/df_capi.h</c> 1:1.
+/// Flat P/Invoke surface for <c>DualFrontier.Core.Native</c>, declared against
+/// <c>native/DualFrontier.Core.Native/include/df_capi.h</c>; the other partial
+/// files hold the other families.
 ///
 /// The native library must be discoverable by the OS loader at runtime.
 /// On Windows that means <c>DualFrontier.Core.Native.dll</c> next to the
@@ -22,14 +23,19 @@ internal static partial class NativeMethods
     /// </summary>
     internal const string DllName = "DualFrontier.Core.Native";
 
+    // (MAJOR << 16) | MINOR. Bootstrap reads it before any other call
+    // (IDENTITY_AND_ABI_CONTRACT section 3.1, versioning and negotiation).
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int df_abi_version();
+
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr df_world_create();
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void df_world_destroy(IntPtr world);
 
-    // EQ_A3 — checked world teardown (returns df_status; see NativeWorld). The
-    // unchecked df_world_destroy above REMAINS as the finalizer backstop.
+    // Checked world teardown (returns df_status; see NativeWorld). The unchecked
+    // df_world_destroy above is the finalizer's path.
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int df_world_active_span_count(IntPtr world, out int outCount);
 
@@ -83,7 +89,7 @@ internal static partial class NativeMethods
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int df_world_component_count(IntPtr world, uint typeId);
 
-    // K1 batching primitives.
+    // Bulk operations and spans.
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern unsafe void df_world_add_components_bulk(
@@ -115,11 +121,11 @@ internal static partial class NativeMethods
     internal static extern void df_world_release_span(IntPtr world, uint typeId);
 
     /// <summary>
-    /// ID-B versions view (К-L22). Read-only view over the world's per-slot
-    /// versions table, indexed by ENTITY INDEX — <b>not</b> parallel to
-    /// <c>df_world_acquire_span</c>'s dense arrays. <c>outCount</c> is the table
-    /// size, not the entity count. While a view is held the world refuses
-    /// create/destroy/flush (see <c>df_capi.h</c>).
+    /// Versions view (K-L22): the world's per-slot version table, indexed by
+    /// ENTITY INDEX, <b>not</b> parallel to <c>df_world_acquire_span</c>'s
+    /// dense arrays. <c>outCount</c> is the table size, not the entity count.
+    /// While a view is held the world refuses destroy, flush and any create
+    /// that would grow the table (see <c>df_capi.h</c>).
     /// </summary>
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern unsafe int df_world_acquire_versions(
@@ -130,7 +136,7 @@ internal static partial class NativeMethods
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void df_world_release_versions(IntPtr world);
 
-    // K2 explicit type registration.
+    // Explicit component type registration (K-L4).
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int df_world_register_component_type(
@@ -138,12 +144,12 @@ internal static partial class NativeMethods
         uint typeId,
         int componentSize);
 
-    // K3 engine bootstrap.
+    // Engine bootstrap (K-L5).
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr df_engine_bootstrap();
 
-    // K5 Command Buffer write batching.
+    // Write batches.
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern IntPtr df_world_begin_batch(
@@ -177,7 +183,7 @@ internal static partial class NativeMethods
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void df_batch_destroy(IntPtr batch);
 
-    // K8.1 reference primitives.
+    // Reference primitives: string pool, keyed map, composite, set.
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern unsafe uint df_world_intern_string(

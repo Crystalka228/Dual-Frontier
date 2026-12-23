@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using AwesomeAssertions;
+using Xunit;
+
+namespace DualFrontier.Core.Interop.Tests;
+
+/// <summary>
+/// ABI version negotiation of the bootstrap (IDENTITY_AND_ABI_CONTRACT section
+/// 3.1, versioning and negotiation). Mismatched libraries are manufactured
+/// through the delegates the bootstrap calls the library with.
+/// </summary>
+public class AbiVersionTests
+{
+    private const int BuiltFor = 1 << 16;
+
+    [Fact]
+    public void Built_library_reports_version_1_0_and_is_accepted()
+    {
+        NativeMethods.df_abi_version().Should().Be(BuiltFor);
+
+        Action check = () => Bootstrap.RequireCompatibleAbi(NativeMethods.df_abi_version);
+
+        check.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Newer_minor_of_the_same_major_is_accepted()
+    {
+        Action check = () => Bootstrap.RequireCompatibleAbi(() => BuiltFor | 7);
+
+        check.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(0, "0.0")]
+    [InlineData((2 << 16) | 3, "2.3")]
+    public void Other_major_is_refused_and_both_versions_are_named(int packed, string reported)
+    {
+        Action check = () => Bootstrap.RequireCompatibleAbi(() => packed);
+
+        check.Should().Throw<BootstrapFailedException>()
+            .Which.Message.Should().Contain($"ABI {reported}").And.Contain("ABI 1.x");
+    }
+
+    [Fact]
+    public void Library_without_the_entry_point_is_refused_with_a_readable_error()
+    {
+        var missing = new EntryPointNotFoundException("df_abi_version");
+
+        Action check = () => Bootstrap.RequireCompatibleAbi(() => throw missing);
+
+        BootstrapFailedException error = check.Should().Throw<BootstrapFailedException>().Which;
+        error.Message.Should().Contain("df_abi_version").And.Contain("Rebuild");
+        error.InnerException.Should().BeSameAs(missing);
+    }
+
+    [Fact]
+    public void Refused_library_is_never_asked_to_bootstrap()
+    {
+        var calls = new List<string>();
+
+        Action run = () => Bootstrap.RunAgainst(
+            useRegistry: false,
+            abiVersion: () => { calls.Add("version"); return 2 << 16; },
+            engineBootstrap: () => { calls.Add("bootstrap"); return IntPtr.Zero; });
+
+        run.Should().Throw<BootstrapFailedException>();
+        calls.Should().Equal("version");
+    }
+
+    // No test can put a stale library behind Run, so what Run hands on is read from its
+    // compiled body: ldftn (FE 06) names each method a delegate is made of.
+    [Fact]
+    public void Run_takes_the_version_from_the_library()
+    {
+        MethodInfo run = typeof(Bootstrap).GetMethod(nameof(Bootstrap.Run))!;
+        byte[] il = run.GetMethodBody()!.GetILAsByteArray()!;
+
+        var bound = new List<string>();
+        for (int i = 0; i + 6 <= il.Length; i++)
+        {
+            if (il[i] == 0xFE && il[i + 1] == 0x06)
+            {
+                bound.Add(run.Module.ResolveMethod(BitConverter.ToInt32(il, i + 2))!.Name);
+            }
+        }
+
+        bound.Should().BeEquivalentTo("df_abi_version", "df_engine_bootstrap");
+    }
+
+    [Fact]
+    public void Version_is_read_before_the_engine_bootstraps()
+    {
+        var calls = new List<string>();
+
+        Action run = () => Bootstrap.RunAgainst(
+            useRegistry: false,
+            abiVersion: () => { calls.Add("version"); return BuiltFor; },
+            engineBootstrap: () => { calls.Add("bootstrap"); return IntPtr.Zero; });
+
+        run.Should().Throw<BootstrapFailedException>("the manufactured bootstrap returns no world");
+        calls.Should().Equal("version", "bootstrap");
+    }
+}

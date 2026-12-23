@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.1
+version: 2.2.2
 first_authored: 2026-07-15
-last_modified: '2026-12-22'
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-CONTRACTS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.2.0 -> 2.2.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 3 states what the shipped mods share, section 5 says what CI runs instead of saying there is none, and section 6 numbers the reserved Mod API analyzer family DFK021. No lifecycle transition (LOCKED).'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 2.2.1 -> 2.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 ---
@@ -60,13 +60,13 @@ public struct HealthComponent : IComponent
 
 Through W1 the five domain-bus interfaces (`ICombatBus`/`IInventoryBus`/`IMagicBus`/`IPawnBus`/`IWorldBus`) and their aggregator `IGameServices` were contract surface here. **At W2/BD-3a they relocated to `DualFrontier.Core.Bus` (engine-internal) and are no longer part of `DualFrontier.Contracts`.** Their removal from the contract assembly is the breaking change carried by §5's MAJOR bump — `ContractsVersion.Current` 1.0.0 → 2.0.0. `IEvent` and the generic routing marker stay in Contracts; the buses do not.
 
-Simultaneously (BD-3b) the five-genre taxonomy **collapsed to one generic router**: the five `IGameServices` getters are now cosmetic bridges over a single `DomainEventBus` (`src/DualFrontier.Core/Bus/GameServices.cs`), and delivery no longer partitions by genre. The `[SystemAccess(..., bus: nameof(IGameServices.Combat))]` form is deleted with the taxonomy (F-54) — `[SystemAccess]` now carries reads/writes only.
+Simultaneously (BD-3b) the five-genre taxonomy **collapsed to one generic router**: the `IGameServices` getters became cosmetic bridges over a single `DomainEventBus` (`Inventory` and `Pawns` remain) (`src/DualFrontier.Core/Bus/GameServices.cs`), and delivery no longer partitions by genre. The `[SystemAccess(..., bus: nameof(IGameServices.Combat))]` form is deleted with the taxonomy (F-54) — `[SystemAccess]` now carries reads/writes only.
 
 Why the collapse, not five independent buses: the original rationale ("a single bus is a lock-contention bottleneck past ~100 systems") never materialized — no shipped workload approached it, and the genre partitioning instead silently dropped cross-genre mod deliveries. Delivery mechanics and the retired genre rationale are now [EVENT_BUS.md](./EVENT_BUS.md)'s domain (§1 records the inversion; §4 the mod routing). The event/component types that once populated these buses migrate to the vanilla slice mods in later waves ([VANILLA_SEPARATION_MIGRATION_PLAN.md](./VANILLA_SEPARATION_MIGRATION_PLAN.md) §5); the engine keeps only `IEvent` + generic routing (BD-3). The former Writers/Readers/Key-events census is recoverable from this file's git history at ≤ `6b0b7d6`.
 
 ## §3 IModContract — the mod-to-mod channel
 
-Mods cannot reference each other's assemblies — each loads into its own `AssemblyLoadContext` ([MODDING.md](./MODDING.md)). `IModContract` (`Modding/IModContract.cs`) is the sanctioned alternative: publish via `IModApi.PublishContract<T>`, retrieve via `IModApi.TryGetContract<T>(out T? contract)` (`IModApi.cs:85-93`) — `false` means degrade gracefully, not crash:
+Mods cannot reference each other's assemblies — each loads into its own `AssemblyLoadContext` ([MODDING.md](./MODDING.md)). `IModContract` (`Modding/IModContract.cs`) is the sanctioned alternative: publish via `IModApi.PublishContract<T>`, retrieve via `IModApi.TryGetContract<T>(out T? contract)` (`IModApi.cs`) — `false` means degrade gracefully, not crash:
 
 ```csharp
 public interface IVoidMagicContract : IModContract { bool CanCastVoid(EntityId caster); }
@@ -82,13 +82,13 @@ public class ArtifactMod : IMod
 }
 ```
 
-The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs:7-17`) a type-vendor assembly in the shared ALC. Both are structurally legal. No mod under `mods/` publishes an `IModContract`; two of them are shared mods, `dualfrontier.vanilla.core` and `dualfrontier.weather.contracts`, and the Weather pair uses the shared path for its event type.
+The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs`) a type-vendor assembly in the shared ALC. Both are structurally legal. No mod under `mods/` publishes an `IModContract`; two of them are shared mods, `dualfrontier.vanilla.core` and `dualfrontier.weather.contracts`, and the Weather pair uses the shared path for its event type.
 
 ## §4 Contract evolution
 
 Every change is breaking or non-breaking. Two predecessor classifications were optimistic; both corrected here.
 
-**Non-breaking (verified safe).** A new `IEvent`/`IQuery`/`ICommand`/`IComponent` type — no existing consumer references a type that doesn't exist yet. A new **optional** `init` property on a property-body `record` (no positional constructor), via object-initializer syntax — every production event record verified here uses this shape (`PawnSpawnedEvent.cs:10-20`: `PawnId`/`X`/`Y` are `{ get; init; }`, not positional). Safe only while the record stays property-body (a positional record's constructor signature changing breaks binary compat for old callers) and the new property is not `required` (that forces every site, including existing ones, to set it). An interface method with a C# 8+ default implementation.
+**Non-breaking (verified safe).** A new `IEvent`/`IQuery`/`ICommand`/`IComponent` type — no existing consumer references a type that doesn't exist yet. A new **optional** `init` property on a property-body `record` (no positional constructor), via object-initializer syntax — every production event record verified here uses this shape (`PawnConsumeTargetEvent`: `PawnId`/`Target`/`TargetTile` are `{ get; init; }`, not positional). Safe only while the record stays property-body (a positional record's constructor signature changing breaks binary compat for old callers) and the new property is not `required` (that forces every site, including existing ones, to set it). An interface method with a C# 8+ default implementation.
 
 **Breaking (major bump required).** Removing/renaming an `IEvent`/`IQuery`/`ICommand`/`IComponent` field. Removing an interface method or changing a parameter type. **Removing an interface entirely** — W2/BD-3a removed the five bus interfaces + `IGameServices` from the assembly (§2), the breaking change this document's 2.0.0 bump records. **Adding a member to any members-bearing contract interface without a default implementation** — the predecessor called a new bus non-breaking; it is not. Every direct implementer (and any mod-side test double implementing the interface) fails to compile without the match. (The former worked example was `IGameServices`; it left the contract assembly at W2 — §2 — so it is no longer a contract-evolution concern, but the principle stands for every remaining members-bearing interface.) Minor-safe only if the new member ships a default implementation from day one — and even then a silently-inherited default is the correctness risk the version bump exists to flag. Changing phase semantics (`[Deferred]` ⇄ synchronous): [EVENT_BUS.md](./EVENT_BUS.md) owns phase-semantics truth; land the change there first.
 
@@ -144,10 +144,10 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 Two declaration paths, both wired into production (not test-only):
 
-- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), checked by `ContractsVersion.IsCompatible` (`:84-94`).
+- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
 - **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.cs:56-61`), checked by `IsSatisfiedBy` (`:100-110`).
 
-Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), though no workflow re-runs those tests: the only tests CI runs are the governance tests (`.github/workflows/governance.yml`).
+Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), and `.github/workflows/suite.yml` runs those tests on every pull request.
 
 State the direction precisely: **not** "refuses newer major only." Both paths require the running build's major to **exactly equal** the mod's required major — a mismatch either direction is refused. Within a matching major it is a genuine floor: required minor.patch must be ≤ the running build's, with no way to express a ceiling short of the next major — except the v2 exact form (`apiVersion` without `^`), which pins the version outright.
 
@@ -182,6 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |
 | **2.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C2/C3.** NEW §4.2 records four additive `Sdk/ISystemContext` members — the entity lifecycle (`CreateEntity`/`DestroyEntity`/`IsEntityAlive`, closing gap G1) and the `SetAmbientTint` presentation primitive (gap G2) — with `ContractsVersion.Current` 2.0.0 → 2.1.0 (`:20`); §5 current version corrected 2.0.0 → 2.1.0. Additive for mods (engine-implemented interface, mods consume only), so `^2.0.0` pins stay satisfied. Zero native change: all four promote primitives the engine already had. `SetAmbientTint` absorption trigger recorded (BD-9/W6). EVT-2026-08-20-W3_WEATHER_SLICE. |

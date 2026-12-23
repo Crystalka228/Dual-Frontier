@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.5.1
+version: 1.6.0
 first_authored: 2026-07-15
-last_modified: '2026-12-22'
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Mod OS Architecture (authored rework; merges MOD_PIPELINE + ISOLATION — one unload chain, one fault timing, one capability grammar)
@@ -17,7 +17,7 @@ supersedes:
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.5.0 -> 1.5.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): closed milestones are cited in the ROADMAP history report, open ones in ROADMAP. No lifecycle transition (LOCKED).'
+last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -52,7 +52,7 @@ The design treats Dual Frontier as a small operating system and each mod as a pr
 | Kernel | Native ECS core behind `DualFrontier.Core` + `DualFrontier.Contracts` | `NativeWorld` interop surface; [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) |
 | Process | A mod loaded into its own `AssemblyLoadContext` | `ModLoadContext` (collectible per regular mod; `ModLoadContext.cs:29-33`) |
 | Process isolation | Structural: Contracts-only compile surface, `internal sealed` implementation types, `[SystemAccess]`-driven scheduling | §1.4 boundary statement; `DependencyGraph`; `SystemExecutionContext` |
-| Syscall | `IModApi` | `RestrictedModApi` (`RestrictedModApi.cs:38`); `Publish`/`Subscribe` capability-checked, then sent to the one `DomainEventBus` |
+| Syscall | `IModApi` | `RestrictedModApi` (`RestrictedModApi.cs`); `Publish`/`Subscribe` capability-checked, then sent to the one `DomainEventBus` |
 | IPC between processes | `IModContract` via `IModContractStore` | `ModContractStore`; three contract levels (§5.6) |
 | Device driver | A mod-supplied system registered via `RegisterSystem` | `ModRegistry` + scheduler graph rebuild |
 | Registering a new "syscall"/device | Mod adding new event/contract types | Shared mods + `capabilities.provided` resolution (`ContractValidator` Phase C) |
@@ -71,17 +71,17 @@ What is open or deferred is in [docs/ROADMAP.md](../ROADMAP.md); the closed mile
 
 **Regular mod** — the default kind. Has an entry point (`IMod` implementation), runs `Initialize(api)` to register components, systems, and subscriptions, may publish and consume contracts. Lives in its own collectible `AssemblyLoadContext`. May depend on shared mods; may not depend on regular mods directly — only on contracts they publish. Manifest `kind: "regular"` (default when omitted; `ManifestParser.cs:167-190`).
 
-**Shared mod (library)** — defines types (`record`s, `interface`s, `enum`s) that other mods reference at compile time. Has **no `IMod` implementation** and registers no systems; it is a pure type vendor. The loader places its assembly in the single shared ALC so dependent mods see the same `Type` instances (§5). Manifest `kind: "shared"`, required. `ModLoader.LoadSharedMod` defensively rejects a non-shared manifest routed to it (`ModLoader.cs:140-143`); architectural compliance (no entry point, no `IMod`) is enforced by `ContractValidator` Phase F as `SharedModWithEntryPoint` (§12).
+**Shared mod (library)** — defines types (`record`s, `interface`s, `enum`s) that other mods reference at compile time. Has **no `IMod` implementation** and registers no systems; it is a pure type vendor. The loader places its assembly in the single shared ALC so dependent mods see the same `Type` instances (§5). Manifest `kind: "shared"`, required. `ModLoader.LoadSharedMod` defensively rejects a non-shared manifest routed to it (`ModLoader.cs`); architectural compliance (no entry point, no `IMod`) is enforced by `ContractValidator` Phase F as `SharedModWithEntryPoint` (§12).
 
 **Vanilla mod** — a regular mod authored by the engine team, shipped with the base game. Architecturally identical to a third-party regular mod: same manifest schema, same `IModApi`, same isolation rules, per К-L9 «vanilla = mods» (KERNEL_ARCHITECTURE.md Part 0). Conventions: id begins `dualfrontier.vanilla.`; shipped under `mods/DualFrontier.Mod.Vanilla.<Slice>/`. On-disk set, seven projects: `Vanilla.Combat`, `Vanilla.Core` (shared), `Vanilla.Inventory`, `Vanilla.Magic`, `Vanilla.Pawn`, `Vanilla.Scenario`, `Vanilla.World`. Beside them `mods/` holds `Mod.Example`, `Mod.Weather.Contracts` (shared) and `Mod.Weather`. What each references is §1.4.
 
 ### §1.2 Load graph invariants
 
-- The shared ALC is created once per pipeline instance and never unloaded during the session (`isCollectible: false`, name `"shared"` — `SharedModLoadContext.cs:31-34`; owned singleton at `ModIntegrationPipeline.cs:84`).
+- The shared ALC is created once per pipeline instance and never unloaded during the session (`isCollectible: false`, name `"shared"` — `SharedModLoadContext.cs:31-34`; owned singleton at `ModIntegrationPipeline.cs`).
 - Each regular mod gets its own ALC with `IsCollectible = true` (`ModLoadContext.cs:29-33`), allowing unload.
 - A regular mod's ALC may resolve types from the shared ALC, never from another regular ALC (§1.3).
-- Cycles between regular mods are forbidden; cycles among shared mods are forbidden (D-5, §5.5). Both are rejected before any assembly load (`ModIntegrationPipeline.cs:270-310`).
-- Shared mods load before any dependent regular mod: the pipeline runs two passes in topological order (`ModIntegrationPipeline.cs:320-362`).
+- Cycles between regular mods are forbidden; cycles among shared mods are forbidden (D-5, §5.5). Both are rejected before any assembly load (`ModIntegrationPipeline.cs`).
+- Shared mods load before any dependent regular mod: the pipeline runs two passes in topological order (`ModIntegrationPipeline.cs`).
 
 ### §1.3 What the mod ALC actually does — resolution semantics
 
@@ -89,7 +89,7 @@ Code truth (`ModLoadContext.Load`, `ModLoadContext.cs:45-54`):
 
 1. If the requested simple name is cached in the shared ALC, return that assembly — this preserves cross-mod type identity (§5).
 2. Otherwise return `null`, which hands resolution to the runtime's default logic — in practice the **Default ALC**, where `DualFrontier.Contracts` (and the rest of the engine) is loaded.
-3. The mod's own assemblies, loaded via `LoadFromAssemblyPath` (`ModLoader.cs:89`), stay inside the private context — isolated from other mods and collectible on unload.
+3. The mod's own assemblies, loaded via `LoadFromAssemblyPath` (`ModLoader.cs`), stay inside the private context — isolated from other mods and collectible on unload.
 
 `SharedModLoadContext.Load` behaves the same way for shared mods: cached shared assemblies resolve locally; everything else — notably `DualFrontier.Contracts` — falls through to the Default ALC (`SharedModLoadContext.cs:84-92`). Duplicate simple names are rejected at shared load time (`SharedModLoadContext.cs:59-61`).
 
@@ -98,11 +98,23 @@ Code truth (`ModLoadContext.Load`, `ModLoadContext.cs:45-54`):
 The retired MODDING.md and ISOLATION.md texts described the mod ALC as **refusing** to resolve `DualFrontier.Core`, `DualFrontier.Systems`, `DualFrontier.Components`, `DualFrontier.Events`, and `DualFrontier.Application` ("the load attempt fails… `ModLoadContext` will not supply the assembly"). **That mechanism does not exist.** There is no name-based blocklist anywhere in `ModLoadContext` or `SharedModLoadContext`; a mod assembly that ships a reference to a kernel assembly will resolve it at runtime through the Default-ALC fall-through described in §1.3. The session report records this as the C8 incoherence; the resolution is to state the real boundary, which is layered and load-bearing without any refusal list:
 
 1. **Compile surface (primary).** Mods compile against `DualFrontier.Contracts` and nothing else of the engine. One of the ten projects under `mods/` departs from this: `DualFrontier.Mod.Vanilla.Scenario` also references `DualFrontier.Components`, `DualFrontier.Systems` and `DualFrontier.AI`, the game code it composes (ledger F-100). A mod additionally references the shared mods it depends on. The test fixtures reference `Contracts` too, plus another fixture or `Mod.Weather.Contracts` for the shared-mod pattern, and the hot-reload fixture references the `ManifestRewriter` tool. The reference set — not the ALC — is what keeps `DualFrontier.Core`/`Application` types unnameable from the compilation unit of a mod that references `Contracts` alone. The authoritative author-facing statement of the SDK reference set lives in [MODDING.md](./MODDING.md).
-2. **Implementation visibility (second layer).** The concrete API type is `internal sealed` with internal construction (`RestrictedModApi.cs:38,67`), so even a mod that somehow obtained `DualFrontier.Application.dll` cannot compile a cast against it (D-3, §4.5).
+2. **Implementation visibility (second layer).** The concrete API type is `internal sealed` with internal construction (`RestrictedModApi.cs`), so even a mod that somehow obtained `DualFrontier.Application.dll` cannot compile a cast against it (D-3, §4.5).
 3. **Declaration-driven scheduling (third layer).** `[SystemAccess]` declarations feed `DependencyGraph` edge-building; component access flows through `NativeWorld` span/batch APIs or per-mod Path β stores (§10.1).
 4. **Honesty (threat model).** A *determined* mod running in-process can still reach kernel types via reflection over loaded assemblies. That is accepted and documented in §11 — the boundary is structural, not security-grade.
 
 The ALC's real contributions are exactly two: **collectibility** (a regular mod can be physically unloaded) and **type identity** (shared types resolve to one `Type` instance across mods). Isolation claims beyond those two properties in the predecessor documents are retired.
+
+### §1.5 One mod per id
+
+An id names one mod, whatever its kind. The capability ledger (§3.4), the component identities and the unload steps (§9.4) know a mod by its id alone, so a second mod under the id would take the entries of the first one with it when it leaves. `Apply` looks at the id before it loads an assembly and refuses the newcomer, and with it the batch (`ModIntegrationPipeline.LoadBatch`, `FindHolderOfId`; pinned by `OneModPerIdTests`):
+
+| Who holds the id | A regular mod comes | A shared mod comes |
+|---|---|---|
+| Another mod of the same batch, of either kind; also the same mod named twice | refused | refused |
+| A loaded regular mod | refused; the id is free after its unload | refused; the id is free after its unload |
+| A shared mod, active or left behind by a refused batch (§8.4) | refused until the game is restarted | from the same directory it is the same mod, and the loaded one is reused (§9.4); from another directory it is refused until the game is restarted |
+
+A reused shared mod keeps the types and the manifest of its first load, so the validator judges that version (§7). A file that changed on disk counts after a restart.
 
 ---
 
@@ -152,22 +164,22 @@ The block illustrates the fields; it is not a shipped manifest. The kernel provi
 
 ### §2.2 Field reference
 
-Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contracts/Modding/ModManifest.cs:50-145`; reader behavior per `ManifestParser.cs`). Property lookup is **case-insensitive** (`ManifestParser.cs:98-110`); JSON comments and trailing commas are tolerated (`ManifestParser.cs:31-35`).
+Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contracts/Modding/ModManifest.cs`; reader behavior per `ManifestParser.cs`). Property lookup is **case-insensitive** (`ManifestParser.cs:98-110`); JSON comments and trailing commas are tolerated (`ManifestParser.cs:31-35`).
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
 | `manifestVersion` | string | yes | — | Must be exactly `"3"`; anything else is rejected at parse time with the `ValidationErrorKind.IncompatibleContractsVersion` semantic in the message (`ManifestParser.cs:53-59`). |
-| `id` | string | yes | — | Reverse-domain, globally unique. Empty id also rejected at load (`ModLoader.cs:71-73`). |
+| `id` | string | yes | — | Reverse-domain, globally unique (§1.5). Empty id also rejected at load (`ModLoader.cs`). |
 | `name` | string | yes | — | Human-readable. |
 | `version` | string (SemVer) | yes | — | Mod self-version, strict `MAJOR.MINOR.PATCH` (axis 2, §7.2). |
 | `author` | string | no | `""` | Free-form (`ManifestParser.cs:65`). |
 | `kind` | enum | no | `"regular"` | `regular` or `shared`; unknown values rejected (`ManifestParser.cs:167-190`). |
-| `apiVersion` | string (SemVer, optional `^`) | no | — | Compatibility constraint against `ContractsVersion.Current`. When absent, Phase A falls back to parsing `requiresContractsVersion` via `ContractsVersion.Parse` + `IsCompatible` (`ContractValidator.cs:128-159`); `ModManifest.EffectiveApiVersion` (`ModManifest.cs:145`) encodes the same preference order but has no production caller. |
+| `apiVersion` | string (SemVer, optional `^`) | no | — | Compatibility constraint against `ContractsVersion.Current`. When absent, `ModManifest.EffectiveApiVersion` reads `requiresContractsVersion` as a caret constraint, and Phase A applies that. |
 | `requiresContractsVersion` | string (SemVer) | no | `"2.0.0"` | v1-era field retained solely as the `apiVersion` fallback (`ManifestParser.Parse`). New manifests should declare `apiVersion`. |
-| `entryAssembly` | string | conditional | `"{id}.dll"` | Required for `kind=regular` (default derived from id at load — `ModLoader.cs:81-83`); **must be empty for `kind=shared`** — enforced by `ContractValidator` Phase F, not the parser. |
-| `entryType` | string | conditional | scan-for-`IMod` | For `kind=regular`: when omitted the loader reflection-scans; multiple `IMod` implementations without an explicit `entryType` are rejected (`ModLoader.cs:328-346`). **Must be empty for `kind=shared`** (Phase F). |
+| `entryAssembly` | string | conditional | `"{id}.dll"` | Required for `kind=regular` (default derived from id at load — `ModLoader.cs`); **must be empty for `kind=shared`** — enforced by `ContractValidator` Phase F, not the parser. |
+| `entryType` | string | conditional | scan-for-`IMod` | For `kind=regular`: when omitted the loader reflection-scans; multiple `IMod` implementations without an explicit `entryType` are rejected (`ModLoader.cs`). **Must be empty for `kind=shared`** (Phase F). |
 | `hotReload` | bool | no | `false` | When `false`, the menu refuses to toggle a currently-active instance of the mod (§9.7; `EditableModInfo.CanToggle`). |
-| `dependencies` | array | no | `[]` | Entries are **all strings** (id only) or **all objects** `{id, version, optional}` — mixing forms in one array is rejected (`ManifestParser.cs:274-285`). `version` is a `VersionConstraint` (§7.4); `optional` (default `false`) downgrades a missing dependency from `MissingDependency` error to a non-blocking warning (`ModIntegrationPipeline.cs:1146-1170`). |
+| `dependencies` | array | no | `[]` | Entries are **all strings** (id only) or **all objects** `{id, version, optional}` — mixing forms in one array is rejected (`ManifestParser.cs:274-285`). `version` is a `VersionConstraint` (§7.4); `optional` (default `false`) downgrades a missing dependency from `MissingDependency` error to a non-blocking warning (`ModIntegrationPipeline.cs`). |
 | `replaces` | array of string (FQN) | no | `[]` | Fully-qualified system type names this mod replaces (§6). Meaningful for `kind=regular` only; Phase F rejects shared mods that populate it. |
 | `capabilities.required` / `.provided` | array of string | no | `[]` | Every token must match the §3.2 grammar; the offending token is named in the parse error (`ManifestParser.cs:361-385`, `ManifestCapabilities.cs:83-94,175-190`). |
 
@@ -175,7 +187,7 @@ Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contrac
 
 **Parse time** (`ManifestParser.Parse`; any failure throws `InvalidOperationException` naming the manifest path): the strict-v3 gate; `id`/`name`/`version` present and non-empty; `apiVersion` and object-form dependency `version`s parse as `VersionConstraint` (`^`-caret or exact; tilde rejected with a directive to use caret — `VersionConstraint.cs:56-60`); `kind` is `regular` or `shared`; dependency array unmixed with non-empty ids; every capability token matches the §3.2 grammar.
 
-**Batch time** (`ContractValidator.Validate` — `ContractValidator.cs:76`; produces typed `ValidationError`s per §12): Phase A kernel API version compatibility (`:124`), Phase B write-write conflicts (`:196`), Phase E contract-type placement per D-4 (`:329`), Phase C capability resolution against kernel + listed dependencies (`:398`), Phase D `[ModCapabilities]` cross-check (`:442`), Phase G inter-mod dependency versions (`:496`), Phase H `replaces` validation including the cross-batch conflict check (`:566`), Phase F shared-mod compliance including the empty-entry-point rule (`:698`). Additionally the pipeline itself performs shared- and regular-mod cycle detection and dependency-presence checks before any assembly loads (§8.2 steps [0.5]/[0.6]).
+**Batch time** (`ContractValidator.Validate` — `ContractValidator.cs`; produces typed `ValidationError`s per §12): Phase A kernel API version compatibility, Phase B write-write conflicts, Phase E contract-type placement per D-4, Phase C capability resolution against kernel + listed dependencies, Phase D `[ModCapabilities]` cross-check, Phase G inter-mod dependency versions, Phase H `replaces` validation including the cross-batch conflict check, Phase F shared-mod compliance including the empty-entry-point rule. Additionally the pipeline itself performs shared- and regular-mod cycle detection and dependency-presence checks before any assembly loads (§8.2 steps [0.5]/[0.6]).
 
 ---
 
@@ -217,7 +229,7 @@ Field verb semantics (storage contract owned by [FIELDS.md](./FIELDS.md)): `fiel
 
 ### §3.4 The capability registration ledger (owner-namespaced; kernel set empty)
 
-Capabilities are recorded in `KernelCapabilityRegistry`. Through W1 this was a kernel-assembly reflection scan — `BuildFromKernelAssemblies()` over `DualFrontier.Contracts`/`Components`/`Events`, republishing every gameplay type as `kernel.*`. **That scan was retired at W2/BD-10.** The registry is now an **owner-namespaced registration ledger** (relocated to `src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs`): `RegisterOwner(ownerNamespace, assembly)` (`:61`) scans one assembly and emits `<owner>.<verb>:{FQN}` tokens, where `<owner>` is `kernel` (engine) or `mod.<modId>`. It is instantiated **empty** at pipeline construction (`ModIntegrationPipeline.cs:88`, `new()` — no scan).
+Capabilities are recorded in `KernelCapabilityRegistry`. Through W1 this was a kernel-assembly reflection scan — `BuildFromKernelAssemblies()` over `DualFrontier.Contracts`/`Components`/`Events`, republishing every gameplay type as `kernel.*`. **That scan was retired at W2/BD-10.** The registry is now an **owner-namespaced registration ledger** (relocated to `src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs`): `RegisterOwner(ownerNamespace, assembly)` scans one assembly and emits `<owner>.<verb>:{FQN}` tokens, where `<owner>` is `kernel` (engine) or `mod.<modId>`. It is instantiated **empty** at pipeline construction (`ModIntegrationPipeline.cs`, `new()` — no scan).
 
 Emission rules, per registered assembly (`KernelCapabilityRegistry.cs:82-163`) — unchanged from the predecessor except that the provider prefix is now the owner, not a hardcoded `kernel`:
 
@@ -228,29 +240,29 @@ Emission rules, per registered assembly (`KernelCapabilityRegistry.cs:82-163`) �
 
 **The kernel-provided FQN set is empty this wave.** The genre taxonomy left the engine contract at W2/BD-3 (CONTRACTS.md §2), so the engine owns no gameplay types — nothing is registered under `kernel`. Gameplay types still living engine-side are **ownerless** and ride the empty-capability grace path (§3.6, sacrificial scaffolding) until a later wave moves them into the vanilla mods, where they become `mod.<id>`-owned. **Per-mod registration is LIVE as of W3.** `ModIntegrationPipeline.Apply` calls `RegisterOwner("mod." + <id>, …)` for every shared mod at pass [1] and for every regular mod's own assemblies at pass [2] (assemblies its ALC merely delegated to the shared ALC are skipped — they belong to the shared mod that vended them). The first real producer is the W3 Weather pair: `mod.dualfrontier.weather.contracts` owns `WeatherChangedEvent`, and the sibling regular mod declares cross-owner `publish`/`subscribe` against that owner.
 
-**Removal is symmetric for REGULAR mods only.** `KernelCapabilityRegistry.RemoveOwner(ownerNamespace)` subtracts exactly the token set that owner's registration added — tracked per owner, never re-derived by prefix, because owner ids nest (`mod.a` is a string prefix of `mod.ab`, and `mod.df.weather.` is a prefix of a token owned by `df.weather.contracts`). It runs from `RollbackLoaded` (every failure path funnels there) and from unload step 2.5 (§9.4). Shared registrations are NEVER removed: the shared ALC is non-collectible (§5.1), so a shared mod's types stay loaded and resolvable for the session, and revoking their ownership would make the ledger describe a world that does not exist. `OwnerLedgerLifecycleTests` and `WeatherWaveGateTests` pin both halves.
+**Removal is symmetric for REGULAR mods only.** `KernelCapabilityRegistry.RemoveOwner(ownerNamespace)` subtracts exactly the token set that owner's registration added — tracked per owner, never re-derived by prefix, because owner ids nest (`mod.a` is a string prefix of `mod.ab`, and `mod.df.weather.` is a prefix of a token owned by `df.weather.contracts`). It is unload step 2.5 (§9.4), which the discard of a refused batch also runs (§8.3). Shared registrations are NEVER removed: the shared ALC is non-collectible (§5.1), so a shared mod's types stay loaded and resolvable for the session, and revoking their ownership would make the ledger describe a world that does not exist. `OwnerLedgerLifecycleTests` and `WeatherWaveGateTests` pin both halves.
 
-**Self-access (`Owns`, `:78`).** `RegisterOwner` records each emitted FQN under its owner; `Owns(ownerNamespace, fqn)` answers whether that owner registered it. A registered owner is **auto-granted its own types** — the capability gate consults `Owns` before requiring a declared token (§3.6), so a mod never declares capabilities for the types it registered itself. Declared capabilities gate **cross-owner** access only.
+**Self-access (`Owns`).** `RegisterOwner` records each emitted FQN under its owner; `Owns(ownerNamespace, fqn)` answers whether that owner registered it. A registered owner is **auto-granted its own types** — the capability gate consults `Owns` before requiring a declared token (§3.6), so a mod never declares capabilities for the types it registered itself. Declared capabilities gate **cross-owner** access only.
 
 No `field.*` token is kernel-emitted: field capabilities are mod-namespace tokens (`mod.<modId>.field.*:<id>`) enforced at the field API boundary (§4.3). The predecessor's v1.6 sketch of kernel-provided "infrastructure field verbs" (`kernel.field.acquire` etc.) never matched the implementation and is retired.
 
-Mods read the resulting set through `IModApi.GetKernelCapabilities()` (`RestrictedModApi.cs:213`).
+Mods read the resulting set through `IModApi.GetKernelCapabilities()` (`RestrictedModApi.cs`).
 
 > **✓ LOCKED (D-1).** `read`/`write` capabilities apply only to a **curated, opt-in subset** of public components: a component is reachable from a mod only when annotated `[ModAccessible(Read = …, Write = …)]`. The component author actively decides what mods can touch; everything else is invisible to the capability resolver and produces `MissingCapability` if requested. Path orthogonality (K-L3.1): the attribute targets `Class | Struct` (`ModAccessibleAttribute.cs:15`) and applies uniformly across Path α (`unmanaged struct`, `NativeWorld` storage) and Path β (managed `class` via `[ManagedStorage]`); capability strings are path-blind — the provider prefix differs by ownership (kernel vs mod), never by storage path.
 
 ### §3.5 Static check at load time
 
-For every `capabilities.required` token of a mod, an identical string must exist in the kernel-provided set **or** in the `capabilities.provided` set of a mod listed in this mod's `dependencies` (Phase C, `ContractValidator.cs:398`). A required capability cannot be satisfied by a mod *not* listed in `dependencies` — implicit dependency through shared capability is forbidden. Failure: `MissingCapability`, naming each unsatisfied token. The pipeline passes the kernel registry into validation explicitly (`ModIntegrationPipeline.cs:376-379`) — omitting it once silently skipped Phases C/D, which is why the parameter is now required on the production path. Since the kernel set is empty (§3.4), a `kernel.*` required token resolves only through a dependency's `provided` set; the on-disk vanilla skeletons declare no capabilities and reach the engine via the grace path (§3.6), not Phase C.
+For every `capabilities.required` token of a mod, an identical string must exist in the kernel-provided set **or** in the `capabilities.provided` set of a mod listed in this mod's `dependencies` (Phase C, `ContractValidator.cs`). A required capability cannot be satisfied by a mod *not* listed in `dependencies` — implicit dependency through shared capability is forbidden. Failure: `MissingCapability`, naming each unsatisfied token. The pipeline passes the kernel registry into validation explicitly (`ModIntegrationPipeline.cs`) — omitting it once silently skipped Phases C/D, which is why the parameter is now required on the production path. Since the kernel set is empty (§3.4), a `kernel.*` required token resolves only through a dependency's `provided` set; the on-disk vanilla skeletons declare no capabilities and reach the engine via the grace path (§3.6), not Phase C.
 
-**Third arm — owner-namespaced tokens (W3).** A `mod.<owner>.{verb}:{FQN}` token is satisfied when BOTH hold: the token's owner, resolved FROM THE LEDGER (`OwnerOf(FQN)`, compared for EQUALITY against `"mod." + dependency id`), is a mod listed in this mod's `dependencies` AND present in the batch — regular or SHARED; and `Provides(token)` confirms the ledger actually holds it. Ownership is never inferred by parsing the token string: owner ids contain dots, so no prefix test can separate `df.weather` from `df.weather.contracts`. This arm exists because a shared mod never appears in the regular-mod list Phase C's second arm searches, so before W3 a mod requiring an event vended by its OWN shared contracts mod was rejected outright. It deliberately does NOT ask the provider to re-declare in `capabilities.provided`: for owner-scanned types the assembly scan IS the truth, and a `provided` list would be a second, driftable copy. Declaring the DEPENDENCY stays mandatory — that is what §3.4's rejection of implicit satisfaction protects. `PhaseCSharedProviderTests` pins all four cases (satisfied, dependency undeclared, ledger-absent, nested owner id).
+**Third arm — owner-namespaced tokens (W3).** A `mod.<owner>.{verb}:{FQN}` token is satisfied when BOTH hold: the token's owner, resolved FROM THE LEDGER (`OwnerOf(FQN)`, compared for EQUALITY against `"mod." + dependency id`), is a mod listed in this mod's `dependencies` AND present in the batch or already active — regular or SHARED; and `Provides(token)` confirms the ledger actually holds it. Ownership is never inferred by parsing the token string: owner ids contain dots, so no prefix test can separate `df.weather` from `df.weather.contracts`. This arm exists because a shared mod never appears in the regular-mod list Phase C's second arm searches, so before W3 a mod requiring an event vended by its OWN shared contracts mod was rejected outright. It deliberately does NOT ask the provider to re-declare in `capabilities.provided`: for owner-scanned types the assembly scan IS the truth, and a `provided` list would be a second, driftable copy. Declaring the DEPENDENCY stays mandatory — that is what §3.4's rejection of implicit satisfaction protects. `PhaseCSharedProviderTests` pins all four cases (satisfied, dependency undeclared, ledger-absent, nested owner id).
 
 ### §3.6 Hybrid enforcement — load-time plus runtime
 
 **Load-time (primary gate, before the mod's systems reach the scheduler):** Phase C token satisfiability (§3.5); Phase D `[ModCapabilities]` attribute cross-check (§3.7); Phase B/E/F/G/H structural checks (§2.3).
 
-**Runtime (second-layer defence inside `RestrictedModApi.EnforceCapability`, `RestrictedModApi.cs:240-264`):** `Publish<T>` and `Subscribe<T>` are gated at call/subscribe time. The gate first consults **self-access** — `Owns($"mod.{modId}", FQN)` (`:246`, §3.4): a mod publishing or subscribing a type it registered itself is auto-granted and returns immediately, declaring nothing. Otherwise it checks the per-mod required set for the token `kernel.<verb>:<FQN>` — an O(1) hash-set lookup, negligible on the hot path — and throws `CapabilityViolationException` on a miss. (Self-access is the W2/BD-10 mechanism for mod-authored events; it is inert in production this wave, since no mod registers types yet — §3.4.)
+**Runtime (second-layer defence inside `RestrictedModApi.EnforceCapability`, `RestrictedModApi.cs`):** `Publish<T>` and `Subscribe<T>` are gated at call/subscribe time. The gate first consults **self-access** — `Owns($"mod.{modId}", FQN)` (§3.4): a mod publishing or subscribing a type it registered itself is auto-granted and returns immediately, declaring nothing. Otherwise it checks the per-mod required set for the token `kernel.<verb>:<FQN>` — an O(1) hash-set lookup, negligible on the hot path — and throws `CapabilityViolationException` on a miss. (Self-access is the W2/BD-10 mechanism for mod-authored events; it is inert in production this wave, since no mod registers types yet — §3.4.)
 
-The runtime layer covers what the load-time gate cannot reach: reflection-constructed event types, deliberately dishonest `[ModCapabilities]` attributes, and the **empty-capability leniency**: when a manifest declares no capabilities at all (`ManifestCapabilities.IsEmpty` — both lists empty or absent, `ManifestCapabilities.cs:55-57`), `EnforceCapability` short-circuits with a console warning instead of throwing (`RestrictedModApi.cs:234-241`). This keeps capability-less skeleton mods (the on-disk vanilla skeletons ship empty lists) loadable and publishing; a manifest that declares at least one capability is fully enforced on every call. (Code honesty note: the console warning's wording still speaks of a "v1 manifest grace period" — text drift from the pre-cutover era; the *behavior* is the empty-capability short-circuit described here, and v1/v2 manifests cannot reach it because the parser rejects them.)
+The runtime layer covers what the load-time gate cannot reach: reflection-constructed event types, deliberately dishonest `[ModCapabilities]` attributes, and the **empty-capability leniency**: when a manifest declares no capabilities at all (`ManifestCapabilities.IsEmpty` — both lists empty or absent, `ManifestCapabilities.cs:55-57`), `EnforceCapability` short-circuits with a console warning instead of throwing (`RestrictedModApi.cs`). This keeps capability-less skeleton mods (the on-disk vanilla skeletons ship empty lists) loadable and publishing; a manifest that declares at least one capability is fully enforced on every call.
 
 Runtime field-capability enforcement is separate and unconditional (§4.3).
 
@@ -259,7 +271,7 @@ Runtime field-capability enforcement is separate and unconditional (§4.3).
 A mod's `capabilities.required` must be a superset of every registered system's declared surface. Two mechanisms:
 
 - `[SystemAccess]` declares component reads/writes per system; `ModRegistry.RegisterSystem` requires the attribute's presence (with `[TickRate]`) at registration time, and the declarations drive scheduler edge-building (§10.1).
-- `[ModCapabilities("publish:DamageEvent", …)]` on each mod system carries the per-system bus tokens; Phase D verifies every attribute token appears in the manifest's `capabilities.required` (`ContractValidator.cs:442`). Drift between manifest and code is a load-time error, never silent.
+- `[ModCapabilities("publish:DamageEvent", …)]` on each mod system carries the per-system bus tokens; Phase D verifies every attribute token appears in the manifest's `capabilities.required` (`ContractValidator.cs`). Drift between manifest and code is a load-time error, never silent.
 
 > **✓ LOCKED (D-2).** Hybrid enforcement: the per-system `[ModCapabilities(…)]` attribute is cross-checked against the manifest at load time (cheap, no Roslyn dependency); a separate static-analysis pass verifying the attribute is honest against actual `Publish`/`Subscribe` call sites runs in CI before mod publication.
 >
@@ -269,7 +281,7 @@ A mod's `capabilities.required` must be a superset of every registered system's 
 
 ## §4 IModApi
 
-`IModApi` is a single, strict surface — version 3. A manifest's `manifestVersion: "3"` declares compatibility with exactly this surface. The interface below is quoted from `src/DualFrontier.Contracts/Modding/IModApi.cs:28-127` (the source of truth); signatures verbatim, comments condensed.
+`IModApi` is a single, strict surface — version 3. A manifest's `manifestVersion: "3"` declares compatibility with exactly this surface. The interface below is quoted from `src/DualFrontier.Contracts/Modding/IModApi.cs` (the source of truth); signatures verbatim, comments condensed.
 
 ```csharp
 public interface IModApi
@@ -306,16 +318,28 @@ public interface IModApi
 
 ### §4.1 Registration semantics
 
-`RegisterComponent<T>` records the type in `ModRegistry` under the calling mod's id; a type already registered by another mod is an `InvalidOperationException` naming both owners. `RegisterManagedComponent<T>` first verifies `[ManagedStorage]` on `T` (violation throws with the `MissingManagedStorageAttribute` semantic), is idempotent per type, creates the per-mod `ManagedStore<T>`, and records the type in the registry for resolver dispatch (`RestrictedModApi.cs:99-123`). Path β data is runtime-only (K-L3.1 lock) — not persisted; reclaimed with the mod (§9.4 step 3). `RegisterSystem<T>` requires `[SystemAccess]` and `[TickRate]` on the type; registration order is preserved, and `ModRegistry.GetAllSystems` returns core systems first, then mod systems (`ModRegistry.cs:145-153`).
+`RegisterComponent<T>` records the type in `ModRegistry` under the calling mod's id; a type already registered by another mod is an `InvalidOperationException` naming both owners. `RegisterManagedComponent<T>` first verifies `[ManagedStorage]` on `T` (violation throws with the `MissingManagedStorageAttribute` semantic), is idempotent per type, creates the per-mod `ManagedStore<T>`, and records the type in the registry for resolver dispatch (`RestrictedModApi.cs`). Path β data is runtime-only (K-L3.1 lock) — not persisted; reclaimed with the mod (§9.4 step 3). `RegisterSystem<T>` requires `[SystemAccess]` and `[TickRate]` on the type; registration order is preserved, and `ModRegistry.GetAllSystems` returns core systems first, then mod systems (`ModRegistry.cs`).
 
 **W1 (SDK unlock).** `RegisterSystem<T>` now accepts an `ISimulationSystem` implementation alongside a `SystemBase` (the widened `ModRegistry.RegisterSystem`): a contract system is constructed parameterlessly and wrapped in the internal `SystemAdapter<T>`, which registers as a `SystemBase` so the scheduler is unchanged. Construction is unified through `ModRegistry.RegisterSystem<T>(Func<ISystemServices,T>)` (+ a parameterless convenience) — core and mod systems share ONE construction mechanism, retiring the hand-instantiation bifurcation (BD-2). A mod enters through `IModApi.RegisterSystem<T>()` or the factory overload `RegisterSystem<T>(Func<ISystemServices,T>)`, which the vanilla scenario mod uses for every system it registers. `SystemBase` authoring is a bridge that retires at W5.
+
+**When a call is accepted.** The API goes through three stages (`RestrictedModApi`; pinned by `ModApiStageTests`):
+
+| Stage | Component, system and world-seeder registrations | `Subscribe`, `Publish`, `PublishContract` |
+|---|---|---|
+| While `IMod.Initialize` runs | accepted | accepted |
+| From its return, or its throw, until the mod is released | refused | accepted |
+| After the release, the first act of an unload and of the discard of a refused batch (§9.4) | refused | refused |
+
+A late registration would wait for the next `Apply`, which belongs to other mods and would be refused for its fault. After the release each kind of registration is taken out once, so whatever `IMod.Unload` or `OnDispose` added would stay. The members that only read, and `Log`, work at every stage; `Fields` is not covered, and is null for a mod of the pipeline (§4.3).
+
+A refused call throws `InvalidOperationException`, which names the mod and the member. What follows depends on the caller: in a system's `Update` or a contained event handler it is a fault of the mod (§9.5), in a system's `Initialize` or a world seeder it refuses the batch (§8.3), and in `IMod.Unload` or `OnDispose` the host swallows it.
 
 ### §4.2 `Publish<T>` / `Subscribe<T>` semantics
 
 - The event goes to the one managed `DomainEventBus`, keyed by the event type `T` (`RestrictedModApi.Publish`/`Subscribe`). There is no bus marker and no router, so a call that passes the gate always reaches the bus.
 - Both calls run the §3.6 capability gate first. The token is OWNER-NAMESPACED — `{OwnerOf(FQN) ?? "kernel"}.{verb}:{FQN}` — so a cross-owner event is declared as `mod.<provider>.publish:<FQN>`, and only an unregistered type still falls back to `kernel.*`. A miss throws `CapabilityViolationException`, except under the empty-capability leniency. Since W3 the first on-disk mod to DECLARE capabilities (`mods/DualFrontier.Mod.Weather`) has therefore left that leniency and is strictly gated; `WeatherCapabilityGateTests` proves an undeclared cross-owner publish is rejected through the real pipeline.
 - `Subscribe<T>` wraps the handler to capture the calling thread's `SystemExecutionContext` when one is current; around each invocation the wrapper puts that context in place of the publisher's and restores the publisher's afterwards (`RestrictedModApi.Subscribe`). A subscription made where no context is current, as inside `IMod.Initialize`, captures none (§9.5).
-- Subscriptions are tracked per API instance in `_subscriptions` so `UnsubscribeAll` can release every wrapper on unload (`RestrictedModApi.cs:47,223-228`). Multiple subscriptions to the same `T` from one mod are permitted; each handler runs.
+- Subscriptions are tracked per API instance in `_subscriptions` so `UnsubscribeAll` can release every wrapper on unload (`RestrictedModApi.cs`). Multiple subscriptions to the same `T` from one mod are permitted; each handler runs.
 - Delivery semantics (deferred vs immediate dispatch, tier behavior) are owned by [EVENT_BUS.md](./EVENT_BUS.md).
 
 ### §4.3 Sub-APIs: `Fields` and `ComputePipelines` — nullability truths
@@ -350,18 +374,18 @@ public interface IFieldHandle
 
 **Nullability (code truth):**
 
-- `Fields` is non-null only when a `FieldRegistry` is supplied to `RestrictedModApi` at construction (`RestrictedModApi.cs:74,83-85`). The production pipeline constructs the API **without one** (six-argument call, `ModIntegrationPipeline.cs:399`), so mods loaded through the pipeline observe `Fields == null` and must degrade gracefully. The field stack (`FieldRegistry` — `src/DualFrontier.Core.Interop/FieldRegistry.cs:22`, `RestrictedFieldApi`, `FieldHandle<T>`) is real and test-exercised.
-- `ComputePipelines` is unconditionally `null` — hardwired (`RestrictedModApi.cs:216`); `IModComputePipelineApi` has no implementing type.
+- `Fields` is non-null only when a `FieldRegistry` is supplied to `RestrictedModApi` at construction (`RestrictedModApi.cs`). The production pipeline constructs the API **without one** (six-argument call, `ModIntegrationPipeline.cs`), so mods loaded through the pipeline observe `Fields == null` and must degrade gracefully. The field stack (`FieldRegistry` — `src/DualFrontier.Core.Interop/FieldRegistry.cs:22`, `RestrictedFieldApi`, `FieldHandle<T>`) is real and test-exercised.
+- `ComputePipelines` is unconditionally `null` — hardwired (`RestrictedModApi.cs`); `IModComputePipelineApi` has no implementing type.
 
 > **FENCED (target / planned — not current truth):** wiring a production `FieldRegistry` into the pipeline, and the mod-facing compute surface (SPIR-V registration/dispatch behind `pipeline.register` / `field.dispatch`), are Planned — see [docs/ROADMAP.md](../ROADMAP.md) §V substrate. Until then a correct mod checks both properties for null (the [MODDING.md](./MODDING.md) startup pattern).
 
 ### §4.4 Strict v3 — no backward compatibility
 
-The v2 `IModApi` was deleted entirely at the К8.3+К8.4 cutover (2026-05-14); there is no grace period. Mods that registered class-shape components without `RegisterManagedComponent` fail to compile post-cutover — `RegisterComponent<T>` carries `where T : unmanaged, IComponent` — and `ManifestParser` rejects any `manifestVersion` other than `"3"` (§2). The canonical statement lives in the interface header (`IModApi.cs:16-27`). The nullable sub-APIs are forward-compatibility *within* v3, not backward-compatibility with prior versions.
+The v2 `IModApi` was deleted entirely at the К8.3+К8.4 cutover (2026-05-14); there is no grace period. Mods that registered class-shape components without `RegisterManagedComponent` fail to compile post-cutover — `RegisterComponent<T>` carries `where T : unmanaged, IComponent` — and `ManifestParser` rejects any `manifestVersion` other than `"3"` (§2). The nullable sub-APIs are forward-compatibility *within* v3, not backward-compatibility with prior versions.
 
 ### §4.5 Cast prevention ✓ LOCKED (D-3)
 
-A mod is forbidden from casting `IModApi` to a concrete type. Enforcement is **structural only**: `RestrictedModApi` is `internal sealed` with internal construction (`RestrictedModApi.cs:38,67`), and its assembly (`DualFrontier.Application`) is outside the mod compile surface (§1.4) — the cast cannot compile against the kernel's actual type. No Roslyn analyzer and no runtime cast check exist for this rule; if a real bypass attempt is observed in the wild, a defensive analyzer is the sanctioned v1.x response. (The interface's own doc-comment claim that "the ModLoader detects the attempt and unloads the mod" — `IModApi.cs:14` — describes no shipped mechanism and is superseded by this statement.)
+A mod is forbidden from casting `IModApi` to a concrete type. Enforcement is **structural only**: `RestrictedModApi` is `internal sealed` with internal construction (`RestrictedModApi.cs`), and its assembly (`DualFrontier.Application`) is outside the mod compile surface (§1.4) — the cast cannot compile against the kernel's actual type. No Roslyn analyzer and no runtime cast check exist for this rule; if a real bypass attempt is observed in the wild, a defensive analyzer is the sanctioned v1.x response. (The interface's own doc-comment claim that "the ModLoader detects the attempt and unloads the mod" — `IModApi.cs` — describes no shipped mechanism and is superseded by this statement.)
 
 ---
 
@@ -373,24 +397,25 @@ Without a shared `AssemblyLoadContext`, two mods that both reference a third ass
 
 ### §5.2 The shared ALC
 
-One process-wide `AssemblyLoadContext` named `"shared"`, `IsCollectible = false`, owned by the pipeline and reused across every `Apply` (`SharedModLoadContext.cs:21-34`; `ModIntegrationPipeline.cs:84`). `LoadSharedAssembly` indexes each shared assembly by simple name and rejects duplicates (`SharedModLoadContext.cs:50-65`); resolution consults the cache and otherwise defers to the runtime (§1.3).
+One process-wide `AssemblyLoadContext` named `"shared"`, `IsCollectible = false`, owned by the pipeline and reused across every `Apply` (`SharedModLoadContext.cs:21-34`; `ModIntegrationPipeline.cs`). `LoadSharedAssembly` indexes each shared assembly by simple name and rejects duplicates (`SharedModLoadContext.cs:50-65`); resolution consults the cache and otherwise defers to the runtime (§1.3).
 
 ### §5.3 Loader rules
 
-**Shared mods** (`ModLoader.LoadSharedMod`, `ModLoader.cs:122-176`): manifest validated (§2.3) with `kind=shared` asserted; assembly loaded into the shared ALC; exported types enumerated (an unloadable exported type fails the load); the mod's `capabilities.provided` join the resolver's world at validation time. Architectural compliance — no `IMod` implementation, empty `entryAssembly`/`entryType`/`replaces` — surfaces as Phase F `SharedModWithEntryPoint` errors.
+**Shared mods** (`ModLoader.LoadSharedMod`, `ModLoader.cs`): manifest validated (§2.3) with `kind=shared` asserted; assembly loaded into the shared ALC; exported types enumerated (an unloadable exported type fails the load); the mod's `capabilities.provided` join the resolver's world at validation time. Architectural compliance — no `IMod` implementation, empty `entryAssembly`/`entryType`/`replaces` — surfaces as Phase F `SharedModWithEntryPoint` errors.
 
-**Regular mods that depend on shared mods** (`ModLoader.LoadRegularMod`, `ModLoader.cs:64-102`): listed shared dependencies are loaded first (topological pass 1, §8.2); a new collectible `ModLoadContext` is created wired to the shared ALC; the entry assembly loads; the `IMod` type resolves via `entryType` or reflection scan; `Initialize` is **not** called by the loader — the pipeline runs it after validation (§8.2 step [4]).
+**Regular mods that depend on shared mods** (`ModLoader.LoadRegularMod`, `ModLoader.cs`): listed shared dependencies are loaded first (topological pass 1, §8.2); a new collectible `ModLoadContext` is created wired to the shared ALC; the entry assembly loads; the `IMod` type resolves via `entryType` or reflection scan; `Initialize` is **not** called by the loader — the pipeline runs it after validation (§8.2 step [4]).
 
 ### §5.4 Restrictions on shared mods
 
 - A shared mod exports only types (`record`/`class`/`interface`/`enum`/`struct`); public methods only as members of those types.
+- A shared mod that exports no type is valid. It does nothing, and Phase F has no rule against it (`SharedModComplianceTests.SharedMod_WithoutExportedTypes_IsValid`).
 - A shared mod references only `DualFrontier.Contracts` and other shared mods — same compile surface as regular mods (§1.4).
 - No static constructors touching mutable state (initialization order across shared mods is not guaranteed); no environment/file/network access at type-load time. Detection is best-effort; violations belong to the threat model (§11).
 - Naming convention `<base>.protocol` / `<base>.types` (e.g. `dualfrontier.vanilla.core`, `dualfrontier.magic.protocol`) — convention only; no loader check exists at HEAD.
 
 ### §5.5 Cycle rules ✓ LOCKED (D-5)
 
-Cycles in the shared-mod dependency graph are forbidden; the loader rejects them with `CyclicDependency` **before any assembly load** (`ModIntegrationPipeline.TopoSortSharedMods`, `ModIntegrationPipeline.cs:270-283,1091-1099`). Cycles between regular mods are rejected the same way (`TopoSortRegularMods`, `:1110-1118`). Kahn's algorithm produces the load order; cycle members are excluded from the sorted set and surfaced one error per affected mod (`TopoSortByPredicate`, `:1211-1303`).
+Cycles in the shared-mod dependency graph are forbidden; the loader rejects them with `CyclicDependency` **before any assembly load** (`ModIntegrationPipeline.TopoSortSharedMods`, `ModIntegrationPipeline.cs`). Cycles between regular mods are rejected the same way (`TopoSortRegularMods`). The active mods count too: an optional dependency that arrives after its dependent must not need it. Kahn's algorithm produces the load order; cycle members are excluded from the sorted set and surfaced one error per affected mod (`TopoSortByPredicate`).
 
 ### §5.6 Three contract levels
 
@@ -406,7 +431,7 @@ Level 1 examples: weapon/recipe/biome definitions published at registration time
 
 ### §5.7 Contract types must live in shared mods ✓ LOCKED (D-4)
 
-A type used at any contract level **must** live in a shared mod — a `WeaponDef` defined in a regular mod's assembly is unreachable from another regular mod (different ALC, different `Type`). The loader actively scans every regular-mod assembly for exported `IModContract`/`IEvent` implementers and rejects the mod with `ContractTypeInRegularMod`, naming the offending type (Phase E, `ContractValidator.cs:329`). The one reflection pass per load is negligible against the architectural signal: contracts in regular mods break interoperability *silently*, and silent breakage is what this architecture exists to prevent.
+A type used at any contract level **must** live in a shared mod — a `WeaponDef` defined in a regular mod's assembly is unreachable from another regular mod (different ALC, different `Type`). The loader actively scans every regular-mod assembly for exported `IModContract`/`IEvent` implementers and rejects the mod with `ContractTypeInRegularMod`, naming the offending type (Phase E, `ContractValidator.cs`). The one reflection pass per load is negligible against the architectural signal: contracts in regular mods break interoperability *silently*, and silent breakage is what this architecture exists to prevent.
 
 **The live reference (W3).** `mods/DualFrontier.Mod.Weather.Contracts` + `mods/DualFrontier.Mod.Weather` is the first pair to exercise this end to end, and it shows that the two-project shape is FORCED by this lock, not chosen for taste: the vendor is `kind: "shared"` with empty `entryAssembly`/`entryType`/`replaces` (Phase F) and holds `WeatherKind` + `WeatherChangedEvent`; the mechanic is `kind: "regular"`, lists the vendor in `dependencies`, and declares `mod.dualfrontier.weather.contracts.{publish,subscribe}:…WeatherChangedEvent` in `capabilities.required`. Two shape details bite authors: a shared mod's ASSEMBLY NAME must equal its mod id (Phase F forbids `entryAssembly`, so `ModLoader` falls back to `<id>.dll`), and the regular mod must reference the vendor with `<Private>false</Private>` + `CopyLocalLockFileAssemblies=false` so a private copy never produces a second `Type` identity — the very failure §5.1 describes.
 
@@ -418,19 +443,19 @@ Kernel bridge systems exist as `[BridgeImplementation(Phase = N)]` stubs that ke
 
 ### §6.1 Mechanism: explicit `replaces`
 
-A mod listing a fully-qualified type name in `replaces` declares that **its** registered system supersedes the named kernel system. At apply time (`ModIntegrationPipeline.cs:432-457,1063-1072`):
+A mod listing a fully-qualified type name in `replaces` declares that **its** registered system supersedes the named kernel system. At apply time (`ModIntegrationPipeline.cs`):
 
-1. Every `replaces` entry across the batch is collected into the `replacedFqns` set (Phase H has already vetted each entry — see below).
-2. During graph construction, every **core-origin** system whose FQN is in the set is **skipped**: the bridge stays compiled but is never registered.
+1. Every `replaces` entry of the batch and of the mods that stay active is collected into the `replacedFqns` set, for every graph the pipeline builds, on apply and on unload (`ModIntegrationPipeline.BuildGraph`; Phase H has already vetted each entry — see below).
+2. During graph construction, every **core-origin** system whose FQN is in the set is **skipped**: the bridge stays compiled but is never registered. Phase B does not count its writes, so the replacement, or any other mod, may write what the bridge writes.
 3. The mod's replacement system, registered through `RegisterSystem` during `Initialize`, enters the graph as a mod-origin system like any other.
 
 ### §6.2 Conflict resolution and protection
 
-Phase H (`ContractValidator.cs:566`) rejects, per §12: two mods in one batch replacing the same FQN (`BridgeReplacementConflict` — the user must disable one; there is no automatic priority, because silent precedence is a debugging nightmare); a `replaces` entry naming a system not annotated `[BridgeImplementation(Replaceable = true)]` (`ProtectedSystemReplacement` — the kernel's escape hatch for systems that must remain authoritative); an FQN found in no loaded assembly (`UnknownSystemReplacement`).
+Phase H (`ContractValidator.cs`) rejects, per §12: two mods replacing the same FQN, both in the batch or one of them already active (`BridgeReplacementConflict` — the user must disable one; there is no automatic priority, because silent precedence is a debugging nightmare); a `replaces` entry naming a system not annotated `[BridgeImplementation(Replaceable = true)]` (`ProtectedSystemReplacement` — the kernel's escape hatch for systems that must remain authoritative); an FQN found in no loaded assembly (`UnknownSystemReplacement`).
 
 ### §6.3 Rationale and reversal
 
-Implicit replacement was rejected in Phase 0: a user investigating "why is combat acting strangely" must be able to discover, from manifests alone, which mod is responsible; explicit `replaces` extends the write-write-conflict philosophy ("conflicts are surfaced, never resolved silently") to system identity. Unloading a replacing mod reverts the skip: the next graph rebuild re-registers the kernel bridge (the skip-set is recomputed per apply from the *loaded* batch).
+Implicit replacement was rejected in Phase 0: a user investigating "why is combat acting strangely" must be able to discover, from manifests alone, which mod is responsible; explicit `replaces` extends the write-write-conflict philosophy ("conflicts are surfaced, never resolved silently") to system identity. Unloading a replacing mod reverts the skip: the graph that is built without the mod registers the kernel bridge again (the skip-set is computed for each graph from the mods that will be active). A bridge that cannot come back, because it throws or because a mod that stays writes what it writes, does not hold up the unload: step 4 reports a warning, the systems of the unloaded mod leave the graph in force, and the bridge stays out until a later graph can be built with it (§9.4). Every later `Apply` builds the whole graph again, so a conflict that remains refuses it.
 
 ---
 
@@ -442,11 +467,11 @@ Implicit replacement was rejected in Phase 0: a user investigating "why is comba
 | 2 — Mod self | `version` | identity, reload lineage, save records | Exact value (not a constraint) |
 | 3 — Inter-mod | `dependencies[i].version` | "does my dependency fit?" | Exact or Caret |
 
-**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.2.0` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ApiVersion` via `IsSatisfiedBy` when present, else the legacy `requiresContractsVersion` path via `ContractsVersion.IsCompatible` (`ContractValidator.cs:124-178`).
+**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.2.0` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ModManifest.EffectiveApiVersion` with `IsSatisfiedBy`: `ApiVersion` when it is present, else `requiresContractsVersion` read as a caret constraint. The error kind says which field was at fault (`IncompatibleVersion` or `IncompatibleContractsVersion`).
 
 **Axis 2.** Used for hot-reload lineage (downgrade warns, equal re-applies, higher proceeds), user-visible identity in the menu, and save records `(modId, modVersion)` (§9.8).
 
-**Axis 3.** Verified by Phase G for every dependency edge (`ContractValidator.cs:482-496`); presence (as opposed to version fit) is checked earlier by the pipeline with optional-dependency downgrade to warning (`ModIntegrationPipeline.cs:1138-1173`).
+**Axis 3.** Verified by Phase G for every dependency edge, whether the dependent or the provider is a regular or a shared mod (`ContractValidator.cs`); presence (as opposed to version fit) is checked earlier by the pipeline with optional-dependency downgrade to warning. The provider may be in the batch or already active, and the constraint of an active mod is checked against a provider that arrives with the batch.
 
 **Constraint syntax — caret subset.** `"1.2.3"` exact; `"^1.2.3"` caret — `>= 1.2.3 < 2.0.0` (major pinned); `"~1.2.3"` tilde **rejected** with a `FormatException` directing the author to caret (`VersionConstraint.cs:56-60`). Ranges and OR-syntax are not supported; a mod needing a non-caret constraint escalates per the stop rule. `VersionConstraint` carries `{Kind: Exact|Caret, floor}` with `IsSatisfiedBy` evaluating per kind (`VersionConstraint.cs:7-38,100-110`).
 
@@ -470,7 +495,7 @@ Implicit replacement was rejected in Phase 0: a user investigating "why is comba
 | `ModMenuController` | Menu editing session: `BeginEditing`/`Toggle`/`Commit`/`Cancel` over pipeline snapshots (§9.2) | `ModMenuController.cs` |
 | `KernelCapabilityRegistry` | Kernel-provided capability set (§3.4) | `KernelCapabilityRegistry.cs` |
 
-Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHandler` before the scheduler so the scheduler ctor takes it as an immutable `IModFaultSink`, and installs it into the loader (`EngineComposer.cs:122-123`); the pipeline receives all collaborators by injection (`ModIntegrationPipeline.cs:138-154`) and owns the singleton shared ALC.
+Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHandler` before the scheduler so the scheduler ctor takes it as an immutable `IModFaultSink`, and installs it into the loader (`EngineComposer.cs`); the pipeline receives all collaborators by injection (`ModIntegrationPipeline.cs`) and owns the singleton shared ALC.
 
 ### §8.2 `Apply` — the stages as coded
 
@@ -478,47 +503,70 @@ Construction and ownership (K6.1): `EngineComposer` constructs the `ModFaultHand
 
 | Stage | What happens | Anchor |
 |---|---|---|
-| [-1] Fault drain | Every mod queued by `ModFaultHandler` since the last apply is unloaded through the full §9.4 chain, then cleared; warnings fold into the result | `ModIntegrationPipeline.Apply` |
-| [0] Classify | Pre-injected mods taken as regular; on-disk manifests parsed and split by `ModKind`; manifest-read failures become errors (recorded under `MissingDependency` — see note below) | `:233-268` |
-| [0.5] Shared cycle check | D-5 topological sort of shared manifests; cycle members error out before any assembly load | `:270-283` |
-| [0.6] Regular sort + presence | Regular-mod topological sort (`CyclicDependency` for cycles); dependency-presence check (required missing ⇒ `MissingDependency` error; optional missing ⇒ warning) | `:291-318` |
-| [1] Pass 1 — shared | Shared mods load into the shared ALC in topological order | `:320-339` |
-| [2] Pass 2 — regular | Regular mods load, each `ModLoadContext` wired to the shared ALC | `:341-362` |
-| [3] Validate | `ContractValidator.Validate(loaded, coreSystems, kernelCapabilities, sharedMods)` — Phases A–H; on any error (or any earlier load error) the batch **rolls back** and returns failure | `:364-392` |
-| [4] Initialize | Per mod: construct `RestrictedModApi` (six args — no field registry, §4.3) and call `IMod.Initialize(api)`; the API instance is retained on the mod for the unload chain; any throw ⇒ full rollback | `:394-430` |
-| [5-7] Local graph build | A **local** `DependencyGraph` receives every registered system, skipping core systems whose FQN is in the replaces set (§6.1); `Build()` proves the graph; a throw ⇒ full rollback, scheduler untouched | `:432-480` |
-| [8] Commit | `_activeMods`/`_activeShared` extended; `SystemMetadataBuilder.Build(_registry)` snapshots origin/modId per system; `_scheduler.Rebuild(localGraph.GetPhases(), newMetadata)` swaps phases, metadata, and context cache together | `:482-502`; `ParallelSystemScheduler.cs:191-222` |
+| [-1] Fault drain | Every mod queued by `ModFaultHandler` since the last apply is unloaded through the full §9.4 chain, which also ends its fault; warnings fold into the result | `ModIntegrationPipeline.Apply` |
+| [0] Classify | Pre-injected mods taken as regular; on-disk manifests parsed and split by `ModKind`; manifest-read failures become errors (recorded under `MissingDependency` — see note below), and so does an id that another mod holds (§1.5) | `LoadBatch` |
+| [0.5] Shared cycle check | D-5 topological sort of shared manifests; cycle members error out before any assembly load | `LoadBatch` |
+| [0.6] Regular sort + presence | Regular-mod topological sort over the batch and the active mods (`CyclicDependency` for cycles, against the mods of the batch); dependency-presence check against the batch and the active mods, regular and shared (required missing ⇒ `MissingDependency` error; optional missing ⇒ warning). A mod that is already active cannot be applied again: error | `LoadBatch`, `CheckDependencyPresence` |
+| [1] Pass 1 — shared | Shared mods load into the shared ALC in topological order | `LoadBatch` |
+| [2] Pass 2 — regular | Regular mods load, each `ModLoadContext` wired to the shared ALC | `LoadBatch` |
+| [3] Validate | `ContractValidator.Validate` over the batch, with the active mods as providers and as possible conflicts; on any error (or any earlier load error) the batch is refused | `RunApplyStages` |
+| [4] Initialize | Per mod: construct `RestrictedModApi` (six args — no field registry, §4.3), call `IMod.Initialize(api)`, end the registration stage of the API (§4.1), allocate the component ids; any throw ⇒ the batch is refused | `InitializeMods` |
+| [5-7] Local graph build | A **local** `DependencyGraph` receives every registered system, skipping core systems that an active or a new mod replaces (§6.1); `Build()` proves the graph; a throw ⇒ the batch is refused | `BuildGraph` |
+| [8] Rebuild | `ParallelSystemScheduler.Rebuild` builds the contexts, initializes the systems that are new, and only then installs phases, metadata and contexts, as one object; a throw ⇒ nothing is installed and the batch is refused | `ParallelSystemScheduler.Rebuild` |
+| [9] Seed | The world seeders the batch queued run once, outside the graph; a throw ⇒ the graph from before is put back and the batch is refused | `RunPendingWorldSeeders` |
+| [10] Commit | `_activeMods` and `_activeShared` are extended. Nothing after this can fail | `RunApplyStages` |
 
-Error-kind note (code truth): stage [0]/[1]/[2] load failures and stage [4] `Initialize` throws are reported under `ValidationErrorKind.MissingDependency` with a descriptive message (`:263-266,334-337,357-360,408-411`) — the enum has no dedicated "load failed"/"init threw" kinds; the message, not the kind, carries the diagnosis.
+A fault of a mod never leaves `Apply` as an exception: it is a result with `Success = false`. `Apply` throws only for a null argument or a running pipeline.
+
+Error-kind note (code truth): stage [0]/[1]/[2] load failures and throws at stages [4], [8] and [9] are reported under `ValidationErrorKind.MissingDependency` with a descriptive message — the enum has no dedicated "load failed"/"init threw" kinds; the message, not the kind, carries the diagnosis.
 
 ### §8.3 Graph-rebuild atomicity — the commit guarantee
 
-`DependencyGraph` construction and `Build()` run on a **local variable**; the scheduler is replaced only after `Build()` succeeds. On any error the old scheduler stays active — phases, metadata, and per-system execution contexts swap in one assignment sequence inside `Rebuild` (`ParallelSystemScheduler.cs:200-221`). A partially built graph never exists from the scheduler's point of view. This is the engine's model prepare/commit transaction — the vocabulary mapping (prepare/validate/quiesce/commit) is per ENGINE_LIFECYCLE_AND_TRANSACTIONS.md, which uses this exact flow as its conformant example.
+`DependencyGraph` construction and `Build()` run on a **local variable**, and the scheduler installs a graph only after
+every system in it has initialized: phases, metadata and per-system contexts are one object, exchanged by one assignment. A
+partially built graph never exists from the scheduler's point of view. This is the engine's model prepare/commit
+transaction — the vocabulary mapping (prepare/validate/quiesce/commit) is per ENGINE_LIFECYCLE_AND_TRANSACTIONS.md, which
+uses this exact flow as its conformant example.
 
-Rollback inventory on the failure paths: `RollbackLoaded` removes each regular mod's capability owner and physically unloads it (swallowing rollback-time errors); `_registry.ResetModSystems()` clears mod systems, component ownership and pending world seeders; `_contractStore.RevokeAll(modId)` runs per mod. Registry/contract rollback runs on the stage [4]/[5-7] paths — after stage [3] failures nothing has registered yet. The rollback calls neither `RestrictedModApi.UnsubscribeAll` nor `ModRegistry.RemoveSubScheduler`: a rejected mod's subscriptions stay on the bus, its API entry stays in the registry, and its systems' `OnDispose` never runs ([docs/LEDGER.md](../LEDGER.md) F-83).
+**The guarantee.** After a refused `Apply`, whatever the stage, every mod that was active before still runs, in the same
+graph, and nothing the batch registered is left. `Apply` keeps one record of what it has added, and one method takes it
+out (`DiscardBatch`), in this order:
+
+1. the graph from before is put back;
+2. the component ids the batch created are withdrawn, unless stage [8] has begun. From the first `Initialize` of its systems
+   on, the code of the batch has the world and can have written it, and without the ids no retry could find what it wrote.
+   An id that an earlier load of the same mod left behind is kept in any case: it is how a reload finds its data (§9.4);
+3. mod by mod, in reverse load order, its API closes (§4.1), then unload steps 1 to 3.6 and 6 (§9.4): subscriptions, contracts, capability owner,
+   API entry, managed stores, systems, component ownership and queued seeders, native state, `OnDispose` of the systems,
+   `IMod.Unload` and the load context. A step that fails is a warning of the result. Step 7 is not waited for. Its fault, its quarantine and its Degraded reason end as well (§9.4).
+
+**What a refused batch does leave.** Its shared mods (§8.4). The world data its systems wrote in their `Initialize` and its seeders
+wrote, with the component ids of that data: the world is not rolled back ([docs/LEDGER.md](../LEDGER.md) F-58). Events it had already published. The bus
+subscriptions a `SystemBase` system made without the mod API (F-102). The unload of faulted mods at stage [-1] is a
+transition of its own and stands. `ApplyTransactionTests` holds the guarantee at each stage.
 
 ### §8.4 `PipelineResult` — partial-success semantics
 
 ```csharp
 public sealed record PipelineResult(
-    bool Success,                                // true only when the scheduler was rebuilt
+    bool Success,                                // true only when every mod of the batch is active
     IReadOnlyList<ValidationError> Errors,       // empty on success
-    IReadOnlyList<string> LoadedModIds,          // active after the apply
-    IReadOnlyList<string> FailedModIds)          // ids (or paths) that failed
+    IReadOnlyList<string> LoadedModIds,          // the regular mods this apply made active
+    IReadOnlyList<string> FailedModIds)          // every mod of a refused batch, by id or path
 {
     public IReadOnlyList<ValidationWarning> Warnings { get; init; }  // both paths
 }
 ```
 
-(`ModIntegrationPipeline.cs:21-36`.) The nuances that matter:
+(`PipelineResult`.) The nuances that matter:
 
-- **The regular-mod batch is all-or-nothing.** Errors accumulate across stages; if any error fires, the entire batch rolls back and `Success = false` — no mod is silently skipped (`:299-300,380-392`). `FailedModIds` distinguishes *which* inputs caused it.
-- **Shared mods are the partial-success exception.** Once loaded into the non-collectible shared ALC they persist for the session even when the batch fails (`:56-57` design comment; nothing in the rollback paths unloads them — only `_activeShared` bookkeeping is withheld until commit, `:490`). A retry of the same batch therefore reuses the resident shared mod (`ModLoader.TryGetLoadedShared`) and does not load it again (§9.4).
-- **Warnings ride both outcomes** — optional-dependency advisories, fault-drain unload warnings, and validator warnings are merged and attached to success and failure results alike (`:377-378` and every return).
+- **The regular-mod batch is all-or-nothing.** Errors accumulate across stages; if any error fires, the entire batch is refused and `Success = false` — no mod is silently skipped. `FailedModIds` names every mod of the batch, at fault or not: by its id, also a shared mod that stays resident, or by its path when it did not load. `Errors` says *which* mod caused it.
+- **Shared mods are the partial-success exception.** Once loaded into the non-collectible shared ALC they persist for the session even when the batch fails (nothing in the discard of a batch unloads them — only `_activeShared` bookkeeping is withheld until commit). A retry of the same batch therefore reuses the resident shared mod (`ModLoader.TryGetLoadedShared`) and does not load it again (§9.4). A shared mod that does not load is no exception: the result is a failure.
+- **Warnings ride both outcomes** — optional-dependency advisories, fault-drain unload warnings, and validator warnings are merged and attached to success and failure results alike (every return).
 
 ### §8.5 `UnloadAll`
 
-`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it; `ModMenuController.Commit` unloads removed mods individually and applies additions.
+`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, the last loaded first, so that a dependent leaves before what it depends on (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods are never unloaded. Its production caller is the shutdown transaction: `EngineSession.Dispose` calls `Pause` and then `UnloadAll` after the fence passes. The menu path does not use it; `ModMenuController.Commit` unloads removed mods individually and applies additions.
 
 ---
 
@@ -528,7 +576,7 @@ public sealed record PipelineResult(
 
 The predecessor stated both "transitions between states are atomic; failure mid-transition rolls back" (old §9) and "there is no atomic-unload guarantee; `Unload` is conceptually irreversible" (old §9.5.1) — the session's C7 finding. Both sentences were correct **about different stages**, and this document adopts the split explicitly, per ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §1:
 
-- **Atomic applies to the desired-state commit.** Apply commits by a single scheduler swap after a locally proven graph (§8.3); unload commits by removing the mod from the active set and swapping in the rebuilt graph. Before the commit point, failure rolls the candidate back and the old state stands (§8.3 rollback inventory). After it, the new desired state is published — never a mixture.
+- **Atomic applies to the desired-state commit.** Apply commits when the batch joins the active set, after a proven graph is installed and its seeders have run; until then the graph from before can be put back (§8.3); unload commits by removing the mod from the active set and swapping in the rebuilt graph. Before the commit point, failure takes the candidate out and the old state stands (§8.3). After it, the new desired state is published — never a mixture.
 - **Best-effort applies to reclamation of the old state.** The unload chain's cleanup steps (unsubscribe, revoke, remove, native teardown, ALC unload, GC pump) are sequential, best-effort, and monotonic: a step's failure logs a warning and the chain continues; nothing un-commits (§9.4). Reclamation can end in "leaked — restart advised" while the desired state honestly reads "disabled".
 
 **States as coded — say it plainly:** there is no mod-state enum. Current state is carried by booleans and set membership: the pipeline's `_activeMods`/`_activeShared` lists and `_isRunning` flag, the loader's `_loaded` map, the menu's per-row flags `IsCurrentlyActive`/`IsPendingActive`/`CanToggle` (`EditableModInfo`), the fault handler's queued set, and the scheduler's quarantine set (`ModQuarantine`). A quarantined mod also shows in the session's health: `EngineHealthKind.Degraded` with one `DegradedReason` per mod (`EngineHealth.cs`; §9.5). Separate desired-state and reclamation-state variables are the draft's proposal, not current truth.
@@ -537,43 +585,45 @@ The predecessor stated both "transitions between states are atomic; failure mid-
 
 ### §9.2 Hot reload through the menu ✓ LOCKED
 
-Hot reload is supported **only** via the mod menu with the simulation paused. Flow (menu implementation: `ModMenuController`, `ModMenuController.cs:102-320`):
+Hot reload is supported **only** via the mod menu with the simulation paused. Flow (menu implementation: `ModMenuController`, `ModMenuController.cs`):
 
-1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs:177-183`) and pauses via `Pause()` (run flag false — `:191`).
+1. The menu opens an editing session: `BeginEditing` snapshots the active set (`GetActiveMods`, `ModIntegrationPipeline.cs`) and pauses via `Pause()` (run flag false).
 2. The user toggles mods (`Toggle`/`CanToggle`, honoring §9.7 restrictions); `GetEditableState` renders the §9.1 boolean flags.
-3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs:236` region). `Cancel` discards the pending set.
+3. `Commit` unloads every removed mod via `UnloadMod`, then applies added paths via `Apply` (skipped entirely when nothing was added), then `Resume()` (`ModMenuController.cs` region). `Cancel` discards the pending set. When `Apply` refuses, the session stays open and paused. What was unloaded stays unloaded, and the controller reads the active set again, so a mod that was taken out can be put back.
 4. The simulation continues from the current world state against the new graph.
 
 Reloading a mod (same id, possibly different version) is unload-then-load in one session. Version lineage warnings per §7 axis 2.
 
 ### §9.3 No live-tick reload ✓ LOCKED
 
-Reloading during a tick is forbidden. `Apply`, `UnloadMod`, and `UnloadAll` all throw `InvalidOperationException("Pause the scheduler before …")` while the run flag is up (`ModIntegrationPipeline.cs:212-214,564-566,782-784`). The flag lives on the pipeline rather than the scheduler — a recorded M7.1 interpretation (`:93-113`); its default `false` ("paused") is load-bearing for every construct-then-Apply flow.
+Reloading during a tick is forbidden. `Apply`, `UnloadMod`, and `UnloadAll` all throw `InvalidOperationException("Pause the scheduler before …")` while the run flag is up (`ModIntegrationPipeline.cs`). The flag lives on the pipeline rather than the scheduler — a recorded M7.1 interpretation; its default `false` ("paused") is load-bearing for every construct-then-Apply flow.
 
 ### §9.4 THE unload chain — single, code-verified
 
-One chain exists: `ModIntegrationPipeline.UnloadMod(modId)` (`ModIntegrationPipeline.cs:561-592`, steps in `:612-759`). It is idempotent (unknown id returns an empty warning list) and rejects calls while running (§9.3). Steps, in the coded order and with the coded numbering:
+One chain exists: `ModIntegrationPipeline.UnloadMod(modId)` (`ModIntegrationPipeline.cs`). It is idempotent (unknown id returns an empty warning list) and rejects calls while running (§9.3). Steps, in the coded order and with the coded numbering:
 
 | Step | Action | Anchor |
 |---|---|---|
-| 1 | `RestrictedModApi.UnsubscribeAll()` — every tracked bus subscription removed | `:630-633`; `RestrictedModApi.cs:223-228` |
-| 2 | `IModContractStore.RevokeAll(modId)` — inter-mod contracts revoked | `:637-640` |
+| — | `RestrictedModApi.Close()`: from here on the mod can add nothing (§4.1), so no step has to look twice | `ModIntegrationPipeline.ReleaseRegistrations` |
+| 1 | `RestrictedModApi.UnsubscribeAll()` — every tracked bus subscription removed | `RestrictedModApi.cs` |
+| 2 | `IModContractStore.RevokeAll(modId)` — inter-mod contracts revoked | `ModIntegrationPipeline.cs` |
 | 2.5 | `KernelCapabilityRegistry.RemoveOwner("mod." + modId)` — the mod's owner registration and every capability token it emitted are dropped from the ledger (§3.4). Sits with steps 2 and 3 because it revokes the same class of thing: an authority the mod held while loaded. Idempotent, so running it after a rollback already removed the owner is a no-op. Shared mods are never unloaded, so this never runs for one | `ModIntegrationPipeline.cs` step 2.5; `KernelCapabilityRegistry.RemoveOwner` |
-| 3 | `ModRegistry.RemoveMod(modId)` — the mod's systems and component ownerships removed; **includes Path β reclamation**: `ClearManagedStores()` empties and drops every per-mod `ManagedStore<T>` and the resolver entry before system removal (the `_restrictedModApis` map this branch drains is filled by `RegisterRestrictedModApi`, which `Apply` calls for each mod at stage [4]) | `:646-649`; `ModRegistry.cs:173-200` (`:179-183`) |
-| 3.5 | Native scheduler-state teardown: `df_scheduler_unload_mod_native_state(hash)` removes the mod's native bus subscriptions, each tier under its own mutex, after draining the Normal batch (the capability, shared-memory, wake and access-declaration steps are stubs, SCHEDULER_ARCHITECTURE §4.3), returning `ModUnloadResult` with per-tier metrics; native failure messages surface as step-3.5 warnings; then the per-mod `ModSubScheduler` is torn down (`RemoveSubScheduler`) | `:665-691`; `src/DualFrontier.Core.Interop/ModUnloadInterop.cs:73,92,112-116` |
-| 3.6 | V (Vulkan) resource cleanup — `VResourceCleanup.UnloadModResources(modId)`, today a managed placeholder returning vacuous success (no pipeline-managed mod resources are registered); failures would surface as step-3.6 warnings | `:705-717`; `src/DualFrontier.Application/Bridge/VResourceCleanup.cs:27,52-62` |
-| 4 (fused 4+5) | Graph rebuild **and** scheduler swap, coupled in one step: a local `DependencyGraph` over the post-removal registry, fresh `SystemMetadata` snapshot, `_scheduler.Rebuild(...)` — coupled so the scheduler never briefly references systems whose types are being collected in step 6 | `:719-737` |
-| 6 | `ModLoader.UnloadMod(modId)`: `mod.Instance.Unload()` inside a swallowed try/catch (**no timeout, no abort** — the M0-era discipline), then `ModLoadContext.Unload()` (asynchronous, collaborative), then removal from the loader map | `:744-747`; `ModLoader.cs:212-231` |
-| — | `WeakReference` to the mod's ALC captured in a non-inlined frame; the mod is removed from `_activeMods` — **this is the desired-state commit**: it happens regardless of any step's outcome | `:749-757` |
-| 7 | Reclamation verification: spin on `WeakReference.IsAlive`, each iteration running the mandatory GC pump bracket `GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()` (the double collect restores monotonic progress because `WaitForPendingFinalizers` can resurrect finalizable graph nodes); cadence 100 × 100 ms = 10 s (`Step7TimeoutMs`, `:115-120`). On timeout a `ModUnloadTimeout` warning is appended — "the mod has been removed from the active set; restart the game to fully reclaim memory" — i.e. **leaked ⇒ advise restart** | `:585-589,912-935` |
+| 3 | `ModRegistry.RemoveMod(modId)` — the mod's systems and component ownerships removed; **includes Path β reclamation**: `ClearManagedStores()` empties and drops every per-mod `ManagedStore<T>` and the resolver entry before system removal (the `_restrictedModApis` map this branch drains is filled by `RegisterRestrictedModApi`, which `Apply` calls for each mod at stage [4]) | `ModRegistry.cs` |
+| 3.5 | Native scheduler-state teardown: `df_scheduler_unload_mod_native_state(hash)` removes the mod's native bus subscriptions, each tier under its own mutex, after draining the Normal batch (the capability, shared-memory, wake and access-declaration steps are stubs, SCHEDULER_ARCHITECTURE §4.3), returning `ModUnloadResult` with per-tier metrics; native failure messages surface as step-3.5 warnings; then the per-mod `ModSubScheduler` is torn down (`RemoveSubScheduler`) | `ModIntegrationPipeline.ReleaseRegistrations`; `ModUnloadInterop.cs` |
+| 3.6 | V (Vulkan) resource cleanup — `VResourceCleanup.UnloadModResources(modId)`, today a managed placeholder returning vacuous success (no pipeline-managed mod resources are registered); failures would surface as step-3.6 warnings | `ModIntegrationPipeline.ReleaseRegistrations`; `VResourceCleanup.cs` |
+| 4 (fused 4+5) | Graph rebuild **and** scheduler swap, coupled in one step: a local `DependencyGraph` over the post-removal registry, without the core systems that a remaining mod replaces, fresh `SystemMetadata` snapshot, `_scheduler.Rebuild(...)` — coupled so the scheduler never briefly references systems whose types are being collected in step 6. When the build or the rebuild throws (§6.3), the graph in force is installed again without the systems of this mod, and the throw becomes the warning of the step | `ModIntegrationPipeline.cs` |
+| 6 | `ModLoader.UnloadMod(modId)`: `mod.Instance.Unload()` inside a swallowed try/catch (**no timeout, no abort** — the M0-era discipline), then removal from the loader map, then `ModLoadContext.Unload()` (asynchronous, collaborative). The context comes last because a handler of its `Unloading` event can throw, and the id must be free for a retry all the same | `ModLoader.cs` |
+| — | `WeakReference` to the mod's ALC captured in a non-inlined frame; the mod is removed from `_activeMods` — **this is the desired-state commit**: it happens regardless of any step's outcome | `ModIntegrationPipeline.cs` |
+| — | The fault of the mod ends: `ParallelSystemScheduler.ReleaseQuarantine`, `ModFaultHandler.ClearFault`, then `OnModReleased`, which the composer wires to `EngineSession.ClearDegradedForMod`. It comes after the steps that run code of the mod, and it runs for an id that is not active too: a handler that outlived its mod (F-102) can have faulted | `ModIntegrationPipeline.ForgetFault` |
+| 7 | Reclamation verification: spin on `WeakReference.IsAlive`, each iteration running the mandatory GC pump bracket `GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()` (the double collect restores monotonic progress because `WaitForPendingFinalizers` can resurrect finalizable graph nodes); cadence 100 × 100 ms = 10 s (`Step7TimeoutMs`). On timeout a `ModUnloadTimeout` warning is appended — "the mod has been removed from the active set; restart the game to fully reclaim memory" — i.e. **leaked ⇒ advise restart** | `ModIntegrationPipeline.cs` |
 
-**Reloading a mod that depends on a shared vendor (W3).** A shared mod never leaves the session — the shared ALC is non-collectible (§5.1) — so on any later `Apply` its entry is REUSED (`ModLoader.TryGetLoadedShared`) rather than reloaded. Before W3 that reuse was unwired, and both reload shapes were closed: re-applying WITH the vendor threw "already loaded", re-applying WITHOUT it failed the dependency-presence check, which inspects only the current batch. `hotReload: true` was therefore unachievable for exactly the mods the shared-mod design exists to serve. Reuse is also what keeps SHARED type identity correct: every regular mod in the batch resolves the shared types to the same `Type` instances already-loaded mods hold.
+**Reloading a mod that depends on a shared vendor (W3).** A shared mod never leaves the session — the shared ALC is non-collectible (§5.1) — so on any later `Apply` its entry is REUSED (`ModLoader.TryGetLoadedShared`) rather than reloaded. The vendor need not be named again: the dependency-presence check and the capability check count active shared mods (§8.2). Reuse is also what keeps SHARED type identity correct: every regular mod in the batch resolves the shared types to the same `Type` instances already-loaded mods hold.
 
 **A reloaded mod DOES resume its own component state (F-60, CLOSED).** W3 measured the opposite and this paragraph said so: a regular mod's own component types live in its collectible ALC, so a reloaded mod defined a new `Type`, took a new id, read an empty span over its own component and re-seeded — and something kept the old ALC alive, so unload spent the full step-7 timeout and reported `ModUnloadTimeout`. The reload half was closed by ID-A (component identity re-keyed off the `Type` object); the leak half was closed by F60A, which bisected it to a lazy `Type`-keyed cache on the TICK path rather than the component registry the first diagnosis had blamed. Pinned now by `WeatherWaveGateTests.Reload_AdoptsTheSurvivingSingleton_ComponentIdentitySurvivesAlcReload` and the three `Unload_…_ReleasesTheModAlc…` facts, which assert reclamation rather than a leak.
 
-**Failure semantics (per-step best-effort).** Steps 1–3.6 (including 2.5) and 4 and 6 are each wrapped by `TryUnloadStep`: on exception the loader records a non-blocking `ValidationWarning` carrying `(modId, stepNumber)` and the message, and continues to the next step (`:853-872`). The chain is structured so each step is a no-op if its predecessor failed (removing systems from a mod that registered none is harmless). Step 7 is timeout-based, not exception-based, and runs even after a step-6 failure. A native step-3.5 rejection (e.g. the К-L18 precondition, §9.6) surfaces through the same warning pipeline and the chain **continues** — the shipped behavior matches the predecessor's §9.5.1 wording, and tightening it to abort-on-quiesce-failure is the lifecycle draft's proposal, fenced above. There is no atomic-unload guarantee: subscriptions removed in step 1 cannot be re-attached without re-running `Subscribe`.
+**Failure semantics (per-step best-effort).** Steps 1–3.6 (including 2.5) and 4 and 6 are each wrapped by `TryUnloadStep`: on exception the loader records a non-blocking `ValidationWarning` carrying `(modId, stepNumber)` and the message, and continues to the next step. The chain is structured so each step is a no-op if its predecessor failed (removing systems from a mod that registered none is harmless). Step 7 is timeout-based, not exception-based, and runs even after a step-6 failure. A native step-3.5 rejection (e.g. the К-L18 precondition, §9.6) surfaces through the same warning pipeline and the chain **continues** — the shipped behavior matches the predecessor's §9.5.1 wording, and tightening it to abort-on-quiesce-failure is the lifecycle draft's proposal, fenced above. The discard of a refused batch runs the same steps through the same method (`ReleaseRegistrations`). There is no atomic-unload guarantee: subscriptions removed in step 1 cannot be re-attached without re-running `Subscribe`.
 
-Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, the WR capture, and the active-set removal all run in `NoInlining` helpers so no stack frame or lambda display class roots the `LoadedMod`/`ModLoadContext` during the spin; the spin helper takes only `(modId, WR, warnings)` (`:611-614,884-916`; same pattern in `UnloadAll`'s id snapshot, `:836-843`).
+Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, the WR capture, and the active-set removal all run in `NoInlining` helpers so no stack frame or lambda display class roots the `LoadedMod`/`ModLoadContext` during the spin; the spin helper takes only `(modId, WR, warnings)` (the same pattern in `UnloadAll`'s id snapshot).
 
 **Resolved (was N-9 — the three-document step-order conflict):** the coded order above — *unsubscribe first*, then contracts, then registry removal — is the truth; the retired MOD_PIPELINE listing (RemoveSystems first, `IMod.Unload` as its own step 4, ClearManagedStores as its own step 5, a trailing `ModDisabledEvent` publish) does not match the code: `IMod.Unload` lives *inside* step 6 via `ModLoader.UnloadMod`, Path β reclamation lives *inside* step 3 via `ModRegistry.RemoveMod`, spec-steps 4 and 5 are fused into one coded step, and **no `ModDisabledEvent` type exists in the codebase** (repo-wide grep at HEAD).
 
@@ -581,16 +631,16 @@ Contract-adjacent GC engineering (it is what makes step 7 pass): steps 1–6, th
 
 What happens when a mod faults:
 
-1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that captured a context when it subscribed. A core-origin fault is written to the debug listener and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
-2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` adds the id to a deduplicating set under a lock and does nothing else. The message is dropped; no log is written.
-3. **Quarantine (scheduler catch only).** `ExecutePhase` commits the mod to `ModQuarantine`, and every system of that mod is skipped on every later tick of the session; the other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. A fault contained by the bus reaches the handler only: it does not quarantine the mod and records no Degraded reason, so the mod's systems and subscriptions keep running until the unload. Quarantine does not stop the mod's subscriptions either.
-4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, then `ClearFault`. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded. Nothing removes an id from the quarantine set, so a mod reloaded under the same id stays skipped for the session.
+1. **Detection.** Two catch sites, both routed through `SystemExecutionContext.RouteFault`, which dispatches on the `SystemOrigin` of the context: `ParallelSystemScheduler.ExecutePhase`, around each system's `Update`, and `DomainEventBus` delivery, synchronous and deferred, around a subscriber that captured a context when it subscribed. A core-origin fault is written to standard error with its stack, in every build and once for each context, and rethrown. A mod-origin fault is reported to the installed `IModFaultSink` and contained. `ModLoader.HandleModFault(modId, ModIsolationException)` is a second, public route to the same handler; nothing in `src/` calls it.
+2. **Recording.** `ModFaultHandler.ReportFault(modId, message)` keeps the first message of each mod and counts the later ones (`GetFault`). The message names the system, what it was running, the exception type and the text; it is one line of bounded length. The first one is also written to standard error. The write runs on a thread of its own and the reporter waits for it at most 100 ms, so an output that nobody reads cannot hold a tick.
+3. **Quarantine.** `ParallelSystemScheduler` is the `IModFaultSink` of every context it builds, so a fault from either catch site reaches it. It passes the report to `ModFaultHandler` and commits the mod to `ModQuarantine`: every system of that mod is skipped until the mod is unloaded. The other systems of the phase run and the deferred flush still happens. On the first commit the scheduler calls `OnModQuarantined`, which the composer wires to `EngineSession.ReportDegraded`. Quarantine does not stop the mod's subscriptions; their later faults are counted. `ModLoader.HandleModFault` reaches the handler only and does not quarantine.
+4. **Deferred unload.** At the next `ModIntegrationPipeline.Apply`, stage [-1] drains the queued set: each mod goes through the full §9.4 chain, which also ends its fault, its quarantine and its Degraded reason; a mod loaded again under the same id runs. The handler never calls back into the pipeline at fault time: a fault arrives mid-tick on a worker thread, and rebuilding the graph there would race with the other workers. After boot, the only caller of `Apply` in `src/` is `ModMenuController.Commit`, only when a mod was added, and no production code drives the controller: in the shipped composition a faulted mod is not unloaded.
 
-**What the user sees: nothing.** `EngineSession.HealthChanged` and `Health` have no consumer in `src/`, and the fault message is gone ([docs/LEDGER.md](../LEDGER.md) F-97).
+**What the user sees: one line on standard error, and nothing in the game.** `EngineSession.HealthChanged` and `Health` have no consumer in `src/` ([docs/LEDGER.md](../LEDGER.md) F-97).
 
-**Paths the containment does not cover.** An exception from `IMod.Initialize` is caught by `Apply`, which rolls the batch back (§8.3). An exception from a system's `Initialize` during the scheduler rebuild, or from a world seeder, is caught by neither and leaves `Apply`. A subscription made inside `IMod.Initialize` captures no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
+**Paths the containment does not cover.** An exception from `IMod.Initialize`, from a system's `Initialize` during the scheduler rebuild, or from a world seeder is caught by `Apply`, which refuses the batch (§8.3). A subscription made inside `IMod.Initialize` captures no context, so its handler's exception is rethrown: in a synchronous delivery it surfaces in the publisher and is attributed to the publisher's origin; in a deferred delivery it leaves `FlushDeferred`. An exception that nothing contains on the simulation thread ends the process.
 
-**Resolved (was N-8 — the three-way timing conflict):** the report is queued and, on the scheduler path, the quarantine committed at fault time; the unload chain runs at the next `Apply`. There is no `IMod.Unload` timeout or abort (the call is a swallowed try/catch with no time bound, `ModLoader.UnloadMod`), no `logs/mods/<mod-id>.log` writer, and no `ModDisabledEvent`.
+**Resolved (was N-8 — the three-way timing conflict):** the report is queued and the quarantine committed at fault time; the unload chain runs at the next `Apply`. There is no `IMod.Unload` timeout or abort (the call is a swallowed try/catch with no time bound, `ModLoader.UnloadMod`), no `logs/mods/<mod-id>.log` writer, and no `ModDisabledEvent`.
 
 > **FENCED (target / planned — not current truth):** user-facing surfacing — a banner, a per-mod fault log, and "disabled due to error" persistence across restarts (ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §2.3; ledger row F-97).
 
@@ -604,7 +654,7 @@ Per К-L18 (KERNEL_ARCHITECTURE.md Part 0): mod load/unload operations require *
 
 ### §9.7 Hot-reload-disabled mods ✓ LOCKED (D-7)
 
-A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: the menu grays the toggle (`EditableModInfo.CanToggle`) and `Toggle` rejects defensively (`ModMenuController.cs:152-201`); the user restarts instead.
+A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: the menu grays the toggle (`EditableModInfo.CanToggle`) and `Toggle` rejects defensively (`ModMenuController.cs`); the user restarts instead.
 
 > **✓ LOCKED (D-7).** Hybrid by build flavor: vanilla mods declare `hotReload: true` in source; the shipping build pipeline rewrites this to `false` in release manifests — development gets free hot-reload testing of vanilla mechanics, shipped builds get session stability.
 
@@ -625,7 +675,7 @@ A silent isolation violation is worse than a crash: corrupted state surfaces an 
 
 ### §10.1 The three mechanisms
 
-1. **Compile-time declarations.** Every `SystemBase` subclass carries `[SystemAccess(reads, writes)]` — the single source of truth for what the system reads and writes. Registration without it (or without `[TickRate]`) is rejected (`ModRegistry.RegisterSystem`; the scheduler independently refuses to build a context for an undeclared system — `ParallelSystemScheduler.cs:233-238`).
+1. **Compile-time declarations.** Every `SystemBase` subclass carries `[SystemAccess(reads, writes)]` — the single source of truth for what the system reads and writes. Registration without it (or without `[TickRate]`) is rejected (`ModRegistry.RegisterSystem`; the scheduler independently refuses to build a context for an undeclared system — `ParallelSystemScheduler.cs`).
 2. **DependencyGraph edge-building.** The scheduler consumes `[SystemAccess]` to compute writer-vs-reader edges and phase ordering: systems with no edge run on parallel scheduler threads; conflicting systems run sequentially. Detailed model in [THREADING.md](./THREADING.md).
 3. **Roslyn analyzers — shipped and enforcing.** 18 rules carry real detection logic and are enforced at shipped severities: 12 Error + 5 Warning are build-breaking under `TreatWarningsAsErrors=true`; one (DFL025_B) is IDE-only — per [ANALYZER_RULES.md](./ANALYZER_RULES.md) §4 (ground truth verified on disk; `tools/DualFrontier.Analyzers/Rules/{Architecture,Discipline,NativeBoundary}`). **This supersedes the retired ISOLATION.md statement that the analyzer stubs "emit zero diagnostics"** — that was true pre-A'.9.1 Phase β and is stale.
 
@@ -635,7 +685,7 @@ The runtime guard methods that previously threw `IsolationViolationException` fr
 
 ### §10.2 SystemExecutionContext
 
-Still active per tick as the *context carrier* (not a guard). It holds: the system name (diagnostics), `SystemOrigin` (`Core`/`Mod`) and `ModId` for mod-origin systems, the `IModFaultSink`, the `NativeWorld` handle, the `IGameServices` aggregator, and the Path β `IManagedStorageResolver` (`src/DualFrontier.Core/ECS/SystemExecutionContext.cs`). The scheduler pushes it before each `Update` and pops in `finally` (`ParallelSystemScheduler.cs:154-163`); it lives in a `ThreadLocal` slot per scheduler thread (`SystemExecutionContext.cs:35`); systems reach it through `SystemBase.NativeWorld`/`Services`/`ManagedStore<T>()`. Out-of-context calls fail loudly with `InvalidOperationException`. `async`/`await` inside system code is forbidden per [THREADING.md](./THREADING.md) — suspension would resume on a thread whose slot is null. Origin/modId flow from the `SystemMetadata` snapshot built at every apply/unload commit (`SystemMetadataBuilder`; `ParallelSystemScheduler.cs:240-264`).
+Still active per tick as the *context carrier* (not a guard). It holds: the system name (diagnostics), `SystemOrigin` (`Core`/`Mod`) and `ModId` for mod-origin systems, the `IModFaultSink`, the `NativeWorld` handle, the `IGameServices` aggregator, and the Path β `IManagedStorageResolver` (`src/DualFrontier.Core/ECS/SystemExecutionContext.cs`). The scheduler pushes it before each `Update` and pops in `finally` (`ParallelSystemScheduler.cs`); it lives in a `ThreadLocal` slot per scheduler thread (`SystemExecutionContext.cs`); systems reach it through `SystemBase.NativeWorld`/`Services`/`ManagedStore<T>()`. Out-of-context calls fail loudly with `InvalidOperationException`. `async`/`await` inside system code is forbidden per [THREADING.md](./THREADING.md) — suspension would resume on a thread whose slot is null. Origin/modId flow from the `SystemMetadata` snapshot built at every apply/unload commit (`SystemMetadataBuilder`; `ParallelSystemScheduler.cs`).
 
 ### §10.3 Two response modes: core crash vs mod soft-unload
 
@@ -644,11 +694,11 @@ The split, keyed on `SystemOrigin` stamped at registration (`ModRegistry.Registe
 | Origin | Behavior | Reason |
 |---|---|---|
 | `Core` (engine systems) | Exception propagates → **process crashes** | A developer bug; must be fixed, not survived |
-| `Mod` (loaded via ModLoader) | Fault reported → **mod skipped for the session and unloaded at the next `Apply`**, game continues | User content must not take the session down |
+| `Mod` (loaded via ModLoader) | Fault reported → **mod skipped until it is unloaded, at the next `Apply`**, game continues | User content must not take the session down |
 
-The `Mod` row holds for a fault in `Update`; a fault contained in a bus delivery is reported and queued for the unload but does not skip the mod (§9.5). The trigger is any exception in those two paths, not only an isolation violation; no `ModIsolationException` is involved. The paths in §9.5 that containment does not cover behave as they are described there.
+The `Mod` row holds for a fault in `Update` and for a fault contained in a bus delivery alike (§9.5). The trigger is any exception in those two paths, not only an isolation violation; no `ModIsolationException` is involved. The paths in §9.5 that containment does not cover behave as they are described there.
 
-The gameplay systems are mod-origin: the `dualfrontier.vanilla.scenario` mod registers them (`ScenarioMod.Initialize`), so a throw from one of them quarantines the whole scenario mod, whose systems are then skipped for the rest of the session while the process keeps running. W4_COMPOSITION_ROOT_BRIEF section 16.2, ruling R2, accepts quarantine semantics for gameplay systems because there is no game yet.
+The gameplay systems are mod-origin: the `dualfrontier.vanilla.scenario` mod registers them (`ScenarioMod.Initialize`), so a throw from one of them quarantines the whole scenario mod, whose systems are then skipped until the mod is unloaded, which in the shipped composition is at exit while the process keeps running. W4_COMPOSITION_ROOT_BRIEF section 16.2, ruling R2, accepts quarantine semantics for gameplay systems because there is no game yet.
 
 ### §10.4 System addition checklist (engine and mod authors)
 
@@ -665,7 +715,7 @@ The mod system is not a sandbox. A mod runs in-process with full .NET access. Is
 | Threat | Mechanism |
 |---|---|
 | Mod reaches for component storage outside its `[SystemAccess]` declaration | Structural: no managed component-access surface exists to misuse post-cutover — storage is reached through `NativeWorld`/`ManagedStore<T>()`, and declarations drive scheduler edges (§10.1). Build-time call-site detection is the fenced analyzer rule. |
-| A mod system throws in `Update`, or a mod subscriber in a contained bus delivery | `SystemExecutionContext.RouteFault` → `ModFaultHandler.ReportFault`; a throw in `Update` also quarantines the mod for the session; unload via the §9.4 chain at the next `Apply`; the core does not crash (§9.5). |
+| A mod system throws in `Update`, or a mod subscriber in a contained bus delivery | `SystemExecutionContext.RouteFault` → the scheduler, which reports to `ModFaultHandler` and quarantines the mod; unload via the §9.4 chain at the next `Apply`; the core does not crash (§9.5). |
 | Mod calls `GetSystem<T>()` | Surface removed at К8.3+К8.4 — no `GetSystem` exists on any mod-reachable type. |
 | Mod casts `IModApi` to `RestrictedModApi` | Structural unreachability (D-3, §4.5): `internal sealed`, internal construction, assembly outside the mod compile surface. |
 | Mod registers a system conflicting with another mod's writes | `ContractValidator` Phase B `WriteWriteConflict`, naming both mods and the component. |
@@ -684,7 +734,7 @@ The mod system is not a sandbox. A mod runs in-process with full .NET access. Is
 
 ### §11.3 The contract: best-effort structural isolation
 
-Dual Frontier's mod system promises: a well-behaved mod cannot *accidentally* crash the engine, corrupt state, or break other mods; a mod that faults in `Update` or in a contained bus delivery does not take the process down: it is unloaded at the next `ModIntegrationPipeline.Apply`, and after a fault in `Update` its systems are skipped for the session. Nothing shows this to the user and the fault message is dropped (F-97). A malicious mod can break the game, and the user accepts that risk by installing it. This is the contract operating systems offer processes, scaled down: ring 3 is enforced; ring 0 is reachable through deliberate effort.
+Dual Frontier's mod system promises: a well-behaved mod cannot *accidentally* crash the engine, corrupt state, or break other mods; a mod that faults in `Update` or in a contained bus delivery does not take the process down: its systems are skipped, and it is unloaded at the next `ModIntegrationPipeline.Apply`. The first fault is written to standard error; nothing in the game shows it (F-97). A malicious mod can break the game, and the user accepts that risk by installing it. This is the contract operating systems offer processes, scaled down: ring 3 is enforced; ring 0 is reachable through deliberate effort.
 
 ### §11.4 Required tests
 
@@ -694,28 +744,28 @@ The realized suites (`tests/DualFrontier.Modding.Tests/`): capability registry e
 
 ## §12 Error kinds — the `ValidationErrorKind` registry
 
-`ValidationErrorKind` (`src/DualFrontier.Application/Modding/ValidationError.cs`) has **exactly sixteen members**. (Resolved: the retired MOD_PIPELINE quoted a 4-member Phase-2-era snapshot of the same file; the listing below is the code truth. The count was fifteen until ID-A added `ComponentRegistrationFailed`.) Carriers: `ValidationError(ModId, Kind, Message, ConflictingModId?, ConflictingComponent?)` — blocking; `ValidationWarning(ModId, Message)` — non-blocking advisory shown alongside success (`ValidationError.cs:136-151`).
+`ValidationErrorKind` (`src/DualFrontier.Application/Modding/ValidationError.cs`) has **exactly sixteen members**. (Resolved: the retired MOD_PIPELINE quoted a 4-member Phase-2-era snapshot of the same file; the listing below is the code truth. The count was fifteen until ID-A added `ComponentRegistrationFailed`.) Carriers: `ValidationError(ModId, Kind, Message, ConflictingModId?, ConflictingComponent?)` — blocking; `ValidationWarning(ModId, Message)` — non-blocking advisory shown alongside success (`ValidationError.cs`).
 
 | Member | Introduced | Meaning / producing check |
 |---|---|---|
-| `IncompatibleContractsVersion` | baseline | `requiresContractsVersion`/`apiVersion` unsatisfiable by the current build (Phase A); the strict-v3 parse gate reuses this semantic in its rejection message (§2.2). |
+| `IncompatibleContractsVersion` | baseline | `requiresContractsVersion` unsatisfiable by the current build, in a manifest without `apiVersion` (Phase A, §7 axis 1); the strict-v3 parse gate reuses this semantic in its rejection message (§2.2). |
 | `WriteWriteConflict` | baseline | Two systems declare writes to the same component type (Phase B). |
-| `CyclicDependency` | baseline | Dependency cycle among shared or regular mods (§5.5); also the kind used when a local `DependencyGraph.Build()` fails at apply (`ModIntegrationPipeline.cs:466-474`). |
-| `MissingDependency` | baseline | Required mod id absent from the load batch (optional deps downgrade to warnings); also the umbrella kind for manifest-read/assembly-load/`Initialize` failures (§8.2 note). |
+| `CyclicDependency` | baseline | Dependency cycle among shared or regular mods (§5.5); also the kind used when a local `DependencyGraph.Build()` fails at apply (`ModIntegrationPipeline.cs`). |
+| `MissingDependency` | baseline | Required mod id absent from the load batch and not active (optional deps downgrade to warnings); also the umbrella kind for manifest-read/assembly-load/`Initialize` failures (§8.2 note). |
 | `IncompatibleVersion` | M5 | `apiVersion` or `dependencies[i].version` constraint not satisfied (Phases A+G). |
 | `MissingCapability` | M3 | A `capabilities.required` token provided by neither kernel nor listed dependency (Phase C). |
 | `SharedModWithEntryPoint` | M4 | `kind: "shared"` with a non-empty entry point or an `IMod` implementation (Phase F). |
 | `ContractTypeInRegularMod` | M4 | Regular mod exports `IModContract`/`IEvent` types (Phase E, D-4). |
-| `BridgeReplacementConflict` | M6 | Two mods in one batch replace the same FQN (Phase H, §6.2). |
+| `BridgeReplacementConflict` | M6 | Two mods replace the same FQN, both in the batch or one of them already active (Phase H, §6.2). |
 | `ProtectedSystemReplacement` | M6 | `replaces` names a system not `Replaceable = true` (§6.2). |
 | `UnknownSystemReplacement` | M6 | `replaces` names an FQN found in no loaded assembly (§6.2). |
 | `MissingManagedStorageAttribute` | К8.3+К8.4 | `RegisterManagedComponent<T>` without `[ManagedStorage]` — caught at registration before the store is created (§4.1). |
 | `FastTierContractViolation` | К10.2 | Fast-tier subscriber violates the bounded-execution contract (tier semantics: [EVENT_BUS.md](./EVENT_BUS.md)). |
 | `BusTierMismatch` | К10.2 | Manifest tier-specific capability vs the event type's `[EventTier]` disagree (§3.2). |
 | `BackgroundCoalesceMissing` | К10.2 | Background-tier event type missing its coalesce-function declaration (§3.2). |
-| `ComponentRegistrationFailed` | ID-A | A mod claimed a Path α component that could not be given a native type id during stage [4] of `Apply`. Two producers: the component's memory layout changed while a store for its identity is already live (re-adoption is refused by the layout fingerprint, and by native at a differing size), and a pipeline built against a world with no `ComponentTypeRegistry` bound. Fails the mod's load through the ordinary funnel — the batch rolls back and the identities the batch created are withdrawn (§8.3). |
+| `ComponentRegistrationFailed` | ID-A | A mod claimed a Path α component that could not be given a native type id during stage [4] of `Apply`. Three producers: the component's memory layout changed while a store for its identity is already live (re-adoption is refused by the layout fingerprint, and by native at a differing size), another mod that registered the same type first, also one that has left since, and a pipeline built against a world with no `ComponentTypeRegistry` bound. Fails the mod's load through the ordinary funnel — the batch rolls back and the identities the batch created are withdrawn (§8.3). |
 
-**Not every violation is a `ValidationErrorKind`.** Runtime capability misses surface as `CapabilityViolationException` (§3.6, §4.3); field operation failures as `FieldOperationFailedException` (`DualFrontier.Core.Interop`); manifest-parse failures and Path β / field registration failures as `InvalidOperationException` naming the path/type (§2.3, §4.1) — but **component-type** registration at `Apply` is a typed kind, `ComponentRegistrationFailed` above, not an exception the caller must catch; quiescence timeout exists as `PipelineQuiescenceTimeoutException` (`SimulationStateController.cs:142`).
+**Not every violation is a `ValidationErrorKind`.** Runtime capability misses surface as `CapabilityViolationException` (§3.6, §4.3); field operation failures as `FieldOperationFailedException` (`DualFrontier.Core.Interop`); manifest-parse failures and Path β / field registration failures as `InvalidOperationException` naming the path/type (§2.3, §4.1) — but **component-type** registration at `Apply` is a typed kind, `ComponentRegistrationFailed` above, not an exception the caller must catch; quiescence timeout exists as `PipelineQuiescenceTimeoutException` (`SimulationStateController.cs`).
 
 **Documented-but-reserved names (no enum member exists):** `QuiescentStatePreconditionViolated`, `PipelineQuiescenceTimeout`, `LayerCapabilityMismatch`, `VulkanModResourceCleanupFailed` (К10.3 v2 era) and `FieldRegistrationConflict`, `InvalidFieldDimensions`, `FieldCapabilityMismatch`, `ComputePipelineCompilationFailed`, `ComputePipelineRegistrationConflict`, `ComputeUnsupportedWarning` (K9/compute era). Their enum entries land with the implementations that need them — [docs/ROADMAP.md](../ROADMAP.md) §V substrate / §Native foundation tracks.
 
@@ -749,6 +799,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.6.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §8.2 and §8.3: `Apply` is one transaction with one way out — whatever the stage of a failure, the active mods still run in the same graph and nothing of the batch is left; §8.3 says what is. Dependencies, conflicts and `replaces` see the active mods (§3.5, §6, §7). A bare contracts version is a caret floor (§2.2, §7). A shared mod without exports is valid (§5.4). The fault path (§9.5, with §8.5, §9.2, §9.4, §10.3 and §11) follows the code: a fault in a system or in an event handler quarantines the mod until it is unloaded, the first one is written to standard error, a core fault is written with its stack, and `UnloadAll` goes in reverse load order. One id names one mod (§1.5); the API accepts registrations while `IMod.Initialize` runs and nothing after the release (§4.1); Phase G judges shared mods too (§7); a replaced bridge holds no write, and one that cannot come back does not keep an unloaded mod running (§6, §9.4); component ids stay once the systems of a batch have begun to initialize (§8.3); and `FailedModIds` names the whole batch (§8.4). Line numbers into source files that moved are gone; files and members are named. Section 12 names the third cause of `ComponentRegistrationFailed`. Section 5.5: a cycle through an active mod is a cycle. |
 | **1.5.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Three pointers follow the split of ROADMAP: open and deferred work there, closed milestones in the ROADMAP history report. No rule changes. |
 | **1.5.0** | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** Sections 9.5 and 10.3 state the fault path as built: `SystemExecutionContext.RouteFault` from the scheduler catch and from bus delivery, quarantine on the scheduler path, the Degraded reason, the unload at the next `Apply`, the uncontained paths, and that nothing surfaces a fault (F-97); section 11 promises the same. Sections 0 and 4.2 route events to the one `DomainEventBus`; `[SystemAccess]` declares reads and writes only; sections 8.5, 9.4 and 9.6 name the production callers of `UnloadAll`, `RegisterRestrictedModApi` and `SimulationStateController`; section 8.3 names what a rollback leaves behind (F-83). The Mod API law is K-L21. Sections 1, 2, 4.1, 7, 8.2 and 9.7 follow the tree: ten mod projects and the scenario mod's game references, `apiVersion` and its default, the factory overload, contracts `2.2.0`, the boot caller of `Apply`, and the built Release manifest rewrite. |
 | 1.4.3 | 2026-11-22 | **PATCH -- REV_3 (CORPUS_REVISION_1).** The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows); the 1.3.1 row below cross-references F-60, a CLOSED row, at `docs/LEDGER_ARCHIVE.md`. Pointer correction; no rule changes. |

@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.1
+version: 2.0.2
 first_authored: 2026-07-17
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: mixed
 next_review_due: 2027-06-11
 title: Dual Frontier development methodology
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-23
+last_review_event: 'PATCH 2.0.1 -> 2.0.2 2026-12-23 (LEDGER_1): section 5.2 names the workflow that builds the solution and runs the suite. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A07-6
@@ -352,7 +352,7 @@ The principle across configurations is minimal permissions per role, held by str
 
 The rules behind these lines are [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) sections 2 and 3 and [CODING_STANDARDS](./CODING_STANDARDS.md) section 8.4.
 
-Only the last of the five is a mechanism with an artifact in the repository: `.github/workflows/governance.yml` runs the register gates and the governance tests, and `.github/workflows/gitleaks.yml` scans for secrets. Neither builds the solution nor runs the full suite, and whether a red check blocks a merge is a setting of the hosting service, not a file in the tree. The first four are rules. An agent that broke one would be found by the integrator, by review or in the pull request; nothing in the repository would stop it beforehand. Any sandbox or permission setting of the agent tool belongs to the host and is not recorded here.
+Only the last of the five is a mechanism with an artifact in the repository: `.github/workflows/governance.yml` runs the register gates and the governance tests, `.github/workflows/suite.yml` builds the solution and runs the suite without its load probes, and `.github/workflows/gitleaks.yml` scans for secrets. Whether a red check blocks a merge is a setting of the hosting service, not a file in the tree. The first four are rules. An agent that broke one would be found by the integrator, by review or in the pull request; nothing in the repository would stop it beforehand. Any sandbox or permission setting of the agent tool belongs to the host and is not recorded here.
 
 ### 5.3 Falsifiable claims
 
@@ -537,6 +537,7 @@ At 2026-12-22 the repository is eight months old (first commit 2026-04-20), and 
 | **1.14.4** | 2026-11-22 | **PATCH** -- REV_3 (CORPUS_REVISION_1). The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows). Section 12.8 (the anti-pattern rule) and section 12.9 step (d) name `docs/LEDGER.md` where they named the ROADMAP section Findings ledger (F-series). The version note of 1.13.0 at the head of the document records that release's text and keeps its wording. Pointer correction; no rule changes. |
 | **2.0.0** | 2026-12-22 | **MAJOR** -- REV_4 (CORPUS_REVISION_1). The pipeline changed configuration on 2026-11-21, and this version records it. The document is now the research narrative of three eras (v1.x, v1.6, v2). Process law left: sections 12.7 and 12.9 for DEVELOPMENT_SYSTEM section 5, section 12.8 for its section 3.3, sections 12.1 to 12.6 for FRAMEWORK. Section 2.4: the no-split claim becomes a hypothesis under test. Section 5.3: the five impossibility claims are kept as v1.6 claims, and v2 makes none of them. Sections 3.2 and 9 state what is not measured. Sections 8.1 and 8.2 describe the Linux host. The version notes left the head of the document for this section, and the rows missing between 1.10 and 1.14.3 were added. Every section number and heading is unchanged; the lesson texts keep their bytes. |
 | **2.0.1** | 2026-12-22 | **PATCH** -- REV_6 (CORPUS_REVISION_1). Section 7.1 names waves W5 to W8 where its forward target named M8 to M10, and the ROADMAP entry of section 11 follows the rewritten file. No claim of the method changes. |
+| **2.0.2** | 2026-12-23 | **PATCH** -- LEDGER_1. Section 5.2 names the workflow that builds the solution and runs the suite. No claim of the method changes. |
 
 **Transcribed notes.** The head of 1.14.4 also carried notes for versions 1.6 to 1.10, and section 12.7 a rationale for 1.9. The rows above cover them in shorter form, so they are kept here in their own words (section numbers in them are those of their version):
 

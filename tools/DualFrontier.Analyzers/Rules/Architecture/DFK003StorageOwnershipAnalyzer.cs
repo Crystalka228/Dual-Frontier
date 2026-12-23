@@ -5,23 +5,12 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DualFrontier.Analyzers.Rules.Architecture;
 
 /// <summary>
-/// DFK003 — К-L3 storage ownership invariant. Native side owns ECS storage;
-/// managed accesses occur via stable spans per К-L7 protocol.
+/// DFK003: reports a class that implements <c>IComponent</c> without
+/// <c>[ManagedStorage]</c>. A struct component lives in native storage; a class
+/// component is held by a managed store and has to say so.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.1.
-/// </para>
-/// <para>
-/// Canonical К-L invariant text: KERNEL_ARCHITECTURE.md Part 0 К-L3 row.
-/// Canonical detection narrative: K_CLOSURE_REPORT.md §7.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// K-L3; ANALYZER_RULES section 1.1 (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DFK003StorageOwnershipAnalyzer : DiagnosticAnalyzer
@@ -37,8 +26,7 @@ public sealed class DFK003StorageOwnershipAnalyzer : DiagnosticAnalyzer
     private static readonly LocalizableString Description =
         "Native side owns ECS storage allocation, layout, and lifetime per К-L3. " +
         "Managed code may only access storage через stable spans exposed by Span protocol (К-L7). " +
-        "Direct managed allocation of ECS-shaped storage or unsanctioned ownership transfer violates К-L3. " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "Direct managed allocation of ECS-shaped storage or unsanctioned ownership transfer violates К-L3.";
 
     private const string Category = "DualFrontier.Architecture";
 
@@ -60,10 +48,6 @@ public sealed class DFK003StorageOwnershipAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // К-L3 Path α/β: a struct IComponent is Path α (native storage, no
-        // [ManagedStorage]); a class IComponent is Path β (managed store, requires
-        // [ManagedStorage]). The two mismatches are the storage-ownership violations.
-        // Compile-time isolation (A'.6) already keeps this small.
         context.RegisterSymbolAction(AnalyzeComponentType, SymbolKind.NamedType);
     }
 
@@ -103,9 +87,6 @@ public sealed class DFK003StorageOwnershipAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        // A struct IComponent is Path α by construction: [ManagedStorage] is
-        // AttributeUsage(Class)-only, so a struct cannot carry it (compile-prevented,
-        // CS0592). The reachable violation is a class IComponent missing [ManagedStorage].
         if (type.TypeKind == TypeKind.Class && !hasManagedStorage)
         {
             context.ReportDiagnostic(Diagnostic.Create(

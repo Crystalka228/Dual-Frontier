@@ -5,10 +5,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace DualFrontier.Analyzers.Rules.Discipline;
 
 /// <summary>
-/// Shared detection helpers for the Lesson #25 / DFL025 family (DFL025_B here at C3,
-/// DFL025_A at C4). Attribute identity is matched by canonical FQN display string per
-/// Lesson #N19 — the analyzer holds no compile-time reference to DualFrontier.Contracts
-/// or xUnit; fixtures declare the FQN-matched types themselves.
+/// Detection shared by DFL025_A and DFL025_B. Attributes are matched by full
+/// name, because the analyzer references neither Contracts nor xUnit; test
+/// fixtures declare types with those names.
 /// </summary>
 internal static class ReservedStubAnalysis
 {
@@ -119,10 +118,8 @@ internal static class ReservedStubAnalysis
     }
 
     /// <summary>
-    /// True if any symbol referenced in <paramref name="method"/>'s body is owned by
-    /// (or is) a <c>[ReservedStub]</c>-tagged type. (Reflection-only exemption per
-    /// DFL025_A is a documented refinement — not yet distinguished; harmless while the
-    /// stub-touching-test baseline is 0.)
+    /// True if <paramref name="method"/>'s body refers to a <c>[ReservedStub]</c>
+    /// type or a member of one; a reflection-only reference counts.
     /// </summary>
     public static bool MethodTouchesReservedStub(
         SemanticModel model, MethodDeclarationSyntax method, CancellationToken cancellationToken)

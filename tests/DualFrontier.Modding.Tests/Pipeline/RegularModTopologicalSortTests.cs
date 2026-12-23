@@ -8,20 +8,17 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// Helper-level coverage for M5.1 regular-mod topological sort
-/// (<see cref="ModIntegrationPipeline.TopoSortRegularMods"/>) and a
-/// regression guard that <see cref="ModIntegrationPipeline.TopoSortSharedMods"/>
-/// still detects shared-mod cycles after the M5.1 refactor extracted
-/// <see cref="ModIntegrationPipeline.TopoSortByPredicate"/>.
+/// The load order of the mods of a batch, and the refusal of a dependency cycle
+/// (MOD_OS_ARCHITECTURE section 5.5, cycle rules). Regular and shared mods are ordered separately,
+/// each by the dependencies on its own kind.
 /// </summary>
 public sealed class RegularModTopologicalSortTests
 {
+    private const string Citation = "MOD_OS_ARCHITECTURE section 5.5, cycle rules";
+
     [Fact]
     public void RegularMods_Acyclic_LoadsInTopologicalOrder()
     {
-        // A depends on B, B depends on C — a linear chain. Sorted output
-        // must place dependencies before their dependents regardless of
-        // input order, so [C, B, A].
         var modA = new ModManifest
         {
             Id = "tests.regular.a",
@@ -93,8 +90,7 @@ public sealed class RegularModTopologicalSortTests
             e.ModId == "tests.regular.a" && e.Message.Contains("tests.regular.b"));
         cycleErrors.Should().Contain(e =>
             e.ModId == "tests.regular.b" && e.Message.Contains("tests.regular.a"));
-        cycleErrors.Should().OnlyContain(e => e.Message.Contains("§8.7"),
-            "the regular-mod cycle diagnostic must cite MOD_OS_ARCHITECTURE §8.7");
+        cycleErrors.Should().OnlyContain(e => e.Message.Contains(Citation));
     }
 
     [Fact]
@@ -139,9 +135,6 @@ public sealed class RegularModTopologicalSortTests
     [Fact]
     public void RegularMod_DependsOnSharedMod_NotInRegularCycleGraph()
     {
-        // Regular A depends on shared B. The predicate filters edges whose
-        // target is not regular, so the shared dep does NOT participate in
-        // regular-cycle detection and the sort completes successfully.
         var regularA = new ModManifest
         {
             Id = "tests.regular.a",
@@ -170,10 +163,6 @@ public sealed class RegularModTopologicalSortTests
     [Fact]
     public void RegularMod_DependsOnMissingMod_NotInRegularCycleGraph()
     {
-        // Regular A depends on missing C. The TryGetValue lookup filters
-        // out missing targets, so no edge is added and the sort completes
-        // for A. (Presence-checking is the job of CheckDependencyPresence,
-        // not the toposort.)
         var regularA = new ModManifest
         {
             Id = "tests.regular.a",
@@ -196,9 +185,6 @@ public sealed class RegularModTopologicalSortTests
     [Fact]
     public void SharedMods_DependCycleStill_DetectedSeparately()
     {
-        // Regression guard: after the M5.1 refactor extracted
-        // TopoSortByPredicate, TopoSortSharedMods must still detect cycles
-        // in the shared-mod dependency graph and cite D-5 LOCKED.
         var sharedA = new ModManifest
         {
             Id = "tests.shared.a",
@@ -223,7 +209,6 @@ public sealed class RegularModTopologicalSortTests
         sorted.Should().BeEmpty();
         cycleErrors.Should().HaveCount(2);
         cycleErrors.Should().OnlyContain(e => e.Kind == ValidationErrorKind.CyclicDependency);
-        cycleErrors.Should().OnlyContain(e => e.Message.Contains("D-5 LOCKED"),
-            "the shared-mod cycle diagnostic must still cite D-5 LOCKED after the refactor");
+        cycleErrors.Should().OnlyContain(e => e.Message.Contains(Citation));
     }
 }

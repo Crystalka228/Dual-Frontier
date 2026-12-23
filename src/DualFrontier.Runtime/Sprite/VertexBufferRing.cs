@@ -4,14 +4,17 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Sprite;
 
 /// <summary>
-/// V0.C.2 N-frame ring buffer per S-LOCK-2 (Q1c ratification).
-/// Per-frame chunk size = maxSpritesPerFrame × 4 vertices × sizeof(SpriteVertex 20 bytes).
-/// Total ring size = chunkSize × frameCount; typical frameCount = swapchain image count (2-3).
-/// Each frame writes own chunk avoiding cross-frame synchronization hazards.
-///
-/// Host-visible + host-coherent memory per V0.B MemoryAllocator bumper pattern. Caller must
-/// fence-synchronize per V0.B imageAvailable + V0.C.1 per-image renderFinished — frame N+frameCount
-/// write must NOT collide с frame N's GPU consumption.
+/// Sprite vertices for the GPU, one slot per frame index modulo <see cref="FrameCount"/>. A slot
+/// holds one batch, and the CPU writes it in place, so a slot must not be begun again while a
+/// batch in it can still be drawn. Two rules keep that:
+/// <list type="bullet">
+/// <item>until the batch is submitted, <see cref="BeginFrame"/> refuses its slot;</item>
+/// <item>from the submission to the end of the GPU's read, the caller's frame fence is the only
+/// protection. The ring sees no fence: wait it before beginning a frame whose slot the submission
+/// may use (VULKAN_SUBSTRATE section 5.3, graphics-side frame synchronization).</item>
+/// </list>
+/// Submitting one recording a second time, after its slot was begun again, is not detected.
+/// The memory is host-coherent, so a submission sees every write made before it.
 /// </summary>
 public sealed class VertexBufferRing : IDisposable
 {
@@ -20,26 +23,29 @@ public sealed class VertexBufferRing : IDisposable
     private readonly int _frameCount;
     private readonly int _maxSpritesPerFrame;
     private readonly ulong _chunkSize;
-    private uint _activeFrame;
-    private uint _lastBegunFrameIndex = uint.MaxValue;
+    private readonly RecordedBatch[] _slotBatches;
+    private uint _activeSlot;
     private IntPtr _mappedPtr;
     private ulong _writeOffset;
     private int _spritesSubmittedThisFrame;
     private bool _disposed;
 
-    /// <summary>Per-frame chunk size в bytes (= maxSpritesPerFrame × 4 × 20).</summary>
+    /// <summary>Size of one slot in bytes.</summary>
     public ulong ChunkSize => _chunkSize;
 
-    /// <summary>Number of ring slots (typically swapchain image count).</summary>
+    /// <summary>
+    /// Number of slots, fixed at construction. A swapchain that grows past it shares slots between
+    /// images, which the two rules above still cover.
+    /// </summary>
     public int FrameCount => _frameCount;
 
-    /// <summary>Maximum sprites that can be written в a single frame chunk.</summary>
+    /// <summary>Sprites one slot can hold.</summary>
     public int MaxSpritesPerFrame => _maxSpritesPerFrame;
 
-    /// <summary>Underlying VkBuffer handle. Caller uses с vkCmdBindVertexBuffers.</summary>
+    /// <summary>The VkBuffer to bind, at the offset <see cref="EndFrame"/> returns.</summary>
     public IntPtr Handle => _buffer.Handle;
 
-    /// <summary>Number of sprites written в current frame (resets at BeginFrame).</summary>
+    /// <summary>Sprites written since the last <see cref="BeginFrame"/>.</summary>
     public int SpritesSubmittedThisFrame => _spritesSubmittedThisFrame;
 
     public VertexBufferRing(
@@ -62,7 +68,8 @@ public sealed class VertexBufferRing : IDisposable
         _device = device;
         _frameCount = frameCount;
         _maxSpritesPerFrame = maxSpritesPerFrame;
-        // 4 vertices per sprite × 20 bytes per SpriteVertex.
+        _slotBatches = new RecordedBatch[frameCount];
+        // 4 vertices of 20 bytes (SpriteVertex) per sprite.
         _chunkSize = (ulong)maxSpritesPerFrame * 4UL * 20UL;
         ulong totalSize = _chunkSize * (ulong)frameCount;
 
@@ -73,8 +80,13 @@ public sealed class VertexBufferRing : IDisposable
     }
 
     /// <summary>
-    /// Begin writing к chunk N (frameIndex modulo frameCount). Maps memory at chunk offset.
+    /// Opens the slot of <paramref name="frameIndex"/> for writing. The same index may come twice in
+    /// a row: a recreated swapchain restarts its indices, and a mailbox present can release an image
+    /// at once. What is refused is a slot whose batch is recorded and not submitted, because that
+    /// batch would draw the new vertices.
     /// </summary>
+    /// <exception cref="InvalidOperationException">A frame is open, or the slot's batch awaits
+    /// submission.</exception>
     public void BeginFrame(uint frameIndex)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -83,29 +95,17 @@ public sealed class VertexBufferRing : IDisposable
             throw new InvalidOperationException("VertexBufferRing.BeginFrame called twice without EndFrame.");
         }
 
-        // F02 guard: each ring chunk is selected purely by frameIndex % frameCount and is
-        // sized for exactly one batch (maxSpritesPerFrame). Beginning two consecutive frames
-        // on the same frameIndex — the ">10K sprites → multiple BeginFrame/EndFrame cycles"
-        // path — remaps the same chunk and rewrites from offset 0, silently overwriting the
-        // prior batch's vertices before its draw is submitted. Fail fast instead of corrupting:
-        // the caller must raise maxSpritesPerFrame to fit the scene in one batch, or submit +
-        // present (advancing the swapchain image) between batches.
-        //
-        // The invariant is scoped to one SWAPCHAIN GENERATION (F-51). Acquire indices restart
-        // when the swapchain is replaced, so the index just used can legitimately be handed
-        // back as the first index of the new swapchain — which is not a second batch and must
-        // not trip this guard. ResetFrameTracking() marks that boundary.
-        if (frameIndex == _lastBegunFrameIndex)
+        uint slot = frameIndex % (uint)_frameCount;
+        if (_slotBatches[slot].AwaitsSubmission)
         {
             throw new InvalidOperationException(
-                $"VertexBufferRing.BeginFrame reused ring slot {frameIndex % (uint)_frameCount} for two " +
-                "consecutive frames without the swapchain image advancing; a second sprite batch would " +
-                "overwrite the first batch's vertices before submission (F02). Raise maxSpritesPerFrame to " +
-                "fit the scene in one batch, or submit + present between batches.");
+                $"VertexBufferRing.BeginFrame: slot {slot} holds a sprite batch that is recorded and not " +
+                "submitted; its draws would read the new vertices. Submit or reset its command buffer " +
+                "first, or put all sprites of the frame into one batch.");
         }
 
-        _activeFrame = frameIndex % (uint)_frameCount;
-        ulong chunkOffset = (ulong)_activeFrame * _chunkSize;
+        _activeSlot = slot;
+        ulong chunkOffset = slot * _chunkSize;
 
         VkResult result = VkApi.vkMapMemory(
             _device.Handle,
@@ -121,36 +121,11 @@ public sealed class VertexBufferRing : IDisposable
 
         _writeOffset = 0;
         _spritesSubmittedThisFrame = 0;
-        _lastBegunFrameIndex = frameIndex;
     }
 
     /// <summary>
-    /// Marks a swapchain-generation boundary: the next <see cref="BeginFrame"/> may reuse the
-    /// frame index the previous generation ended on.
-    ///
-    /// <para>Call this whenever the swapchain is replaced. <see cref="BeginFrame"/>'s F02 guard
-    /// compares against the last index begun, which is only meaningful while the acquire
-    /// sequence is continuous; a recreate restarts that sequence, and without this reset the
-    /// legitimate "same index, new swapchain" case is indistinguishable from the "second batch
-    /// in one frame" case the guard exists to catch (F-51). The guard itself is unchanged — it
-    /// still fires for two BeginFrame calls on one index within a generation.</para>
-    /// </summary>
-    public void ResetFrameTracking()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_mappedPtr != IntPtr.Zero)
-        {
-            throw new InvalidOperationException(
-                "VertexBufferRing.ResetFrameTracking called while a frame is open; end the frame " +
-                "before replacing the swapchain.");
-        }
-
-        _lastBegunFrameIndex = uint.MaxValue;
-    }
-
-    /// <summary>
-    /// Write 4 vertices к current frame chunk. Vertex order must match index pattern (0,1,2,2,3,0):
-    /// TL → TR → BR → BL.
+    /// Writes one quad into the open slot, in the vertex order <see cref="SpriteIndexBuffer"/>
+    /// expects.
     /// </summary>
     public unsafe void WriteSprite(in SpriteVertex tl, in SpriteVertex tr, in SpriteVertex br, in SpriteVertex bl)
     {
@@ -175,10 +150,13 @@ public sealed class VertexBufferRing : IDisposable
     }
 
     /// <summary>
-    /// Unmap memory + return current frame's chunk offset for vkCmdBindVertexBuffers.
+    /// Closes the open slot and returns its byte offset in the buffer. The slot stays closed to
+    /// <see cref="BeginFrame"/> until the current recording of <paramref name="commandBuffer"/>, the
+    /// one that draws this batch, is submitted or discarded.
     /// </summary>
-    public ulong EndFrame()
+    public ulong EndFrame(VulkanCommandBuffer commandBuffer)
     {
+        ArgumentNullException.ThrowIfNull(commandBuffer);
         if (_mappedPtr == IntPtr.Zero)
         {
             throw new InvalidOperationException("VertexBufferRing.EndFrame without BeginFrame.");
@@ -186,8 +164,9 @@ public sealed class VertexBufferRing : IDisposable
 
         VkApi.vkUnmapMemory(_device.Handle, _buffer.Allocation.DeviceMemory);
         _mappedPtr = IntPtr.Zero;
+        _slotBatches[_activeSlot] = new RecordedBatch(commandBuffer, commandBuffer.Recording);
 
-        return (ulong)_activeFrame * _chunkSize;
+        return _activeSlot * _chunkSize;
     }
 
     public void Dispose()
@@ -203,5 +182,12 @@ public sealed class VertexBufferRing : IDisposable
         }
         _buffer.Dispose();
         _disposed = true;
+    }
+
+    /// <summary>The batch last written into a slot: the command buffer that draws it, and which
+    /// recording of that buffer.</summary>
+    private readonly record struct RecordedBatch(VulkanCommandBuffer? CommandBuffer, ulong Recording)
+    {
+        public bool AwaitsSubmission => CommandBuffer is not null && CommandBuffer.AwaitsSubmission(Recording);
     }
 }

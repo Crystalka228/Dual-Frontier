@@ -9,13 +9,31 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Sharing;
 
 /// <summary>
-/// Coverage for ContractValidator Phase F (MOD_OS_ARCHITECTURE §5.2
-/// shared-mod compliance — manifest fields and IMod-presence rules) and
-/// ModIntegrationPipeline.TopoSortSharedMods (D-5 LOCKED shared-mod cycle
-/// detection per §1.4).
+/// What a shared mod may be (MOD_OS_ARCHITECTURE section 5.4, restrictions on shared mods), and the
+/// refusal of cycles among shared mods (section 5.5, cycle rules).
 /// </summary>
 public sealed class SharedModComplianceTests
 {
+    /// <summary>A shared mod that vends nothing does nothing, and that is no fault.</summary>
+    [Fact]
+    public void SharedMod_WithoutExportedTypes_IsValid()
+    {
+        LoadedSharedMod mod = MakeStubSharedMod(new ModManifest
+        {
+            Id = "tests.shared.empty",
+            Kind = ModKind.Shared,
+        });
+        mod.ExportedTypes.Should().BeEmpty("the case under test");
+
+        ValidationReport report = new ContractValidator().Validate(
+            mods: Array.Empty<LoadedMod>(),
+            coreSystems: Array.Empty<SystemBase>(),
+            sharedMods: new[] { mod });
+
+        report.Errors.Should().BeEmpty();
+        report.IsValid.Should().BeTrue();
+    }
+
     [Fact]
     public void SharedMod_WithEntryAssemblyInManifest_ProducesSharedModWithEntryPointError()
     {
@@ -225,7 +243,7 @@ public sealed class SharedModComplianceTests
 
         (IReadOnlyList<ModManifest> sortedShared, IReadOnlyList<ValidationError> cycleErrors) =
             ModIntegrationPipeline.TopoSortSharedMods(
-                new[] { modB, modA, core },  // input order intentionally reversed
+                new[] { modB, modA, core },
                 manifestsById);
 
         cycleErrors.Should().BeEmpty();
@@ -241,12 +259,7 @@ public sealed class SharedModComplianceTests
     [Fact]
     public void SharedMod_WithRegularModDependency_NotConsideredForCycleDetection()
     {
-        // Shared mod A declares a dependency on regular mod R; R declares a
-        // dependency on A. D-5 LOCKED applies to the shared-mod dependency
-        // graph specifically (MOD_OS_ARCHITECTURE §1.4) — a shared/regular
-        // edge does not contribute to that graph, so the helper must accept
-        // A without a cycle error. Regular-mod cycles surface separately in
-        // M5's general dependency resolver.
+        // The cycle runs through a regular mod, and the rule covers the graph of shared mods alone.
         var sharedA = new ModManifest
         {
             Id = "tests.shared.a",
@@ -269,16 +282,14 @@ public sealed class SharedModComplianceTests
             ModIntegrationPipeline.TopoSortSharedMods(new[] { sharedA }, manifestsById);
 
         cycleErrors.Should().BeEmpty(
-            "D-5 only governs the shared-mod dependency graph; cross-kind " +
-            "edges to regular mods are out of scope at this layer");
+            "the rule governs the shared-mod dependency graph; an edge to a " +
+            "regular mod is not part of it");
         sortedShared.Should().ContainSingle().Which.Id.Should().Be("tests.shared.a");
     }
 
     /// <summary>
-    /// Builds a <see cref="LoadedSharedMod"/> minimally for tests that only
-    /// exercise Phase F's manifest-level validations. The shared ALC owns no
-    /// assemblies, so the IMod scan inside Phase F runs zero iterations and
-    /// only manifest-field violations fire.
+    /// A shared mod with a manifest and an empty load context: the scan for <see cref="IMod"/>
+    /// finds no assembly, so only the manifest rules can fire.
     /// </summary>
     private static LoadedSharedMod MakeStubSharedMod(ModManifest manifest)
     {

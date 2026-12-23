@@ -5,13 +5,9 @@ using DualFrontier.Contracts.Core;
 namespace DualFrontier.Events.Pawn;
 
 /// <summary>
-/// Periodic snapshot of one pawn's HUD-relevant state. Emitted by
-/// PawnStateReporterSystem on its SLOW tick. Nothing subscribes: the engine used to forward it
-/// to the presentation bridge as a PawnStateCommand whose handler read none of its fields, and
-/// that forwarding went with the composition root. The event is still published every SLOW tick
-/// and is the surface a HUD will read.
-/// All need values are wellness 0..1 (1 = best), passed through directly
-/// from NeedsComponent.
+/// A snapshot of one pawn for a HUD, published by <c>PawnStateReporterSystem</c>
+/// on its SLOW tick. Nothing in the game subscribes to it yet. Need values are
+/// wellness from 0 to 1, 1 best.
 /// </summary>
 public sealed record PawnStateChangedEvent : IEvent
 {
@@ -26,10 +22,9 @@ public sealed record PawnStateChangedEvent : IEvent
     public required bool     JobUrgent { get; init; }
 
     /// <summary>
-    /// Top 3 skills by descending level. Each entry is the SkillKind and
-    /// the integer level (0..SkillsComponent.MaxLevel). May be empty if
-    /// the pawn has no SkillsComponent or its Levels dictionary is null.
-    /// Order: highest level first; ties broken by SkillKind enum order.
+    /// The three highest skills, highest level first and ties in
+    /// <see cref="SkillKind"/> order. Empty when the pawn has no skills component
+    /// or it was never populated.
     /// </summary>
     public required IReadOnlyList<(SkillKind Kind, int Level)> TopSkills { get; init; }
 }

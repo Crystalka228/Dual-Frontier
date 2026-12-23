@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: f5c5e97
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The Systems and mods rows, the scheduling and event-routing paragraphs, the AI and Persistence paragraphs and the fault sentence are re-measured, and section 2.1 states the grant rule and its test: one DomainEventBus, EngineComposer in place of the deleted composition root, AI referenced by the Scenario mod only.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 ---
@@ -91,7 +91,7 @@ Per К-L12 (KERNEL_ARCHITECTURE.md Part 0): native kernel scheduling is sovereig
 Scheduling and event routing have not cut over. Today, in production:
 
 - **Scheduling.** Phases are planned by the managed `DependencyGraph` — built EMPTY at composition (`EngineComposer.CreateSession`) and rebuilt with the real system set by `ModIntegrationPipeline.Apply` since W4 — and executed via `Parallel.ForEach` (`ParallelSystemScheduler.ExecutePhase`; the `ParallelSystemScheduler` constructor sets MaxDegreeOfParallelism = ProcessorCount − 2). The dual-registration loop in `EngineComposer.CreateSession` that also installs systems in the native `SystemGraph` is fed an empty core set, so the native graph holds no systems in production (F-70); what the loop would register is empty read/write component-id sets and a Timer wake at rate 1. The reverse-P/Invoke bridge that would let native dispatch drive managed execution (`ManagedSystemDispatcher.OnBatch`, `[UnmanagedCallersOnly]`; registered via `SchedulerAdapter.Register`) is on disk and exercised only by `BatchedCallbackTests.cs` — zero production call sites.
-- **Event routing.** Every production event travels the one managed `DomainEventBus` behind `GameServices` (`src/DualFrontier.Core/Bus/GameServices.cs`, constructed in `EngineComposer.CreateSession`); the five `IGameServices` getters are bridges to it ([EVENT_BUS.md](./EVENT_BUS.md) §1). `BusFacade.UseNativeBusForDispatch` defaults `false`; no production code constructs a `BusFacade`. The native bus is touched in production by the Background-tier idle-slot drain each tick (`GameLoop.RunLoop`, via `ManagedBusBridge.DrainBackgroundBatch`), the per-mod unsubscribe of the unload chain, and the bus clear at shutdown (EVENT_BUS.md §4).
+- **Event routing.** Every production event travels the one managed `DomainEventBus` behind `GameServices` (`src/DualFrontier.Core/Bus/GameServices.cs`, constructed in `EngineComposer.CreateSession`); the two `IGameServices` getters are bridges to it ([EVENT_BUS.md](./EVENT_BUS.md) §1). `BusFacade.UseNativeBusForDispatch` defaults `false`; no production code constructs a `BusFacade`. The native bus is touched in production by the Background-tier idle-slot drain each tick (`GameLoop.RunLoop`, via `ManagedBusBridge.DrainBackgroundBatch`), the per-mod unsubscribe of the unload chain, and the bus clear at shutdown (EVENT_BUS.md §4).
 
 > **FENCED (target / planned — not current truth):** the cutover to native sovereignty is gated, not scheduled — no date, only conditions. Gate conditions, the equivalence-proof obligation, and the deletion triggers for the managed `DependencyGraph` and the managed `DomainEventBus` internals are specified in [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) §3. Until those gates close, dual registration — every system in both graphs, every event representable on both bus vocabularies — is mandatory per that document's §3.3; a system or event visible to only one plane would make the equivalence gates untestable.
 
@@ -105,11 +105,11 @@ Scheduling and event routing have not cut over. Today, in production:
 One process, several thread populations:
 
 - **Render main thread** — Launcher's window/render loop; consumes `PresentationBridge` commands each frame.
-- **Simulation thread** — `GameLoop` runs the fixed-step tick (`TargetTps = 30f`, `GameLoop.cs:29`) on a dedicated background thread (`:64-69`).
-- **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs:90`; see [THREADING.md](./THREADING.md)).
-- **Native kernel thread pool** — sized to `std::thread::hardware_concurrency()` at native bootstrap (`native/DualFrontier.Core.Native/src/thread_pool.cpp:9`).
+- **Simulation thread** — `GameLoop` runs the fixed-step tick (`TargetTps = 30f`, `GameLoop.cs`) on a dedicated background thread.
+- **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs`; see [THREADING.md](./THREADING.md)).
+- **Native bootstrap pools** — the startup graph runs on them, and none outlives `df_engine_bootstrap`; while the engine runs there is no native worker thread.
 
-Mods load into per-mod `AssemblyLoadContext`s in the same process; a mod whose system throws in `Update` is contained: its systems are skipped for the session and the core keeps running. The other fault paths, contained and not, are [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) §9.5.
+Mods load into per-mod `AssemblyLoadContext`s in the same process; a mod whose system throws in `Update` or in an event handler is contained: its systems are skipped until it is unloaded and the core keeps running. The other fault paths, contained and not, are [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) §9.5.
 
 ## §6 Where the truth lives
 
@@ -150,6 +150,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The event routing line counts the `IGameServices` getters that remain. The thread list says the same of the native pools as SCHEDULER_ARCHITECTURE §2.5. The §5 fault sentence covers event handlers and ends the skip at the unload. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §2 Systems and mods rows, §3 scheduling and event routing, §4 `DualFrontier.AI`, the §5 fault sentence and the §6 CONTRACTS row describe the tree: one managed `DomainEventBus`, no AI reference from Systems or Application. §2.1 states the grant rule and the test that holds it in place of a census; §4 places the `SaveSystem` stub. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-1): §3 К-L15 quotation restored to canon fidelity — "для" reinstated inside the verbatim quote (the rework had silently anglicized it). |
 | **0.1.0** (AUTHORED, pending ratification) | 2026-07-15 | Corpus rework: one current/target story for scheduling + event routing (§3); corrected mods-row mechanism (§2); added IVT census (§2.1) and governed/ungoverned census (§4); repointed §6 to the post-rework corpus. |

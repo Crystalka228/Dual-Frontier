@@ -9,66 +9,39 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Core.ECS;
 
 /// <summary>
-/// Base class for all game systems in DualFrontier.
-/// Systems contain game logic and run every tick via <see cref="DualFrontier.Core.Scheduling.ParallelSystemScheduler"/>.
-///
-/// K8.3+K8.4 cutover: the managed-<c>World</c> access surface (GetComponent /
-/// SetComponent / Query / GetSystem) is removed. Systems read and write
-/// component storage exclusively through <see cref="NativeWorld"/>'s
-/// span/batch API. Cross-system communication remains via <see cref="Services"/>;
-/// per-mod managed-class storage remains via <see cref="ManagedStore{T}"/>.
+/// Base class of everything the scheduler runs. <see cref="Update"/> is called at
+/// the cadence of the system's <c>[TickRate]</c>. Components live in
+/// <see cref="NativeWorld"/>, systems talk through <see cref="Services"/>, and
+/// managed class components are held per mod in <see cref="ManagedStore{T}"/>.
 /// </summary>
 public abstract class SystemBase
 {
     /// <summary>
-    /// Reserved per-instance execution-context slot. Not assigned by the
-    /// current scheduler: <c>ParallelSystemScheduler</c> routes contexts
-    /// through the thread-local <c>SystemExecutionContext.PushContext</c> /
-    /// <c>PopContext</c> pair instead, and systems reach the active context
-    /// via <c>SystemExecutionContext.Current</c> (as the <see cref="Services"/> /
-    /// <see cref="NativeWorld"/> accessors below do).
-    /// </summary>
-    public SystemExecutionContext Context { get; internal set; } = null!;
-
-    /// <summary>
-    /// Called once when system is registered. Use for bus subscriptions or initial setup logic.
-    /// Default implementation is empty and can be overridden by derived classes when needed.
+    /// Runs once per instance, before its first update. A system subscribes here.
     /// </summary>
     protected virtual void OnInitialize() { }
 
     /// <summary>
-    /// The main game logic update loop, called by the scheduler every tick according to [TickRate].
-    /// All system-specific game logic must be implemented here.
+    /// The system's logic for one due tick.
     /// </summary>
     public abstract void Update(float delta);
 
     /// <summary>
-    /// Called once when system is unregistered or game shuts down.
-    /// Use this for cleanup, unsubscriptions, and resource release.
-    /// Default implementation is empty and can be overridden by derived classes when needed.
+    /// Runs when the system is removed. A system that subscribed in
+    /// <see cref="OnInitialize"/> owes the unsubscribe here.
     /// </summary>
     protected virtual void OnDispose() { }
 
     /// <summary>
-    /// Whether <see cref="Initialize"/> has already run for this instance. The guard is a
-    /// ONE-WAY latch and is deliberately not cleared by <see cref="Dispose"/>: the defect it
-    /// exists to prevent is re-initialization producing duplicate work, so a torn-down
-    /// instance must never be able to re-arm. Mod reload constructs a fresh instance
-    /// (<c>ModRegistry.CreateSystemInstance</c>), so nothing legitimate needs the reset.
+    /// Set by the first <see cref="Initialize"/> and never cleared, not even by
+    /// <see cref="Dispose"/>: the scheduler initializes from its constructor and
+    /// from every rebuild, and a second <see cref="OnInitialize"/> would repeat
+    /// subscriptions and other one-time work. A reloaded mod gets new instances.
     /// </summary>
     private bool _initialized;
 
     /// <summary>
-    /// Internal method called by the scheduler to initialize the system's lifecycle hooks.
-    /// Idempotent per instance: the scheduler calls this from its constructor AND from every
-    /// <c>Rebuild</c>, and a rebuild happens on every mod-set change, so without this guard a
-    /// system whose <see cref="OnInitialize"/> subscribes would re-subscribe on each rebuild.
-    /// That was survivable only because <c>DomainEventBus.Subscribe</c> happens to de-duplicate
-    /// by delegate value equality — an unrelated invariant in another class holding this one up,
-    /// and one that does not cover a handler written as a lambda, nor any non-subscription work
-    /// (counters, allocations, native handles). It also did not cover
-    /// <c>SystemAdapter&lt;T&gt;.OnInitialize</c>, which forwards to arbitrary third-party
-    /// <c>ISimulationSystem.Initialize</c> code the engine cannot reason about at all.
+    /// Calls <see cref="OnInitialize"/> unless it has already run.
     /// </summary>
     internal void Initialize()
     {
@@ -78,39 +51,30 @@ public abstract class SystemBase
     }
 
     /// <summary>
-    /// Internal method called by the scheduler to dispose of the system's resources and logic.
+    /// Calls <see cref="OnDispose"/>.
     /// </summary>
     internal void Dispose() => OnDispose();
 
     /// <summary>
-    /// The <c>[SystemAccess]</c> declaration the scheduler and dependency graph
-    /// read for context construction and edge building. Defaults to this
-    /// instance's own type attribute — unchanged behaviour for every ordinary
-    /// system. The W1 SDK adapter (<c>SystemAdapter&lt;T&gt;</c>, W1 BD-1)
-    /// overrides it to FORWARD the wrapped <c>ISimulationSystem</c>'s
-    /// declaration, so a generic adapter is transparent to the executor's
-    /// reflection (a generic adapter type carries no such attribute of its own).
+    /// The <c>[SystemAccess]</c> declaration the scheduler and the dependency graph
+    /// read: this type's own attribute. The adapter over an
+    /// <c>ISimulationSystem</c> forwards the wrapped type's instead, because the
+    /// generic adapter type carries none.
     /// </summary>
     internal virtual SystemAccessAttribute? AccessDeclaration
         => GetType().GetCustomAttribute<SystemAccessAttribute>(inherit: false);
 
     /// <summary>
-    /// The <c>[TickRate]</c> declaration the tick scheduler reads for cadence.
-    /// Defaults to this instance's own type attribute; forwarded by the SDK
-    /// adapter exactly as <see cref="AccessDeclaration"/>.
+    /// The <c>[TickRate]</c> declaration, found as <see cref="AccessDeclaration"/>
+    /// is.
     /// </summary>
     internal virtual TickRateAttribute? TickRateDeclaration
         => GetType().GetCustomAttribute<TickRateAttribute>(inherit: false);
 
     /// <summary>
-    /// Domain-bus aggregator supplied by the scheduler. Use for publishing
-    /// events (<c>Services.Pawns.Publish(...)</c>) and subscribing in
-    /// <see cref="OnInitialize"/>. Reads route through the active
-    /// <see cref="SystemExecutionContext"/> so out-of-context calls
-    /// (e.g. from a non-scheduler thread such as the Launcher render
-    /// thread) fail loudly, and tests that build a context without
-    /// supplying services receive a diagnostic instead of a silent
-    /// NullReferenceException.
+    /// The domain bus of the active scheduler context. Throws outside a context,
+    /// on the renderer's thread for one, and when the scheduler was built without
+    /// services.
     /// </summary>
     protected IGameServices Services
     {
@@ -127,13 +91,8 @@ public abstract class SystemBase
     }
 
     /// <summary>
-    /// Native world handle supplied by the scheduler. Sole production
-    /// component-storage path post-K8.3+K8.4 cutover. Use the span/batch
-    /// surface (<c>AcquireSpan&lt;T&gt;()</c>, <c>BeginBatch&lt;T&gt;()</c>,
-    /// <c>HasComponent&lt;T&gt;</c>, <c>TryGetComponent&lt;T&gt;</c>) for
-    /// component access, and the K8.1 primitive factories
-    /// (<c>InternString</c>, <c>CreateMap</c>, <c>CreateSet</c>,
-    /// <c>CreateComposite</c>) for component-owned reference fields.
+    /// Component storage (К-L11), reached through the active scheduler context.
+    /// Throws outside one.
     /// </summary>
     protected NativeWorld NativeWorld
     {
@@ -147,26 +106,14 @@ public abstract class SystemBase
     }
 
     /// <summary>
-    /// K8.3+K8.4 — Path β bridge accessor. Returns the calling mod's
-    /// <see cref="ManagedStore{T}"/> for component type <typeparamref name="T"/>,
-    /// or <c>null</c> when:
-    /// <list type="bullet">
-    ///   <item>The active scheduler context has no <c>IManagedStorageResolver</c>
-    ///         (tests, builds without mod loading).</item>
-    ///   <item>The system origin is <see cref="SystemOrigin.Core"/> — no
-    ///         owning mod and thus no per-mod managed store. Core systems
-    ///         use NativeWorld for component storage.</item>
-    ///   <item>The owning mod has not registered <typeparamref name="T"/>
-    ///         via <c>IModApi.RegisterManagedComponent&lt;T&gt;</c>.</item>
-    /// </list>
-    /// Throws <see cref="InvalidOperationException"/> when called outside
-    /// an active scheduler context (e.g. from a non-scheduler thread such
-    /// as the Launcher render thread).
+    /// The owning mod's store for the managed class component
+    /// <typeparamref name="T"/> (К-L3.1), or <c>null</c> when the context has no
+    /// resolver, the system has no owning mod, or the mod did not register the
+    /// type. Throws outside a scheduler context.
     /// </summary>
     /// <typeparam name="T">
-    /// Class IComponent type previously registered via
-    /// <c>RegisterManagedComponent&lt;T&gt;</c> with the
-    /// <c>[ManagedStorage]</c> attribute.
+    /// A class component with <c>[ManagedStorage]</c>, registered through
+    /// <c>IModApi.RegisterManagedComponent</c>.
     /// </typeparam>
     protected ManagedStore<T>? ManagedStore<T>() where T : class, IComponent
     {

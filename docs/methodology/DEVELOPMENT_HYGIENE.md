@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.2.1
+version: 3.2.2
 first_authored: 2026-06-29
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 3.2.0 -> 3.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the repository map and section 3 no longer name the root logs and the two generated files, which are removed. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.2.1 -> 3.2.2 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -32,8 +32,8 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
 
 ```
 .claude/ .vscode/             tracked session hook and editor settings (.vs/ is git-ignored IDE state)
-.github/workflows/            governance.yml (validate --armed and the governance tests) and gitleaks.yml
-                              (secret scan); no build or full-suite CI, section 3
+.github/workflows/            governance.yml (validate --armed and the governance tests), suite.yml (native
+                              kernel, build, headless tests) and gitleaks.yml (secret scan)
 assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
                               local state
@@ -176,7 +176,7 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 **Tests:** invocation law lives in `TESTING_STRATEGY.md` section 8 -- cited, not restated here.
 
-**Local acceptance chain.** CI truth: two workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project, on every pull request and every push to `main`; `.github/workflows/gitleaks.yml` is the secret scan. No CI job builds the solution or runs the full suite -- the ledger row F-92 owns that gap. Acceptance is the local chain. In order, over the tree being accepted:
+**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution and runs the headless fast sweep on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
 
 1. native selftest `ALL PASSED` (the built or copied library, above);
 2. `dotnet build DualFrontier.sln -c Release` -- 0 warnings, 0 errors;
@@ -236,7 +236,7 @@ bisected over that stage's commits.
 - **.NET:** the SDK is user-local at `~/.dotnet` (10.0.405 on the reference host). The repo-root `global.json` pins `10.0.405` with `"rollForward": "latestFeature"`: an SDK below it is refused. Before any `dotnet` command: `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"`. Do not rely on a system or snap `dotnet` (on the reference host `/snap/bin/dotnet` is an installer stub). Projects target `net10.0` (LangVersion 14.0, root `Directory.Build.props`). The form of the pin (a floor that rolls forward) is the Q1-beta ruling recorded in `EVT-2026-07-17-STACK_UPDATE` (AUDIT_TRAIL.yaml).
 - **NuGet audit:** a published advisory of high severity on a pinned package fails every restore that is not served from cached assets (NU1903, an error under `TreatWarningsAsErrors`). A checkout with a warm `obj/` does not see it; a new worktree, a clone and the CI runner do. The remedy is the patched version, not a suppression.
 - **Native toolchain:** cmake, ninja and gcc/g++ on `PATH` (section 3).
-- **MSBuild node reuse:** `export MSBUILDDISABLENODEREUSE=1` in every shell that runs `dotnet build` or `dotnet test`. Persistent node-reuse MSBuild nodes inherit redirected pipes and hang tests that spawn child builds (M74BuildPipelineTests, F-48). The default shell does not set it; `scripts/setup-linux-sandbox.sh` sets it only on a provisioned sandbox. `dotnet build-server shutdown` releases the servers after a run.
+- **MSBuild node reuse:** `export MSBUILDDISABLENODEREUSE=1` in every shell that runs `dotnet build` or `dotnet test`. Persistent node-reuse MSBuild nodes inherit redirected pipes and can hang a run that reads them; `M74BuildPipelineTests` turns node reuse off for its own child builds and bounds its wait. The default shell does not set it; `scripts/setup-linux-sandbox.sh` sets it only on a provisioned sandbox. `dotnet build-server shutdown` releases the servers after a run.
 - **Display:** the Launcher smoke and the display-gated tests need a reachable X display (the reference host runs XWayland, `DISPLAY=:0`). Without one the gated tests skip at discovery (`tests/DualFrontier.Runtime.Tests/TestInfrastructure/PlatformFacts.cs`), so the suite totals change; see `TESTING_STRATEGY.md` sections 2.6 and 8.
 - **Known failure pattern (RISK-011):** a testhost lingering in shutdown holds an inherited stdout pipe, so a piped `dotnet test` blocks forever -- never pipe it (`TESTING_STRATEGY.md` section 8). Treat environmental noise as noise only if it does not reproduce with a clean process table.
 
@@ -265,6 +265,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
   PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.
 - **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5

@@ -3,11 +3,9 @@ using System;
 namespace DualFrontier.Core.Scheduling;
 
 /// <summary>
-/// Canonical tick-rate values.
-/// Duplicates <c>DualFrontier.Contracts.Attributes.TickRates</c> —
-/// values must match, otherwise the scheduler and attributes diverge.
-/// The duplicate exists so Core systems do not need to import the
-/// attributes namespace for runtime comparisons.
+/// The tick rates on the scheduler's side. The values must match
+/// <c>DualFrontier.Contracts.Attributes.TickRates</c>, which systems declare
+/// with. Seconds are at the 30 ticks per second of <c>GameLoop</c>.
 /// </summary>
 public static class TickRates
 {
@@ -20,9 +18,9 @@ public static class TickRates
     /// <summary>Every 15 ticks — normal logic: jobs, skills, mana.</summary>
     public const int NORMAL = 15;
 
-    /// <summary>Every 60 ticks (~1/sec) — needs, mood, ether growth.</summary>
+    /// <summary>Every 60 ticks (about 2 s) — needs, mood, ether growth.</summary>
     public const int SLOW = 60;
 
-    /// <summary>Every 3600 ticks (~1/min) — social, raids, trade.</summary>
+    /// <summary>Every 3600 ticks (about 2 min) — social, raids, trade.</summary>
     public const int RARE = 3600;
 }

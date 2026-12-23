@@ -3,139 +3,104 @@ using System;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Kind of validation failure produced by <see cref="ContractValidator"/>.
-/// Determines how the UI presents the error and which remediation it suggests.
+/// Why a mod, or a whole batch of mods, was refused. The message of the error says the rest.
 /// </summary>
 public enum ValidationErrorKind
 {
     /// <summary>
-    /// The mod declares a <c>RequiresContractsVersion</c> that the current
-    /// build of <c>DualFrontier.Contracts</c> cannot satisfy.
+    /// The manifest asks for a version of the contracts that this engine does not satisfy.
     /// </summary>
     IncompatibleContractsVersion,
 
     /// <summary>
-    /// The mod claimed a Path α component type that could not be given a native
-    /// type id at load. Two causes reach here: the component's layout changed
-    /// while a store for its identity is already live (native rejects the same id
-    /// at a different size), and a composition that loads component-defining mods
-    /// against a world with no component registry bound.
+    /// A component type got no native type id: its layout differs from the one a live store of the same
+    /// identity was made with, another mod registered the type first, or the world has no component
+    /// registry.
     /// </summary>
     ComponentRegistrationFailed,
 
     /// <summary>
-    /// Two systems (both from mods, or a mod and core) declare writes to the
-    /// same component type, which <see cref="DualFrontier.Core.Scheduling.DependencyGraph"/>
-    /// would reject during <c>Build</c>.
+    /// Two systems declare that they write the same component type. A type has one writer in the whole
+    /// graph.
     /// </summary>
     WriteWriteConflict,
 
     /// <summary>
-    /// The mod graph contains a dependency cycle that cannot be resolved.
+    /// No order exists: the mods depend on each other in a cycle, or the graph of all systems could not
+    /// be built, for a cycle or for a write conflict that only the whole graph shows.
     /// </summary>
     CyclicDependency,
 
     /// <summary>
-    /// The mod requires another mod id that is not present in the load set.
+    /// Something the load needs is not there or did not work: a mod that is neither in the batch nor
+    /// loaded, the files or the free id of the mod, its <c>Initialize</c>, or a world seeder.
     /// </summary>
     MissingDependency,
 
     /// <summary>
-    /// The mod's <c>apiVersion</c> constraint or an inter-mod
-    /// <c>dependencies[i].version</c> constraint is not satisfied by the
-    /// available version. Replaces ad-hoc string messages currently used
-    /// for <c>apiVersion</c> failures.
+    /// The manifest asks for a version of the mod API, or of another mod, that the one present does
+    /// not satisfy.
     /// </summary>
     IncompatibleVersion,
 
     /// <summary>
-    /// The mod declares a <c>capabilities.required</c> entry that is not
-    /// present in the kernel's provided set or in any dependency's
-    /// <c>capabilities.provided</c>.
+    /// The manifest requires a capability that neither the engine nor a dependency of the mod
+    /// provides.
     /// </summary>
     MissingCapability,
 
     /// <summary>
-    /// A mod with <c>kind: "shared"</c> has a non-empty <c>entryAssembly</c>
-    /// or <c>entryType</c>, or its assembly contains an <c>IMod</c>
-    /// implementation. Shared mods are pure type vendors and must have no
-    /// entry point.
+    /// A shared mod names an entry point or contains an <c>IMod</c>. A shared mod gives types to other
+    /// mods and runs no code of its own.
     /// </summary>
     SharedModWithEntryPoint,
 
     /// <summary>
-    /// A regular mod's assembly exports a type that implements
-    /// <c>IModContract</c> or <c>IEvent</c>. Contract and event types must
-    /// live in shared mods only.
+    /// A regular mod exports an <c>IModContract</c> or an <c>IEvent</c>. Other mods must be able to name
+    /// such a type, so it lives in a shared mod.
     /// </summary>
     ContractTypeInRegularMod,
 
     /// <summary>
-    /// Two or more mods in the same load batch both declare the same
-    /// fully-qualified system type in their <c>replaces</c> list. Only one
-    /// mod may replace a given system.
+    /// Two mods, in the batch or active, replace the same engine system.
     /// </summary>
     BridgeReplacementConflict,
 
     /// <summary>
-    /// A mod's <c>replaces</c> list names a system type that has not been
-    /// annotated <c>[BridgeImplementation(Replaceable = true)]</c> — the
-    /// system is not marked as replaceable by the engine team.
+    /// The mod replaces a system that does not carry
+    /// <c>[BridgeImplementation(Replaceable = true)]</c>.
     /// </summary>
     ProtectedSystemReplacement,
 
     /// <summary>
-    /// A mod's <c>replaces</c> list names a fully-qualified type that cannot
-    /// be found in any loaded assembly.
+    /// The mod replaces a system type that no loaded assembly contains.
     /// </summary>
     UnknownSystemReplacement,
 
     /// <summary>
-    /// A class-shape <c>IComponent</c> type was registered via
-    /// <c>IModApi.RegisterManagedComponent&lt;T&gt;</c> without the
-    /// <c>[ManagedStorage]</c> attribute. Path β (K-L3.1 bridge) requires
-    /// the attribute as an opt-in marker per
-    /// MOD_OS_ARCHITECTURE §11.2 — absent attribute is a brief-
-    /// authoring miss in the mod, caught at <c>RegisterManagedComponent</c>
-    /// time before the per-mod <c>ManagedStore&lt;T&gt;</c> is created.
-    /// Introduced at K8.3+K8.4 combined milestone (2026-05-14).
+    /// A class component was registered without <c>[ManagedStorage]</c>.
     /// </summary>
     MissingManagedStorageAttribute,
 
     /// <summary>
-    /// K10.2 Item 29: a Fast tier subscriber violates the bounded-execution
-    /// contract (К-L15 fast tier latency invariant ≤1ms) — either statically
-    /// detected (blocking call in subscriber body, GC allocation hint
-    /// declared but absent) or dynamically (runtime monitor reports
-    /// threshold violations beyond the configured policy). Documented in
-    /// MOD_OS_ARCHITECTURE.md §11.2 (amended at K10.2 closure, v1.9).
+    /// A subscriber of the fast tier takes longer than the tier allows (K-L15).
     /// </summary>
     FastTierContractViolation,
 
     /// <summary>
-    /// K10.2 Item 29: the manifest declares a tier-specific capability
-    /// (<c>kernel.fast.subscribe:{FQN}</c>, <c>kernel.background.publish:{FQN}</c>,
-    /// etc.) но the event type's <c>[EventTier]</c> attribute names a
-    /// different tier. Catches manifest/event-type drift at load time.
-    /// Documented in MOD_OS_ARCHITECTURE.md §11.2 (amended at K10.2 closure,
-    /// v1.9).
+    /// The manifest declares a capability for one tier and the event type belongs to another.
     /// </summary>
     BusTierMismatch,
 
     /// <summary>
-    /// K10.2 Item 29: a Background tier event type is missing its
-    /// coalesce-function declaration в <c>[EventTier]</c>. Background tier
-    /// dispatch requires per-(type_id, coalesce_key) coalesce semantics
-    /// (Q-N-34 author control); absent declaration is a load-time failure.
-    /// Documented в MOD_OS_ARCHITECTURE.md §11.2 (amended at K10.2 closure,
-    /// v1.9).
+    /// An event type of the background tier declares no coalesce function, and the tier merges events
+    /// by it.
     /// </summary>
     BackgroundCoalesceMissing,
 }
 
 /// <summary>
-/// Single validation failure attributed to a specific mod. Immutable — the
-/// validator produces a list of these and the pipeline decides how to react.
+/// One reason for a refusal, attributed to a mod.
 /// </summary>
 /// <param name="ModId">Identifier of the mod the error belongs to.</param>
 /// <param name="Kind">Category of the failure.</param>
@@ -150,8 +115,7 @@ public sealed record ValidationError(
     Type? ConflictingComponent = null);
 
 /// <summary>
-/// Non-blocking advisory attributed to a specific mod. Warnings do not
-/// prevent loading — the UI shows them alongside a successful apply.
+/// Something worth telling about a mod that did not stop the load or the unload.
 /// </summary>
 /// <param name="ModId">Identifier of the mod the warning belongs to.</param>
 /// <param name="Message">Human-readable advisory text.</param>

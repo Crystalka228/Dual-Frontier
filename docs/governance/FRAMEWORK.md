@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.0
+version: 2.4.0
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.2.0 -> 2.3.0 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the transition Live to EXECUTED for a dated record filed as live (operator ruling 2026-12-22); the form of the two date fields; the two generated leftovers leave the tables. No gate change. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): six checks land; the 2.4.0 row of the history lists them. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -354,7 +354,7 @@ Verification types extended beyond aerospace «behavioral/structural» to projec
 - `build_evidence` / `build_configuration` — build configuration enforces requirement (e.g., CMAKE_CXX_STANDARD)
 - `tooling_evidence` — tooling validates compliance
 
-K-L1..K-L19 with their sub-invariants, Q-A07-6, Q-A45-X5, and future M-Lxx / G-Lxx / L-Lxx invariants are register requirement entries. Tracing «which test verifies K-L11?» becomes a YAML query, not a search across 4 files.
+K-L1..K-L19 with their sub-invariants (the superseded K-L6 has none), Q-A07-6, Q-A45-X5, and future M-Lxx / G-Lxx / L-Lxx invariants are register requirement entries. Tracing «which test verifies K-L11?» becomes a YAML query, not a search across 4 files.
 
 ### 4.4 Architectural Risk Analysis (IEC 61508 HARA re-purposed)
 
@@ -611,6 +611,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
 | 2.2.0 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) | MINOR -- section 3.2.4 gives the module document its form: which directories have one, what it holds, and that it never lists files, types, examples or tasks. No schema or gate change. |
 | 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; two examples of 3.4.2 name documents that still hold their combination; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables and 14.9. 3.3 and 3.3.1 word EXECUTED and the superseding of a skeleton as they are used; 14.10 lists the unchecked date form; 3.1 and 3.2.1 name documents in force. No gate change. |
+| 2.4.0 | 2026-12-22 | LEDGER_1 | MINOR -- six checks land with their failability fixtures, each on a corpus that carried no violation: G-XREF resolves a pointer to a `REGISTER_SUPPLEMENT.yaml` id; G-XREF resolves the pointers of an entry; G-UNIQUE counts entries with documents; G-SCHEMA rejects a supplement without a `documents` list; G-PATH reports a supplement entry whose `path` is not a file of the repository; G-SCHEMA rejects a `first_authored` or `last_modified` that is not a YYYY-MM-DD date. 14.10 item 8 is narrowed to what is still unread, item 10 leaves the list, and the rest stay review standards. Section 4.3 says the superseded K-L6 has no requirement entry. No new gate id; schema version unchanged. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 
@@ -661,7 +662,7 @@ The governance tool MIRRORS this framework's law and cites the governing section
 **Required** for every enrolled document (a missing field is a G-SCHEMA ERROR):
 `register_id`, `project`, `category`, `tier`, `lifecycle`, `owner`, `version`, `first_authored`, `last_modified`, `content_language`, `next_review_due`.
 
-`first_authored` and `last_modified` are ISO-8601 dates (YYYY-MM-DD). Where a date was not recorded, git gives it: the first commit of the file, and the last commit that changed its body. The tool checks that the two fields are present, not their form.
+`first_authored` and `last_modified` are ISO-8601 dates (YYYY-MM-DD). Where a date was not recorded, git gives it: the first commit of the file, and the last commit that changed its body. G-SCHEMA checks that both are present and that each is a calendar date in that form (14.5).
 
 Enum sets are unchanged from schema 1.0: `category` ∈ {A…J} (§3.1); `tier` ∈ {1…5} (§3.2); `lifecycle` ∈ the nine states (§3.3); `content_language` ∈ {en, ru, mixed} (§9.2). `register_id` matches `DOC-<category>-<NAME>` with `<category>` equal to the document's own `category` (§5; G-NAMESPACE §14.5).
 
@@ -683,13 +684,13 @@ Every machine gate is law **here** and is mirrored -- never owned -- by the gove
 
 | Gate | Statement | Cites |
 |---|---|---|
-| **G-SCHEMA** | required fields (§14.3) present; `category`/`tier`/`lifecycle`/`content_language` in their enum sets; `register_id` matches `DOC-<cat>-<NAME>`; a `last_modified_commit` of the `PENDING-*` form is rejected; a frontmatter block that does not parse as a YAML mapping is rejected (Error) | §14.3, §3.1–3.3, §9.2 |
-| **G-UNIQUE** | `register_id` is unique across the corpus (Error) | §5 |
-| **G-XREF** | every `supersedes` / `superseded_by` / `deprecated_by` names an enrolled id; a `supersedes: [T]` requires `T.superseded_by` to RESOLVE to an enrolled id (the authorizing-record semantic — the successor OR an enrolled cascade brief — not to equal the asserting id); one direction only, the reverse is 14.10 | §3.3.2 |
+| **G-SCHEMA** | required fields (§14.3) present; `category`/`tier`/`lifecycle`/`content_language` in their enum sets; `register_id` matches `DOC-<cat>-<NAME>`; a `last_modified_commit` of the `PENDING-*` form is rejected; `first_authored` and `last_modified` are calendar dates in the YYYY-MM-DD form; a frontmatter block that does not parse as a YAML mapping is rejected, and so is a `REGISTER_SUPPLEMENT.yaml` that is present and yields no `documents` list (Error) | §14.3, §3.1–3.3, §9.2 |
+| **G-UNIQUE** | `register_id` is unique across the corpus, documents and `REGISTER_SUPPLEMENT.yaml` entries together (Error) | §5 |
+| **G-XREF** | every `supersedes` / `superseded_by` / `deprecated_by` of a document or of a `REGISTER_SUPPLEMENT.yaml` entry names an enrolled id, a document's or an entry's; a `supersedes: [T]` requires `T.superseded_by` to RESOLVE to an enrolled id (the authorizing-record semantic — the successor OR an enrolled cascade brief — not to equal the asserting id); one direction only, the reverse is 14.10 | §3.3.2 |
 | **G-CATLIFE** | the forbidden `category × tier` combinations (D→{1,2,4,5}, E→{1,2,4,5}, F→{1,2,3,5}) and the forbidden `tier × lifecycle` combinations (1+AUTHORED, 1+AUTHORED-SKELETON, 2+AUTHORED-SKELETON, 3+LOCKED, 4+LOCKED, 4+AUTHORED-SKELETON, 5+STALE, 5+AUTHORED-SKELETON) are rejected unless `special_case_rationale` is populated; a combination outside the default matrix that 3.4.1 does not forbid is legal | §3.4, §3.4.1, §3.4.2 |
 | **G-TERMINAL** | `DEPRECATED` resolves `deprecated_by`; `SUPERSEDED` resolves `superseded_by`; a terminal lifecycle (§14.4) carries `next_review_due: 'null'` | §3.3.1, §3.3.2, §14.4 |
 | **G-SENTINEL** | `next_review_due` is one of the four sanctioned forms (§14.4) | §14.4 |
-| **G-PATH** | a governed-scope `.md` with no frontmatter and not on the exclusion list is an ERROR (fail-closed — the DF hardening over the 1.x warn-and-skip) | §14.1, §14.2 |
+| **G-PATH** | a governed-scope `.md` with no frontmatter and not on the exclusion list is an ERROR (fail-closed — the DF hardening over the 1.x warn-and-skip); a `REGISTER_SUPPLEMENT.yaml` entry whose `path` does not name a file inside the repository is a Report | §14.1, §14.2 |
 | **G-NAMESPACE** | `register_id` begins `DOC-<category>-` with the prefix letter equal to the document's `category` | §5, §3.1 |
 | **G-GLOBALS** | globals enums hold — `requirements.verification_status` ∈ {PENDING, PARTIAL, VERIFIED, FAILED}; `risks.{likelihood, impact, risk_type, status}` in their §4.4 sets; `capa_entries.closure_status` ∈ {OPEN, CLOSED}; `audit_trail.event_type` ∈ {deliberation_milestone, execution_milestone, amendment_landing, lifecycle_transition, governance_event}; ids are unique within each collection | §4.3–4.7 |
 | **G-RATIO** | the share of documents carrying a `special_case_rationale` (every populated one is counted; since 2.1 the corpus carries one only on 3.4.1 forbidden combinations, which no gate enforces, 14.10 item 9) is compared with the 20% threshold of section 10 item 5, the falsification instrument for the allowed-combinations matrix: below the threshold the gate is a Monitor that prints the share, at or above it a Report | §3.4.2, §10 |
@@ -717,11 +718,11 @@ Closure steps. Before a closure commit the executing session edits each changed 
 
 ### 14.9 Transition status -- complete
 
-The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive without gate-checking its entries (14.10); `REGISTER_RENDER.md` was the rendered derivative of the 1.x regime; it was removed on 2026-12-22 and its history is in git.
+The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive; the gates read of an entry only what 14.5 names (14.10); `REGISTER_RENDER.md` was the rendered derivative of the 1.x regime; it was removed on 2026-12-22 and its history is in git.
 
 ### 14.10 Clauses this framework states that the tool does not run
 
-Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below are stated by this framework or were stated by its earlier versions, and are not built; each is a review standard until a gate owns it, and the ledger row F-95 owns them. A check lands only with its row in 14.5 and a failability fixture (14.2).
+Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below are stated by this framework or were stated by its earlier versions, and are not built; each is a review standard until a gate owns it, and a defect of one of these classes on the main branch reopens the question of its gate. A check lands only with its row in 14.5 and a failability fixture (14.2).
 
 1. Transition validation -- the 3.3.1 matrix of allowed lifecycle transitions; the tool reads one lifecycle state per run and has no previous state to compare.
 2. Reverse supersession -- the 3.3.2 requirement that the target's `supersedes` / `deprecates` list names the asserting id; G-XREF checks one direction.
@@ -730,6 +731,5 @@ Where this framework and the tool differ in substance, the tool's behavior is wh
 5. A diff-against-register check -- a changed document whose frontmatter was not updated (2.5).
 6. Schema-version behavior -- a compatibility check between a schema version and the tool (7.3) and a monotonic-progression check of the 7.4 history table.
 7. Meta-entry rules -- the path constraint, schema-version coupling and cadence constraint of 8.2.
-8. Supplement checks -- G-PATH does not check that the paths in `REGISTER_SUPPLEMENT.yaml` exist, and no gate reads its entries.
+8. Supplement entry checks -- G-UNIQUE reads the `register_id` of an entry in `REGISTER_SUPPLEMENT.yaml`, G-XREF its `supersedes`, `superseded_by` and `deprecated_by`, and G-PATH its `path`; no gate checks the other fields of an entry, and G-TERMINAL does not read entries.
 9. Rationale placement -- a `special_case_rationale` on a combination that 3.4.1 does not forbid is not rejected: G-CATLIFE honours it as an exemption (a no-op there) and G-RATIO counts it.
-10. Date form -- `first_authored` and `last_modified` are checked for presence, not for the YYYY-MM-DD form (14.3).

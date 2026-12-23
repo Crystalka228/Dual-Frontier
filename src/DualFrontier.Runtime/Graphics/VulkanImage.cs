@@ -4,10 +4,9 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkImage + VkImageView + bound device memory wrapper. V0.B foundation primitive consumed by
-/// V0.C texture rendering. V0.B itself creates VkImageView для swapchain images (which are
-/// driver-allocated, не VulkanImage-allocated) — see VulkanSwapchain (Commit 7). This wrapper
-/// covers the full allocate + view path для future V0.C use.
+/// A VkImage and its view, with memory from a <see cref="MemoryAllocator"/>. Disposing destroys
+/// both; the memory stays with the allocator. The images of a swapchain belong to the driver and
+/// are not wrapped by this class.
 /// </summary>
 public sealed class VulkanImage : IDisposable
 {
@@ -73,7 +72,17 @@ public sealed class VulkanImage : IDisposable
         }
 
         VkApi.vkGetImageMemoryRequirements(_device, _image, out VkMemoryRequirements memReqs);
-        _allocation = allocator.Allocate(memReqs.size, memReqs.alignment, (VkMemoryPropertyFlags)(uint)memoryProperties, memReqs.memoryTypeBits);
+        try
+        {
+            _allocation = allocator.Allocate(memReqs.size, memReqs.alignment, (VkMemoryPropertyFlags)(uint)memoryProperties, memReqs.memoryTypeBits);
+        }
+        catch
+        {
+            VkApi.vkDestroyImage(_device, _image, IntPtr.Zero);
+            _image = IntPtr.Zero;
+            throw;
+        }
+
         VkResult bindResult = VkApi.vkBindImageMemory(_device, _image, _allocation.DeviceMemory, _allocation.Offset);
         if (bindResult != VkResult.VK_SUCCESS)
         {
@@ -136,9 +145,8 @@ public sealed class VulkanImage : IDisposable
     }
 
     /// <summary>
-    /// V0.C.1 convenience: create a device-local 2D image (RGBA8) from a decoded PngImage,
-    /// uploading pixel data via the supplied <see cref="TextureUploader"/>. Image is left in
-    /// VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL after upload, ready for descriptor binding.
+    /// Creates a device-local RGBA8 image from a decoded PNG and uploads its pixels. The image is
+    /// left in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, ready to be bound.
     /// </summary>
     public static VulkanImage CreateFromPngImage(
         VulkanDevice device,
@@ -171,7 +179,7 @@ public sealed class VulkanImage : IDisposable
     }
 }
 
-/// <summary>Public-facing mirror of VkFormat. V0.B covers swapchain + texture formats only.</summary>
+/// <summary>The values of VkFormat that callers outside this assembly use.</summary>
 public enum VkFormatPublic : int
 {
     Undefined = 0,
@@ -184,7 +192,7 @@ public enum VkFormatPublic : int
     R32G32B32A32_SFloat = 109,
 }
 
-/// <summary>Public-facing mirror of VkImageUsageFlags. Bit-for-bit cast.</summary>
+/// <summary>The values of VkImageUsageFlags for callers outside this assembly.</summary>
 [Flags]
 public enum VkImageUsageFlagsPublic : uint
 {

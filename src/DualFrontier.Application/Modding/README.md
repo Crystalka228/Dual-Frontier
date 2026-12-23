@@ -19,21 +19,38 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 
 - `Apply` and unload refuse while the pipeline's running flag is set. That flag is not the loop:
   pausing returns before the simulation thread has stopped ticking (see [Loop](../Loop/README.md)).
-- A failed batch leaves things behind. After `Initialize`, rollback removes every mod's systems,
-  not only the batch's, and keeps the rejected mods' subscriptions, managed stores, API entries and
-  sub-schedulers; `OnDispose` never runs (LEDGER F-83).
-- A throw from the scheduler rebuild or a world seeder comes after the mods are active and has no
-  rollback (LEDGER F-82, F-87).
-- World seeders run once, outside the graph, after the commit.
+- `Apply` is one transaction. A batch that fails at any stage, a throwing system `Initialize` or
+  world seeder included, is a failed result: the graph from before runs again and nothing the batch
+  registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
+  section 8.3).
+- What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
+  and its seeders wrote together with the component ids of that data, events it had already queued, and the bus subscriptions that a
+  `SystemBase` system made without the mod API (LEDGER F-102).
+- The unload of faulted mods at the start of `Apply` is a transition of its own. A refusal of the
+  batch does not bring them back.
+- A batch is validated together with the active mods. A dependency may be active already, and a mod
+  that is active cannot be applied again.
+- One id names one mod, across regular and shared mods, because the capability ledger and the unload
+  know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
+- A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
+  accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).
+- `FailedModIds` lists the whole refused batch. `Errors` says which mod is at fault.
+- World seeders run once, outside the graph, after the systems are initialized and before the mods
+  count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
 - A manifest with no capabilities at all may publish and subscribe, with only a console warning.
+- The first fault of a mod, in a system or in an event handler, is written once to standard error;
+  later ones are counted (`ModFaultHandler.GetFault`). From then on the scheduler skips the systems
+  of the mod, but its event handlers stay subscribed.
 - A faulted mod is unloaded at the next `Apply`, and in the shipped composition no second `Apply`
-  happens (LEDGER F-97).
+  happens (LEDGER F-97). The unload ends the skip and the fault, so the same id can run again.
 - Unload is best effort: each step turns a throw into a warning. A context that is not collected
   within ten seconds is reported, not reclaimed.
-- `UnloadAll` goes in load order, so a dependency leaves before its dependents (LEDGER F-98).
-- Nothing throws `ModIsolationException` or calls `HandleModFault`, and no production code uses
-  `SubscriberContractValidator`.
+- An unload that cannot build the next graph, because a replaced core system throws or conflicts when
+  it comes back, takes the systems of the mod out of the graph in force.
+- `UnloadAll` goes in reverse load order, so a dependent leaves before what it depends on.
+- Nothing throws `ModIsolationException` or calls `HandleModFault`, which reports a fault but does
+  not skip the mod. No production code uses `SubscriberContractValidator`.
 - The Vulkan resource step of unload is a placeholder that always succeeds.
 
 ## Tests

@@ -9,31 +9,13 @@ using Microsoft.CodeAnalysis.Text;
 namespace DualFrontier.Analyzers.Rules.Discipline;
 
 /// <summary>
-/// DF999 — Analyzer self-policing rule per Q-L-18 default. Bans solution-wide
-/// <c>GlobalSuppressions.cs</c> files and assembly-level
-/// <c>[assembly: SuppressMessage]</c> attributes — forces per-site suppression
-/// discipline (Q-L-20 default (c) hybrid site-scoped first, rule-scoped thereafter).
+/// DF999: reports <c>[assembly: SuppressMessage]</c> and any file named
+/// <c>GlobalSuppressions.cs</c>; both hide where a violation is. A suppression is
+/// lawful only at the site, as a <c>DFK-WAIVER</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Phase β-prep stub — declares <c>DiagnosticDescriptor</c> for build-time
-/// wiring + violation count enumeration (Q-L-1 adaptive gate). Detection
-/// logic populated at Phase β cleanup-phase per the ROADMAP Analyzer track +
-/// ANALYZER_RULES.md §4.5.
-/// </para>
-/// <para>
-/// Q-L-18 default ratification (batch 3 pending — ships at A'.9.1 per default
-/// option (a) alongside first DFK### rules per recon Q-K-38).
-/// </para>
-/// <para>
-/// PA-002 anchor («без костылей»): assembly-wide suppressions hide the locus of
-/// the violation, making CAPA cascade hard to trace. Per-site suppression
-/// requires citation comment (<c>// DFK###-SUPPRESS: &lt;rationale&gt;</c>)
-/// preserving locus + audit trail.
-/// </para>
-/// <para>
-/// К-L14 thesis: tooling addition; zero substrate touch.
-/// </para>
+/// CODING_STANDARDS section 5.3 (the suppression law); ANALYZER_RULES section 1.1
+/// (rule registry).
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DF999GlobalSuppressionBanAnalyzer : DiagnosticAnalyzer
@@ -50,8 +32,7 @@ public sealed class DF999GlobalSuppressionBanAnalyzer : DiagnosticAnalyzer
         "Per Q-L-18 + PA-002 axiom, assembly-level suppression attributes " +
         "([assembly: SuppressMessage]) and GlobalSuppressions.cs files hide " +
         "violation locus. Per-site suppression discipline preserves locus + audit " +
-        "trail per Q-L-20 hybrid site-scoped suppression CAPA tracking. " +
-        "Detection shipped at A'.9.1 (Phase beta); severity per Release 1.0.";
+        "trail per Q-L-20 hybrid site-scoped suppression CAPA tracking.";
 
     private const string Category = "DualFrontier.Discipline";
 
@@ -73,9 +54,6 @@ public sealed class DF999GlobalSuppressionBanAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // [assembly: SuppressMessage] anywhere, and any GlobalSuppressions.cs file
-        // (the conventional assembly-suppression container), violate DF999. Per-site
-        // DFK-WAIVER is the sanctioned alternative (CODING_STANDARDS §5.3).
         context.RegisterSyntaxNodeAction(AnalyzeAssemblyAttribute, SyntaxKind.Attribute);
         context.RegisterSyntaxTreeAction(AnalyzeSyntaxTree);
     }
@@ -89,7 +67,7 @@ public sealed class DF999GlobalSuppressionBanAnalyzer : DiagnosticAnalyzer
     {
         var attribute = (AttributeSyntax)context.Node;
 
-        // Only assembly-target attributes: [assembly: ...].
+        // Only assembly-target attributes.
         if (attribute.Parent is not AttributeListSyntax list
             || list.Target is null
             || !list.Target.Identifier.IsKind(SyntaxKind.AssemblyKeyword))
@@ -97,8 +75,7 @@ public sealed class DF999GlobalSuppressionBanAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // A GlobalSuppressions.cs file is reported once by the tree-level check;
-        // avoid double-reporting each assembly attribute inside it.
+        // The tree check already reports a GlobalSuppressions.cs file.
         if (EndsWithFileName(attribute.SyntaxTree.FilePath, GlobalSuppressionsFileName))
         {
             return;

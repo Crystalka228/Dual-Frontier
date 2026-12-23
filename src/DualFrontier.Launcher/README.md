@@ -16,18 +16,20 @@ presentation bridge.
 - Building or publishing this project alone gives a manifest with no content beside it, and the
   process refuses to start. Mods and game assemblies arrive by the mod projects' build (F-81).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
-  them. Its registration has no automated test (F-80).
+  them.
 - Input is drained every frame and thrown away, focus and resize events included.
-- On the normal path the session is disposed before the renderer: simulation and world go first,
-  GPU after. An exception out of the loop unwinds the renderer first (F-98).
-- Tick, pawn-state and item commands reach empty handlers; the last two have no producer. A
-  command type without a dispatch arm throws on the render thread.
+- The session is disposed before the renderer: simulation and world go first, GPU after. An
+  exception out of the main loop takes the same way: it is written to standard error, the session
+  and the renderer are released, and then it ends the process. The atlas and the runtime are left
+  to the process then. An exception before the main loop releases nothing in a ruled order.
+- The tick command reaches an empty handler. A command type without a dispatch arm throws on
+  the render thread.
 - The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
   of the entity; the manifest's asset root supplies the compiled shaders.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,
-`DistributionAssemblyProbeTests`, `RuntimeCompositionTests`.
+`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`.
 
 ---
 register_id: DOC-F-SRC-LAUNCHER
