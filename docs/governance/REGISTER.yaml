@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.3.0
+  version: 2.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- MINOR 2.2.0 -> 2.3.0. Stage A of PROJECT_GRAPH is done and its map is taken back; stages B and C lean on no map.
+  last_review_event: GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -2488,7 +2488,7 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.0
   first_authored: 2026-12-23
@@ -16821,3 +16821,59 @@ audit_trail:
     - F-97
     - F-109
     - F-110
+- id: EVT-2026-12-23-GRAPH_B
+  date: 2026-12-23
+  event: GRAPH_B executed -- a system touches what it declares. A mod system that reaches for an undeclared component is a contained fault that names both, the same mistake does not build in src/ and mods/, and strings and composites have a lock. No walk of the analyzer, of the governance tool or of its link check runs without end.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS
+  - DOC-A-ECS
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-THREADING
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-F-SRC-CORE-INTEROP
+  - DOC-D-GRAPH_B_BRIEF
+  commits:
+    range: d16e459..(the closure commit carries this entry)
+    key_commits:
+    - 7123abd
+    - cccc963
+    - 66911ae
+    - a64ae51
+    - 32fa3f2
+    - e209f90
+    - 9c7bbfe
+    - 02a1f4c
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: the border check for mods with a stop at two percent of a tick, the lock in the kernel, the suite as a required check of main (K-18); limits for every walk of the analyzer (K-19) and of the documents and their links (K-20). Rulings B-1 to B-9 are in the run home.
+
+
+    MEASUREMENT. The border check costs at most 3.3 ns a read, 0.6 percent of a tick if every read of the game went through it. The kernel without the lock crashed in each run of the new scenarios. A copy of the documents with one link back into itself held 615 documents instead of 15, and with two links the walk did not end.
+
+
+    LEDGER. F-111 (the table of component stores) and F-112 (the handler of a synchronous event) enter; F-43 takes a stale native library, F-61 the state of the declarations.
+
+
+    REVIEW. Three lenses. The first two gave twenty findings over the code and the record; one of them, the context of a seeder that a mod could keep, went past the check for good. The third read the repairs and gave four more, repaired as well.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 2633 total = 2626 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 118 passed and 4 skipped, Core.Interop.Tests 274 passed. Live, the assembled folder: 3000 ticks, healthy, a clean stop, the first picture the same as before the cascade.
+
+
+    FRICTION. A native build copied from another checkout was older than its own fixes, and the first measurement counted nothing. A commit went in over two red meta-tests until the landing script ran them too.
+  cross_references:
+    ledger_rows:
+    - F-43
+    - F-61
+    - F-111
+    - F-112
