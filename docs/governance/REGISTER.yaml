@@ -479,7 +479,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.1.10
+  version: 2.2.0
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.1.9 -> 2.1.10 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 4.3 states the K-L range the requirement entries hold. No schema change. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 2.1.10 -> 2.2.0 2026-12-22 (REV_5B (CORPUS_REVISION_1)): section 3.2.4 states which directories have a module document, what it holds and what it never holds (operator ruling 2026-12-22). No schema or gate change. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
