@@ -5,7 +5,7 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// The physical device the runtime runs on, preferring one of the tier of K-L19 and then a discrete GPU, and
+/// The physical device the runtime runs on, by the order of <see cref="Choose"/>, and
 /// its logical device with the graphics and async-compute queues. Selection happens before a surface exists,
 /// so it cannot ask whether the graphics family can present; <see cref="Runtime.Create"/> checks that.
 /// </summary>
@@ -121,9 +121,11 @@ public sealed class VulkanDevice : IDisposable
     }
 
     /// <summary>
-    /// The device to draw with. One that meets the tier goes before one that does not, then a discrete GPU
-    /// before another, then the order of the driver. When none meets the tier one is chosen all the same, so
-    /// that the refusal of <see cref="HardwareCapabilityCheck"/> can name it.
+    /// The device to draw with. Hardware goes before a driver that draws on the processor, so that an old
+    /// card is refused with advice and not replaced by a slow picture without a word. Among hardware one that
+    /// meets the tier goes first, then a discrete GPU, an integrated and a virtual one, then the order of the
+    /// driver. When none meets the tier one is chosen all the same, so that the refusal of
+    /// <see cref="HardwareCapabilityCheck"/> can name it.
     /// </summary>
     /// <exception cref="CannotStartException">No device can draw.</exception>
     internal static PhysicalDeviceInfo Choose(IReadOnlyList<PhysicalDeviceInfo> devices)
@@ -137,8 +139,7 @@ public sealed class VulkanDevice : IDisposable
                 continue;
             }
 
-            int rank = (HardwareCapabilityCheck.ShortfallOf(device) is null ? 2 : 0)
-                + (device.DeviceType == PhysicalDeviceType.DiscreteGpu ? 1 : 0);
+            int rank = RankOf(device);
             if (rank > bestRank)
             {
                 best = device;
@@ -151,6 +152,21 @@ public sealed class VulkanDevice : IDisposable
                 ? "this computer has no graphics device with a Vulkan driver"
                 : "no Vulkan device of this computer can draw",
             "install or update the driver of your graphics card, with Vulkan 1.3");
+    }
+
+    // The steps are wide enough that a lower rule never outweighs a higher one.
+    private static int RankOf(PhysicalDeviceInfo device)
+    {
+        int kind = device.DeviceType switch
+        {
+            PhysicalDeviceType.DiscreteGpu => 3,
+            PhysicalDeviceType.IntegratedGpu => 2,
+            PhysicalDeviceType.VirtualGpu => 1,
+            _ => 0,
+        };
+        return (device.DeviceType == PhysicalDeviceType.Cpu ? 0 : 20)
+            + (HardwareCapabilityCheck.ShortfallOf(device) is null ? 10 : 0)
+            + kind;
     }
 
     private void SelectPhysicalDevice()

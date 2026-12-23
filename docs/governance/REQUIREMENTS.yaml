@@ -456,10 +456,10 @@ requirements:
     test_method: Hardware requirements section (V0.B amendment)
     verification_type: spec_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanDevice.cs
-    test_method: FindAsyncComputeQueueFamilyIndex + SelectPhysicalDevice integration — async compute QF selection с distinct-family preference
+    test_method: FindAsyncComputeQueueFamilyIndex + Choose + SelectPhysicalDevice integration — async compute QF selection с distinct-family preference
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/HardwareCapabilityCheck.cs
-    test_method: Verify(VulkanInstance, VulkanDevice) — VerifyVulkanApiVersion + VerifyAsyncComputeQueueFamily fail-fast at Runtime.Create
+    test_method: Verify(VulkanDevice) — ShortfallOf (own version of the device below 1.3, or no compute queue family) fail-fast at Runtime.Create
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Runtime.cs
     test_method: Runtime.Create invokes HardwareCapabilityCheck.Verify after VulkanDevice construction
@@ -468,7 +468,7 @@ requirements:
     test_method: Algorithm tests (4 mock scenarios) + integration test verifies AMD RX 7600S exposes QF 1 dedicated compute
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.Tests/Graphics/HardwareCapabilityCheckTests.cs
-    test_method: Vulkan 1.0 below 1.3 throws; null async compute QF throws с GPU name + hardware tier message; integration on real К-L19 hardware succeeds (5 scenarios)
+    test_method: device of version 1.2 refused by name; device without a compute queue family refused by name; loader below 1.3 refused; the order of the device choice; integration on real К-L19 hardware succeeds
     verification_type: managed_test
   - file: tests/DualFrontier.Runtime.Tests/Compute/ComputePipelineRegistrationTests.cs
     test_method: noop.comp register + ExecuteSync round-trip уpon async compute queue (К-L19 hardware baseline exercised live)
@@ -850,7 +850,7 @@ requirements:
     test_method: vkCreateInstance + vkDestroyInstance + vkEnumerateInstanceVersion + vkGetInstanceProcAddr P/Invoke surface
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanInstance.cs
-    test_method: VerifyVulkanApiVersion (К-L19 partial enforcement) + CreateInstance (UTF-8 marshalling + extension/layer activation + memory cleanup) + idempotent Dispose
+    test_method: VerifyLoaderVersion (К-L19 partial enforcement) + CreateInstance (UTF-8 marshalling + extension/layer activation + memory cleanup) + idempotent Dispose
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.Tests/Graphics/VulkanInstanceMarshallingTests.cs
     test_method: VkApplicationInfo 48 bytes + VkInstanceCreateInfo 64 bytes + UTF-8 roundtrip + VK_API_VERSION_1_3 == 0x403000 (4 scenarios)
@@ -878,9 +878,9 @@ requirements:
 
     mapped к public PhysicalDeviceType enum per Rule 5 — Native.Vulkan types stay internal).
 
-    SelectPhysicalDevice prefers discrete GPU c graphics queue family; fallback к first
+    Choose takes, among devices c graphics queue family, hardware before a CPU driver, then the K-L19
 
-    device c graphics. LINQ-free foreach implementation per project «no LINQ в src/» rule.
+    tier, then discrete, integrated, virtual, then the order of the driver. LINQ-free foreach implementation per project «no LINQ в src/» rule.
 
     CreateLogicalDevice creates VkDevice с single graphics queue (priority 1.0, count 1).
 
@@ -901,7 +901,7 @@ requirements:
     test_method: VkPhysicalDeviceProperties с explicit padding (_padBeforeLimits[4] + _padTrailing[4]) к 824 bytes total per MSVC x64 ABI
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/VulkanDevice.cs
-    test_method: EnumeratePhysicalDevices two-pass + SelectPhysicalDevice (foreach, prefer discrete + graphics; fallback к first c graphics) + CreateLogicalDevice + idempotent Dispose
+    test_method: EnumeratePhysicalDevices two-pass + Choose (foreach, by rank of hardware, K-L19 tier, kind of the device, order of the driver) + CreateLogicalDevice + idempotent Dispose
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Graphics/PhysicalDeviceInfo.cs
     test_method: Public record с DeviceType wrapped в public PhysicalDeviceType enum (Native.Vulkan internal accessibility preserved per Rule 5)
@@ -1199,17 +1199,17 @@ requirements:
   source_document: DOC-A-KERNEL
   source_section: Part 0 K-L19; V0.B brief Commit 5
   requirement_text: >
-    HardwareCapabilityCheck.Verify(VulkanInstance, VulkanDevice) invoked by Runtime.Create
+    HardwareCapabilityCheck.Verify(VulkanDevice) invoked by Runtime.Create
 
-    after VulkanDevice construction. Two sub-checks expose internal entry points (VerifyVulkanApiVersion +
+    after VulkanDevice construction. The internal ShortfallOf(PhysicalDeviceInfo) is the one definition
 
-    VerifyAsyncComputeQueueFamily) for unit-testing failure paths без mocking Vulkan handles.
+    of the tier, asked by the check and by the choice of the device; it needs no Vulkan handle, so the
+
+    failure paths are unit-tested. The version of the loader is VulkanInstance.VerifyLoaderVersion.
 
     Failures throw HardwareCapabilityException с user-facing diagnostic message containing
 
-    target hardware tier requirements (NVIDIA Turing+ / AMD RDNA 1+ / Intel Arc Alchemist+)
-
-    и pointer к README hardware requirements section. Defense-in-depth integration via
+    what the device lacks and what to do (update the driver, or the first cards of the tier). Defense-in-depth integration via
 
     FieldStorageBinding.Attach (additional throw if AsyncComputeQueueFamilyIndex null
 

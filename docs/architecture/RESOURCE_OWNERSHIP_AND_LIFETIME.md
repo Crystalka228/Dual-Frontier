@@ -136,7 +136,7 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
-| R10 | Vulkan instance, device, swapchain, pipelines, memory | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; no failed-`Create` test |
+| R10 | Vulkan instance, device, swapchain, pipelines, memory | `Program.Main`; `Runtime.Create` | main thread | S6, `Runtime.Dispose` | `Create` disposes what it built; no-op | `RuntimeCompositionTests.Dispose_idempotent_safe_to_call_twice` (needs a display), `PrepareBeforeReclaimTests`, `DeviceLostTests`; `StartRefusalTests.ARefusedRuntime_IsReleasedAfterTheCallerHasHeardWhy` (needs a display) |
 | R10 | renderer semaphores, fence, command buffer | `LauncherRenderer`; `Initialize` | main thread | S6, `Shutdown` | a partial `Initialize` releases nothing; no-op | none |
 | R24 | window: Win32 class and `GCHandle`, or XCB connection | `Runtime`; `PlatformWindow.Create` | main thread | S8, last in `Runtime.Dispose` | the constructor rolls back; guarded by zeroed handles | `RuntimeCompositionTests` (needs a display) |
 | R25 | atlas texture | `Program.Main` | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
@@ -193,10 +193,10 @@ A step that throws inside `Dispose` leaves the later steps unrun, and there is n
 
 ### §4.2 Paths other than the normal one
 
-- **Composition.** `Runtime.Create` disposes what it built. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session and rethrows.
+- **Composition.** `Runtime.Create` disposes what it built, in a `finally`. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session, in a `finally` too. So the caller can say why in the filter of its catch before the release begins, and an exception that nobody catches releases nothing.
 - **A failed `Apply`.** At every stage the graph from before is put back and the batch is taken out by the steps of the unload chain, in reverse load order (MOD_OS_ARCHITECTURE §8.3). Component rows are withdrawn unless the systems of the batch have begun to initialize: from then on its code can have written the world. The mods join the active set only after the seeders.
 - **Device loss.** Inside `RenderFrame`, `DeviceLossBoundary.RunGuarded` fails fast, so no release step runs. `LauncherRenderer.Shutdown` and `Runtime.Dispose` sit outside that boundary: a loss reported by their `WaitIdleForTeardown` propagates, and they release nothing.
-- **An exception out of the main loop.** `Program.RunThenRelease` writes it to standard error with its stack, runs `EngineSession.Dispose` and `LauncherRenderer.Shutdown` in that order, and rethrows it. It is written first because S2 can end the process. The atlas and the runtime are left to the process. Before the main loop `Program.TryStart` catches `CannotStartException` only: it writes one line, releases session, renderer, atlas and runtime in this order, and `Main` returns 1. Any other exception there releases nothing and ends the process.
+- **An exception out of the main loop.** `Program.RunThenRelease` writes it to standard error with its stack, runs `EngineSession.Dispose` and `LauncherRenderer.Shutdown` in that order, and rethrows it. It is written first because S2 can end the process. The atlas and the runtime are left to the process. Before the main loop `Program.TryStart` catches `CannotStartException` only: it writes one line before any release, and then the session, the atlas and the runtime go in this order, and `Main` returns 1. Any other exception there releases nothing and ends the process.
 
 ### §4.3 What is never released
 

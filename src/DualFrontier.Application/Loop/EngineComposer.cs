@@ -23,8 +23,9 @@ namespace DualFrontier.Application.Loop;
 /// <para>
 /// A root mod that does not load is fatal. The root set defines the product, so a session without
 /// part of it is not a degraded one. The mod menu reports instead, because what it loads is the
-/// player's choice. A mod that is missing or does not fit is a <see cref="CannotStartException"/>; a mod
-/// whose code throws is a defect and not one.
+/// player's choice. Files that are missing, unreadable or do not fit are a
+/// <see cref="CannotStartException"/>. Mods whose files are all right and that still do not load are a
+/// defect, and that is another exception.
 /// </para>
 ///
 /// <para>
@@ -146,15 +147,18 @@ internal static class EngineComposer
             session.ClearDegradedForMod(modId);
         };
 
+        bool composed = false;
         try
         {
             LoadRootMods(pipeline, discoverer, manifest.RootMods, modsRoot, distributionRoot);
+            composed = true;
         }
-        catch
+        finally
         {
-            // The caller gets no session to dispose, and the session owns the native world.
-            session.Dispose();
-            throw;
+            // The caller gets no session to dispose, and the session owns the native world. Not a catch: a
+            // caller says why in the filter of its own catch, which runs before this and not after it, and a
+            // shutdown that misses its fence ends the process here.
+            if (!composed) session.Dispose();
         }
 
         return session;
@@ -185,7 +189,18 @@ internal static class EngineComposer
     {
         if (rootModIds.Count == 0) return;
 
-        IReadOnlyList<DiscoveredModInfo> discovered = discoverer.Discover();
+        IReadOnlyList<DiscoveredModInfo> discovered;
+        try
+        {
+            discovered = discoverer.Discover();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CannotStartException(
+                $"the folder of the mods '{modsRoot}' cannot be read ({ex.Message})",
+                CannotStartException.CheckAccess, inner: ex);
+        }
+
         var byId = new Dictionary<string, DiscoveredModInfo>(StringComparer.Ordinal);
         foreach (DiscoveredModInfo info in discovered)
         {
@@ -237,8 +252,8 @@ internal static class EngineComposer
         if (!result.Success)
         {
             string reasons = string.Join("; ", Describe(result));
-            if (CodeThrew(result))
-                throw new InvalidOperationException($"The code of the distribution's root mods failed: {reasons}");
+            if (!HasFileAtFault(result))
+                throw new InvalidOperationException($"The distribution's root mods have a defect: {reasons}");
 
             throw new CannotStartException(
                 $"the game is damaged: its mods cannot be loaded ({reasons})",
@@ -272,11 +287,12 @@ internal static class EngineComposer
             yield return $"{error.ModId}: {error.Kind} {error.Message}";
     }
 
-    private static bool CodeThrew(PipelineResult result)
+    // One is enough: what the other mods lack may follow from it, and the message holds every error.
+    private static bool HasFileAtFault(PipelineResult result)
     {
         foreach (ValidationError error in result.Errors)
         {
-            if (error.CodeThrew) return true;
+            if (error.FileAtFault) return true;
         }
         return false;
     }

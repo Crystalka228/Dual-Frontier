@@ -55,22 +55,50 @@ public sealed class LauncherStartTests : IDisposable
         error.TrimEnd().Should().StartWith("[CANNOT START] ").And.NotContain("\n").And.NotContain("Exception");
     }
 
-    /// <summary>The runtime and the window exist by then, and the session has been released by the composer.</summary>
+    /// <summary>
+    /// The runtime, the window and the session exist by then. The release can hang or end the process, so
+    /// the reason and the hint that belongs to it stand before the first line of the release.
+    /// </summary>
     [RequiresDisplayFact]
-    public void ARefusalBehindTheWindow_StillEndsWithExitCodeOne()
+    public void ARefusalBehindTheWindow_IsWrittenBeforeAnythingIsReleased()
     {
-        string shaders = Directory.CreateDirectory(Path.Combine(_game, "assets", "shaders")).FullName;
-        string source = ProgramDirectory.FindUpwards(
-            Path.Combine("assets", "shaders"), Directory.Exists, out _)!;
-        foreach (string file in Directory.GetFiles(Path.Combine(source, "assets", "shaders")))
-            File.Copy(file, Path.Combine(shaders, Path.GetFileName(file)));
+        CopyShadersTo(_game);
+        File.WriteAllText(Path.Combine(_root, "DualFrontier.sln"), "");
 
         (int exit, string error) = Start(_root);
 
         exit.Should().Be(1, error);
-        error.Should().Contain("[SHUTDOWN] session closed")
-            .And.Contain($"[CANNOT START] the game is incomplete: there are no mods in '{Path.Combine(_game, "mods")}'")
-            .And.NotContain("Exception");
+        string[] lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        lines.Should().HaveCount(3, error);
+        lines[0].Should().Be(
+            $"[CANNOT START] the game is incomplete: there are no mods in '{Path.Combine(_game, "mods")}'; unpack the game again");
+        lines[1].Should().StartWith("For a developer: ");
+        lines[2].Should().StartWith("[SHUTDOWN] session closed");
+    }
+
+    /// <summary>
+    /// The program finds the manifest of the folder around it, so it must not go on with assets of its own.
+    /// </summary>
+    [RequiresDisplayFact]
+    public void TheAssets_AreLookedForFromTheManifest()
+    {
+        CopyShadersTo(_game);
+        File.Move(Manifest, Path.Combine(_root, "game.manifest.json"));
+
+        (int exit, string error) = Start(_root);
+
+        exit.Should().Be(1, error);
+        error.Should().StartWith("[CANNOT START] the game is incomplete: its folder 'assets/shaders' is missing " +
+            $"(looked for {Path.Combine(_root, "assets", "shaders")}, ").And.NotContain(_game);
+    }
+
+    private static void CopyShadersTo(string folder)
+    {
+        string shaders = Directory.CreateDirectory(Path.Combine(folder, "assets", "shaders")).FullName;
+        string source = ProgramDirectory.FindUpwards(
+            Path.Combine("assets", "shaders"), Directory.Exists, out _)!;
+        foreach (string file in Directory.GetFiles(Path.Combine(source, "assets", "shaders")))
+            File.Copy(file, Path.Combine(shaders, Path.GetFileName(file)));
     }
 
     private (int Exit, string Error) Start(string workingDirectory, bool withDisplay = true)

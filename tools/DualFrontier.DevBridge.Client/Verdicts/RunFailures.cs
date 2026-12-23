@@ -11,6 +11,9 @@ namespace DualFrontier.DevBridge.Client.Verdicts;
 /// <summary>Turns what a tool saw into a <see cref="RunFailure"/> in plain words.</summary>
 public static class RunFailures
 {
+    // The exit code of a Launcher that refused to start.
+    private const int RefusedStart = 1;
+
     /// <summary>
     /// The failure behind an answer, or null when the answer shows none: the call went well, or the
     /// engine refused it, which is a mistake of the caller or a condition of the moment. An ended process
@@ -66,7 +69,7 @@ public static class RunFailures
         string cause = CauseSentence(logTail);
         return new RunFailure(code, NameTheRefusal(what, exitCode, logTail), where, ExitWords.Explain(exitCode) + cause)
         {
-            Evidence = ExitWords.Fact(exitCode) + cause,
+            Evidence = EvidenceOf(exitCode, logTail),
         };
     }
 
@@ -80,7 +83,7 @@ public static class RunFailures
             where,
             ExitWords.Explain(exitCode) + cause)
         {
-            Evidence = ExitWords.Fact(exitCode) + cause,
+            Evidence = EvidenceOf(exitCode, logTail),
         };
     }
 
@@ -114,26 +117,52 @@ public static class RunFailures
     }
 
     /// <summary>
+    /// The engine said that it cannot start and is still there when the time for the start is over, so its
+    /// release hangs. Null when it said nothing of the kind.
+    /// </summary>
+    public static RunFailure? StillThereAfterRefusal(IReadOnlyList<string> logTail, string where, TimeSpan waited)
+        => RefusalIn(logTail) is string sentence
+            ? new RunFailure(
+                FailureCodes.StartFailed, $"the engine said that it cannot start and did not end: {sentence}", where,
+                $"waited {waited.TotalSeconds:0} seconds; it hangs while it releases what it had begun")
+            {
+                // An announced refusal must not excuse the hang.
+                Evidence = "the engine did not end after its refusal",
+            }
+            : null;
+
+    /// <summary>
     /// What happened, with the sentence the Launcher gave when this computer or this folder cannot run the
-    /// game: it stands behind <see cref="CannotStartException.Marker"/>, and it says more than any word of the
-    /// tool. An end with another exit code than the one that belongs to it is said as well.
+    /// game: it says more than any word of the tool. An end with another exit code than the one that belongs
+    /// to it is said as well.
     /// </summary>
     private static string NameTheRefusal(string what, int? exitCode, IReadOnlyList<string> logTail)
+        => RefusalIn(logTail) is not string sentence ? what
+            : exitCode == RefusedStart ? $"the engine cannot start: {sentence}"
+            : $"{what}, after it said that it cannot start: {sentence}";
+
+    private static string? RefusalIn(IReadOnlyList<string> logTail)
     {
         for (int i = logTail.Count - 1; i >= 0; i--)
         {
             string line = logTail[i].Trim();
-            if (line.StartsWith(CannotStartException.Marker, StringComparison.Ordinal))
+            if (IsRefusal(line))
             {
-                string sentence = line[CannotStartException.Marker.Length..].TrimStart();
-                return exitCode == 1
-                    ? $"the engine cannot start: {sentence}"
-                    : $"{what}, after it said that it cannot start: {sentence}";
+                return line[CannotStartException.Marker.Length..].TrimStart();
             }
         }
 
-        return what;
+        return null;
     }
+
+    // The refusal is what was seen of this end only when the exit code says so too. With another code
+    // something went wrong after it, and an announcement of the refusal must not excuse that.
+    private static string EvidenceOf(int? exitCode, IReadOnlyList<string> logTail)
+        => ExitWords.Fact(exitCode)
+            + CauseSentence(exitCode == RefusedStart ? logTail : [.. logTail.Where(line => !IsRefusal(line.Trim()))]);
+
+    private static bool IsRefusal(string line)
+        => line.StartsWith(CannotStartException.Marker, StringComparison.Ordinal);
 
     /// <summary>
     /// The sentence that adds the cause of an end as the log names it, empty when it names none. An exception
@@ -172,7 +201,7 @@ public static class RunFailures
     // The launcher, the runtime (an unhandled exception, a fail-fast) and the C++ library, before they abort.
     private static bool IsLastWord(string line)
         => line.Contains("[FATAL]", StringComparison.Ordinal)
-            || line.StartsWith(CannotStartException.Marker, StringComparison.Ordinal)
+            || IsRefusal(line)
             || line.Contains("Unhandled exception", StringComparison.Ordinal)
             || line.StartsWith("Process terminated.", StringComparison.Ordinal)
             || line.StartsWith("terminate called", StringComparison.Ordinal);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using AwesomeAssertions;
 using Xunit;
@@ -64,15 +65,39 @@ public class AbiVersionTests
 
     [Theory]
     [MemberData(nameof(WhatTheSystemSaysOfALibraryItCannotLoad))]
-    public void Library_that_cannot_be_loaded_is_a_start_the_folder_does_not_allow(Exception cause)
+    public void Library_that_is_there_and_cannot_be_loaded_is_the_systems_fault_and_the_reason_is_said(Exception cause)
     {
+        // The library of this build stands beside the tests and loads, so the cause is all there is to say.
         Action run = () => Bootstrap.RunAgainst(false, () => throw cause, () => IntPtr.Zero);
 
         CannotStartException error = run.Should().Throw<CannotStartException>().Which;
-        error.Message.Should().StartWith("the game is incomplete: its native library DualFrontier.Core.Native is missing")
-            .And.EndWith("unpack the game again");
+        error.Message.Should().Match(
+            $"this system cannot load the native library of the game, DualFrontier.Core.Native.* ({cause.Message}); update your system*");
         error.DeveloperHint.Should().Contain("native/DualFrontier.Core.Native");
         error.InnerException.Should().BeSameAs(cause);
+    }
+
+    [Fact]
+    public void Library_file_is_missing_or_unfit_and_the_refusal_says_which()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"df-library-{Guid.NewGuid():N}.so");
+        var cause = new DllNotFoundException("what the runtime said");
+
+        Bootstrap.LibraryNotLoaded(file, cause).Message.Should().Be(
+            $"the game is incomplete: its native library {Path.GetFileName(file)} is missing; unpack the game again");
+
+        File.WriteAllText(file, "no library");
+        try
+        {
+            string reason = LibraryLoad.WhyNot(file)!;
+            reason.Should().Contain(file).And.NotContain("\n").And.NotContain("strace");
+            Bootstrap.LibraryNotLoaded(file, cause).Message.Should().Contain($"({reason}); update your system")
+                .And.NotContain("missing");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Fact]

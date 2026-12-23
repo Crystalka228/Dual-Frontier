@@ -68,6 +68,11 @@ internal static class DistributionAssemblies
                 shared.Add(references.Name);
                 toRead.Enqueue((references, IsMod: true));
             }
+            else
+            {
+                // It has a place of its own and does not belong into the distribution root.
+                shared.Add(Path.GetFileNameWithoutExtension(file));
+            }
         }
         foreach (string file in regularMods)
         {
@@ -103,7 +108,7 @@ internal static class DistributionAssemblies
             using var stream = new FileStream(
                 file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var image = new PEReader(stream);
-            if (!image.HasMetadata) return false;
+            if (!image.HasMetadata || !IsWhole(image.PEHeaders, stream.Length)) return false;
 
             MetadataReader metadata = image.GetMetadataReader();
             if (!metadata.IsAssembly) return false;
@@ -118,6 +123,17 @@ internal static class DistributionAssemblies
         {
             return false;
         }
+    }
+
+    // The metadata can be whole in a file that lost its end, and the runtime refuses such a file only when it
+    // loads it.
+    private static bool IsWhole(PEHeaders headers, long length)
+    {
+        foreach (SectionHeader section in headers.SectionHeaders)
+        {
+            if ((long)section.PointerToRawData + section.SizeOfRawData > length) return false;
+        }
+        return true;
     }
 
     private sealed record References(string Name, IReadOnlyList<string> Names);

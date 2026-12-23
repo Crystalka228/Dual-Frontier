@@ -19,6 +19,9 @@ public class CannotStartException : Exception
     /// <summary>The remedy for a file of the game that is missing or does not fit.</summary>
     public const string UnpackAgain = "unpack the game again";
 
+    /// <summary>The remedy for a file or folder that is there and may not be read.</summary>
+    public const string CheckAccess = "check that you may read the folder of the game, or unpack the game again";
+
     /// <summary>Creates the refusal. The message is the two sentences in one line.</summary>
     /// <param name="missing">What is missing or does not fit.</param>
     /// <param name="remedy">What the player can do about it.</param>

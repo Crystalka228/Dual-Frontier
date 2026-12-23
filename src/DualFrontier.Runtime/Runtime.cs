@@ -57,8 +57,8 @@ public sealed class Runtime : IDisposable
     }
 
     /// <summary>
-    /// Opens the window and builds the substrate. On failure it disposes what it had built and
-    /// rethrows.
+    /// Opens the window and builds the substrate. On failure it disposes what it had built, after a caller
+    /// that catches the exception has seen it in a filter.
     /// </summary>
     /// <exception cref="CannotStartException">
     /// The computer lacks a display, a system library, a Vulkan driver or a fit device, or the folder of the
@@ -69,6 +69,7 @@ public sealed class Runtime : IDisposable
         ArgumentNullException.ThrowIfNull(options);
 
         var runtime = new Runtime();
+        bool built = false;
         try
         {
             runtime.InputQueue = new InputEventQueue();
@@ -119,7 +120,7 @@ public sealed class Runtime : IDisposable
             runtime.MemoryAllocator = new MemoryAllocator(runtime.VulkanDevice);
             runtime.ComputePipelines = new ComputePipelineRegistry(runtime.VulkanDevice);
 
-            runtime.AssetManager = new AssetManager(options.AssetsDirectory);
+            runtime.AssetManager = new AssetManager(options.AssetsDirectory, options.AssetSearchStart);
             runtime.DefaultSampler = new VulkanSampler(runtime.VulkanDevice);
             runtime.TextureUploader = new TextureUploader(
                 runtime.VulkanDevice, runtime.MemoryAllocator, runtime.GraphicsCommandPool);
@@ -161,12 +162,17 @@ public sealed class Runtime : IDisposable
                 ViewportSize = new Vector2(options.Window.Width, options.Window.Height),
             };
 
+            built = true;
             return runtime;
         }
-        catch
+        finally
         {
-            runtime.Dispose();
-            throw;
+            // Not a catch: that would release before the caller can say why, and a release that hangs or
+            // ends the process would take the reason with it.
+            if (!built)
+            {
+                runtime.Dispose();
+            }
         }
     }
 

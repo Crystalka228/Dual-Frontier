@@ -30,8 +30,14 @@ public sealed record RuntimeOptions
     public bool EnableFrameCapture { get; init; }
 
     /// <summary>
-    /// The asset root. A relative one is looked for from the directory of the program upwards
+    /// The asset root. A relative one is looked for from <see cref="AssetSearchStart"/> upwards
     /// (<see cref="Assets.AssetManager"/>).
     /// </summary>
     public string AssetsDirectory { get; init; } = "assets";
+
+    /// <summary>
+    /// Where the search for a relative asset root begins; null is the directory of the program. A game
+    /// passes the directory of its manifest, so that it does not run on the assets of another one.
+    /// </summary>
+    public string? AssetSearchStart { get; init; }
 }

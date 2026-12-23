@@ -71,6 +71,30 @@ public sealed class DistributionAssembliesTests : IDisposable
             .Should().Equal("Df.Test.Broken.dll (needed by Df.Test.Mod)");
     }
 
+    /// <summary>Its metadata is whole, so only the length of the file shows that the end is gone.</summary>
+    [Fact]
+    public void AnAssemblyThatLostItsEnd_IsUnreadable()
+    {
+        string mod = Mod("Df.Test.Mod", "Df.Test.Cut");
+        string cut = AssemblyFile.Write(Path.Combine(Root, "Df.Test.Cut.dll"));
+        DistributionAssemblies.FindMissing(Root, [mod], []).Should().BeEmpty();
+
+        using (FileStream file = File.OpenWrite(cut))
+            file.SetLength(file.Length - 1);
+
+        DistributionAssemblies.FindMissing(Root, [mod], []).Should().Equal("Df.Test.Cut.dll (needed by Df.Test.Mod)");
+    }
+
+    [Fact]
+    public void ASharedModThatCannotBeRead_IsNotLookedForInTheDistributionRoot()
+    {
+        string shared = Mod("Df.Test.Shared");
+        File.WriteAllText(shared, "cut off");
+
+        DistributionAssemblies.FindMissing(Root, [Mod("Df.Test.Mod", "Df.Test.Shared")], [shared])
+            .Should().BeEmpty("the pipeline refuses the shared mod by its own path");
+    }
+
     [Fact]
     public void AskingLoadsNothing_AndLetsGoOfTheFiles()
     {

@@ -84,6 +84,52 @@ public sealed class AssetManagerTests : IDisposable
     }
 
     [Fact]
+    public void TheShadersOfTheGame_AreRead()
+    {
+        string shaders = Path.Combine(AssetManager.Locate("assets", from: null), "shaders");
+        string[] files = Directory.GetFiles(shaders, "*.spv");
+
+        files.Should().NotBeEmpty();
+        files.Should().AllSatisfy(file => VulkanShaderModule.ReadShader(file).Should().Equal(File.ReadAllBytes(file)));
+    }
+
+    /// <summary>A cut module is whole words and has its header; only the walk over its instructions shows it.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(19)]
+    [InlineData(20)]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(-4)]
+    [InlineData(-1)]
+    public void ACutShader_IsADamagedGame(int length)
+    {
+        byte[] whole = File.ReadAllBytes(
+            Path.Combine(AssetManager.Locate("assets", from: null), "shaders", "sprite.vert.spv"));
+        string shader = Path.Combine(_tempRoot, "cut.spv");
+        File.WriteAllBytes(shader, whole[..(length < 0 ? whole.Length + length : length)]);
+
+        Action act = () => VulkanShaderModule.ReadShader(shader);
+
+        act.Should().Throw<CannotStartException>().WithMessage($"the game is damaged*{shader}*; unpack the game again");
+    }
+
+    [Fact]
+    public void AFileThatIsNoShader_IsADamagedGame()
+    {
+        // Whole in every other way, so that only the first word tells.
+        byte[] other = File.ReadAllBytes(
+            Path.Combine(AssetManager.Locate("assets", from: null), "shaders", "sprite.vert.spv"));
+        other[0] ^= 0xFF;
+        string shader = Path.Combine(_tempRoot, "other.spv");
+        File.WriteAllBytes(shader, other);
+
+        Action act = () => VulkanShaderModule.ReadShader(shader);
+
+        act.Should().Throw<CannotStartException>().WithMessage("*no shader*");
+    }
+
+    [Fact]
     public void AMissingShader_IsAMissingFileOfTheGame()
     {
         string shader = Path.Combine(_tempRoot, "shaders", "sprite.vert.spv");

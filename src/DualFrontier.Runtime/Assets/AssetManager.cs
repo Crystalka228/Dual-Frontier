@@ -16,15 +16,16 @@ public sealed class AssetManager : IDisposable
     public string RootDirectory => _rootDirectory;
 
     /// <param name="rootDirectory">
-    /// An absolute path is taken as it is. A relative one is looked for from the directory of the program
+    /// An absolute path is taken as it is. A relative one is looked for from <paramref name="from"/>
     /// upwards, and the first that holds <c>shaders/</c> counts: without that mark any directory of the same
     /// name on the way would do.
     /// </param>
+    /// <param name="from">Where the search begins; null is the directory of the program.</param>
     /// <exception cref="CannotStartException">There is no such directory.</exception>
-    public AssetManager(string rootDirectory)
+    public AssetManager(string rootDirectory, string? from = null)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
-        string resolved = Locate(rootDirectory);
+        string resolved = Locate(rootDirectory, from);
 
         // ResolvePath compares by prefix, so without the separator "assets-old" would lie in "assets".
         _rootDirectory = Path.GetFullPath(resolved);
@@ -34,9 +35,7 @@ public sealed class AssetManager : IDisposable
         }
     }
 
-    /// <param name="rootDirectory">The root as it was given.</param>
-    /// <param name="from">Where to begin instead of the directory of the program.</param>
-    internal static string Locate(string rootDirectory, string? from = null)
+    internal static string Locate(string rootDirectory, string? from)
     {
         if (Path.IsPathRooted(rootDirectory))
         {

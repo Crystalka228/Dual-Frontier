@@ -148,6 +148,20 @@ public sealed class VerdictTests
         RunFailures.Ended(137, log, "x").What.Should().Be("the engine was killed from outside");
     }
 
+    [Theory]
+    [InlineData(139)]
+    [InlineData(134)]
+    public void AnAnnouncedRefusal_ExcusesNoCrashAfterIt(int exitCode)
+    {
+        string[] log = ["[CANNOT START] a file is missing; unpack it"];
+        FailureExpectation expected = new(FailureCodes.StartFailed, "file is missing");
+
+        expected.Matches(RunFailures.EndedAtTheStart(exitCode, log, "x")).Should().BeFalse();
+        expected.Matches(RunFailures.EndedAtTheStart(1, log, "x")).Should().BeTrue();
+        new FailureExpectation(FailureCodes.EngineCrashed, "file is missing")
+            .Matches(RunFailures.Ended(exitCode, log, "x")).Should().BeFalse();
+    }
+
     [Fact]
     public void TheMarkerInsideAnotherLine_NamesNothing()
         => RunFailures.EndedAtTheStart(1, ["[Mod:a] says [CANNOT START] nonsense"], "x").What

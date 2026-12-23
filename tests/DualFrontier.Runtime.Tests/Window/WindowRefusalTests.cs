@@ -16,8 +16,17 @@ public sealed class WindowRefusalTests
         Action require = () => SystemLibrary.Require("libdf-does-not-exist.so.7", "install it");
 
         require.Should().Throw<CannotStartException>()
-            .WithMessage("this computer lacks the library libdf-does-not-exist.so.7*; install it");
+            .WithMessage(OperatingSystem.IsLinux()
+                ? "this computer lacks the library libdf-does-not-exist.so.7; install it"
+                : "*libdf-does-not-exist.so.7*");
     }
+
+    [Theory]
+    [InlineData("/usr/lib/libxcb.so.1: file too short")]
+    [InlineData("libXau.so.6: cannot open shared object file: No such file or directory")]
+    public void ALibraryThatIsThereAndDoesNotLoad_IsRefusedWithTheReason(string reason)
+        => SystemLibrary.Refusal("libxcb.so.1", reason, "install it").Message.Should().Be(
+            $"this system cannot load the library libxcb.so.1 ({reason}); update your system, or install the library again");
 
     [Fact]
     public void ALibraryThatIsThere_IsNotRefused()

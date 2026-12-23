@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using DualFrontier.Core.Interop.Marshalling;
 
 namespace DualFrontier.Core.Interop;
@@ -65,6 +66,24 @@ public static class Bootstrap
         return NativeWorld.AdoptBootstrappedHandle(handle, registry);
     }
 
+    // Where the build and the distribution put it.
+    private static string LibraryFile => Path.Combine(
+        AppContext.BaseDirectory, NativeMethods.DllName + (OperatingSystem.IsWindows() ? ".dll" : ".so"));
+
+    /// <summary>
+    /// Tells a file that is not there from one that this system cannot load. A new copy of the game helps
+    /// against the first only: the second is mostly a system older than the one the game was built on.
+    /// </summary>
+    internal static BootstrapFailedException LibraryNotLoaded(string file, Exception cause)
+        => File.Exists(file)
+            ? new BootstrapFailedException(
+                $"this system cannot load the native library of the game, {Path.GetFileName(file)} " +
+                $"({LibraryLoad.WhyNot(file) ?? cause.Message})",
+                "update your system; if the reason names a damaged file, unpack the game again", BuildAgain, cause)
+            : new BootstrapFailedException(
+                $"the game is incomplete: its native library {Path.GetFileName(file)} is missing",
+                CannotStartException.UnpackAgain, BuildAgain, cause);
+
     internal static void RequireCompatibleAbi(Func<int> abiVersion)
     {
         int packed;
@@ -74,9 +93,7 @@ public static class Bootstrap
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException)
         {
-            throw new BootstrapFailedException(
-                $"the game is incomplete: its native library {NativeMethods.DllName} is missing or cannot be loaded",
-                CannotStartException.UnpackAgain, BuildAgain, ex);
+            throw LibraryNotLoaded(LibraryFile, ex);
         }
         catch (EntryPointNotFoundException ex)
         {

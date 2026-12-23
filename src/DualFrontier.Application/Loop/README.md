@@ -9,9 +9,11 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 ## Boundaries
 
 - The composer builds engine parts and names no game type. A root mod that is missing, duplicated
-  or fails to load is fatal; no partial game starts. Missing or unfit files are a
-  `CannotStartException`. Code of a mod that throws is an `InvalidOperationException`, because it is a
-  defect and must end the process as one.
+  or fails to load is fatal; no partial game starts. Files that are missing,
+  unreadable or of the wrong version are a `CannotStartException`. Whatever else keeps a root mod from
+  loading is a defect and an `InvalidOperationException`, which must end the process as one.
+- A session that is refused is released in a `finally`: the host says why in the filter of its catch, before
+  the release.
 - Before the first root mod loads, the composer reads the references of the root mods from their
   metadata and names every assembly that neither the host, the distribution root nor a shared mod of the
   set can give (`DistributionAssemblies`). Assemblies of the distribution are followed to their own

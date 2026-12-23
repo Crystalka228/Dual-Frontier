@@ -39,8 +39,7 @@ internal static class DistributionManifestLoader
         {
             throw new CannotStartException(
                 $"the manifest of the game '{path}' cannot be read ({ex.Message})",
-                "check that you may read the folder of the game, or unpack the game again",
-                inner: ex);
+                CannotStartException.CheckAccess, inner: ex);
         }
         return Parse(json, path);
     }

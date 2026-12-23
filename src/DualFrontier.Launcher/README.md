@@ -25,9 +25,11 @@ presentation bridge.
   and the renderer are released, and then it ends the process. The atlas and the runtime are left
   to the process then.
 - A start that this computer or this folder does not allow (`CannotStartException`) is one line on
-  standard error behind `[CANNOT START]`. Then what exists is released: the session, the renderer, the
-  atlas and the runtime. The exit code is 1. In a source tree a second line can hold a hint for a
-  developer. `TryStart` catches no other exception: a defect before the main loop releases nothing
+  standard error behind `[CANNOT START]`. In a source tree a second line can hold a hint for a developer.
+  Both are written before anything is released, because a release can hang or end the process:
+  `TryStart` writes them in the filter of its catch, and `Runtime.Create` and `EngineComposer.CreateSession`
+  release in a `finally`. With a `catch` in their place the release would come first. Then the atlas and
+  the runtime go, and the exit code is 1. `TryStart` catches no other exception: a defect before the main loop releases nothing
   and ends the process as a crash (exit code 134 on Linux).
 - Exit code 0 follows the closing of the window. Exit code 2 is a refused command line, in a bridge
   build only.
@@ -39,7 +41,9 @@ presentation bridge.
   the render thread.
 - The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
   of the entity; the manifest's asset root supplies the compiled shaders. It is looked for from the
-  directory of the program upwards, like the manifest, whatever the working directory is.
+  directory of the manifest upwards, and the manifest from that of the program, whatever the working
+  directory is. A distribution has both side by side. One that lacks its assets still finds those of a
+  repository around it, so try a distribution outside the repository.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,

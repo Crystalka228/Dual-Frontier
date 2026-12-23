@@ -115,12 +115,12 @@ public sealed record ValidationError(
     Type? ConflictingComponent = null)
 {
     /// <summary>
-    /// True when code threw: the constructor or the <c>Initialize</c> of a mod, a system or a world seeder
-    /// of it, or a stage of the pipeline that expects no throw. That is a defect to repair and no sign of a
-    /// missing or unfit file. The exception itself is not kept, because it would hold the load context of
-    /// the mod.
+    /// True when a file causes the error: it is missing, unreadable, no assembly, or of a version that does
+    /// not fit, or the mod it depends on is absent. Everything else is a defect of the mods or the engine,
+    /// and so is whatever nobody has marked: an error in doubt must not pass for a folder that needs
+    /// unpacking.
     /// </summary>
-    public bool CodeThrew { get; init; }
+    public bool FileAtFault { get; init; }
 }
 
 /// <summary>

@@ -122,12 +122,12 @@ internal sealed class ContractValidator
                     $"Mod '{modId}' requires DualFrontier.Contracts " +
                     $"{constraint} but the current build provides {current}. " +
                     "The kernel API constraint must be satisfied at load time " +
-                    "(MOD_OS_ARCHITECTURE section 7, three SemVer axes: axis 1).")
+                    "(MOD_OS_ARCHITECTURE section 7, three SemVer axes: axis 1).") { FileAtFault = true }
                 : new ValidationError(
                     modId,
                     ValidationErrorKind.IncompatibleContractsVersion,
                     $"Mod '{modId}' requires DualFrontier.Contracts {constraint.Floor} " +
-                    $"but the current build provides {current}."));
+                    $"but the current build provides {current}.") { FileAtFault = true });
         }
     }
 
@@ -558,7 +558,7 @@ internal sealed class ContractValidator
                     $"{providerVersion}. Inter-mod dependency version " +
                     "constraints must be satisfied (MOD_OS_ARCHITECTURE " +
                     "section 7, three SemVer axes: axis 3). Update one or both mods, or remove the " +
-                    "dependency."));
+                    "dependency.") { FileAtFault = true });
             }
         }
     }

@@ -71,28 +71,52 @@ public sealed class HardwareCapabilityCheckTests
         computeOnly.Should().Throw<CannotStartException>().WithMessage("no Vulkan device of this computer can draw*");
     }
 
-    [Fact]
-    public void ADeviceOfTheTier_GoesBeforeADiscreteOneBelowIt()
+    /// <summary>
+    /// Every rule of the order against the next one, with the driver naming the loser first. A driver that
+    /// draws on the processor must not win over an old card: the game would run, slowly, and nobody would
+    /// be told to update the driver.
+    /// </summary>
+    [Theory]
+    [InlineData(PhysicalDeviceType.Other, Version12, PhysicalDeviceType.Cpu, Version13)]
+    [InlineData(PhysicalDeviceType.VirtualGpu, Version13, PhysicalDeviceType.DiscreteGpu, Version12)]
+    [InlineData(PhysicalDeviceType.DiscreteGpu, Version13, PhysicalDeviceType.IntegratedGpu, Version13)]
+    [InlineData(PhysicalDeviceType.IntegratedGpu, Version13, PhysicalDeviceType.VirtualGpu, Version13)]
+    [InlineData(PhysicalDeviceType.VirtualGpu, Version13, PhysicalDeviceType.Other, Version13)]
+    [InlineData(PhysicalDeviceType.DiscreteGpu, Version12, PhysicalDeviceType.IntegratedGpu, Version12)]
+    public void EachRuleOfTheOrder_WinsOverTheNext(
+        PhysicalDeviceType winner, uint winnersVersion, PhysicalDeviceType loser, uint losersVersion)
     {
-        PhysicalDeviceInfo oldCard = Discrete(Device("Old card", Version12));
-        PhysicalDeviceInfo drawsOnly = Discrete(Device("Draws only", Version13, compute: false));
-        PhysicalDeviceInfo integrated = Device("Integrated", Version13);
+        PhysicalDeviceInfo first = Device("Loser", losersVersion) with { DeviceType = loser };
+        PhysicalDeviceInfo second = Device("Winner", winnersVersion) with { DeviceType = winner };
 
-        VulkanDevice.Choose([oldCard, drawsOnly, integrated]).Should().BeSameAs(integrated);
+        VulkanDevice.Choose([first, second]).Should().BeSameAs(second);
+        VulkanDevice.Choose([second, first]).Should().BeSameAs(second);
     }
 
-    [Theory]
-    [InlineData(Version13)]
-    [InlineData(Version12)]
-    public void AmongEquals_ADiscreteDeviceGoesFirst_ThenTheOrderOfTheDriver(uint version)
+    [Fact]
+    public void AmongEquals_TheOrderOfTheDriverDecides()
     {
-        PhysicalDeviceInfo first = Device("First", version);
-        PhysicalDeviceInfo second = Device("Second", version);
-        PhysicalDeviceInfo discrete = Discrete(Device("Discrete", version));
-        PhysicalDeviceInfo later = Discrete(Device("Later", version));
+        PhysicalDeviceInfo first = Device("First", Version13);
 
-        VulkanDevice.Choose([first, second, discrete, later]).Should().BeSameAs(discrete);
-        VulkanDevice.Choose([first, second]).Should().BeSameAs(first);
+        VulkanDevice.Choose([first, Device("Second", Version13)]).Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public void ADriverOnTheProcessor_IsChosenWhenNoHardwareCanDraw()
+    {
+        PhysicalDeviceInfo processor = Device("llvmpipe", Version13) with { DeviceType = PhysicalDeviceType.Cpu };
+
+        VulkanDevice.Choose([Discrete(Device("Accelerator", Version13, graphics: false)), processor])
+            .Should().BeSameAs(processor);
+    }
+
+    [Fact]
+    public void AVersionWithoutAComputeQueue_IsBelowTheTierInTheOrderToo()
+    {
+        PhysicalDeviceInfo integrated = Device("Integrated", Version13);
+
+        VulkanDevice.Choose([Discrete(Device("Draws only", Version13, compute: false)), integrated])
+            .Should().BeSameAs(integrated);
     }
 
     [Fact]

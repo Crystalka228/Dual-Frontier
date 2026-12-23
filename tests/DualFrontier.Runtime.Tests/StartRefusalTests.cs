@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AwesomeAssertions;
 using DualFrontier.Core.Interop;
 using DualFrontier.Launcher;
@@ -36,6 +37,68 @@ public sealed class StartRefusalTests : IDisposable
         started.Should().BeFalse();
         _order.Should().Equal("session after the line", "renderer", "device");
         _written.ToString().TrimEnd().Should().Be("[CANNOT START] a file is missing; unpack it");
+    }
+
+    /// <summary>What a start had begun is released on the way out of it, and that may end the process.</summary>
+    [Fact]
+    public void TheLineIsWritten_BeforeTheStartReleasesItsOwnParts()
+    {
+        TryStart(() =>
+        {
+            try
+            {
+                throw new CannotStartException("a file is missing", "unpack it");
+            }
+            finally
+            {
+                _order.Add(_written.ToString().Length > 0 ? "part after the line" : "part");
+            }
+        });
+
+        _order.Should().Equal("part after the line", "session after the line", "renderer", "device");
+    }
+
+    /// <summary>
+    /// The real parts and not stand-ins: the build of the tests has a manifest and no mods, so the start is
+    /// refused when the window and the device exist already.
+    /// </summary>
+    [RequiresDisplayFact]
+    public void ARefusedGame_HasLetGoOfTheDevice()
+    {
+        var game = new Game();
+
+        Program.TryStart(game, captureFrames: false).Should().BeFalse();
+
+        _written.ToString().Should().StartWith("[CANNOT START] the game is incomplete: there are no mods in");
+        game.Session.Should().BeNull();
+        game.Runtime.Should().NotBeNull();
+        game.Runtime!.VulkanDevice.Handle.Should().Be(IntPtr.Zero);
+        game.Runtime.VulkanInstance.Handle.Should().Be(IntPtr.Zero);
+    }
+
+    /// <summary>
+    /// The runtime holds a connection to the display while the caller hears why it was not built, and none
+    /// afterwards.
+    /// </summary>
+    [RequiresXcbFact]
+    public void ARefusedRuntime_IsReleasedAfterTheCallerHasHeardWhy()
+    {
+        int before = OpenSockets();
+        int whenHeard = -1;
+
+        try
+        {
+            Runtime.Create(new RuntimeOptions { AssetsDirectory = "df-" + Guid.NewGuid().ToString("N") });
+        }
+        catch (CannotStartException) when ((whenHeard = OpenSockets()) >= 0)
+        {
+        }
+
+        whenHeard.Should().BeGreaterThan(before);
+        OpenSockets().Should().Be(before);
+
+        static int OpenSockets() => Directory.GetFiles("/proc/self/fd")
+            .Count(fd => new FileInfo(fd).LinkTarget?.StartsWith("socket:", StringComparison.Ordinal) == true);
     }
 
     [Fact]
