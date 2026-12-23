@@ -5,16 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.14.4
+version: 2.0.0
 first_authored: 2026-07-17
-last_modified: '2026-11-22'
+last_modified: '2026-12-22'
 content_language: mixed
 next_review_due: 2027-06-11
 title: Dual Frontier development methodology
-last_modified_commit: 717641b
 review_cadence: on-change+annual
-last_review_date: 2026-11-22
-last_review_event: 'PATCH 1.14.3 -> 1.14.4 2026-11-22 (REV_3 (CORPUS_REVISION_1)): section 12.8 anti-pattern rule and section 12.9 step (d) name docs/LEDGER.md where they named the ROADMAP Findings ledger section; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'MAJOR 1.14.4 -> 2.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the document becomes the research narrative of three pipeline eras and process law leaves for DEVELOPMENT_SYSTEM and FRAMEWORK behind pointers under unchanged section numbers and headings, with no lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A07-6
@@ -32,27 +31,15 @@ capa_entries_referenced:
 
 # Dual Frontier development methodology
 
-*The project's central methodology document. Describes the architect-executor split with contracts as IPC across context boundaries, the verification cycle, economics, threat model, empirical results, and boundaries of applicability.*
+*The project's research narrative of its own method: one human and LLM agents, an architect-executor split, contracts at every boundary. It records what was claimed, what was measured, and what each change of the pipeline did to the claims.*
 
-*Version: 1.14.0 (2026-07-02). Four N-series formalizations (#N17/#N18/#N19/#N20) + #N14 promotion + lesson-number registry note (F-7 adjudication) at A'.9.1 Phase delta closure; pool restructured (promotion markers replace promoted bullets). MINOR.*
+The pipeline has had three configurations. This document names them by era throughout:
 
-*Version: 1.13.0 (2026-06-11). Standing-Law cascade closure — methodology layer converted to standing law. NEW §12.8 «Brief-integration boundary rule»: briefs cite standing documents by §-anchor instead of restating their content; carries-vs-cites split (mirrors [TESTING_STRATEGY §6](./TESTING_STRATEGY.md)); boundary rule (reusable-across-phases → standing document; phase-specific → brief; doubt → refactor into the standing document); anti-pattern rule (a brief contradicting a standing document is wrong by default — the brief is corrected or the document amended BEFORE the brief locks). NEW §12.9 «Session closure protocol — governance/documentation cascades»: (a) tracker write-back → (b) REGISTER mutations + validate with the rewritten VALIDATION_REPORT.md folded into the same commit → (c) render regeneration or an explicit recorded staleness deferral → (d) findings → ROADMAP «Findings ledger (F-series)», never chat-only → (e) closure report per the active brief's schema. §12.7 protocol extended with step 9 cascade-impact propagation check (SYNTH-2 item). Companion standing-law artifacts this cascade: CODING_STANDARDS v2.0.0, TESTING_STRATEGY v2.0.0, DEVELOPMENT_HYGIENE v2.0.0, RESERVED_SURFACE_MUTABILITY v1.0 (NEW), ANALYZER_RULES v0.2.0. MINOR (two new sections + one checklist item; no existing rule inverted). §1–§11 substance unchanged.*
+- **v1.x** -- four agents divided by model tier, Phase 0 to Phase 8, ending 2026-05-09.
+- **v1.6** -- session mode, from 2026-05-10.
+- **v2** -- orchestrated, from 2026-11-21. This is the present configuration.
 
-*Version: 1.12.1 (2026-05-24). PATCH per A'.9.1 Phase 0 governance addition — Lesson #N17 (audience-driven tooling deferral) appended к Provisional pool + Lesson #N14 4th application surfaced (PROMOTION CRITERION MET; FORMALIZE codification deferred к A'.9.1 Phase δ closure per Q-L-26 default (c)). (Changelog line backfilled 2026-06-11 at Standing-Law cascade closure — finding F-3; dated from register data.)*
-
-*Version: 1.12 (2026-05-23). К-extensions cascade #3 closure — Launcher Visual Implementation (Minimum Scope). Lesson #N12 «Defensive Reserved Stub Pattern» **semantic refined** через cascade #3 mid-cascade Crystalka ratification: defensive throws appropriate ONLY when command type cannot fire в production composition flow; otherwise silent stub pattern с honest «DO NOT TEST» documentation. Cascade #2 defensive throw application was valid because cascade #2 не executed Launcher main loop (R-2 verification deferred к cascade #3); cascade #3 Phase 0 §2.5 + §2.8 reads surfaced что GameBootstrap.PublishItemSpawnedEvents queues ~255 ItemSpawnedCommand at composition + GameLoop.RunLoop emits TickAdvancedCommand every 33ms + PawnStateReporterSystem emits PawnStateCommand periodically — all 3 deferred command types fire actively в production flow, so defensive throws would crash Launcher. Cascade #3 deferred arms use silent stub pattern. Lesson #N12 promotion criterion amended к require differentiating «production-fires» (silent stub) vs «test-only-fires» (defensive throw) sub-applications. **2 new Provisional candidates surfaced**: #N13 «Commit integrity verification before commit» + #N14 «Phase 0 reads empirical assumed-state coverage» (both surfaced cascade #2 α1 + cascade #3 §2.0). 12 DEFER candidates Provisional pool post-cascade-#3 (#18, #19, #N3, #N5, #N6, #N7, #N8, #N9, #N10, #N12, #N13, #N14). FORMALIZE: 12 → 12 (unchanged — #N12 semantic refinement не FORMALIZE bump; refinement within Provisional lesson; second application observed but promotion criterion amended к require differentiated sub-pattern). SUNSET: 1 (unchanged). §1-§11 substance unchanged.*
-
-*Version: 1.11 (2026-05-23). К-extensions cascade #2 closure — Godot Full Deprecation + Launcher Formalization. Lesson #N12 «Defensive Reserved Stub Pattern» captured as Provisional candidate с first-application evidence (Launcher's RenderCommandDispatcher 6 defensive throws per Q-G-3 + Q-G-6 (b1)). Lesson #25 refined per Crystalka 2026-05-23 deliberation framing: «Главное правило — не тестировать пустые интерфейсы и пустую реализацию которые врут в тестах, показывая что всё OK» — refined statement: «Design abstractions when consumer materializes AND structurally eliminate test-lying surface — empty stub implementations что pass tests by doing nothing constitute architectural debt independent of speculation discipline.» Paired discipline с Lesson #N12 (Defensive Reserved Stub Pattern covers cases where structural surface must ship ahead of consumer materialization). 10 DEFER candidates Provisional pool post-cascade-#2 (#18, #19, #N3, #N5, #N6, #N7, #N8, #N9, #N10, #N12). FORMALIZE: 12 → 12 (unchanged — #25 refinement не FORMALIZE bump; refinement within already-FORMALIZED Lesson). SUNSET: 1 (unchanged). §1-§11 substance unchanged.*
-
-*Version: 1.10 (2026-05-23). A'.8 К-series formal closure — Lessons promotion batch landed per [K_CLOSURE_REPORT.md §6](../architecture/K_CLOSURE_REPORT.md#6--lessons-promotion-individual-decisions). 12 FORMALIZE actions (#7 strengthened, #8 strengthened, #9 + #9.1 sub, #10, #14 PROMOTED at A'.8, #16, #17, #21, #25 strengthened с A'.7.5 application, #26, #27 PROMOTED at A'.8, #N2 strengthened с A'.7.x δ1-δ3 application) per Q-N-8-5 LOCKED Session 2 Day 2. Lesson #14 PROMOTED criterion satisfied: second clean application surfaced (А'.7.x bus refactor on separate `claude/scheduler-stress-test-KmVM3` branch + Godot removal cascade on separate `claude/godot-removal-deliberation-Vfg2R` branch). Lesson #27 PROMOTED criterion satisfied: third application surfaced (А'.7.x bus stress workload exercised K-L13 wake-source diversity, surfacing 5 Bugs in К10.2 bus primitives). 9 DEFER candidates Provisional pool (#18, #19, #N3 carried; #N5/#N6/#N7/#N8/#N9 from А'.7.x; #N10 from Godot removal). 1 SUNSET (Lesson #15 subsumed by Lesson #20). К-L14 falsifiability criterion 6 (soft-halt rate exceeds X% across N consecutive cascades) introduced as Provisional per Q-N-8-7 LOCKED — threshold TBD pending 2nd soft-halt observation. К-closure report K_CLOSURE_REPORT.md authored Tier 1 AUTHORED Category A per Q-N-8-4 amendment к Meta-Q1 Session 1 LOCKED commitment. §1-§11 substance unchanged.*
-
-*Version: 1.9 (2026-05-21). §12.7 closure protocol step 1 «Run final verification» expanded к explicit per-test-suite checklist — Core + Modding suite runs are both mandatory at every closure (not just Core), per CAPA-2026-05-21-A_PRIME_7_X-K10_3-V2-SOFT-HALT corrective action (c). K10.3 v2 closure (2026-05-20) ran only the Core suite + native selftest; the Modding suite was not exercised, which let a transient fixture-copy build-state issue ship undetected (initially mis-diagnosed as a К-L18 regression в the А'.7.x investigation report and brief Hypothesis 1). The CAPA fix re-frames the gate so that closure verification covers every test project в the solution explicitly, not just «dotnet test» applied к whichever subset the executor remembered. Lessons batch deferred к A'.8 closure (METHODOLOGY v1.9 → v1.10) per Q-N-7X-11 split. К-extensions cascade #0 designation (А'.7.x) does not change §1-§11 substance.*
-
-*Version: 1.8 (2026-05-17). Lessons #11, #20, #22 formalized at К10 deliberation S6 lock. NEW «Provisional Lessons» section captures candidates pending promotion (9 candidates: #9, #10, #14, #15, #16, #17, #18, #19, #21). Lesson formalization model hybrid: high-confidence lessons promoted immediately when surfaced; low-confidence remain provisional pool, promoted at К-closure report (А'.8) timing per accumulated evidence.*
-
-*Version: 1.7 (2026-05-12). Document Control Register integration per A'.4.5 closure — new §12 specifies the register as governance authority with post-session update protocol (Q-A45-X5); §7.1 «Data exists or it doesn't» extended with seventh formal invocation at the documentation layer (every document either has a register entry or is out-of-scope); §11 «See also» extended with [FRAMEWORK](../governance/FRAMEWORK.md) + [SYNTHESIS_RATIONALE](../governance/SYNTHESIS_RATIONALE.md) links. Closure protocol §12.7 is now canonical (MIGRATION_PROGRESS.md closure protocol section cross-references it).*
-
-*Version: 1.6 (2026-05-10). Pipeline restructure rewrite per A'.0.7 deliberation session. §0 Abstract generalized к architect-executor abstract framing; §2.1 role distribution rewritten в abstract role categories с v1.6 current-configuration table; §2.2 contracts as IPC reframed across context boundaries с three-properties mechanism; §3 economics restructured к invariant + current-configuration с A'.0.5 empirical anchor; §4 throughput parallel-form case studies (Phase 4 closure v1.x + A'.0.5 closure v1.6); §5.2/§5.3 threat model restructured для v1.6 session-mode reality; §9 «degradation as codebase grows» reformulated к pipeline-agnostic; methodology corpus declared agent-as-primary-reader per Q-A07-6. K-Lessons sub-section expanded с A'.0.5 lesson «milestone consolidation under session-mode pipeline» per Q-A07-5.*
+The rules of the process that runs today are not here. [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) governs how a change to this repository is made, and [FRAMEWORK](../governance/FRAMEWORK.md) governs the document register. A section whose rules moved there keeps its number and heading, because other documents cite it. The version notes that stood here are in section 10.
 
 ---
 
@@ -60,13 +47,13 @@ capa_entries_referenced:
 
 This document describes a methodology for developing complex software solo through structured work with an LLM. The methodology tests a hypothesis: a human in the role of contract architect plus one or more LLM instances operating as executors inside strict contract boundaries can produce engineering systems of the same complexity class that usually requires teams of several developers over months.
 
-The configuration is **N agents in an architect-executor split with rigid contracts at boundaries**: a human as direction owner; one or more LLM instances operating as architect (deliberation, brief authoring, QA review) and executor (mechanical application against authored briefs). There is no direct coordination between agents — formal contracts in code and documentation in the repository tie them together, acting as inter-process communication. The architect-executor split with contracts at boundaries is **invariant across configurations**; specific N, the boundary type between architect and executor (model-tier boundary, session-mode boundary, or mixed), and tier mix vary by pipeline configuration.
+The configuration is **N agents in an architect-executor split with rigid contracts at boundaries**: a human as direction owner; one or more LLM instances operating as architect (deliberation, brief authoring, QA review) and executor (mechanical application against authored briefs). Formal contracts in code and documentation in the repository tie them together, acting as inter-process communication. The architect-executor split with contracts at boundaries is **invariant across configurations**; the number of agents, the boundary type between architect and executor (section 2.1), and the channel between them vary. In v1.x and v1.6 there was no direct coordination between agents. In v2 there is: the architect dispatches agents and reads their reports.
 
-The methodology's main falsifiable claim: a working production-quality game, built by one developer through this methodology in 6–12 months, with measured pipeline performance, defect rate, and architectural integrity over the long haul. Empirical measurements are recorded in [PIPELINE_METRICS](./PIPELINE_METRICS.md) per-era — see particularly [§2 task-level metrics](./PIPELINE_METRICS.md#2-empirical-task-level-metrics) and [§4 sustained throughput](./PIPELINE_METRICS.md#4-sustained-throughput). Additional falsifiable claims appear in §2.2, §3.1, §4.5, and §5.3.
+The methodology's main falsifiable claim: a working production-quality game, built by one developer through this methodology in 6–12 months, with measured pipeline performance, defect rate, and architectural integrity over the long haul. Empirical measurements are recorded in [PIPELINE_METRICS](./PIPELINE_METRICS.md) per-era — see particularly [§2 task-level metrics](./PIPELINE_METRICS.md#2-empirical-task-level-metrics) and [§4 sustained throughput](./PIPELINE_METRICS.md#4-sustained-throughput). Additional falsifiable claims appear in §2.2, §2.4, §3.1, §4.3, §4.5, and §5.3. At 2026-12-22 the repository is eight months old and the main claim is open: neither confirmed nor falsified.
 
 The methodology is not universal. Boundaries of applicability are recorded in §6.
 
-*Footnote (v1.6, 2026-05-10).* At this methodology version, N=2: Crystalka as direction owner plus a unified Claude Desktop session that switches between deliberation mode (chat interface, architectural-decision recording per K8.0 / K-L3.1 / A'.0.7 precedent) and execution mode (Claude Code agent, tool-loop autonomous, per A'.0.5 precedent). The boundary type is **session-mode**, not model-tier. v1.x era (Phase 0–8, ending 2026-05-09) configured N=4 with model-tier boundaries (local Gemma executor + cloud Sonnet prompt-generator + cloud Opus architect + human); empirical record preserved in [PIPELINE_METRICS](./PIPELINE_METRICS.md) §1–§4 with per-metric transferability annotations. This document is authored under **agent-as-primary-reader assumption (Q-A07-6 lock 2026-05-10)** — readers unfamiliar with the project's cross-reference density should consult [README](../../README.md) first and use AI tooling for navigation.
+*Footnote.* The number of agents in each era: v1.x had N=4 (local Gemma executor + cloud Sonnet prompt-generator + cloud Opus architect + human) with model-tier boundaries; its empirical record is preserved in [PIPELINE_METRICS](./PIPELINE_METRICS.md) §1–§4 with per-metric transferability annotations. v1.6 had N=2: Crystalka as direction owner plus a unified Claude Desktop session that switched between deliberation mode (K8.0 / K-L3.1 / A'.0.7 precedent) and execution mode (A'.0.5 precedent). In v2 N is not fixed: each cascade sets the number of agents it needs. This document is authored under the **agent-as-primary-reader assumption (Q-A07-6 lock 2026-05-10)** — readers unfamiliar with the project's cross-reference density should consult [README](../../README.md) first and use AI tooling for navigation.
 
 ---
 
@@ -100,31 +87,34 @@ Author profile and prior work history: linked from the
 
 The pipeline configures three role categories operating across rigid contract boundaries:
 
-**Direction owner** (human). Selects contracts, makes architectural decisions, frames phase goals, routes between sessions. Per unit of time, types noticeably fewer keystrokes than a classical developer and makes noticeably more architectural decisions.
+**Direction owner** (human). Selects contracts, makes architectural decisions, frames phase goals. Per unit of time, types noticeably fewer keystrokes than a classical developer and makes noticeably more architectural decisions. In v1.x and v1.6 the direction owner also routed work between sessions; in v2 the architect dispatches it, and the direction owner ratifies and merges.
 
-**Architect** (LLM in deliberation mode). Architectural deliberation, brief authoring, QA review at phase closure. Operates on the corpus as a whole rather than individual files. Used for hard architectural tasks (the scheduler, the dependency graph, non-trivial algorithms, K-Lxx invariant deliberation) and for full reviews at phase closure. Brief authoring is itself a deliberation product — the architect formalizes decisions before any execution begins (see «Brief authoring as prerequisite step» in the Native layer methodology adjustments section).
+**Architect** (LLM). Architectural deliberation, brief authoring, QA review at phase closure. Operates on the corpus as a whole rather than individual files. Used for hard architectural tasks (the scheduler, the dependency graph, non-trivial algorithms, K-Lxx invariant deliberation) and for full reviews at phase closure. Brief authoring is itself a deliberation product — the architect formalizes decisions before any execution begins (see the lesson «Brief authoring as prerequisite step» after section 12.9).
 
-**Executor** (LLM in execution mode against authored briefs). Mechanical application of briefs to the codebase: source edits, atomic commits, build verification, test runs. Makes no architectural decisions; escalates to the direction owner when a brief proves insufficient for mechanical execution (per §3 stop/escalate/lock).
+**Executor** (LLM working against authored briefs). Mechanical application of briefs to the codebase: source edits, atomic commits, build verification, test runs. Makes no architectural decisions; escalates when a brief proves insufficient for mechanical execution (the present classes and route: [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 6).
 
-There is no direct coordination between the architect and the executor — formal contracts in code, briefs in `tools/briefs/`, and amendment plans in `docs/architecture/` tie them together, acting as inter-process communication. The architect's deliberation output is the executor's input contract; the executor's commits are the architect's audit input at the next phase closure.
+Formal contracts in code, briefs in `tools/briefs/`, and amendment plans in `docs/architecture/` tie the architect and the executor together, acting as inter-process communication. In v1.x and v1.6 they were the only tie. In v2 a dispatch, a patch and a report pass directly between the two as well (section 2.2). The architect's deliberation output is the executor's input contract; the executor's commits are the architect's audit input at the next phase closure.
 
-The boundary between architect and executor may be a **model-tier boundary** (different LLM models for each role), a **session-mode boundary** (same LLM, different session framing), or **mixed**. The split itself is invariant; the specific boundary type varies by pipeline configuration.
+The boundary between architect and executor may be a **model-tier boundary** (different LLM models for each role), a **session-mode boundary** (same LLM, different session framing), an **agent boundary** (separate agents, each with its own context, started by the architect), or **mixed**. The split itself is invariant; the specific boundary type varies by pipeline configuration.
 
 #### 2.1.1 Current configuration (v1.6, 2026-05-10)
 
-| Role | Current binding |
-|---|---|
-| Direction owner | Crystalka (human) |
-| Architect | Claude Desktop session, deliberation mode (chat interface, no autonomous tool loop) |
-| Executor | Claude Desktop session, execution mode (Claude Code agent, tool-loop autonomous) |
-| Boundary type | Session-mode (single underlying model; mode-switching by session framing) |
-| Coordination surface | Repository (LOCKED docs, briefs, amendment plans); human as router between sessions |
+The heading keeps the wording other documents cite. v1.6 is the second of three configurations; the present one is v2.
 
-Earlier configurations (v1.x era, Phase 0–8, ending 2026-05-09) used model-tier boundaries with N=4 (local quantized Gemma executor + cloud Sonnet prompt-generator + cloud Opus architect + human direction owner); empirical record preserved in [PIPELINE_METRICS §1](./PIPELINE_METRICS.md#1-pipeline-configuration) с per-metric era annotations.
+| Role | v1.x (to 2026-05-09) | v1.6 (from 2026-05-10) | v2 (from 2026-11-21) |
+|---|---|---|---|
+| Direction owner | Crystalka (human) | Crystalka (human) | Crystalka (human), named the operator in process law |
+| Architect | Cloud Opus session | Claude Desktop session, deliberation mode (chat interface, no autonomous tool loop) | One orchestrating session with an autonomous tool loop; it writes the brief and dispatches the other agents |
+| Executor | Cloud Sonnet prompt-generator, then a local quantized Gemma executor | Claude Desktop session, execution mode (Claude Code agent, tool-loop autonomous) | Several agents: units that write, one integrator that lands |
+| Recon and review | Architect session | Architect session; some later cascades used read-only sub-agents for recon | Separate read-only agents: recon before the brief, lenses after integration |
+| Boundary type | Model tier | Session mode (single underlying model; mode-switching by session framing) | Agent boundary; the model is chosen per agent |
+| Coordination surface | Repository; human as router | Repository (LOCKED docs, briefs, amendment plans); human as router between sessions | Repository, plus dispatches, patches and reports exchanged with the architect |
+
+The v1.x record is preserved in [PIPELINE_METRICS §1](./PIPELINE_METRICS.md#1-pipeline-configuration) with per-metric era annotations. What each v2 role may do and where it works is law, and its home is [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 2.
 
 ### 2.2 Contracts as IPC across context boundaries
 
-This is the central methodological device. In traditional development, contracts — interfaces, types, protocols — serve as a communication mechanism between subsystems of the code. In an LLM pipeline they additionally become a communication mechanism across **context boundaries** between architect and executor (§2.1) — whether those boundaries are model-tier, session-mode, or mixed.
+This is the central methodological device. In traditional development, contracts — interfaces, types, protocols — serve as a communication mechanism between subsystems of the code. In an LLM pipeline they additionally become a communication mechanism across **context boundaries** between architect and executor (§2.1), whatever the type of the boundary.
 
 A rigid contract is the point where interpretations converge. If a contract is formulated strictly enough to exclude ambiguity, any two entities working against it (whether different LLM models, the same LLM in different sessions, or the same LLM in different operating modes) will produce compatible artifacts. This works because the contract specifies a condition, not a preference — the compiler, tests, or a static analyzer can check satisfaction mechanically.
 
@@ -136,15 +126,17 @@ The IPC-equivalence depends on three properties of the contract:
 
 3. **Repository as coordination surface.** Contracts and their satisfaction artifacts (code, tests, commits) live in version-controlled documents. Cross-references between contracts use repo-rooted absolute paths and §-level addressability so any reader (any agent, any session) resolves them identically.
 
-Coordination between architect and executor is resolved through these three properties operating on the repository, not through direct message exchange. This is the mechanism by which the architect-executor split (§2.1) remains tractable across any boundary type — model-tier, session-mode, or mixed.
+In v1.x and v1.6, coordination between architect and executor was resolved through these three properties operating on the repository, not through direct message exchange. A brief went in, commits came out, and the human routed between them.
 
-**Falsifiable claim.** If the architecture is fixed as a set of contracts satisfying the three properties above, the executor produces artifacts that pass the contract's tooling-checkable conditions on the first build at a measurable rate. The measurement metric is the fraction of tasks requiring a second execution round after the first build; the target threshold is under 30%. An empirical example of asynchronous development against a formal contract appears in §4.2; per-era measurements live in [PIPELINE_METRICS §2](./PIPELINE_METRICS.md#2-empirical-task-level-metrics).
+v2 adds a direct exchange. The architect sends a dispatch; a unit works in its own worktree and returns a patch and a report; the integrator turns patches into commits ([DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) sections 3.4 to 3.6). The dispatch names the brief and the law and does not replace them, and a patch enters the project only as a commit. The repository therefore remains the surface on which a contract is satisfied or not. Whether the three properties still carry the coordination once a direct channel exists is a question v2 puts to the test, not a result.
+
+**Falsifiable claim.** If the architecture is fixed as a set of contracts satisfying the three properties above, the executor produces artifacts that pass the contract's tooling-checkable conditions on the first build at a measurable rate. The measurement metric is the fraction of tasks requiring a second execution round after the first build; the target threshold is under 30%. An empirical example of asynchronous development against a formal contract appears in §4.2; the v1.x measurements live in [PIPELINE_METRICS §2](./PIPELINE_METRICS.md#2-empirical-task-level-metrics). The fraction has not been measured for v2.
 
 Contracts in Dual Frontier live in a separate `DualFrontier.Contracts` assembly that contains no implementation (see [CONTRACTS](/docs/architecture/CONTRACTS.md)). It acts as the single vocabulary for every layer of the system: the core, game systems, mods, and build tooling.
 
 ### 2.3 Verification cycle
 
-The base sequence for one task:
+The base sequence for one task in v1.6 (v1.x ran the same shape, with a model tier where v1.6 has a session mode):
 
 ```
 Direction owner frames the task plus contract
@@ -164,7 +156,27 @@ Atomic commit with a scope prefix
 
 Every step has a failure point with explicit diagnostics. The build is either clean or not. A test either passes or not. The contract is either satisfied or not. Verification is structural, not based on trust in the LLM.
 
-After each substantial development phase closes, the **extended phase-review cycle** runs:
+In v2 the same sequence is spread over several agents and exchanged as patches and reports:
+
+```
+Direction owner gives the direction
+  ↓
+Architect grounds it (recon agents read and report) and writes the brief
+  ↓
+Direction owner ratifies the brief
+  ↓
+Units write in their own worktrees; each returns a patch and a report
+  ↓
+Integrator lands the patches as commits and runs the gates
+  ↓
+Lens agents review the landed branch; what they find is repaired
+  ↓
+Pull request, merge, and the architect's verification at the merge head
+```
+
+The stages and their rules are [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 3; the shorter route of a small act is its section 4.
+
+In v1.x and v1.6 an **extended phase-review cycle** ran after each substantial development phase closed:
 
 ```
 Architect-mode session: diagnose contradictions and debt across the
@@ -179,15 +191,19 @@ Self-teaching ritual (§4.5): systematize understanding
                              of the built system
 ```
 
-This extended cycle runs less often than the base cycle — once every 1–2 weeks — and spends substantially more tokens, but its role is critical: it closes architectural debt and preserves corpus integrity over the long haul.
+This extended cycle ran less often than the base cycle — once every 1–2 weeks — and spent substantially more tokens, but its role was critical: it closed architectural debt and preserved corpus integrity over the long haul. In v2 its review step is part of every cascade, carried by the lens agents.
 
-Per §2.1, the architect-mode and executor-mode sessions may be the same underlying LLM in different session framings (v1.6 era, session-mode boundary) or different LLMs (v1.x era, model-tier boundary). The structural shape of the cycle is invariant; the boundary type determines whether the «Architect-mode session» and «Executor-mode session» lines describe one model or two.
+The architect-mode and executor-mode sessions were the same underlying LLM in different session framings in v1.6 and different LLMs in v1.x; in v2 they are separate agents. What did not change is the shape: a contract, an artifact produced against it, and a check that does not rest on trust in the producer.
 
 ### 2.4 Atomicity of phase review
 
-An architectural decision and its implementation during a phase review are **not separable**. When the architect formulates a decision, the architect verifies it through implementation: writes the code, runs the tests, sees one test fail, traces the cause, fixes the logic. Without the implementation step it is unknown whether the decision will work in reality or stay as an elegant formulation on paper.
+v1.x and v1.6 held that an architectural decision and its implementation during a phase review are **not separable**. When the architect formulated a decision, the architect verified it through implementation: wrote the code, ran the tests, saw one test fail, traced the cause, fixed the logic. Without the implementation step it was unknown whether the decision would work in reality or stay as an elegant formulation on paper.
 
-This means that **splitting architecture and implementation between agents saves tokens in theory but creates desynchronization points in practice**. Each such point requires returning to the architect for analysis and reformulation, which in sum spends more tokens and more calendar time than an atomic session. An atomic architect session is not an expensive compromise — it is the methodologically correct way to use an architectural agent in the QA role.
+From this they drew a claim: **splitting architecture and implementation between agents saves tokens in theory but creates desynchronization points in practice**. Each such point requires returning to the architect for analysis and reformulation, which in sum spends more tokens and more calendar time than an atomic session. An atomic architect session was therefore held to be the methodologically correct way to use an architectural agent in the QA role.
+
+v2 splits them: one agent decides, others implement, others review. The claim is thereby no longer a rule of the method. It is the **hypothesis the present practice tests**.
+
+**Falsifiable form.** The instrument is the friction table that a cascade's closure carries ([DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 10). The hypothesis is supported if the tables show that returns to the architect, caused by the split, cost more than the split saves. It is refuted if they do not. The closures of the four cascades before this version carry one each; they have not been read together, so there is no result in either direction.
 
 ---
 
@@ -197,24 +213,36 @@ This means that **splitting architecture and implementation between agents saves
 
 The architect-executor split has an economic correlate: architectural deliberation (architect work) and mechanical execution (executor work) have **structurally different cost profiles** regardless of boundary type between them.
 
-Architectural deliberation is **context-intensive**: it reads the corpus as a whole, holds multiple alternatives in working memory, produces structured output (briefs, amendment plans, locked decisions). Token cost per architectural decision is high; calendar frequency is low (one deliberation session per phase closure, typically 1–2 weeks apart).
+Architectural deliberation is **context-intensive**: it reads the corpus as a whole, holds multiple alternatives in working memory, produces structured output (briefs, amendment plans, locked decisions). Token cost per architectural decision is high; calendar frequency is low (in v1.x and v1.6, one deliberation session per phase closure, typically 1–2 weeks apart).
 
-Mechanical execution is **scope-bounded**: it operates against an authored brief, applies pre-decided changes, verifies through tooling. Token cost per execution is bounded by brief scope; frequency is high (multiple executions per day during active phases).
+Mechanical execution is **scope-bounded**: it operates against an authored brief, applies pre-decided changes, verifies through tooling. Token cost per execution is bounded by brief scope; frequency is high (in v1.x and v1.6, multiple executions per day during active phases).
 
 **Invariant**: as long as architectural decisions are captured in briefs upfront — Phase 0 reads + locked design questions + Phase N execution plan + closure criteria — executor cost scales with **size of execution**, not **size of architectural surface** the executor must reason about. This is the economic mechanism that makes the pipeline sustainable under a fixed-cost configuration (subscription tier, self-hosted infrastructure, mixed).
 
-**Falsifiable claim.** Pipeline operating against this discipline sustains development cadence within a fixed-cost ceiling over a 6+ month horizon. Falsification: at any point in the development window, session-cost or subscription-tier-utilization grows non-linearly with codebase size or feature count. Pipeline-restructure events (boundary type changes) re-baseline this measurement.
+**Falsifiable claim.** Pipeline operating against this discipline sustains development cadence within a fixed-cost ceiling over a 6+ month horizon. Falsification: at any point in the development window, session-cost or subscription-tier-utilization grows non-linearly with codebase size or feature count. Pipeline-restructure events (boundary type changes) re-baseline this measurement. The move to v2 is such an event, and no v2 baseline has been taken.
 
 ### 3.2 Current configuration economics (v1.6, 2026-05-10)
 
-Boundary type: session-mode. Single underlying LLM (Claude Desktop) switches between deliberation mode and execution mode per session framing.
+The heading keeps the wording other documents cite. What follows is the record of v1.6, then what is not known for v2.
 
-- **Deliberation sessions**: chat interface, manual turn-by-turn. Architectural decision recording brief shape (K8.0 / K-L3.1 / A'.0.7 precedent) constrains scope to one architectural surface per session. Token cost per session: large context (Phase 0 reads of relevant LOCKED docs + brief authoring); single session per architectural lock.
-- **Execution sessions**: Claude Code agent, autonomous tool loop against authored brief. Per-execution-session scope bounded by brief; multiple sessions per day during active phase.
-- **Subscription tier**: Claude Max 5×. Empirical headroom under v1.6 era reality — see [PIPELINE_METRICS §3](./PIPELINE_METRICS.md#3-subscription-headroom) (v1.x era measurement preserved verbatim with transferability annotation per Q10).
+**v1.6.** Boundary type: session-mode. A single underlying LLM (Claude Desktop) switched between deliberation mode and execution mode per session framing.
+
+- **Deliberation sessions**: chat interface, manual turn-by-turn. Architectural decision recording brief shape (K8.0 / K-L3.1 / A'.0.7 precedent) constrained scope to one architectural surface per session. Token cost per session: large context (Phase 0 reads of relevant LOCKED docs + brief authoring); single session per architectural lock.
+- **Execution sessions**: Claude Code agent, autonomous tool loop against authored brief. Per-execution-session scope was bounded by the brief; multiple sessions per day during an active phase.
+- **Subscription tier**: Claude Max 5×. Headroom was measured in v1.x only — see [PIPELINE_METRICS §3](./PIPELINE_METRICS.md#3-subscription-headroom) (preserved verbatim with transferability annotation per Q10).
 - **Empirical reference (v1.6)**: A'.0.5 execution session (commit range `27523ac..4e332bb`) delivered ~25 atomic commits, ~250 cross-reference updates, 36 file relocations, +4354/-653 LOC, in a single 2–4 hour session window, with test baseline preserved at 631 throughout. This is the v1.6 reference data point for execution-session scope vs cost.
 
-v1.x era economics (model-tier boundary, N=4 — local Gemma executor free + cloud Sonnet prompt-generator paid + cloud Opus architect paid + human) operated under the same economic invariant but with different cost profile per role: executor cost was zero (local hardware), prompt-generator and architect cost was subscription-bounded. Empirical record preserved in [PIPELINE_METRICS §1–§4](./PIPELINE_METRICS.md).
+**v1.x.** The economics of that era (model-tier boundary, N=4 — local Gemma executor free + cloud Sonnet prompt-generator paid + cloud Opus architect paid + human) operated under the same economic invariant but with different cost profile per role: executor cost was zero (local hardware), prompt-generator and architect cost was subscription-bounded. Empirical record preserved in [PIPELINE_METRICS §1–§4](./PIPELINE_METRICS.md).
+
+**v2.** The cost profile has changed in kind: the architect's context stays open for a whole cascade, and each recon, unit, integrator and lens agent adds a context of its own. None of the following has been measured for v2:
+
+- tokens per role, and the share spent on recon and review against the share spent on writing;
+- subscription headroom;
+- cost and wall-clock time per landed commit or per cascade;
+- the fraction of patches that need a second round (the metric of section 2.2);
+- the defect rate after merge, compared with v1.x and v1.6.
+
+No v1.x or v1.6 figure in this document or in PIPELINE_METRICS may be read as a v2 figure.
 
 ---
 
@@ -234,9 +262,9 @@ Snapshot of the `Crystalka228/Dual-Frontier` repository on 2026-05-10 after A'.0
 | Architectural documents in `docs/architecture/` | ~30 (post-A'.0.5 reorg) |
 | Methodology documents in `docs/methodology/` | 3 (METHODOLOGY + PIPELINE_METRICS + MAXIMUM_ENGINEERING_REFACTOR + supporting) |
 | Completed phases | Phase 0–8 (K-series kernel foundation + K-L3.1 bridge formalization) |
-| Current phase | Phase A' (between K-series closure and M-series mass migration) |
+| Current phase (at the snapshot) | Phase A' (between K-series closure and M-series mass migration) |
 
-The architecture includes a custom ECS with both Path α (`unmanaged struct` via NativeWorld, K8.1 primitive wrappers) and Path β (managed `class` via per-mod `ManagedStore<T>` per K-L3.1 bridge formalization) storage paths, a parallel scheduler with topological phase sorting, a dependency graph with Kahn topological sort and formal access verification, an event bus with three delivery modes (synchronous, `[Deferred]`, `[Immediate]`), physical mod isolation via `AssemblyLoadContext`, and a persistence layer with RLE + StringPool independent of Godot. The native ECS kernel runs alongside the managed reference implementation (K-L11 «World-as-test-fixture»). Cross-references: [ARCHITECTURE](/docs/architecture/ARCHITECTURE.md), [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md), [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md).
+At that snapshot the architecture included a custom ECS with both Path α (`unmanaged struct` via NativeWorld, K8.1 primitive wrappers) and Path β (managed `class` via per-mod `ManagedStore<T>` per K-L3.1 bridge formalization) storage paths, a parallel scheduler with topological phase sorting, a dependency graph with Kahn topological sort and formal access verification, an event bus with three delivery modes (synchronous, `[Deferred]`, `[Immediate]`), physical mod isolation via `AssemblyLoadContext`, and a persistence layer with RLE + StringPool independent of Godot. The native ECS kernel ran alongside the managed reference implementation (K-L11 «World-as-test-fixture»). The present architecture is described in [ARCHITECTURE](/docs/architecture/ARCHITECTURE.md), [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md), [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md).
 
 ### 4.2 Case study: asynchronous native-core development
 
@@ -244,7 +272,7 @@ The idea for an experimental branch with a native C++ core emerged during the au
 
 Several hours of asynchronous work passed between task formulation and working artifact, during which the author could not physically participate. This works because `DualFrontier.Contracts` is rigid enough to play the IPC role between sessions, regardless of boundary type, without synchronous coordination. The architect-mode session wrote code against a formal interface; the local build verified conformance to the interface. Divergence between intent and result is physically impossible when the code passes the build and the tests, because the very notion of "correct code" is fixed in the contract, not in interpretation.
 
-The experiment itself ended with a negative result — per-element P/Invoke ate the native gain on the benchmark (NativeAdd10k: ratio 3.92× against the managed baseline). This is a separate methodological result: the acceptance criterion was reframed from mean latency to p99, GC pause, and long-run drift; the batch-API decision is deferred to Phase 9. Details are in [NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md). What matters for this document: the cycle "hypothesis → asynchronous implementation → measurement → criterion reframing → deferred decision" fit into hours, not weeks, with no drop in code quality in the repository.
+The experiment itself ended with a negative result — per-element P/Invoke ate the native gain on the benchmark (NativeAdd10k: ratio 3.92× against the managed baseline). This is a separate methodological result: the acceptance criterion was reframed from mean latency to p99, GC pause, and long-run drift; the batch-API decision was at that point deferred to Phase 9. Details are in [NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md). What matters for this document: the cycle "hypothesis → asynchronous implementation → measurement → criterion reframing → deferred decision" fit into hours, not weeks, with no drop in code quality in the repository.
 
 ### 4.3 Comparison with typical indie development
 
@@ -270,11 +298,11 @@ In typical team development, an equivalent phase session would be 16–24 hours 
 
 After each substantial phase closes, the author systematizes their own understanding of the built system in the format of a learning artifact. Not for others — for the self, to reread a month later and quickly restore context. This is a **distinct methodological step**, not a byproduct.
 
-The learning artifact functions as **prompt context for the next phase**. When the prompt generator formulates a prompt for the executor, it leans on systematized understanding of the architecture, not on scattered recollections. Without this step, architectural drift accumulates: the code grows, but the semantics of contracts blur between phases.
+The learning artifact functions as **prompt context for the next phase**. In v1.x, when the prompt generator formulated a prompt for the executor, it leaned on systematized understanding of the architecture, not on scattered recollections. Without this step, architectural drift accumulates: the code grows, but the semantics of contracts blur between phases.
 
-The first ritual artifact after Phase 1 (Core ECS) is [learning/PHASE_1.md](./learning/PHASE_1.md). The document covers: class vs struct and why `EntityId` is the canonical struct example; generics and how to read `ComponentStore<T>` signatures; interfaces as architectural promises; attributes as the system's declarative language (`[SystemAccess]` via reflection with mandatory `inherit: false`); the nullable context as an early contract guard; a race condition on the `DependencyGraph` example; `ThreadLocal` and why the guard is bound to the thread; the stack trace and how to read it correctly from bottom to top; tests as invariant proofs. Attached to the theory is a 14-day study path with concrete files and practical exercises.
+The first ritual artifact after Phase 1 (Core ECS) is [learning/PHASE_1.md](/docs/learning/PHASE_1.md). The document covers: class vs struct and why `EntityId` is the canonical struct example; generics and how to read `ComponentStore<T>` signatures; interfaces as architectural promises; attributes as the system's declarative language (`[SystemAccess]` via reflection with mandatory `inherit: false`); the nullable context as an early contract guard; a race condition on the `DependencyGraph` example; `ThreadLocal` and why the guard is bound to the thread; the stack trace and how to read it correctly from bottom to top; tests as invariant proofs. Attached to the theory is a 14-day study path with concrete files and practical exercises.
 
-**Falsifiable claim.** Skip self-teaching after one phase and measure whether defect rate rises in the next phase. If yes, the step is necessary. If no, it is redundant.
+**Falsifiable claim.** Skip self-teaching after one phase and measure whether defect rate rises in the next phase. If yes, the step is necessary. If no, it is redundant. At 2026-12-22 `docs/learning/` holds the Phase 1 artifact only, and the comparison has not been made.
 
 An additional effect: the self-teaching artifact serves as proof of the author's competence — a reader of the learning material can within minutes gauge the level at which the corpus is written. This distinguishes the case of disciplined solo LLM-driven development from the case of absent architectural control.
 
@@ -302,19 +330,33 @@ Sources for independent verification: [OpenClaw Wikipedia article](https://en.wi
 
 ### 5.2 Pipeline structural defense
 
-The architect-executor split (§2.1) structurally avoids the broad-permissions agent risk class through minimal permissions per session mode, not through «we will be careful». The defense is invariant across boundary types; specific mechanisms vary by boundary type.
+The principle across configurations is minimal permissions per role, held by structure where a structure exists and not by «we will be careful». How much of it was structure differs by era.
 
-**Deliberation sessions** (architect mode). Chat interface, no autonomous tool loop. Every tool invocation is initiated by a human turn. MCP connectors are connected explicitly per session and visible at every moment in the session UI. Read-only access is default; write actions surface explicit confirmations. No heartbeat mode, no scheduled work, no background actions.
+**v1.6, deliberation sessions** (architect mode). Chat interface, no autonomous tool loop. Every tool invocation was initiated by a human turn. MCP connectors were connected explicitly per session and visible at every moment in the session UI. Read-only access was the default; write actions surfaced explicit confirmations. No heartbeat mode, no scheduled work, no background actions.
 
-**Execution sessions** (executor mode). Claude Code agent, autonomous tool loop within session scope. Tool access bounded by authored brief (Phase 0 reads + Phase N execution plan + closure criteria). Session ends when brief closes; agent does not persist across sessions. Filesystem access is scoped to the repository working directory; network actions are gated by brief specification. MCP tools are enabled per session, not globally.
+**v1.6, execution sessions** (executor mode). Claude Code agent, autonomous tool loop within session scope. Tool access was bounded by the authored brief (Phase 0 reads + Phase N execution plan + closure criteria). The session ended when the brief closed. Filesystem access was scoped to the repository working directory; network actions were gated by brief specification. MCP tools were enabled per session, not globally.
 
-**No persistent agent state between sessions.** Each session starts with clean context. Cross-session coordination happens through the repository (LOCKED docs, briefs, amendment plans, commit history) — not through agent memory or background state.
+**v1.6, no persistent agent state between sessions.** Each session started with clean context. Cross-session coordination happened through the repository (LOCKED docs, briefs, amendment plans, commit history) — not through agent memory or background state.
 
-**Session-mode discipline as structural barrier.** Deliberation mode does not apply changes; if architectural deliberation requires mechanical changes to verify a hypothesis, that is a separate execution session against an authored brief. Execution mode does not make architectural decisions; the agent escalates on ambiguity per §3 stop/escalate/lock. The split is procedural — but the **briefs themselves** are the structural mechanism: the agent cannot do work outside brief scope without escalation.
+**v1.6, session-mode discipline.** Deliberation mode did not apply changes; if architectural deliberation required mechanical changes to verify a hypothesis, that was a separate execution session against an authored brief. Execution mode did not make architectural decisions; the agent stopped and escalated on ambiguity. The split was procedural, and v1.6 named the **briefs themselves** as the structural mechanism.
 
-v1.x era equivalent defense (model-tier boundary, N=4) operated under the same invariant principle through different mechanisms: local executor (Gemma) had no network access; prompt generator and architect (cloud sessions) had no heartbeat mode; no direct channel between the four agents. Empirical defense properties preserved across boundary type — the **principle** of minimal-permissions-per-role-via-structural-mechanism is invariant.
+**v1.x** (model-tier boundary, N=4) operated under the same principle through different mechanisms: the local executor (Gemma) had no network access; prompt generator and architect (cloud sessions) had no heartbeat mode; there was no direct channel between the four agents.
+
+**v2.** Several of these properties are gone. The architect runs an autonomous tool loop and starts other agents, which work while no human turn takes place. The architect exchanges messages with every agent it starts. Memory and skills kept on the host carry from one session to the next. What bounds the agents now:
+
+- each writing agent has an exclusive file set and its own worktree;
+- one agent, the integrator, commits;
+- the merge is the operator's act, or an agent's under the operator's explicit delegation for a named series;
+- the ratified brief sets the scope;
+- CI checks the pull request.
+
+The rules behind these lines are [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) sections 2 and 3 and [CODING_STANDARDS](./CODING_STANDARDS.md) section 8.4.
+
+Only the last of the five is a mechanism with an artifact in the repository: `.github/workflows/governance.yml` runs the register gates and the governance tests, and `.github/workflows/gitleaks.yml` scans for secrets. Neither builds the solution nor runs the full suite, and whether a red check blocks a merge is a setting of the hosting service, not a file in the tree. The first four are rules. An agent that broke one would be found by the integrator, by review or in the pull request; nothing in the repository would stop it beforehand. Any sandbox or permission setting of the agent tool belongs to the host and is not recorded here.
 
 ### 5.3 Falsifiable claims
+
+The five claims below are the claims of the v1.6 configuration, in the words of that version. They are not claims about v2.
 
 Specific attack classes that are impossible in the v1.6 pipeline for structural reasons, not «carefulness»:
 
@@ -328,7 +370,21 @@ Specific attack classes that are impossible in the v1.6 pipeline for structural 
 
 5. **Architect-executor compromise crosstalk is impossible** — boundary type is session-mode; one session's compromise does not propagate to the other through a direct channel. Only the repository is shared, and repository state is human-auditable through git history.
 
-These claims are verified by inspecting the pipeline architecture and do not depend on the behavior of individual models. Per Q-A07-4=γ, they survive any boundary-type change: if the pipeline restructures to a mixed boundary type or multi-model architecture, the structural defense reformulates per the new boundary type; the **principle** of minimal-permissions-per-role-via-structural-mechanism is invariant.
+v1.6 verified these claims by inspecting the pipeline architecture, not by relying on the behavior of individual models.
+
+**What v2 claims.** The present configuration does not make any of the five as an impossibility:
+
+| v1.6 claim | In v2 |
+|---|---|
+| 1. No out-of-session autonomous action | Not made. Agents run in the background, between human turns, inside a cascade the operator has started. |
+| 2. No cross-session propagation | Not made. Memory, skills and the run home persist between sessions, outside the repository and outside its review. |
+| 3. No out-of-brief execution | Not made. Scope is set by the brief and the dispatch and checked when a patch is integrated and reviewed. That detects a departure; it does not prevent one. |
+| 4. No malicious extension installed | Not made. The repository still has no step that installs agent extensions, but the skills, agent definitions and connectors an agent loads come from the host's configuration, which no artifact in the repository records or limits. |
+| 5. No crosstalk between architect and executor | Not made. A dispatch goes into an agent's context and its report comes back into the architect's: a direct channel in both directions. |
+
+What stands in their place is the list in section 5.2, with the limit stated there.
+
+v1.6 also predicted (Q-A07-4=γ) that its claims would survive any change of boundary type by being reformulated for the new boundary. The move to v2 is the first test of that prediction, and the prediction did not hold: the principle of minimal permissions per role was kept as an aim, the five impossibilities were lost. This is recorded as a result.
 
 v1.x era equivalent claims (model-tier boundary, 4-agent) — see [PIPELINE_METRICS §1](./PIPELINE_METRICS.md#1-pipeline-configuration) historical record.
 
@@ -379,7 +435,7 @@ The principle has been formally invoked at least seven times during the M7 batch
 
 6. **Needs semantic flip** ([f4a5839](https://github.com/Crystalka228/Dual-Frontier/commit/f4a5839), TD-3.1). The storage convention "0 = full, 1 = starving" combined with consumer expectations of wellness ("1 = best") forced a translation layer (`1f -` inversions in `MoodSystem` and `PawnStateReporterSystem`) that hid the mismatch. After the flip, the inversion logic disappeared naturally, because storage now matched consumer semantics. The principle did the work it is supposed to do.
 
-7. **Documentation layer — every document either has a register entry or is out-of-scope** (A'.4.5 closure, 2026-05-12). Pre-A'.4.5 the principle applied to code (production data sources, placeholder fields) but not to documentation governance: a `.md` file could exist in the repository without any structural surface declaring its category, tier, lifecycle, or ownership. This permitted a class of placeholder lie at the documentation layer — e.g., `PHASE_A_PRIME_SEQUENCING.md` carrying status «A'.0.7 NEXT» after A'.0.7 closure completed (no mechanism enforced update); `INVENTORY.md` carrying baseline ~135 files when actual count had drifted to ~220 (no mechanism flagged drift). A'.4.5 introduces `docs/governance/REGISTER.yaml` as the structural surface: every `.md` file either has a register entry (with category × tier × lifecycle declared) or matches a pattern in `tools/governance/SCOPE_EXCLUSIONS.yaml`. There is no third option. `sync_register.ps1 --validate` enforces the invariant; the post-session update protocol (Q-A45-X5, §12.5) closes the «I forgot to update X» failure mode at every closure.
+7. **Documentation layer — every document either has a register entry or is out-of-scope** (A'.4.5 closure, 2026-05-12). Pre-A'.4.5 the principle applied to code (production data sources, placeholder fields) but not to documentation governance: a `.md` file could exist in the repository without any structural surface declaring its category, tier, lifecycle, or ownership. This permitted a class of placeholder lie at the documentation layer — e.g., `PHASE_A_PRIME_SEQUENCING.md` carrying status «A'.0.7 NEXT» after A'.0.7 closure completed (no mechanism enforced update); `INVENTORY.md` carrying baseline ~135 files when actual count had drifted to ~220 (no mechanism flagged drift). A'.4.5 introduced `docs/governance/REGISTER.yaml` as the structural surface: every `.md` file either has a register entry (with category × tier × lifecycle declared) or matches a pattern in `tools/governance/SCOPE_EXCLUSIONS.yaml`. There is no third option. The governance tool `tools/DualFrontier.Governance` enforces the invariant today: `validate --armed` rejects a governed `.md` file that has neither (gate G-PATH, [FRAMEWORK](../governance/FRAMEWORK.md) section 14.5), and the register entry is derived from the document's own frontmatter (section 14.1 there). The post-session update protocol (Q-A45-X5, §12.5) addresses the «I forgot to update X» failure mode at every closure.
 
 The principle constrains all participants in the pipeline (§2.1): the architect cannot author a brief that references data sources absent from disk; the executor cannot synthesize fields whose backing data is absent from the brief; the QA review at phase closure requires that every artifact be auditable against real existence; the direction owner cannot hide behind «we will fill it later» because the next session in the pipeline will refuse to operate against a stub. Each application of the principle is a moment where one role's output would have introduced a placeholder lie if not constrained.
 
@@ -391,33 +447,46 @@ The principle constrains all participants in the pipeline (§2.1): the architect
 
 ### 8.1 Minimal configuration
 
-To reproduce the pipeline:
+To reproduce the present pipeline (v2):
+
+- **A Linux host with bash and git.** The SDK, the native toolchain and the environment variables they need are listed in [DEVELOPMENT_HYGIENE](./DEVELOPMENT_HYGIENE.md) sections 3 and 6.
+- **An agent tool with an autonomous tool loop that can start further agents**, give each its own git worktree, and set the model per agent. This project uses Claude Code. No local model is needed.
+- **A hosting service with pull requests and CI** for the merge and the checks that precede it. This project uses GitHub.
+- **A place outside the repository tree** for briefs in progress, patches and reports ([DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 9).
+
+The subscription tier or token budget v2 needs has not been measured (section 3.2).
+
+To reproduce the v1.x pipeline, whose measurements are the ones in [PIPELINE_METRICS](./PIPELINE_METRICS.md):
 
 - **VS Code** with the **[Cline](https://github.com/cline/cline)** extension — orchestrator for the local model.
 - **LM Studio** or a compatible backend for the local model via an OpenAI-compatible API on `localhost`.
 - Local model: **Gemma 4 E4B** (Q4_K_M) or comparable Qwen 2.5 Coder, Llama 3.1 8B, Mistral Nemo 12B alternatives. Minimum 8 GB VRAM or 16 GB unified memory (Apple Silicon).
 - **Claude Max 5×** subscription ($100/month) and the Claude desktop app for architectural work through Sonnet 4.6 and Opus 4.7.
 
+v1.6 dropped the first three and kept the fourth.
+
 ### 8.2 Confirmed configuration
 
-The pipeline runs stably under sustained development (4–5 hours per evening after a work shift) on the following hardware:
+All three configurations have run on the machine below. In v1.x the pipeline ran stably on it under sustained development (4–5 hours per evening after a work shift):
 
 - ASUS TUF Gaming A16 (system name "Skarlet")
 - AMD Ryzen 7 7435HS @ 3.10 GHz
 - AMD Radeon RX 7600S 8 GB
 - 32 GB DDR5 4800 MT/s
-- Windows 11 Home 25H2
+
+Operating system: Windows 11 Home 25H2 at first; Linux since the operator's ruling of 2026-08-26 made it the permanent development environment (Ubuntu 26.04 LTS at 2026-12-22). v2 has run on Linux only.
 
 ### 8.3 Process discipline
 
-Beyond tools, the methodology requires the following discipline:
+Beyond tools, the methodology requires the discipline below. In this repository its binding form is law elsewhere: [CODING_STANDARDS](./CODING_STANDARDS.md), [TESTING_STRATEGY](./TESTING_STRATEGY.md) and [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md).
 
 - **Contracts are declared formally** through interfaces, attributes, and types. Every architectural decision has a machine-checkable satisfaction condition.
 - **Tests are written as invariant proofs**, not as checkboxes. Each test verifies a specific claim, not "the system works as a whole."
 - **Commits are atomic** with a scope prefix (`feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `refactor(scope): ...`). After every commit the project is in a working state.
 - **`TreatWarningsAsErrors` is enabled** from the start. Technical debt does not accumulate invisibly.
 - **Documentation is written in parallel with the code**, not after. After each substantial phase closes: update the architectural documents and run the self-teaching ritual (§4.5).
-- **Phase reviews by the architect** run as atomic sessions: architecture, implementation, tests, debugging, and documentation in one pass (§2.4).
+- **Documentation is governed like code.** Every document carries its own metadata, and the governance tool `tools/DualFrontier.Governance` checks it (`validate --armed`; [FRAMEWORK](../governance/FRAMEWORK.md) section 14).
+- **Review is part of the process, not an afterthought.** In v1.x and v1.6, phase reviews by the architect ran as atomic sessions: architecture, implementation, tests, debugging, and documentation in one pass (§2.4). In v2 separate read-only agents review each cascade.
 
 Without this discipline, the tools yield a worse result than without them.
 
@@ -425,15 +494,15 @@ Without this discipline, the tools yield a worse result than without them.
 
 ## 9. Open questions
 
-The methodology has been tested on a 5-day horizon with one formalized phase-review session. Several questions need further investigation.
+At 2026-12-22 the repository is eight months old (first commit 2026-04-20), and three pipeline configurations have run on it. The first version of this section was written on day 5, after one formalized phase-review session. The questions it raised are still open.
 
-**Long-term dynamics.** All falsifiable conditions cited are tested on a 5-day horizon. Pipeline behavior over 6–12 months is unknown. Does the cadence persist? Does defect rate grow? Does self-teaching get harder as the corpus grows? These questions require systematic metric collection across Phases 5–9.
+**Long-term dynamics.** The calendar has passed six months; the measurement has not. [PIPELINE_METRICS](./PIPELINE_METRICS.md) holds v1.x measurements, a v1.6 collection plan that is still open, and nothing for v2. Does the cadence persist? Does defect rate grow? Does self-teaching get harder as the corpus grows? These questions require systematic metric collection, and each change of configuration restarts the series.
 
 **Drift of the developer's architectural understanding.** If the author goes years without writing code by hand, does their architectural understanding persist? The self-teaching ritual (§4.5) is meant to prevent this drift, but the ritual's effectiveness has not been measured quantitatively.
 
 **Applicability to team development.** Every argument here applies to solo development. Whether formal contracts suffice as IPC between teams, or whether additional methodological devices are needed, is an open question with its own literature.
 
-**Degradation as the codebase grows.** Session context windows place an upper bound on architectural-deliberation surface and on executor brief scope. With further project growth, the methodology may need restructuring: splitting the corpus into modules with independent context, switching to larger context windows, using retrieval instead of fully loaded context, or moving к multi-session deliberation/execution flows where one session can no longer hold the relevant surface. v1.x era hit this constraint first at 131k tokens (local Gemma, `Implement ItemAddedEvent` task в Phase 4 reached 132.9k); v1.6 era operates под higher ceiling (Claude Desktop Max 5× subscription session context) but the same fundamental constraint applies — context window is finite, codebase scope grows.
+**Degradation as the codebase grows.** Session context windows place an upper bound on architectural-deliberation surface and on executor brief scope. With further project growth, the methodology may need restructuring: splitting the corpus into modules with independent context, switching to larger context windows, using retrieval instead of fully loaded context, or moving к multi-session deliberation/execution flows where one session can no longer hold the relevant surface. v1.x era hit this constraint first at 131k tokens (local Gemma, `Implement ItemAddedEvent` task в Phase 4 reached 132.9k); v1.6 era operated под higher ceiling (Claude Desktop Max 5× subscription session context) but the same fundamental constraint applied — context window is finite, codebase scope grows. v2 is one such restructuring: each agent holds its own context and only reports return to the architect. Whether that moves the limit or only moves the cost has not been measured.
 
 **Behavior on series of negative results.** Dual Frontier has one publicly recorded negative result ([NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md)). The pipeline handled it correctly as a methodological artifact. But that is one case. The pipeline's systematic behavior on series, when several architectural hypotheses in a row prove wrong, has not been tested.
 
@@ -457,8 +526,25 @@ The methodology has been tested on a 5-day horizon with one formalized phase-rev
 | 1.8 | 2026-05-17 | К10 deliberation S6 lock — Lesson #11 (architectural reduction methodology, 6 strong applications + Q-G-2 composite namespace precedent) + Lesson #20 (tactical heuristics in research framework are category error) + Lesson #22 (read existing code + ask operational context before surfacing architectural concerns) added to «Phase A' lessons» sub-section. NEW «Provisional Lessons» section captures 9 candidates (#9, #10, #14, #15, #16, #17, #18, #19, #21) pending promotion at К-closure report (А'.8) per accumulated evidence. Frontmatter version bumped к 1.8 in this commit (back-fills A'.5 row above). |
 | 1.9 | 2026-05-21 | A'.7.x К-extensions cascade #0 closure — §12.7 closure protocol step 1 expanded с explicit per-test-suite checklist (Core + Modding suite both mandatory) per CAPA-2026-05-21-A_PRIME_7_X-K10_3-V2-SOFT-HALT corrective action (c). К10.3 v2 verification #7 soft-halt root cause closure-protocol gap, retroactively closed by А'.7.x. Lessons batch deferred к A'.8 closure (v1.9 → v1.10). К-extensions cascade #0 designation (А'.7.x) does not change §1-§11 substance. |
 | 1.10 | 2026-05-23 | A'.8 К-series formal closure — Lessons promotion batch per K_CLOSURE_REPORT.md §6. 12 FORMALIZE (10 carried Session 1 LOCKED Q4 + #14 PROMOTED + #27 PROMOTED at A'.8 per Q-N-8-5 LOCKED). 9 DEFER candidates Provisional pool (3 carried + 5 А'.7.x surfaced + 1 Godot removal surfaced). 1 SUNSET (Lesson #15 subsumed by Lesson #20). К-L14 falsifiability criterion 6 (soft-halt rate) added as Provisional per Q-N-8-7 LOCKED. К-closure report K_CLOSURE_REPORT.md authored Tier 1 AUTHORED per Q-N-8-4 amendment к Meta-Q1. §1-§11 substance unchanged. |
+| 1.11 | 2026-05-23 | Late entry 2026-12-22, transcribed from the version note at the head of 1.14.4. К-extensions cascade #2 closure — Godot Full Deprecation + Launcher Formalization. Lesson #N12 «Defensive Reserved Stub Pattern» captured as Provisional candidate с first-application evidence (Launcher's RenderCommandDispatcher 6 defensive throws per Q-G-3 + Q-G-6 (b1)). Lesson #25 refined per Crystalka 2026-05-23 deliberation framing: «Главное правило — не тестировать пустые интерфейсы и пустую реализацию которые врут в тестах, показывая что всё OK» — refined statement: «Design abstractions when consumer materializes AND structurally eliminate test-lying surface — empty stub implementations что pass tests by doing nothing constitute architectural debt independent of speculation discipline.» Paired discipline с Lesson #N12 (Defensive Reserved Stub Pattern covers cases where structural surface must ship ahead of consumer materialization). 10 DEFER candidates Provisional pool post-cascade-#2 (#18, #19, #N3, #N5, #N6, #N7, #N8, #N9, #N10, #N12). FORMALIZE: 12 → 12 (unchanged — #25 refinement не FORMALIZE bump; refinement within already-FORMALIZED Lesson). SUNSET: 1 (unchanged). §1-§11 substance unchanged. |
+| 1.12 | 2026-05-23 | Late entry 2026-12-22, transcribed from the version note at the head of 1.14.4. К-extensions cascade #3 closure — Launcher Visual Implementation (Minimum Scope). Lesson #N12 «Defensive Reserved Stub Pattern» **semantic refined** через cascade #3 mid-cascade Crystalka ratification: defensive throws appropriate ONLY when command type cannot fire в production composition flow; otherwise silent stub pattern с honest «DO NOT TEST» documentation. Cascade #2 defensive throw application was valid because cascade #2 не executed Launcher main loop (R-2 verification deferred к cascade #3); cascade #3 Phase 0 §2.5 + §2.8 reads surfaced что GameBootstrap.PublishItemSpawnedEvents queues ~255 ItemSpawnedCommand at composition + GameLoop.RunLoop emits TickAdvancedCommand every 33ms + PawnStateReporterSystem emits PawnStateCommand periodically — all 3 deferred command types fire actively в production flow, so defensive throws would crash Launcher. Cascade #3 deferred arms use silent stub pattern. Lesson #N12 promotion criterion amended к require differentiating «production-fires» (silent stub) vs «test-only-fires» (defensive throw) sub-applications. **2 new Provisional candidates surfaced**: #N13 «Commit integrity verification before commit» + #N14 «Phase 0 reads empirical assumed-state coverage» (both surfaced cascade #2 α1 + cascade #3 §2.0). 12 DEFER candidates Provisional pool post-cascade-#3 (#18, #19, #N3, #N5, #N6, #N7, #N8, #N9, #N10, #N12, #N13, #N14). FORMALIZE: 12 → 12 (unchanged — #N12 semantic refinement не FORMALIZE bump; refinement within Provisional lesson; second application observed but promotion criterion amended к require differentiated sub-pattern). SUNSET: 1 (unchanged). §1-§11 substance unchanged. |
+| 1.12.1 | 2026-05-24 | Late entry 2026-12-22, transcribed from the version note at the head of 1.14.4. PATCH per A'.9.1 Phase 0 governance addition — Lesson #N17 (audience-driven tooling deferral) appended к Provisional pool + Lesson #N14 4th application surfaced (PROMOTION CRITERION MET; FORMALIZE codification deferred к A'.9.1 Phase δ closure per Q-L-26 default (c)). (Changelog line backfilled 2026-06-11 at Standing-Law cascade closure — finding F-3; dated from register data.) |
+| 1.13.0 | 2026-06-11 | Late entry 2026-12-22, transcribed from the version note at the head of 1.14.4. Standing-Law cascade closure — methodology layer converted to standing law. NEW §12.8 «Brief-integration boundary rule»: briefs cite standing documents by §-anchor instead of restating their content; carries-vs-cites split (mirrors [TESTING_STRATEGY §6](./TESTING_STRATEGY.md)); boundary rule (reusable-across-phases → standing document; phase-specific → brief; doubt → refactor into the standing document); anti-pattern rule (a brief contradicting a standing document is wrong by default — the brief is corrected or the document amended BEFORE the brief locks). NEW §12.9 «Session closure protocol — governance/documentation cascades»: (a) tracker write-back → (b) REGISTER mutations + validate with the rewritten VALIDATION_REPORT.md folded into the same commit → (c) render regeneration or an explicit recorded staleness deferral → (d) findings → ROADMAP «Findings ledger (F-series)», never chat-only → (e) closure report per the active brief's schema. §12.7 protocol extended with step 9 cascade-impact propagation check (SYNTH-2 item). Companion standing-law artifacts this cascade: CODING_STANDARDS v2.0.0, TESTING_STRATEGY v2.0.0, DEVELOPMENT_HYGIENE v2.0.0, RESERVED_SURFACE_MUTABILITY v1.0 (NEW), ANALYZER_RULES v0.2.0. MINOR (two new sections + one checklist item; no existing rule inverted). §1–§11 substance unchanged. |
+| 1.14.0 | 2026-07-02 | Late entry 2026-12-22, transcribed from the version note at the head of 1.14.4. Four N-series formalizations (#N17/#N18/#N19/#N20) + #N14 promotion + lesson-number registry note (F-7 adjudication) at A'.9.1 Phase delta closure; pool restructured (promotion markers replace promoted bullets). MINOR. |
+| 1.14.1 | 2026-07-15 | Late entry 2026-12-22, from the commits (the document carried no note). PATCH: the section 11 link to ISOLATION, dangling after that file moved, was pointed at `docs/architecture/historical/` (`1b420e0`); version bumped at `05fcb9e`. No prose changed. |
+| 1.14.2 | 2026-07-17 | Late entry 2026-12-22, from the commits (the document carried no note). PATCH: the same link was pointed forward at MOD_OS_ARCHITECTURE section 10 when that document was ratified (`717641b`); version bumped at `98906ea`. |
 | **1.14.3** | 2026-08-20 | **PATCH** — push-policy propagation from `CODING_STANDARDS.md` §8.4 v3.0.0 (§10.1 rule 5). The extended phase-review cycle's direction-owner step read "review the result, push the commits"; under the inverted rule the executor has already pushed its branch and opened the PR, so the owner's step is "review the PR, merge it". Descriptive correction to keep the cycle diagram from contradicting the standing law — no methodology rule changed. |
 | **1.14.4** | 2026-11-22 | **PATCH** -- REV_3 (CORPUS_REVISION_1). The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows). Section 12.8 (the anti-pattern rule) and section 12.9 step (d) name `docs/LEDGER.md` where they named the ROADMAP section Findings ledger (F-series). The version note of 1.13.0 at the head of the document records that release's text and keeps its wording. Pointer correction; no rule changes. |
+| **2.0.0** | 2026-12-22 | **MAJOR** -- REV_4 (CORPUS_REVISION_1). The pipeline changed configuration on 2026-11-21, and this version records it. The document is now the research narrative of three eras (v1.x, v1.6, v2). Process law left: sections 12.7 and 12.9 for DEVELOPMENT_SYSTEM section 5, section 12.8 for its section 3.3, sections 12.1 to 12.6 for FRAMEWORK. Section 2.4: the no-split claim becomes a hypothesis under test. Section 5.3: the five impossibility claims are kept as v1.6 claims, and v2 makes none of them. Sections 3.2 and 9 state what is not measured. Sections 8.1 and 8.2 describe the Linux host. The version notes left the head of the document for this section, and the rows missing between 1.10 and 1.14.3 were added. Every section number and heading is unchanged; the lesson texts keep their bytes. |
+
+**Transcribed notes.** The head of 1.14.4 also carried notes for versions 1.6 to 1.10, and section 12.7 a rationale for 1.9. The rows above cover them in shorter form, so they are kept here in their own words (section numbers in them are those of their version):
+
+- Version: 1.10 (2026-05-23). A'.8 К-series formal closure — Lessons promotion batch landed per [K_CLOSURE_REPORT.md §6](../architecture/K_CLOSURE_REPORT.md#6--lessons-promotion-individual-decisions). 12 FORMALIZE actions (#7 strengthened, #8 strengthened, #9 + #9.1 sub, #10, #14 PROMOTED at A'.8, #16, #17, #21, #25 strengthened с A'.7.5 application, #26, #27 PROMOTED at A'.8, #N2 strengthened с A'.7.x δ1-δ3 application) per Q-N-8-5 LOCKED Session 2 Day 2. Lesson #14 PROMOTED criterion satisfied: second clean application surfaced (А'.7.x bus refactor on separate `claude/scheduler-stress-test-KmVM3` branch + Godot removal cascade on separate `claude/godot-removal-deliberation-Vfg2R` branch). Lesson #27 PROMOTED criterion satisfied: third application surfaced (А'.7.x bus stress workload exercised K-L13 wake-source diversity, surfacing 5 Bugs in К10.2 bus primitives). 9 DEFER candidates Provisional pool (#18, #19, #N3 carried; #N5/#N6/#N7/#N8/#N9 from А'.7.x; #N10 from Godot removal). 1 SUNSET (Lesson #15 subsumed by Lesson #20). К-L14 falsifiability criterion 6 (soft-halt rate exceeds X% across N consecutive cascades) introduced as Provisional per Q-N-8-7 LOCKED — threshold TBD pending 2nd soft-halt observation. К-closure report K_CLOSURE_REPORT.md authored Tier 1 AUTHORED Category A per Q-N-8-4 amendment к Meta-Q1 Session 1 LOCKED commitment. §1-§11 substance unchanged.
+- Version: 1.9 (2026-05-21). §12.7 closure protocol step 1 «Run final verification» expanded к explicit per-test-suite checklist — Core + Modding suite runs are both mandatory at every closure (not just Core), per CAPA-2026-05-21-A_PRIME_7_X-K10_3-V2-SOFT-HALT corrective action (c). K10.3 v2 closure (2026-05-20) ran only the Core suite + native selftest; the Modding suite was not exercised, which let a transient fixture-copy build-state issue ship undetected (initially mis-diagnosed as a К-L18 regression в the А'.7.x investigation report and brief Hypothesis 1). The CAPA fix re-frames the gate so that closure verification covers every test project в the solution explicitly, not just «dotnet test» applied к whichever subset the executor remembered. Lessons batch deferred к A'.8 closure (METHODOLOGY v1.9 → v1.10) per Q-N-7X-11 split. К-extensions cascade #0 designation (А'.7.x) does not change §1-§11 substance.
+- Version: 1.8 (2026-05-17). Lessons #11, #20, #22 formalized at К10 deliberation S6 lock. NEW «Provisional Lessons» section captures candidates pending promotion (9 candidates: #9, #10, #14, #15, #16, #17, #18, #19, #21). Lesson formalization model hybrid: high-confidence lessons promoted immediately when surfaced; low-confidence remain provisional pool, promoted at К-closure report (А'.8) timing per accumulated evidence.
+- Version: 1.7 (2026-05-12). Document Control Register integration per A'.4.5 closure — new §12 specifies the register as governance authority with post-session update protocol (Q-A45-X5); §7.1 «Data exists or it doesn't» extended with seventh formal invocation at the documentation layer (every document either has a register entry or is out-of-scope); §11 «See also» extended with [FRAMEWORK](../governance/FRAMEWORK.md) + [SYNTHESIS_RATIONALE](../governance/SYNTHESIS_RATIONALE.md) links. Closure protocol §12.7 is now canonical (MIGRATION_PROGRESS.md closure protocol section cross-references it).
+- Version: 1.6 (2026-05-10). Pipeline restructure rewrite per A'.0.7 deliberation session. §0 Abstract generalized к architect-executor abstract framing; §2.1 role distribution rewritten в abstract role categories с v1.6 current-configuration table; §2.2 contracts as IPC reframed across context boundaries с three-properties mechanism; §3 economics restructured к invariant + current-configuration с A'.0.5 empirical anchor; §4 throughput parallel-form case studies (Phase 4 closure v1.x + A'.0.5 closure v1.6); §5.2/§5.3 threat model restructured для v1.6 session-mode reality; §9 «degradation as codebase grows» reformulated к pipeline-agnostic; methodology corpus declared agent-as-primary-reader per Q-A07-6. K-Lessons sub-section expanded с A'.0.5 lesson «milestone consolidation under session-mode pipeline» per Q-A07-5.
+- **v1.9 expansion rationale**: К10.3 v2 closure (2026-05-20) ran the Core suite + native selftest + F5 verification but did not exercise the Modding suite explicitly. A transient fixture-copy build-state issue (missing Fixture.RegularMod_* / Fixture.PublisherMod manifest artifacts в `tests/DualFrontier.Modding.Tests/bin/Release/net8.0/Fixtures/`) was therefore not caught at closure ratification time. Crystalka's А'.7.x BUS_DESIGN_INVESTIGATION 2026-05-21 surfaced the resulting 14 fails (M51 ×4 + M52 ×3 + M62 ×5 + M73 ×2). A'.7.x Phase 0 «Pre-flight B» repro on the same branch с the same WT changes но a freshly-rebuilt Fixtures/ tree showed 0 fails — the build state, not the code, was the regression. К-L14 verification #7 was initially mis-annotated as a soft-halt against K10.3 v2's K-L18 amendment (Hypothesis 1 в А'.7.x brief §8.3); the closure-protocol gap is the actual root cause, не a К-L18 regression. The new step 1 wording explicitly enumerates Modding suite to prevent recurrence (CAPA-2026-05-21-A_PRIME_7_X-K10_3-V2-SOFT-HALT corrective action (c)).
 
 The document is updated after each substantial phase closes. Substantial methodological shifts (changes to pipeline configuration, changes to role distribution, additions or removals of methodological devices) are recorded as major versions.
 
@@ -467,176 +553,62 @@ The document is updated after each substantial phase closes. Substantial methodo
 ## 11. See also
 
 - [README](/README.md) — research framing, falsifiability conditions, and pointers to operational data.
+- [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) -- the law of the process that runs: roles, stages, closure, halts, pause, friction.
 - [PIPELINE_METRICS](./PIPELINE_METRICS.md) — empirical configuration, throughput data, and subscription economics measured while running this methodology.
 - [PHASE_1](/docs/learning/PHASE_1.md) — self-teaching ritual artifact after Phase 1; direct empirical referent for §4.5.
 - [SESSION_PHASE_4_CLOSURE_REVIEW](/docs/audit/SESSION_PHASE_4_CLOSURE_REVIEW.md) — Phase 4 closure review session log; direct empirical referent for §4.4. *(Russian-language audit trail; preserved verbatim per the i18n campaign rules.)*
 - [ARCHITECTURE](/docs/architecture/ARCHITECTURE.md) — layers, dependency rules, scenarios.
-- [CONTRACTS](/docs/architecture/CONTRACTS.md) — the contract system, six domain buses, contract evolution.
-- [DEVELOPMENT_HYGIENE](./DEVELOPMENT_HYGIENE.md) — hygiene checklist for every PR, the engine/game boundary.
+- [CONTRACTS](/docs/architecture/CONTRACTS.md) — the contract system and contract evolution.
+- [DEVELOPMENT_HYGIENE](./DEVELOPMENT_HYGIENE.md) -- repository map, build commands, tooling and environment of the reference host.
 - [MOD_OS_ARCHITECTURE §10](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the isolation model: `SystemExecutionContext`, types of violations, DEBUG vs RELEASE history (absorbed the former ISOLATION document; ratified LOCKED at the corpus-rework closure).
 - [NATIVE_CORE_EXPERIMENT](/docs/reports/NATIVE_CORE_EXPERIMENT.md) — negative result of the C++ core, criterion reframing.
-- [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md) — **v1.0 LOCKED.** Unified Vulkan substrate (V) covering rendering + compute use cases per Q-G-1 LOCK; consolidates former RUNTIME_ARCHITECTURE.md v1.0 + GPU_COMPUTE.md v2.0. Substrate primitives V0 (foundation) / V1 (diffusion) / V2 (wave) per Q-G-2; M-V demonstrations per Q-R-1 format. Phase 3 `ProjectileSystem` deferral preserved as Domain B special case with substrate disposition TBD at M-V5 amendment.
-- [ROADMAP](/docs/ROADMAP.md) — phases, dependency reasoning, the bridge pattern between Phases 5 and 6.
-- [FRAMEWORK](../governance/FRAMEWORK.md) — Document Control Register governance framework v1.0 (LOCKED at A'.4.5). Governance authority over documentation lifecycle, classification, post-session protocol.
+- [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md) -- the Vulkan substrate (V): rendering and compute.
+- [ROADMAP](/docs/ROADMAP.md) -- phases, tracks and their dependencies.
+- [FRAMEWORK](../governance/FRAMEWORK.md) -- governance authority over document lifecycle, classification, the register and its gates.
 - [SYNTHESIS_RATIONALE](../governance/SYNTHESIS_RATIONALE.md) — Source-standard provenance for the register synthesis (DO-178C / ISO 9001 / ISO 26262 / IEC 61508 / FDA 21 CFR Part 11; 9 selected + 11 deselected elements).
-- [REGISTER.yaml](../governance/REGISTER.yaml) — Operational SoT for the Document Control Register; 229 documents enrolled at A'.4.5 closure with classification + cross-references.
+- [REGISTER.yaml](../governance/REGISTER.yaml) -- the derived index of the enrolled corpus, regenerated by the governance tool. The source of truth is each document's own frontmatter.
 
 ---
 
 ## 12. Document Control Register integration
 
-A'.4.5 closure (2026-05-12) introduced the Document Control Register at `docs/governance/REGISTER.yaml` with framework specification at [FRAMEWORK.md](../governance/FRAMEWORK.md) v1.0 LOCKED. This section integrates the register's governance authority into the methodology corpus.
+The A'.4.5 closure (2026-05-12) introduced the Document Control Register. Its law and the closure protocols that stood in this section now have homes of their own; the numbers stay because other documents cite them, and a citation of a numbered step refers to the text of version 1.14.4.
 
 ### 12.1 What the register is
 
-The Document Control Register is the project's **operational navigation surface** for documentation governance — a YAML-format Source of Truth tracking every `.md` file's classification (category × tier × lifecycle), ownership, versioning, audit cadence, and cross-references. Three-tool PowerShell suite at `tools/governance/` provides write-side sync + validation (`sync_register.ps1`), read-side queries (`query_register.ps1`), and human-readable rendering (`render_register.ps1`).
-
-The register is **agent-primary** by design (per Q-A07-6 audience contract inheritance, §0 v1.6 footnote). Human-readable rendering (`REGISTER_RENDER.md`) is derivative, auto-generated from the YAML SoT.
+What the register is, and where its source of truth lies, is stated in [FRAMEWORK](../governance/FRAMEWORK.md) sections 1 and 14.1.
 
 ### 12.2 Why it exists — failure modes the register prevents
 
-Pre-A'.4.5 the project accumulated five categories of governance-tracking failure:
-
-1. **Stale referencing documents** — `PHASE_A_PRIME_SEQUENCING.md` carried «A'.0.7 NEXT» status after A'.0.7 closure completed; no mechanism enforced update of referencing documents on milestone closure.
-2. **Inventory drift** — `INVENTORY.md` baseline ~135 files (A'.0.5 closure 2026-05-10); actual count ~220 by A'.4.5 deliberation pre-flight 2026-05-12. No mechanism tracked drift between snapshots.
-3. **Unknown unknowns at closure** — agent executing milestone had no completeness check for «what governance bookkeeping was missed»; mental model lived in Crystalka's head between sessions.
-4. **Cross-document drift between LOCKED specs** — amendment plans for one spec (K-L3.1, A'.0.7) might not propagate consistently across all referencing documents; surfaced as RISK-004.
-5. **«I forgot to update X» pattern** — routine bookkeeping omissions at closure protocol; no structural surface to enforce per-milestone updates.
-
-The register closes all five failure modes structurally. See [FRAMEWORK.md](../governance/FRAMEWORK.md) §2 for full enumeration.
+The five failure modes are recorded in [FRAMEWORK](../governance/FRAMEWORK.md) section 2.
 
 ### 12.3 Classification model — Category × Tier × Lifecycle
 
-Three orthogonal axes per FRAMEWORK §3:
-
-- **Category** (A–J, ten values) — content type: Architecture (A) / Methodology (B) / Live tracker (C) / Brief (D) / Discovery+closure+audit (E) / Module-local (F) / Project meta (G) / i18n (H) / Ideas Bank (I) / Game Mechanics (J).
-- **Tier** (1–5) — governance regime: Architectural authority (T1) / Operational live state (T2) / Milestone instruments (T3) / Module-local (T4) / Speculative (T5).
-- **Lifecycle** (8 states) — control state: Draft / Live / LOCKED / EXECUTED / AUTHORED / DEPRECATED / SUPERSEDED / STALE.
-
-Not fully orthogonal — allowed-combinations matrix encoded in FRAMEWORK §3.4 + validated by `sync_register.ps1`. Forbidden combinations require `special_case_rationale` field populated.
-
-This methodology document is `DOC-B-METHODOLOGY` — Category B (Methodology), Tier 1 (Architectural authority), Lifecycle LOCKED, version (this revision) 1.7.
+The three axes, their values and the allowed combinations are [FRAMEWORK](../governance/FRAMEWORK.md) section 3.
 
 ### 12.4 Seven register sections
 
-Per FRAMEWORK §4, the register has seven sections answering distinct agent query patterns:
-
-1. **Document Control** (per-document) — ID, path, title, classification, ownership, version, audit cadence
-2. **Architecture Case** (per-document) — decisions anchored + rationale_anchors (which brief justifies which K-Lxx invariant)
-3. **Requirement → Test Traceability** (global) — K-Lxx, M-Lxx, G-Lxx, Q-lock requirements + verifying tests + verification status
-4. **Architectural Risk Analysis** (global) — risk taxonomy by Type × Status × Likelihood × Impact + mitigation
-5. **Internal Audit Schedule** (per-document + global calendar) — per-tier cadence enforcement, STALE flag
-6. **Corrective Action Log (CAPA)** (global) — formal 5-field problem→solution shape for milestone-driven amendments
-7. **Audit Trail** (global) — chronological governance-significant events (milestone closures, amendment landings) referencing git log
+The sections are described in [FRAMEWORK](../governance/FRAMEWORK.md) section 4; where the four global collections live today is its section 14.6.
 
 ### 12.5 Post-session update protocol (Q-A45-X5 lock)
 
-**Most load-bearing element of A'.4.5.** Every agent execution session that closes a milestone OR makes architectural decisions OR modifies any register-scope document **must** execute the post-session update protocol before commit closure:
-
-```
-1. Identify all documents modified during session (git status / git diff)
-2. For each modified document: update register entry (last_modified, last_modified_commit,
-   lifecycle if transitioning, governance_events if applicable). New documents: create entry.
-   Renamed/moved/deleted: update path / supersession / deprecation cross-references.
-3. If milestone is closure event: append audit_trail entry (EVT-{date}-{symbolic}),
-   update affected documents' governance_events lists, create CAPA entry if opened,
-   update risks collection, create requirement entries if any added.
-4. Run sync_register.ps1 --validate
-5. If validation passes: include REGISTER.yaml updates in milestone closure commit.
-6. If validation fails: halt closure; surface errors.
-```
-
-Strict gate: validation must pass before final commit. Bypass via `git commit --no-verify` available but logged in `BYPASS_LOG.md` (Tier 2 Live tracker). Accumulated unresolved bypasses surface as governance hygiene debt.
-
-Strict-vs-advisory split: cross-reference integrity violations, schema integrity violations, missing terminal-state references, and document-changed-without-register-update all block commit. STALE flag generation, translation candidacy warnings, brief-AUTHORED-aging warnings are advisory only.
+The protocol is [FRAMEWORK](../governance/FRAMEWORK.md) section 6, with the closure steps in its section 14.8. Where the update sits in a cascade's closure is [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 5.
 
 ### 12.6 Falsifiable claims
 
-Per FRAMEWORK §10, the register is falsified if any of:
-
-1. Navigation-aid claim fails — task-level metrics in PIPELINE_METRICS measurably degrade post-register
-2. Decade-horizon scalability fails — disruptive MAJOR schema bumps every 6 months (vs anticipated 1-2 MINOR + occasional MAJOR in first year then stabilization)
-3. Construction-by-rationale fails — false positives/negatives at rate requiring constant `--no-verify` bypass; BYPASS_LOG.md grows monotonically without cleanup
-4. Post-session protocol staleness — sync_register --validate run yields STALE flags on >10% of Tier 1 documents at any sampled point
-5. Cross-tier transitions blocked — `special_case_rationale` overrides accumulate to 20%+ of register entries, signaling allowed-combinations matrix is wrong
-
-Falsification mechanism: PIPELINE_METRICS records per-milestone metrics; quarterly audit reviews register efficiency. If falsified, A'.4.5.X micro-milestones or A'.9 analyzer milestone re-deliberates.
+[FRAMEWORK](../governance/FRAMEWORK.md) section 10 holds the claims that would falsify the register, with the instrument of each.
 
 ### 12.7 Closure protocol — canonical post-A'.4.5
 
-The closure protocol previously documented in `MIGRATION_PROGRESS.md` is extended for register integration. **This is the canonical version**; MIGRATION_PROGRESS.md preserves its historical version for reference but cross-references this section as authoritative:
-
-```
-1. Run final verification per-test-suite (v1.9 expansion: every test project, not just Core):
-   - dotnet build -c Release <sln> → 0 warnings, 0 errors
-   - cmake --build <native> --config Release → clean
-   - df_native_selftest → ALL PASSED
-   - dotnet test tests/DualFrontier.Core.Tests/ -c Release → all PASS (incl. Stress filter sweep
-     if cascade touches stress harness)
-   - dotnet test tests/DualFrontier.Core.Interop.Tests/ -c Release → all PASS
-   - dotnet test tests/DualFrontier.Application.Tests/ -c Release → all PASS
-   - **dotnet test tests/DualFrontier.Modding.Tests/ -c Release → all PASS** (MANDATORY per
-     v1.9 — closures that touch ModIntegrationPipeline, mod_unload native, capability registry,
-     fixture-mod copy, OR ANY shared interop surface that Modding-suite fixtures consume MUST
-     exercise this suite explicitly; «we already ran Core» is not sufficient evidence)
-   - Manual F5 verification → application starts cleanly, no regressions
-2. Atomic commit with scope prefix (existing): feat(scope) / fix(scope) / docs / refactor(scope)
-3. Update MIGRATION_PROGRESS.md (existing): closure entry recording outcomes, commits, deviations, lessons
-4. Update brief Status field (existing): AUTHORED → EXECUTED transition with closure commit reference
-5. NEW — Update REGISTER.yaml entries for all documents touched during milestone:
-   - last_modified, last_modified_commit, lifecycle (if transitioning), governance_events
-   - New documents: create entries with required fields populated
-   - Renamed/moved/deleted: update path; update all cross-references
-6. NEW — Append audit_trail entry for milestone closure (EVT-{date}-{symbolic-event}):
-   - documents_affected list, commits range + key_commits, governance_impact narrative
-   - cross-references to CAPA entries (if opened), lifecycle transitions
-7. NEW — Run sync_register.ps1 --validate:
-   - Must exit 0 before final commit
-   - Bypass available via --no-verify but logged in BYPASS_LOG.md
-8. NEW — If REGISTER.yaml or any meta-entry modified during milestone:
-   - Final commit incorporates REGISTER.yaml updates
-   - Bootstrap pattern for self-referential `last_modified_commit` field per FRAMEWORK §8.3
-9. NEW (v1.13.0) — Cascade-impact propagation check (SYNTH-2 item): «Does this
-   change alter behavior described in the prose of any Tier-1/standing document?
-   If yes, that document receives its PATCH in the same cascade.» Propagation is
-   a closure step, not a later audit (see §12.9 (d)/(e) for the governance-cascade
-   form).
-```
-
-The new steps (5-8) constitute the post-session update protocol per §12.5; step 9 (v1.13.0, SYNTH-2) extends the same protocol — Tier-1/standing-document prose invalidated by a cascade receives its PATCH inside that cascade. They are strict by default (validation blocks commit); bypass mechanism (§12.5) provides explicit-and-logged escape hatch when register state cannot be reconciled within the closing session.
-
-**v1.9 expansion rationale**: К10.3 v2 closure (2026-05-20) ran the Core suite + native selftest + F5 verification but did not exercise the Modding suite explicitly. A transient fixture-copy build-state issue (missing Fixture.RegularMod_* / Fixture.PublisherMod manifest artifacts в `tests/DualFrontier.Modding.Tests/bin/Release/net8.0/Fixtures/`) was therefore not caught at closure ratification time. Crystalka's А'.7.x BUS_DESIGN_INVESTIGATION 2026-05-21 surfaced the resulting 14 fails (M51 ×4 + M52 ×3 + M62 ×5 + M73 ×2). A'.7.x Phase 0 «Pre-flight B» repro on the same branch с the same WT changes но a freshly-rebuilt Fixtures/ tree showed 0 fails — the build state, not the code, was the regression. К-L14 verification #7 was initially mis-annotated as a soft-halt against K10.3 v2's K-L18 amendment (Hypothesis 1 в А'.7.x brief §8.3); the closure-protocol gap is the actual root cause, не a К-L18 regression. The new step 1 wording explicitly enumerates Modding suite to prevent recurrence (CAPA-2026-05-21-A_PRIME_7_X-K10_3-V2-SOFT-HALT corrective action (c)).
+[DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 5 is the closure protocol, for code and for documents alike. The rationale of the per-suite test rule added at version 1.9 is kept in section 10.
 
 ### 12.8 Brief-integration boundary rule (v1.13.0)
 
-Briefs cite standing documents by §-anchor instead of restating their content. The standing-law corpus — [CODING_STANDARDS](./CODING_STANDARDS.md) (code + commit law, marker registry, DFK-WAIVER suppression law), [TESTING_STRATEGY](./TESTING_STRATEGY.md) (test law, census pins, brief-integration test instantiation), [DEVELOPMENT_HYGIENE](./DEVELOPMENT_HYGIENE.md) (operational truth), [RESERVED_SURFACE_MUTABILITY](./RESERVED_SURFACE_MUTABILITY.md) (mutable/immutable catalogs, Skeleton-revisions form), this document (pipeline + governance law) — is the authority a brief builds on, not material it transcribes.
-
-What a brief **carries**: the phase-specific surface — named deliverables (test lists in Fact/Theory form, file grants, commit plan), coverage anchors, count deltas, 1–2 representative bodies, halt conditions, intended forms per [RESERVED_SURFACE_MUTABILITY §2](./RESERVED_SURFACE_MUTABILITY.md). What a brief **cites** (by document + §-anchor): conventions, harness/isolation patterns, census contracts and their verbatim expressions, waiver discipline, commit-body law, closure obligations. The test-law instantiation of this split lives in [TESTING_STRATEGY §6](./TESTING_STRATEGY.md); this section is its cross-document generalization.
-
-**Boundary rule**: reusable-across-phases → standing document; phase-specific → brief; doubt → refactor into the standing document (then cite it).
-
-**Anti-pattern rule**: a brief contradicting a standing document is **wrong by default** — either the brief is corrected, or the standing document is amended through its own amendment protocol, BEFORE the brief locks. A locked brief executing a known contradiction is a halt condition, not a precedent. An already-EXECUTED brief later found to contradict standing law stays immutable (execution-context tier, historical snapshot); the standing document wins, and the discrepancy is recorded in the findings ledger (`docs/LEDGER.md`).
+[DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 3.3 holds the boundary rule and the anti-pattern rule. Their form for test law is [TESTING_STRATEGY](./TESTING_STRATEGY.md) section 6.
 
 ### 12.9 Session closure protocol — governance/documentation cascades (v1.13.0)
 
-§12.7 governs code-milestone closure (its step 1 test-suite checklist presumes substrate was touched). Documentation/governance cascades — standing-doc rewrites, register cascades, drift refactors — close with the following sequence. Propagation is a protocol step, not a later audit:
-
-```
-(a) Tracker write-back: ROADMAP/brief lifecycle flips, DONE marks with real
-    commit hashes; the executed brief's register entry → EXECUTED.
-(b) REGISTER mutations + validate: sync_register.ps1 -Validate exit 0 mandatory;
-    the unconditionally rewritten VALIDATION_REPORT.md is staged INTO the same
-    commit (commit-folding protocol per DEVELOPMENT_HYGIENE §4).
-(c) Render regeneration (render_register.ps1) — or an explicit recorded
-    staleness deferral (F-ledger entry / commit-body note), never silent.
-(d) Findings → findings-ledger entries in `docs/LEDGER.md` — never chat-only.
-(e) Closure report per the active brief's schema: commits table, versions table,
-    census pins re-measured (TESTING_STRATEGY §7), F-ledger final states,
-    Skeleton-revisions consolidated list (RESERVED_SURFACE_MUTABILITY §5),
-    gates table, self-attestation.
-```
-
-Step 9 of §12.7 (SYNTH-2) applies to both closure forms: any Tier-1/standing-document prose invalidated by the cascade receives its PATCH inside the cascade.
+Documentation and governance cascades close by the same protocol as code, [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 5.
 
 Kernel и runtime native layers introduce specific methodology adjustments documented в:
 - `KERNEL_ARCHITECTURE.md` Part 7 (kernel-specific adjustments)
@@ -647,6 +619,8 @@ Common adjustments (apply к both, plus any subsequent native artifact per `MIGR
 - P/Invoke marshalling check на every new `[DllImport]` declaration
 - Cross-language commits acceptable when C++ + C# changes coupled
 - Single ownership boundary preserved across managed/native communication
+
+*Scope of the lessons.* Everything from here to the end of the document is the lesson record, the provisional pool included. Each lesson is recorded in the terms of its own era: its tools, its paths, its session shapes and its language. The principle of a lesson stands; where a procedure in it differs from [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md), DEVELOPMENT_SYSTEM governs.
 
 ### Pre-flight checks: descriptive over prescriptive
 
