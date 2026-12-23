@@ -2,6 +2,7 @@
 #include "compute_dispatch.h"
 #include "compute_pipeline.h"
 
+#include <algorithm>
 #include <cstring>
 #include <stdexcept>
 
@@ -14,11 +15,8 @@ World::World() {
 }
 
 World::~World() {
-    // V1+: tear down all Vulkan-owned resources while the VkDevice is still
-    // live. Order matters — release_dispatch_resources frees the V1+ shadow
-    // VkBuffers + descriptor pool + command pool + fence; compute_pipelines
-    // then frees pipelines + layouts + shader modules. Both must run before
-    // vulkan_attachment_ destruction (which loses the device pointer).
+    // Both steps need the device pointer of vulkan_attachment_, and the device
+    // must still be alive.
     if (vulkan_attachment_) {
         if (compute_pipelines_) {
             compute_pipelines_->clear(*vulkan_attachment_);
@@ -59,8 +57,7 @@ EntityId World::create_entity() {
 
     // Recycling touches free_slots_/live_count_ only — it neither writes
     // versions_ nor reallocates it — so it is SAFE under a held versions view
-    // and is deliberately not fenced (PR #51 review R2: the guard was too wide
-    // and refused creations that could never have invalidated a view).
+    // and is not fenced.
     if (!free_slots_.empty()) {
         const int32_t recycled = free_slots_.back();
         free_slots_.pop_back();
@@ -71,12 +68,12 @@ EntityId World::create_entity() {
     if (static_cast<std::size_t>(next_index_) >= versions_.size()) {
         // GROWTH IS REQUIRED, and only here. resize reallocates the buffer a
         // versions view hands out as a raw pointer, so this is the one path a
-        // live view must fence. REFUSE-NOT-FORCE (the EQ_A3 precedent): the
-        // world stays intact and the caller sees the request rejected (the C ABI
+        // live view must fence. The world
+        // stays intact and the caller sees the request rejected (the C ABI
         // wrapper turns this into the 0 sentinel; the managed wrapper raises it
         // to an exception rather than returning a silent Invalid). Component
         // spans are deliberately NOT consulted — creation under a plain
-        // component span stays legal, exactly as it always has been.
+        // component span is legal.
         if (active_version_views_.load(std::memory_order_acquire) > 0) {
             throw std::logic_error(
                 "Cannot grow the entity table while a versions view is held — "
@@ -113,7 +110,7 @@ void World::destroy_entity(EntityId id) {
         active_batches_.load(std::memory_order_acquire) > 0) {
         throw std::logic_error("Cannot mutate while spans or batches are active");
     }
-    // ID-B (К-L22): a destroy rewrites versions_[index], which is CONTENT a live
+    // K-L22: a destroy rewrites versions_[index], which is CONTENT a live
     // versions view is reading. Refuse rather than let a reader observe a torn
     // generation mid-iteration.
     if (active_version_views_.load(std::memory_order_acquire) > 0) {
@@ -121,7 +118,7 @@ void World::destroy_entity(EntityId id) {
     }
     if (!is_alive(id)) return;
 
-    // TOMBSTONE, not an increment (PR #51 review R1). The component row survives
+    // A tombstone, not an increment. The component row survives
     // until flush_destroyed, so a span acquired in this window still contains it.
     // Writing v+1 here would make the versions view hand back the very pair that
     // create_entity will later mint for the recycled slot: is_alive would accept
@@ -130,9 +127,7 @@ void World::destroy_entity(EntityId id) {
     // been issued yet. A negative sentinel is issuable by nothing (versions start
     // at 0 and only grow) and is_alive rejects the whole slot while it is
     // negative. flush_destroyed lifts it to the real v+1 immediately before the
-    // slot becomes recyclable, so the increment is unchanged in effect -- only its
-    // timing moved, and only across a window in which no id was ever legitimately
-    // live.
+    // slot becomes recyclable.
     pending_destroy_.push_back(id);
     versions_[id.index] = kTombstoneVersion;
     --live_count_;
@@ -145,7 +140,7 @@ void World::flush_destroyed() {
         active_batches_.load(std::memory_order_acquire) > 0) {
         throw std::logic_error("Cannot mutate while spans or batches are active");
     }
-    // ID-B (К-L22): the flush returns indices to the free list, which is the
+    // K-L22: the flush returns indices to the free list, which is the
     // step that makes a slot recyclable by the next create_entity. A view held
     // across it would be reading a table whose slots are about to be reissued.
     if (active_version_views_.load(std::memory_order_acquire) > 0) {
@@ -177,20 +172,6 @@ void World::add_component(EntityId id, uint32_t type_id, const void* data,
     store->add(id.index, data, size);
 }
 
-void World::add_component_unchecked(EntityId id, uint32_t type_id,
-                                     const void* data, int32_t size) {
-    // K5 — internal path used by WriteBatch::flush(). The active_batches_
-    // count is intentionally NOT consulted (the calling batch is itself one).
-    // The active_spans_ contract still applies — flushing while a span is
-    // outstanding violates the read-only-snapshot invariant.
-    if (active_spans_.load(std::memory_order_acquire) > 0) {
-        throw std::logic_error("Cannot mutate while spans are active");
-    }
-    if (!is_alive(id)) return;
-    RawComponentStore* store = get_or_create_store(type_id, size);
-    store->add(id.index, data, size);
-}
-
 bool World::has_component(EntityId id, uint32_t type_id) const noexcept {
     if (!is_alive(id)) return false;
     const RawComponentStore* store = find_store(type_id);
@@ -210,17 +191,6 @@ void World::remove_component(EntityId id, uint32_t type_id) {
     if (active_spans_.load(std::memory_order_acquire) > 0 ||
         active_batches_.load(std::memory_order_acquire) > 0) {
         throw std::logic_error("Cannot mutate while spans or batches are active");
-    }
-    if (!is_alive(id)) return;
-    auto it = stores_.find(type_id);
-    if (it == stores_.end()) return;
-    it->second->remove(id.index);
-}
-
-void World::remove_component_unchecked(EntityId id, uint32_t type_id) {
-    // K5 — internal path used by WriteBatch::flush(). See add_component_unchecked.
-    if (active_spans_.load(std::memory_order_acquire) > 0) {
-        throw std::logic_error("Cannot mutate while spans are active");
     }
     if (!is_alive(id)) return;
     auto it = stores_.find(type_id);
@@ -289,30 +259,46 @@ int32_t World::get_components_bulk(const EntityId* entities, uint32_t type_id,
 
 bool World::acquire_span(uint32_t type_id, const void** out_dense_ptr,
                          const int32_t** out_indices_ptr,
-                         int32_t* out_count) noexcept {
+                         int32_t* out_count) {
     if (!out_dense_ptr || !out_indices_ptr || !out_count) return false;
 
-    const RawComponentStore* store = find_store(type_id);
+    // The counters rise before a pointer is read, and an empty span counts too:
+    // release_span cannot tell it from another.
+    active_spans_.fetch_add(1, std::memory_order_acq_rel);
+    auto it = stores_.find(type_id);
+    RawComponentStore* store = it == stores_.end() ? nullptr : it->second.get();
+    if (store) {
+        store->open_span();
+    } else {
+        std::lock_guard<std::mutex> guard(storeless_spans_mutex_);
+        ++storeless_spans_[type_id];
+    }
+
     if (!store || store->count() == 0) {
         *out_dense_ptr = nullptr;
         *out_indices_ptr = nullptr;
         *out_count = 0;
-        // Increment counter even for empty span (release must match).
-        active_spans_.fetch_add(1, std::memory_order_acquire);
         return true;
     }
 
     *out_dense_ptr = store->dense_data();
     *out_indices_ptr = store->dense_indices().data();
     *out_count = store->count();
-
-    active_spans_.fetch_add(1, std::memory_order_acquire);
     return true;
 }
 
-void World::release_span(uint32_t type_id) noexcept {
-    (void)type_id;  // counter is global, not per-type. Per-type tracking
-                    // added in K5 if mutation granularity proves necessary.
+void World::release_span(uint32_t type_id) {
+    auto it = stores_.find(type_id);
+    if (it != stores_.end()) {
+        it->second->close_span();
+    } else {
+        std::lock_guard<std::mutex> guard(storeless_spans_mutex_);
+        auto open = storeless_spans_.find(type_id);
+        if (open != storeless_spans_.end() && --open->second == 0) {
+            storeless_spans_.erase(open);
+        }
+    }
+
     int32_t prev = active_spans_.fetch_sub(1, std::memory_order_release);
     // Underflow guard: clamp to 0 if released more than acquired.
     if (prev <= 0) {
@@ -324,8 +310,8 @@ bool World::acquire_versions(const int32_t** out_versions_ptr,
                              int32_t* out_count) {
     if (!out_versions_ptr || !out_count) return false;
 
-    // The SAME mutex create_entity / destroy_entity / flush_destroyed take
-    // (PR #51 review R3). Publishing the pointer and raising the counter must
+    // The SAME mutex create_entity / destroy_entity / flush_destroyed take.
+    // Publishing the pointer and raising the counter must
     // not be a check-then-act pair against a concurrent create: a create that
     // observed zero could otherwise resize versions_ after this function had
     // already handed out data(), leaving every managed ReadOnlySpan<int> backed
@@ -367,7 +353,7 @@ bool World::register_component_type(uint32_t type_id, int32_t component_size) {
         }
         return true;  // idempotent
     }
-    stores_.emplace(type_id, std::make_unique<RawComponentStore>(component_size));
+    create_store(type_id, component_size);
     return true;
 }
 
@@ -376,9 +362,37 @@ RawComponentStore* World::get_or_create_store(uint32_t type_id, int32_t size) {
     if (it != stores_.end()) {
         return it->second.get();
     }
-    auto [inserted_it, _] = stores_.emplace(
-        type_id, std::make_unique<RawComponentStore>(size));
-    return inserted_it->second.get();
+    return create_store(type_id, size);
+}
+
+RawComponentStore* World::create_store(uint32_t type_id, int32_t size) {
+    // A span may be older than the store. Its release will come to the store, so
+    // the store starts with it.
+    std::lock_guard<std::mutex> guard(storeless_spans_mutex_);
+    auto open = storeless_spans_.find(type_id);
+    const int32_t spans = open == storeless_spans_.end() ? 0 : open->second;
+    auto [it, _] = stores_.emplace(
+        type_id, std::make_unique<RawComponentStore>(size, spans));
+    if (open != storeless_spans_.end()) storeless_spans_.erase(open);
+    return it->second.get();
+}
+
+RawComponentStore* World::store_for_batch(uint32_t type_id, int32_t size) {
+    auto it = stores_.find(type_id);
+    if (it != stores_.end()) {
+        if (it->second->component_size() != size) {
+            throw std::invalid_argument("The batch and the store differ in component size");
+        }
+        if (it->second->has_open_span()) {
+            throw std::logic_error("Cannot apply a batch while a span of its component is open");
+        }
+        return it->second.get();
+    }
+    // A new store changes the table in which every span finds its own.
+    if (active_spans_.load(std::memory_order_acquire) > 0) {
+        throw std::logic_error("Cannot create a component store while spans are open");
+    }
+    return create_store(type_id, size);
 }
 
 const RawComponentStore* World::find_store(uint32_t type_id) const noexcept {
@@ -393,10 +407,6 @@ void World::mark_bootstrapped() {
         throw std::logic_error("World: double bootstrap detected");
     }
 }
-
-// =============================================================================
-// K5 WriteBatch implementation — Command Buffer pattern.
-// =============================================================================
 
 WriteBatch::WriteBatch(World* world, uint32_t type_id, int32_t component_size)
     : world_(world)
@@ -417,51 +427,11 @@ WriteBatch::WriteBatch(World* world, uint32_t type_id, int32_t component_size)
 }
 
 WriteBatch::~WriteBatch() {
-    if (!flushed_ && !cancelled_) {
-        // Auto-flush — caller treated Dispose as "I'm done, apply" rather
-        // than "abort". Mirrors managed-side `using var batch` semantics.
+    if (is_active()) {
         try {
-            // Inline flush body — calling flush() here would re-check
-            // flushed_/cancelled_ which is fine, but we want the destructor
-            // to remain noexcept-equivalent.
-            flushed_ = true;
-            std::size_t data_offset = 0;
-            for (const WriteCommand& cmd : commands_) {
-                EntityId id{static_cast<int32_t>(cmd.entity_index),
-                            static_cast<int32_t>(cmd.entity_version)};
-                if (!world_->is_alive(id)) {
-                    if (cmd.kind == CommandKind::Update ||
-                        cmd.kind == CommandKind::Add) {
-                        data_offset += static_cast<std::size_t>(component_size_);
-                    }
-                    continue;
-                }
-                switch (cmd.kind) {
-                    case CommandKind::Update:
-                        if (world_->has_component(id, type_id_)) {
-                            world_->add_component_unchecked(
-                                id, type_id_,
-                                command_data_.data() + data_offset,
-                                component_size_);
-                        }
-                        data_offset += static_cast<std::size_t>(component_size_);
-                        break;
-                    case CommandKind::Add:
-                        world_->add_component_unchecked(
-                            id, type_id_,
-                            command_data_.data() + data_offset,
-                            component_size_);
-                        data_offset += static_cast<std::size_t>(component_size_);
-                        break;
-                    case CommandKind::Remove:
-                        if (world_->has_component(id, type_id_)) {
-                            world_->remove_component_unchecked(id, type_id_);
-                        }
-                        break;
-                }
-            }
+            flush();
         } catch (...) {
-            // Suppress — destructor must not throw.
+            // A destructor cannot report. A caller that has to know calls flush.
         }
     }
     world_->decrement_active_batches();
@@ -533,6 +503,18 @@ int32_t WriteBatch::flush() {
     }
 
     flushed_ = true;
+    if (commands_.empty()) return 0;
+
+    // Without a store there is nothing to update or remove.
+    if (!world_->find_store(type_id_) &&
+        std::none_of(commands_.begin(), commands_.end(), [](const WriteCommand& cmd) {
+            return cmd.kind == CommandKind::Add;
+        })) {
+        return 0;
+    }
+
+    // Asked before the first command, so that a refusal applies nothing.
+    RawComponentStore* store = world_->store_for_batch(type_id_, component_size_);
 
     int32_t successful = 0;
     std::size_t data_offset = 0;
@@ -541,8 +523,8 @@ int32_t WriteBatch::flush() {
         EntityId id{static_cast<int32_t>(cmd.entity_index),
                     static_cast<int32_t>(cmd.entity_version)};
 
-        // Liveness check uses stored version, so an entity destroyed
-        // between record и flush is detected here.
+        // The command keeps the version, so an entity destroyed after it was
+        // recorded is found here.
         if (!world_->is_alive(id)) {
             if (cmd.kind == CommandKind::Update ||
                 cmd.kind == CommandKind::Add) {
@@ -554,11 +536,9 @@ int32_t WriteBatch::flush() {
         switch (cmd.kind) {
             case CommandKind::Update: {
                 // Update is "set if exists". Skip if component absent.
-                if (world_->has_component(id, type_id_)) {
-                    world_->add_component_unchecked(
-                        id, type_id_,
-                        command_data_.data() + data_offset,
-                        component_size_);
+                if (store->has(id.index)) {
+                    store->add(id.index, command_data_.data() + data_offset,
+                               component_size_);
                     ++successful;
                 }
                 data_offset += static_cast<std::size_t>(component_size_);
@@ -566,17 +546,15 @@ int32_t WriteBatch::flush() {
             }
             case CommandKind::Add: {
                 // Add is "set unconditionally" — overwrite if present.
-                world_->add_component_unchecked(
-                    id, type_id_,
-                    command_data_.data() + data_offset,
-                    component_size_);
+                store->add(id.index, command_data_.data() + data_offset,
+                           component_size_);
                 ++successful;
                 data_offset += static_cast<std::size_t>(component_size_);
                 break;
             }
             case CommandKind::Remove: {
-                if (world_->has_component(id, type_id_)) {
-                    world_->remove_component_unchecked(id, type_id_);
+                if (store->has(id.index)) {
+                    store->remove(id.index);
                     ++successful;
                 }
                 break;
@@ -593,8 +571,6 @@ void WriteBatch::cancel() {
     commands_.clear();
     command_data_.clear();
 }
-
-// ---- K8.1 reference primitives ---------------------------------------------
 
 KeyedMap* World::get_or_create_keyed_map(uint32_t map_id,
                                           int32_t key_size,

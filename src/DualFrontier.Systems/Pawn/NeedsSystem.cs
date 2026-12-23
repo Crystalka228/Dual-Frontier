@@ -38,7 +38,7 @@ namespace DualFrontier.Systems.Pawn
 
         protected override void OnInitialize()
         {
-            // M8.5 — ConsumeSystem publishes NeedsRestoredEvent when a pawn
+            // ConsumeSystem publishes NeedsRestoredEvent when a pawn
             // finishes consuming food / drinking water. The handler runs at
             // the phase boundary with this system's captured context, which
             // owns the single declared write to NeedsComponent.
@@ -72,10 +72,8 @@ namespace DualFrontier.Systems.Pawn
         {
             // Snapshot pass: read every NeedsComponent from a span lease,
             // collect (entity, modifiedNeeds) into a buffer, then dispose
-            // the lease before opening the BeginBatch. The native side
-            // forbids batch creation while a span lease is active on the
-            // same world, but reads via TryGetComponent are fine alongside
-            // the batch — see WriteBatch / SpanLease lifetime contracts.
+            // the lease before the batch closes: the kernel refuses a batch
+            // while a span of the same component is held.
             var entities = new List<EntityId>();
             var updated = new List<NeedsComponent>();
             using (SpanLease<NeedsComponent> needs = NativeWorld.AcquireSpan<NeedsComponent>())

@@ -219,9 +219,13 @@ DF_API df_world_handle df_engine_bootstrap(void);
  *      was flushed or cancelled.
  *
  * While any batch is live, direct add, remove, bulk add, entity destroy and
- * flush are refused. Batches and spans are counted separately; a flush under a
- * held span that has something to apply returns -1 and its commands are lost.
- * A second flush, or a flush after cancel, returns -1.
+ * flush are refused. A flush that has something to apply returns -1, applies
+ * nothing and drops its commands while a span of the SAME component is held;
+ * spans of other components do not matter. A batch with an add for a component
+ * that has no store yet is refused while any span is held, and a batch whose
+ * component size differs from the store always. A second flush, or a
+ * flush after cancel, returns -1. df_batch_destroy cannot report a refusal: a
+ * caller that has to know calls df_batch_flush first.
  */
 
 typedef void* df_batch_handle;

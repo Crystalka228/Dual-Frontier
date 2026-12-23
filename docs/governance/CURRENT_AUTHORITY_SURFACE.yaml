@@ -22,7 +22,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.1
+  version: 1.2.2
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
@@ -34,7 +34,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.3.4
+  version: 1.3.5
 - register_id: DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
   path: docs/architecture/ENGINE_LIFECYCLE_AND_TRANSACTIONS.md
   category: A
@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.0.2
+  version: 2.0.3
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
   path: docs/architecture/SCHEDULER_ARCHITECTURE.md
   category: A
@@ -178,7 +178,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.3.0
+  version: 4.3.1
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.1
+  version: 2.4.2
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
