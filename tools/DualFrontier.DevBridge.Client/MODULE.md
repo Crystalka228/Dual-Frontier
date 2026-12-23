@@ -168,37 +168,16 @@ What the code does not show:
 | `--start-timeout`, `--wait`, `--quit-timeout` | seconds to wait for a start, for the engine, and for it to end |
 | `--display-script`, `--engine-script` | bash scripts in place of Xvfb and the Launcher, for the tests |
 
-### Adding it to Claude Code
+### In Claude Code
 
-The settings of Claude Code are the operator's to write. Build the server and the game first
-(`dotnet build DualFrontier.sln -c Release -p:DevBridge=true`, after the native library with the bridge).
+`.mcp.json` in the root of the repository names the server. It starts the SDK of the user (`~/.dotnet`), because
+no `dotnet` is on the path of every session. Claude Code asks the user once whether a server of the project may run;
+that answer, and any permission to call its tools without a question, is the user's and never an agent's.
 
-`.mcp.json` in the root of the repository:
-
-```json
-{
-  "mcpServers": {
-    "df-devbridge": {
-      "type": "stdio",
-      "command": "dotnet",
-      "args": ["tools/DualFrontier.DevBridge.Mcp/bin/Release/net10.0/DualFrontier.DevBridge.Mcp.dll"]
-    }
-  }
-}
-```
-
-In the operator's own `~/.claude/settings.json`, to approve the server and to stop the question before
-each call:
-
-```json
-{
-  "enabledMcpjsonServers": ["df-devbridge"],
-  "permissions": { "allow": ["mcp__df-devbridge"] }
-}
-```
-
-`dotnet` must resolve to an SDK that runs `net10.0` in the environment of Claude Code. Reconnect the server
-after a rebuild.
+- Build first: the native library with the bridge, then `dotnet build DualFrontier.sln -c Release -p:DevBridge=true`
+  ([DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3). After a build without the property the
+  server still starts, and `game_start` answers with the commands that are missing.
+- Reconnect the server after a rebuild.
 
 ## Tests
 
