@@ -1,115 +1,69 @@
 <Project>
   <!--
-    M7.4 — D-7 build-pipeline override for the vanilla mods'
-    `hotReload` flag (MOD_OS_ARCHITECTURE v1.5).
-    Vanilla mods declare `hotReload: true` in source so dev gets free
-    hot-reload testing of vanilla mechanics; this targets file ensures
-    the shipping build pipeline rewrites the bin manifest to
-    `hotReload: false` for `<IsVanillaMod>true</IsVanillaMod>` projects
-    on `$(Configuration)=='Release'`. Source manifest is never touched.
-    Default `<IsVanillaMod>` is false, so existing non-vanilla mods
-    (e.g. ExampleMod) are unaffected.
-  -->
-  <PropertyGroup>
-    <IsVanillaMod Condition="'$(IsVanillaMod)' == ''">false</IsVanillaMod>
-    <!-- Opt-out for projects that set IsVanillaMod to exercise the manifest rewrite but are NOT
-         shipping mods. tests/Fixture.VanillaMod_HotReloadOverride imports this file explicitly
-         and would otherwise be deployed into the Launcher's runtime mods root, where the
-         discoverer would find a test fixture at boot. -->
-    <DeployVanillaMod Condition="'$(DeployVanillaMod)' == ''">true</DeployVanillaMod>
-  </PropertyGroup>
+    What a mod project says about itself:
 
-  <!--
-    Vanilla mods deploy `mod.manifest.json` into bin so the rewriter
-    target has something to operate on. Non-vanilla mods are not
-    affected by this ItemGroup (default opt-out preserves M0-M6
-    behaviour for ExampleMod).
+    RuntimeMod=true         the mod is loaded at run time. Its build copies the assembly and the manifest to the
+                            folders mods are loaded from, and no project carries a copy rule of its own.
+    DeployToLauncher=false  keeps such a mod out of the Launcher's mods folder. The default is true.
+    IsVanillaMod=true       a Release build sets hotReload to false in the output manifest (MOD_OS_ARCHITECTURE
+                            section 9.7, hot-reload-disabled mods). The source manifest stays as it is.
   -->
-  <ItemGroup Condition="'$(IsVanillaMod)' == 'true'">
-    <None Include="$(MSBuildProjectDirectory)\mod.manifest.json"
-          CopyToOutputDirectory="PreserveNewest" />
+  <ItemGroup Condition="'$(RuntimeMod)' == 'true' or '$(IsVanillaMod)' == 'true'">
+    <None Include="$(MSBuildProjectDirectory)\mod.manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!--
-    Shipping override: after Build, run the rewriter against the
-    output manifest. Only fires for vanilla mods on Release builds;
-    Debug builds keep `hotReload: true` for hot-reload testing.
-    The rewriter tool's path is resolved relative to this targets file
-    so the import works for projects under `mods/` and for the
-    `tests/Fixture.VanillaMod_HotReloadOverride/` test fixture alike.
-  -->
+  <!-- For the build order only: the tool runs in the build and must not reach the output of a mod. The
+       reference does not depend on the configuration, because one restore serves both. -->
+  <ItemGroup Condition="'$(IsVanillaMod)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\tools\DualFrontier.Mod.ManifestRewriter\DualFrontier.Mod.ManifestRewriter.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
   <Target Name="RewriteHotReloadForRelease"
           AfterTargets="Build"
-          Condition="'$(IsVanillaMod)' == 'true' AND '$(Configuration)' == 'Release'">
+          Condition="'$(IsVanillaMod)' == 'true' and '$(Configuration)' == 'Release'">
     <PropertyGroup>
       <ManifestRewriterDll>$(MSBuildThisFileDirectory)..\tools\DualFrontier.Mod.ManifestRewriter\bin\$(Configuration)\$(TargetFramework)\DualFrontier.Mod.ManifestRewriter.dll</ManifestRewriterDll>
-      <OutputManifestPath>$(OutDir)mod.manifest.json</OutputManifestPath>
     </PropertyGroup>
-    <Exec Command="dotnet &quot;$(ManifestRewriterDll)&quot; --path &quot;$(OutputManifestPath)&quot;"
+    <Exec Command="dotnet &quot;$(ManifestRewriterDll)&quot; --path &quot;$(OutDir)mod.manifest.json&quot;"
           ConsoleToMSBuild="true" />
   </Target>
 
   <!--
-    W4 — deploy every vanilla slice mod to the two roots that load mods, so the slices are real
-    loadable mods rather than inert source directories. Before W4 none of the six had any deploy
-    arm at all, which is why three load-blocking defects in them went unnoticed for so long.
-
-    Declared AFTER RewriteHotReloadForRelease and copying $(OutDir)mod.manifest.json rather than
-    the SOURCE manifest: two targets hooking AfterTargets="Build" in one file run in declaration
-    order, so by the time this runs the Release rewrite has already flipped hotReload to false in
-    the output copy. Deploying the source manifest instead would silently undo that rewrite and
-    ship a slice advertising hot-reload it does not support.
-
-    Centralised here rather than repeated in six csprojs precisely so that ordering fact is
-    stated once. Output trees only — nothing lands in the source tree, which has no .gitignore
-    rule for assemblies and would dirty git status on every build.
+    Declared after the rewrite, and it copies the output manifest: targets that follow the same target run in
+    the order of declaration, and the source manifest would bring hotReload back. Each mod writes only to
+    folders named after its own assembly, so mods may build side by side.
   -->
-  <Target Name="DeployVanillaMod" AfterTargets="Build"
-          Condition="'$(IsVanillaMod)' == 'true' AND '$(DeployVanillaMod)' == 'true'">
+  <Target Name="DeployRuntimeMod" AfterTargets="Build" Condition="'$(RuntimeMod)' == 'true'">
     <ItemGroup>
-      <VanillaModFiles Include="$(TargetPath)" />
-      <VanillaModFiles Include="$(OutDir)mod.manifest.json" />
+      <_RuntimeModFile Include="$(TargetPath);$(OutDir)mod.manifest.json" />
     </ItemGroup>
-    <Copy SourceFiles="@(VanillaModFiles)"
+    <Copy SourceFiles="@(_RuntimeModFile)"
           DestinationFolder="$(MSBuildThisFileDirectory)..\tests\DualFrontier.Modding.Tests\bin\$(Configuration)\$(TargetFramework)\Fixtures\$(AssemblyName)\"
           SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(VanillaModFiles)"
+    <Copy SourceFiles="@(_RuntimeModFile)"
+          Condition="'$(DeployToLauncher)' != 'false'"
           DestinationFolder="$(MSBuildThisFileDirectory)..\src\DualFrontier.Launcher\bin\$(Configuration)\$(TargetFramework)\mods\$(AssemblyName)\"
           SkipUnchangedFiles="true" />
   </Target>
 
   <!--
-    W4 — a vanilla mod that references game assemblies must put them where the host can load them.
-
-    A mod assembly is loaded into its own collectible context, but that context resolves nothing
-    itself: ModLoadContext.Load returns the shared assembly or null, there is no
-    AssemblyDependencyResolver anywhere in the tree, and the mod directory is never probed. Every
-    dependency therefore comes from the DEFAULT context, which probes the executable's directory.
-    A private copy next to the mod would be unreachable; a copy beside the executable is the only
-    place that works.
-
-    This is deliberately conservative rather than clever. Those assemblies sat beside the
-    executable before this wave too, dragged in by the engine's own references to them; removing
-    the references without replacing the copy would change WHERE the game code loads from at the
-    same moment it changes WHO composes it, and only one of those belongs in this wave. Teaching
-    the mod context to resolve from the mod directory is the real fix and is ledgered as its own
-    piece of work.
-
-    The paths come from @(ReferencePath), which resolution has already filled in by the time an
-    AfterTargets="Build" target runs, so nothing here hardcodes another project's output layout.
-    Mods with no game references contribute no items and the copy is a no-op, which is every
-    vanilla slice but the scenario mod.
+    The game assemblies a mod references go beside the Launcher. A mod's load context answers for shared mods
+    only and never looks into the mod's folder; everything else comes from the default context, which looks
+    beside the executable. A mod without such a reference copies nothing. A second mod with one would write the
+    same files as the first, and the two builds could collide.
   -->
   <Target Name="DeployHostGameAssemblies" AfterTargets="Build"
-          Condition="'$(IsVanillaMod)' == 'true' AND '$(DeployVanillaMod)' == 'true'">
+          Condition="'$(RuntimeMod)' == 'true' and '$(DeployToLauncher)' != 'false'">
     <ItemGroup>
-      <HostGameAssembly Include="@(ReferencePath)"
-                        Condition="'%(FileName)' == 'DualFrontier.Components'
-                                OR '%(FileName)' == 'DualFrontier.Events'
-                                OR '%(FileName)' == 'DualFrontier.Systems'
-                                OR '%(FileName)' == 'DualFrontier.AI'" />
+      <_HostGameAssembly Include="@(ReferencePath)"
+                         Condition="'%(FileName)' == 'DualFrontier.Components'
+                                 or '%(FileName)' == 'DualFrontier.Events'
+                                 or '%(FileName)' == 'DualFrontier.Systems'
+                                 or '%(FileName)' == 'DualFrontier.AI'" />
     </ItemGroup>
-    <Copy SourceFiles="@(HostGameAssembly)"
+    <Copy SourceFiles="@(_HostGameAssembly)"
           DestinationFolder="$(MSBuildThisFileDirectory)..\src\DualFrontier.Launcher\bin\$(Configuration)\$(TargetFramework)\"
           SkipUnchangedFiles="true" />
   </Target>

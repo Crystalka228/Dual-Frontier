@@ -20,7 +20,7 @@ section 5).
 ## Tests
 
 `VanillaSliceLoadTests` in `tests/DualFrontier.Modding.Tests/Vanilla` loads it with the
-slices. Build the solution first: the test project has no build edge to these mods.
+slices. The test project builds these mods first, also when it is built alone.
 
 ---
 register_id: DOC-F-MODS-VANILLA-CORE
