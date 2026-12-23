@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
-last_modified: 2026-08-31
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Scheduler Architecture — К10 substrate model and current/target wiring (authored rework)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-KERNEL_FULL_NATIVE_SCHEDULER
 last_modified_commit: 3993dc9
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'DRAFTS_RATIFICATION MC-1 (C5): candidate-banner class retired - banner to ratified-successor note (EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION carried), checklist line removed, Role to normative (ratified successor) where the candidate token was present, pending-amendment sentence to LOCKED form (ARCHITECTURE, CONTRACTS). Changelog status cells left as authored-session history per HALT-1 OD-2. PATCH 1.0.0 to 1.0.1.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. The Mod API lock cascade is K-L21 where it was called K-L20, and the TLA+ note names the two workflows that exist.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 ---
@@ -246,9 +246,9 @@ What can catch this document's claims — and the invariants behind them — bei
 - **Native selftest.** `df_native_selftest` exercises the graph, wake registry, pool, intrinsics, and filter through `scenario_system_graph_*` and neighbors (`native/DualFrontier.Core.Native/test/selftest.cpp:1034` ff.). Synthetic systems only — it proves the substrate's mechanics, not managed/native equivalence on the production set (that absence is exactly GATE-S2's open condition, §3.3).
 - **Managed suites.** `BatchedCallbackTests` (the ABI round-trip, sole `SchedulerAdapter.Register` exerciser — `tests/DualFrontier.Core.Tests/Scheduler/BatchedCallbackTests.cs:30`); `SchedulerStressTests` / `SchedulerExtremeTests` (native-path stress across graph/wake/policy interop); the `ManagedTestScheduler` fixture for managed-plane tests.
 - **S10 cross-tier re-entrancy probe.** `S10_Bus_CrossTier_FastCallback_PublishesNormal_NoDeadlock` (`tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs:1010`) — the standing regression guard for К-L15.1's re-entrancy claim at the scheduler/bus seam.
-- **Analyzer rules** (shipped, per ANALYZER_RULES.md): **DFK013** — К-L13 wake-discipline (flags `SystemBase` subclasses with neither `[WakeOn*]` nor `[TickRate]`, and eager init) — Warning, enforcing; **DFK016** — К-L16 pipeline-depth constant discipline — Warning, enforcing. The К-L12 rule **DFK012 is deferred** to the К-L20 LOCK cascade — today no tooling detects the managed planner deciding, which is the enforcement gap behind §3's split rows (pattern noted in EXECUTION_AUTHORITY_MATRIX.md §5).
+- **Analyzer rules** (shipped, per ANALYZER_RULES.md): **DFK013** — К-L13 wake-discipline (flags `SystemBase` subclasses with neither `[WakeOn*]` nor `[TickRate]`, and eager init) — Warning, enforcing; **DFK016** — К-L16 pipeline-depth constant discipline — Warning, enforcing. The К-L12 rule **DFK012 is deferred** to the К-L21 LOCK cascade — today no tooling detects the managed planner deciding, which is the enforcement gap behind §3's split rows (pattern noted in EXECUTION_AUTHORITY_MATRIX.md §5).
 
-> **FENCED (target / planned — not current truth):** **TLA+ formal verification** (old Item 18 / К10.4) — specifications for the scheduler-relevant invariant set (К-L12 progress, К-L13 wake dispatch, filter consistency, К-L16 drain, К-L18 quiescence, among the 12 targeted), a safety CI gate, and targeted liveness models. Pending per docs/ROADMAP.md («Native foundation tracks», K10.4 row). No `.tla` artifact exists in the repository at HEAD `35364c2` — and note there is currently no CI of any kind in-repo to host such a gate (session report §6.4 N-25).
+> **FENCED (target / planned — not current truth):** **TLA+ formal verification** (old Item 18 / К10.4) — specifications for the scheduler-relevant invariant set (К-L12 progress, К-L13 wake dispatch, filter consistency, К-L16 drain, К-L18 quiescence, among the 12 targeted), a safety CI gate, and targeted liveness models. Pending per docs/ROADMAP.md («Native foundation tracks», K10.4 row). No `.tla` artifact exists in the repository, and neither workflow under `.github/workflows/` (`governance.yml`, `gitleaks.yml`) hosts a TLA+ gate.
 
 ## §6 Provenance note
 
@@ -264,7 +264,7 @@ The predecessor's lock rationale (all 9 S-surface deliberations, Q-by-Q) lives i
 | [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) | cites | Cutover gates GATE-S1..S4, deletion trigger, interim coexistence rules, authority-row definitions |
 | [ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) | cites | Transaction vocabulary for the Apply/Rebuild prepare-commit and unload chain |
 | [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) | cites | Mod lifecycle state machine and the unload chain that hosts Steps 3.5/3.6 |
-| [ANALYZER_RULES.md](./ANALYZER_RULES.md) | cites | DFK013/DFK016 shipped status; DFK012 deferral to the К-L20 cascade |
+| [ANALYZER_RULES.md](./ANALYZER_RULES.md) | cites | DFK013/DFK016 shipped status; DFK012 deferral to the К-L21 cascade |
 | [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md) | cites | GPU-side semantics of Phase.Compute, pipeline slots, async compute queue (К-L19) |
 | [docs/ROADMAP.md](../ROADMAP.md) | cites | Forward state for all Planned markers: dispatch switch, access-set marshalling, wake wire-up, TLA+ (K10.4) |
 | [FRAMEWORK.md](../governance/FRAMEWORK.md) | governance | Ratification path (§7) and authority predicate for this document's standing |
@@ -277,6 +277,7 @@ PATCH for anchor refresh and wiring-truth corrections (every `file:line` claim r
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5: the DFK012 deferral names the К-L21 cascade (the Mod API law) and the TLA+ note names the two workflows under `.github/workflows/`, neither of which hosts such a gate. |
 | 1.1.0 | 2026-08-31 | W4_COMPOSITION_ROOT | MINOR — §3.1 re-measured after the boundary cascade. `GameBootstrap` is deleted; every anchor moves to `EngineComposer.cs`. The substantive change is not the rename: the composer passes an EMPTY core set, mod systems reach only the managed plane, and the native scheduler graph is therefore empty in production where it previously held ten edge-free systems. §3.1 says so, GATE-S1 and GATE-S4 are re-read against that, and the interim coexistence rule on dual registration is marked FAILING rather than quietly restated. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-11): three anchor nano-drifts — `NativeManagedBatch.cs:11-19`→`:11-21` (UserData at :20); `SimulationStateController.cs:71,82,95`→`:71,110,82` (WaitForQuiescenceAsync at :110, narrative order); sub-scheduler teardown `:692`→`:690`. |
 | 0.1.0 | 2026-07-15 | Initial authored rework: law/model/wiring successor of KERNEL_FULL_NATIVE_SCHEDULER.md; deliberation record (46 items, Q-N surface, predictions, risk register) retired to `historical/`; §3 corrects the predecessor's "native scheduler live" self-status to installed-not-deciding |

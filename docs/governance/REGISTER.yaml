@@ -207,15 +207,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.1.0
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
-  last_review_date: 2026-07-18
-  last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Menu-path, phase-list and bootstrap-publication anchors re-homed to EngineComposer; the boot-time Apply is recorded as a third T1 context, earlier than the menu path and free of concurrency; a stale gameContext identifier corrected to session (EQ_A2 drift).
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. Section 6 describes the shutdown transaction as built, and the owner table, the fault rules, the verification table and the open questions follow the code.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,15 +303,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.1.0
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
-  last_review_date: 2026-07-18
-  last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. The implicit-state-machine sentence re-anchors from GameBootstrap.CreateLoop to EngineComposer.CreateSession.
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. World shutdown is stated as the built transaction, and the fault path, the swapchain protocol, Degraded, the test-coverage table and the open questions follow the code.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -459,18 +459,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Field storage (authored rework; exclusion-not-fallback truth, G-numbering retired)
   supersedes:
   - DOC-A-FIELDS
-  last_modified_commit: 96338ff
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION MC-1 (C5): candidate-banner class retired - banner to ratified-successor note (EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION carried), checklist line removed, Role to normative (ratified successor) where the candidate token was present, pending-amendment sentence to LOCKED form (ARCHITECTURE, CONTRACTS). Changelog status cells left as authored-session history per HALT-1 OD-2. PATCH 1.0.0 to 1.0.1.'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2: section 9 says that field storage goes with the native world, which the shutdown transaction destroys. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -606,17 +605,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.2
+  version: 1.4.3
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: DualFrontier Kernel — Architecture (authored rework; sole К-L canon carrier)
   supersedes:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
-  last_review_date: 2026-08-20
-  last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. K-L5 implementation artifacts name EngineComposer.cs instead of the deleted GameBootstrap.cs, and record why the successor deliberately does not carry the Bootstrap suffix: DFK005 permitted exactly one such name outside Core.Interop, and W4 retired that permission. Invariant text UNCHANGED. Also re-anchors the Phase M managed-composition entry point to EngineComposer.CreateSession, whose mods root is derived from the distribution root rather than passed as a string.'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. Wiring notes, artifact lines, the bootstrap sequence, the ownership paragraph and the dependency facts outside the invariant texts and the summary table now describe EngineSession, one managed bus, an empty native scheduler graph and the csproj files as they are.
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -1062,9 +1061,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Scheduler Architecture — К10 substrate model and current/target wiring (authored rework)
@@ -1072,8 +1071,8 @@ documents:
   - DOC-A-KERNEL_FULL_NATIVE_SCHEDULER
   last_modified_commit: 3993dc9
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION MC-1 (C5): candidate-banner class retired - banner to ratified-successor note (EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION carried), checklist line removed, Role to normative (ratified successor) where the candidate token was present, pending-amendment sentence to LOCKED form (ARCHITECTURE, CONTRACTS). Changelog status cells left as authored-session history per HALT-1 OD-2. PATCH 1.0.0 to 1.0.1.'
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. The Mod API lock cascade is K-L21 where it was called K-L20, and the TLA+ note names the two workflows that exist.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 - register_id: DOC-A-SYNTHESIS_RATIONALE
@@ -1120,9 +1119,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.1.0
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Multithreading (authored rework; absorbs the FEEDBACK_LOOPS engine cycle/snapshot rule)
@@ -1130,8 +1129,8 @@ documents:
   - DOC-A-THREADING
   last_modified_commit: ff24980
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Section 3's dual-registration paragraph re-anchors from GameBootstrap to EngineComposer and states that the loop survives with an EMPTY core set, so no production system reaches the native plane.
+  last_review_date: 2026-12-22
+  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. The shutdown transaction is described as built, and the native-graph, wake, fault-routing, system-declaration, tick-rate and analyzer statements follow the code.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL

@@ -5,18 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.1
+version: 1.0.2
 first_authored: 2026-07-15
-last_modified: 2026-07-17
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Field storage (authored rework; exclusion-not-fallback truth, G-numbering retired)
 supersedes:
 - DOC-A-FIELDS
-last_modified_commit: 96338ff
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'DRAFTS_RATIFICATION MC-1 (C5): candidate-banner class retired - banner to ratified-successor note (EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION carried), checklist line removed, Role to normative (ratified successor) where the candidate token was present, pending-amendment sentence to LOCKED form (ARCHITECTURE, CONTRACTS). Changelog status cells left as authored-session history per HALT-1 OD-2. PATCH 1.0.0 to 1.0.1.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2: section 9 says that field storage goes with the native world, which the shutdown transaction destroys. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -134,7 +133,7 @@ The capability grammar carries **one** shape: `<provider>.field.<verb>:<field-id
 
 **Corollary for reload.** Since nothing clears a field on unload, and `Register<T>` treats an identical re-registration as an idempotent no-op returning the existing handle, a mod reloading with the same field shape does not get a fresh field — `Initialize` re-runs, calls `RegisterField`, and receives the *same* handle over the *same*, still-populated buffer. This is the reverse of "content does not survive reload": content survives *by omission*, not by design — the same shape of gap the corpus documents for mod/engine shutdown generally, not fields-specific.
 
-A field is destroyed today only by explicit `FieldRegistry.Unregister` (design-available, production-unused) or whole-process/native-`World` teardown via RAII (not deterministically triggered in production — an engine-lifecycle concern, out of scope here).
+A field is destroyed today only by explicit `FieldRegistry.Unregister` (design-available, production-unused) or with the native `World`, which the shutdown transaction destroys at session exit ([RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1).
 
 ## §10 CPU and GPU paths — exclusion, not fallback
 
@@ -197,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.2 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 9: field storage goes with the native world, which the shutdown transaction destroys at session exit. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-9..R3-14): batch re-point of every MOD_OS and VULKAN cross-document §-pointer from the superseded predecessors' section maps to the same-rework successors (MOD_OS §11.2→§12, §4.6.x→§4.3, §9.5→§9.4, §3.4↔§3.5, §2.3-step-6→parse-time validation; VULKAN §7.1→§6.1, §2.3/§2.3.1→§2.4/§5.1, §2.3.1/§7.3.0→§2.5/§5.2, §3.4→§4.3, §7.4→§4.8); §6 uint32_t-sketch attribution corrected (drift lived in the predecessor; the VULKAN successor already fixed it); footprint arithmetic +25%→≈+52% (float-per-cell conductivity); ABI census ten→twelve entry points, range→`:737-905`, field_count exception noted; `WriteCommandBuffer` wording → no-such-type + stale MODULE.md prose note. |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework: killed the transparent CPU/GPU fallback framing (exclusion-not-fallback); fixed "non-blocking dispatch" to the verified sync-blocks-until-fence truth; corrected the capability grammar to the single code-verified shape; corrected `FieldRegistrationConflict` to its reserved-not-implemented status; corrected the mod-unload sweep and reload-survival claims against a verified zero-call-site finding; corrected the C ABI field-id type and `WriteCommandBuffer`→`WriteBatch<T>` naming; fenced mod-facing compute-dispatch and save/load as target-only. |
 | 0.1.1 | pre-rework | Last state of predecessor `DOC-A-FIELDS` (see historical/) — Live, K9 storage contract HOLDS, GPU-facing sections stale pre-Q-G-2. |

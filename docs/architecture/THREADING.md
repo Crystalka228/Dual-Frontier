@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.2
+version: 1.1.0
 first_authored: 2026-07-15
-last_modified: 2026-08-31
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Multithreading (authored rework; absorbs the FEEDBACK_LOOPS engine cycle/snapshot rule)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-THREADING
 last_modified_commit: ff24980
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Section 3''s dual-registration paragraph re-anchors from GameBootstrap to EngineComposer and states that the loop survives with an EMPTY core set, so no production system reaches the native plane.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. The shutdown transaction is described as built, and the native-graph, wake, fault-routing, system-declaration, tick-rate and analyzer statements follow the code.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 ---
@@ -34,9 +34,9 @@ How Dual Frontier schedules and dispatches systems across the native kernel and 
 | Role | normative (ratified successor) |
 | Successor of | `docs/architecture/historical/THREADING.md` (DOC-A-THREADING) |
 | Scope | Native `SystemGraph`/wake-registry/thread-pool; the managed dispatch facade (`DependencyGraph` + `ParallelSystemScheduler`); `[SystemAccess]`; execution contexts; tick rates; the feedback-cycle rule; the async ban |
-| Non-goals | К-L invariant text (KERNEL_ARCHITECTURE.md Part 0); happens-before/lock-order model (target draft: CONCURRENCY_AND_MEMORY_MODEL.md); shutdown law (target draft: RESOURCE_OWNERSHIP_AND_LIFETIME.md); gameplay feedback-loop catalogue (FEEDBACK_LOOPS.md, Category J) |
+| Non-goals | К-L invariant text (KERNEL_ARCHITECTURE.md Part 0); happens-before/lock-order model (CONCURRENCY_AND_MEMORY_MODEL.md); shutdown law (RESOURCE_OWNERSHIP_AND_LIFETIME.md); gameplay feedback-loop catalogue (FEEDBACK_LOOPS.md, Category J) |
 | Authority domains | threading (dispatch mechanics, execution contexts, phase barrier, tick rates, async ban); descriptive authority over current wiring state only — the К-L12 text stays [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md)'s |
-| Defers to | [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) К-L text · [EVENT_BUS.md](./EVENT_BUS.md) flush/tiers · [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) enforcement/fault lifecycle · [ECS.md](./ECS.md) storage · [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md)/[RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) target law |
+| Defers to | [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) К-L text · [EVENT_BUS.md](./EVENT_BUS.md) flush/tiers · [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) enforcement/fault lifecycle · [ECS.md](./ECS.md) storage · [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md)/[RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) concurrency and shutdown law |
 
 ## §1 Scheduling model overview
 
@@ -50,7 +50,7 @@ The authoritative scheduler graph lives in the C++ kernel — `native/DualFronti
 
 Edge semantics mirror the managed `DependencyGraph`: `A → B` means "B reads what A writes"; write-write conflicts return `-1` (`:269`); cycles return `-2` (`:348`); each BFS layer (`:303-335`) is a phase of mutually independent systems; `last_error()` carries diagnostics. Per-phase barrier type is configurable (`system_graph.h:47`): `Full` (0, default), `Partial` (1), `None` (2).
 
-**Current-state note.** In production both modes sort an *empty* edge set — every system registers today with empty read/write id sets (§3) — so both collapse into **one phase containing every registered/runnable system**, with no native conflict detection or ordering. The scheduler correctly computes the graph it was given; the graph is empty. Phase composition and conflict detection are, in production, entirely the managed `DependencyGraph`'s job (§3).
+**Current-state note.** In production the native graph holds no systems: the composer registers over an empty core set and the pipeline's rebuild touches only the managed graph (§3; ledger F-70). The native scheduler therefore composes no phase, and phase composition and conflict detection are entirely the managed `DependencyGraph`'s job (§3).
 
 The **wake registry** (`wake_registry.cpp`) holds per-type subscription tables for the five К-L13 wake types — Timer (subsumes `[TickRate]`), Event (bus publication), StateChange (write-through hook), Init (one-shot post-`SignalEngineReady`), Explicit (API-driven) — plus a runqueue of fired ids; `drain_runqueue` feeds `compute_per_tick_graph`. Worker threads come from the kernel **thread pool** (`thread_pool.cpp`): modes `Bootstrap`/`Scheduler`, batched submission (`submit_batch`), a phase barrier (`wait_idle`), a work-stealing flag present but per-thread deques unimplemented; built at `hardware_concurrency()` threads, fallback 4 (`:7-11`).
 
@@ -62,7 +62,7 @@ Pipeline-slot transitions (`pipeline_slot.cpp`, К-L16) feed the wake machinery 
 
 `EngineComposer` (`src/DualFrontier.Application/Loop/EngineComposer.cs`) still contains the loop that registers every Core system **twice** at startup, but since W4 its core set is EMPTY and every production system is registered by a mod, reaching only the managed plane. What the loop would do, for the record:
 
-1. With the **native graph**, via `SystemGraphInterop.RegisterSystem` + `WakeRegistryInterop.SubscribeTimer(id, 1)`, then `ComputeStaticGraph()` (`:160-181`) — empty read/write id sets (`:173-174`), priority class Normal (`2`), TimerWake rate 1 (`:179`): every system wakes every tick. This is the empty-set registration §2 describes.
+1. With the **native graph**, via `SystemGraphInterop.RegisterSystem` + `WakeRegistryInterop.SubscribeTimer(id, 1)`, then `ComputeStaticGraph()` (the registration loop of `EngineComposer.CreateSession`) — empty read/write id sets, priority class Normal (`2`), TimerWake rate 1. Over the empty core set the loop registers nothing.
 2. With the **managed `DependencyGraph`** (`src/DualFrontier.Core/Scheduling/DependencyGraph.cs`), which reads `[SystemAccess]` via reflection once at registration (`AddSystem`, `:36-63`), builds write-to-read edges over exact `System.Type` identity (`Build`, `:73-176`), rejects write-write conflicts and cycles, and groups systems into ordered `SystemPhase` lists.
 
 > **FENCED (target / planned):** marshalling `[SystemAccess]` component ids into the native registry, so §2's graph carries real edges — [ROADMAP.md](../ROADMAP.md) §Native foundation tracks.
@@ -77,7 +77,7 @@ Mod systems are tracked per-mod by `ModSubScheduler` (`ModSubScheduler.cs`): eac
 
 ## §4 `[SystemAccess]` declarations
 
-Every system declares which components it reads and writes and which bus it publishes to:
+Every system declares which components it reads and writes:
 
 ```csharp
 // From src/DualFrontier.Systems/Pawn/ConsumeSystem.cs (verified at HEAD).
@@ -87,8 +87,7 @@ Every system declares which components it reads and writes and which bus it publ
         typeof(NeedsComponent), typeof(JobComponent), typeof(MovementComponent),
         typeof(PositionComponent), typeof(WaterSourceComponent),
     },
-    writes: new[] { typeof(ConsumableComponent) },
-    bus: nameof(IGameServices.Pawns)
+    writes: new[] { typeof(ConsumableComponent) }
 )]
 [TickRate(TickRates.NORMAL)]
 public sealed class ConsumeSystem : SystemBase { /* ... */ }
@@ -102,21 +101,21 @@ The attribute is read once via reflection at registration — no runtime reparse
 
 Each system runs under its own `SystemExecutionContext`, pushed before `Update` and popped in `finally` (`ExecutePhase`, `:149-164`), held in a `ThreadLocal<T>` slot per scheduler thread. It carries the active `NativeWorld`, the `IGameServices` aggregator, the system's `SystemOrigin`/`ModId`, the fault sink, and the Path β managed-storage resolver (MOD_OS_ARCHITECTURE.md, Path β section).
 
-Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-building in `DependencyGraph` at registration — real and current. No shipped analyzer rule cross-checks a system's *actual* `NativeWorld` calls against its *declared* reads/writes — the 17 shipped rules cover other invariants entirely (§8) — so `[SystemAccess]` completeness is unenforced. The runtime guard that once gated each call site was removed in К8.3+К8.4 (A'.5 closure 2026-05-14) with the entire `GetComponent`/`SetComponent` surface — systems read/write through `NativeWorld.AcquireSpan<T>()` / `BeginBatch<T>()` directly, and nothing at the call site checks that against the declaration.
+Enforcement here is narrower than it sounds: `[SystemAccess]` gates edge-building in `DependencyGraph` at registration — real and current. No shipped analyzer rule cross-checks a system's *actual* `NativeWorld` calls against its *declared* reads/writes — the 18 shipped rules cover other invariants entirely (§8) — so `[SystemAccess]` completeness is unenforced. The runtime guard that once gated each call site was removed in К8.3+К8.4 (A'.5 closure 2026-05-14) with the entire `GetComponent`/`SetComponent` surface — systems read/write through `NativeWorld.AcquireSpan<T>()` / `BeginBatch<T>()` directly, and nothing at the call site checks that against the declaration.
 
 ## §6 Tick rates and wakes
 
 `[TickRate]` sets the update period; constants per `src/DualFrontier.Core/Scheduling/TickRates.cs`:
 
-| Tick     | Period      | Sample, verified against `src/DualFrontier.Systems` |
+| Tick     | Period      | Sample, from `src/DualFrontier.Systems` and `mods/` |
 |----------|-------------|--------------------------------------------------------|
 | REALTIME | every tick  | `ProjectileSystem`; also the default with no attribute |
 | FAST     | 3 ticks     | `CombatSystem`, `DamageSystem`, `InventorySystem`, `SpellSystem` |
-| NORMAL   | 15 ticks    | `ConsumeSystem`, `HaulSystem`, `ManaSystem`, `GolemSystem` |
+| NORMAL   | 15 ticks    | `ConsumeSystem`, `HaulSystem`, `ManaSystem`, `GolemSystem`, `WeatherSystem` (`mods/DualFrontier.Mod.Weather`) |
 | SLOW     | 60 ticks    | `NeedsSystem`, `MoodSystem`, `EtherGrowthSystem` |
-| RARE     | 3600 ticks  | `WeatherSystem`, `RaidSystem`, `TradeSystem`, `MapSystem` |
+| RARE     | 3600 ticks  | `RaidSystem`, `TradeSystem`, `MapSystem` |
 
-`TickScheduler` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs`) keeps the monotonic tick counter and answers `ShouldRun` by `tick % ticksPerUpdate == 0` (`:54-63`), memoised in a `ConcurrentDictionary`. Native-side, the same period is the TimerWake type. The full К-L13 wake surface is declared by `[WakeOnEvent]`/`[WakeOnState]`/`[WakeOnInit]`/`[WakeOnExplicit]` (`WakeAttributes.cs`); production bootstrap currently subscribes every Core system as TimerWake rate 1 regardless (§3).
+`TickScheduler` (`src/DualFrontier.Core/Scheduling/TickScheduler.cs`) keeps the monotonic tick counter and answers `ShouldRun` by `tick % ticksPerUpdate == 0` (`:54-63`), memoised in a `ConcurrentDictionary`. Native-side, the same period is the TimerWake type. The full К-L13 wake surface is declared by `[WakeOnEvent]`/`[WakeOnState]`/`[WakeOnInit]`/`[WakeOnExplicit]` (`WakeAttributes.cs`); in production no system is subscribed to the native wake registry (§3), and `TickScheduler.ShouldRun` selects the runnable set.
 
 ## §7 Feedback cycles and previous-tick snapshots
 
@@ -133,8 +132,8 @@ The dependency graph forbids cycles over the same components, or neither graph (
 `async`/`await` are forbidden inside systems. `SystemExecutionContext` lives in `ThreadLocal`, bound to the current thread; `await` resumes on another thread where `SystemExecutionContext.Current` is `null`, so `SystemBase.NativeWorld`/`Services` throw `InvalidOperationException` (§5). Even with a context present, the write would happen outside the dependency graph's synchronization.
 
 - **Law by convention** — [CODING_STANDARDS](../methodology/CODING_STANDARDS.md) §2.7 (no LINQ, no async in system/hot-path code); one named exception, `SimulationStateController.WaitForQuiescenceAsync`, a lifecycle controller, not a per-tick system.
-- **Analyzer infrastructure is real, no longer non-detecting.** `DualFrontier.Analyzers` wires into all 12 managed `src/` projects (`src/Directory.Build.props:31-32`) and ships 17 rule classes (9 Architecture + 3 Discipline + 5 NativeBoundary, `tools/DualFrontier.Analyzers/Rules/`). Since А'.9.1 (Phase β detection + Phase γ promotion, both 2026-07-01) all 17 carry real detection and fire at shipped severities — 16 build-breaking (11 Error + 5 Warning), 1 IDE-only (`DFL025_B`), 2 census-pinned `DFK001` waivers ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.4). This corrects the predecessor (2026-06-12, pre-Phase β/γ), which called the 17 "non-detecting stubs" reporting zero diagnostics.
-- **None of the 17 is the async-ban rule**, though — they police native-boundary discipline, wake-type/pipeline-depth usage, and test discipline, not `async`/LINQ. CODING_STANDARDS.md §2.7 still says plainly: "no analyzer enforces it."
+- **Analyzer infrastructure is real, no longer non-detecting.** `DualFrontier.Analyzers` wires into all 12 managed `src/` projects (`src/Directory.Build.props:31-32`) and ships 18 rule classes (9 Architecture + 3 Discipline + 6 NativeBoundary, `tools/DualFrontier.Analyzers/Rules/`). Since А'.9.1 (Phase β detection + Phase γ promotion, both 2026-07-01) the 17 of that date carry real detection, and `DFK022` (Error) joined them; 17 rules are build-breaking (12 Error + 5 Warning), 1 is IDE-only (`DFL025_B`), and the census-pinned waivers are 2 for `DFK001` and 1 for `DFK022` ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.4). This corrects the predecessor (2026-06-12, pre-Phase β/γ), which called the rules "non-detecting stubs" reporting zero diagnostics.
+- **None of the 18 is the async-ban rule**, though — they police native-boundary discipline, wake-type/pipeline-depth usage, and test discipline, not `async`/LINQ. CODING_STANDARDS.md §2.7 still says plainly: "no analyzer enforces it."
 
 > **FENCED (target / planned):** detection of forbidden `async`/LINQ surfaces — [ROADMAP.md](../ROADMAP.md) §Analyzer track.
 
@@ -160,13 +159,13 @@ Resolve: break the cycle via a [Deferred] event.
 
 An undeclared system fails immediately: `[SCHEDULER ERROR] System '…' has no [SystemAccess] attribute.` with the template to add (`DependencyGraph.AddSystem`, `:52-59`).
 
-Runtime faults follow the origin split (MOD_OS_ARCHITECTURE.md, mod fault lifecycle section): an unhandled **Core**-system exception propagates through `Parallel.ForEach` and crashes the process — a bug to fix. A **mod-origin** fault routes as `ModIsolationException` into `ModLoader.HandleModFault`, reported through `IModFaultSink` implementation `ModFaultHandler` (`ModFaultHandler.cs`); the mod is queued for deferred unload at the next menu open. The core does not crash.
+Runtime faults follow the origin split ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.3): an unhandled **Core**-system exception propagates through `Parallel.ForEach` and crashes the process — a bug to fix. A **mod-origin** fault from `Update` is routed by `SystemExecutionContext.RouteFault` to `ModFaultHandler` (the `IModFaultSink` implementation); the mod's systems are skipped for the rest of the session and the mod is queued for unload at the next `ModIntegrationPipeline.Apply`. The core does not crash.
 
-## §10 Known gap: shutdown
+## §10 Shutdown
 
-`GameLoop.Stop` cancels and joins the sim thread with a 2-second bound whose result is discarded (`GameLoop.cs:73-77`); on timeout the thread is abandoned, possibly mid-tick, while `NativeWorld` and the native scheduler/bus are never deterministically torn down in production. No system's `OnDispose` runs at process exit; no production code calls native teardown outside tests.
+`EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`) is the shutdown transaction (К-L20). It joins the simulation thread within a deadline (`GameLoop.TryStop`) and checks the pipeline quiescent before any teardown; a missed fence fails fast without native teardown. Mod systems get `OnDispose` when their mods unload (`ModSubScheduler.Teardown`), and the native world is destroyed through the checked destroy. The release order is [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1; the fence and abort rules are [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §6. `GameLoop.Stop` (a 2-second join whose result is ignored) is not part of the transaction.
 
-> **FENCED (target / planned):** the quiesce → fence → teardown law and eight-step shutdown order are specified in [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §6-7 and [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4 — neither ratified nor implemented.
+The exception path has no ruled order (ledger F-98).
 
 ## Cross-references
 
@@ -177,7 +176,7 @@ Runtime faults follow the origin split (MOD_OS_ARCHITECTURE.md, mod fault lifecy
 | [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) | defers-to | Enforcement model, Path β resolver, mod fault lifecycle |
 | [EVENT_BUS.md](./EVENT_BUS.md) · [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md) | cites | Deferred flush/bus tiers; fence-based GPU sync |
 | [ANALYZER_RULES.md](./ANALYZER_RULES.md) | cites | Shipped 17-rule registry and severities (§8) |
-| [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) / [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) / [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) | defers-to | Target concurrency/shutdown law (§10); cutover gates (§3) |
+| [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) / [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) / [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) | defers-to | Concurrency and shutdown law (§10); cutover gates (§3) |
 | [FEEDBACK_LOOPS.md](../mechanics/FEEDBACK_LOOPS.md) / [COMPOSITE_REQUESTS.md](../mechanics/COMPOSITE_REQUESTS.md) / [COMBO_RESOLUTION.md](../mechanics/COMBO_RESOLUTION.md) (Category J) | cites | Gameplay applications for §7; multi-bus responses; `DamageIntent` ordering |
 
 ## Amendment protocol
@@ -188,5 +187,6 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |
 | 0.1.0 (unreleased, AUTHORED) | 2026-07-15 | Successor of DOC-A-THREADING v2.0.0: new §7 absorbs the FEEDBACK_LOOPS cycle/snapshot rule (DD-1 resolved false); §8 corrected for reverse-stale analyzer claim; §2/§3 self-inconsistency fixed (native graph has zero edges in production); §10 adds the shutdown-gap pointer to the A1/A2 AUTHORED drafts. |
