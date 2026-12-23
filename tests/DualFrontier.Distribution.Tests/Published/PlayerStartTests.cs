@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Xunit;
@@ -11,24 +12,26 @@ namespace DualFrontier.Distribution.Tests.Published;
 
 /// <summary>
 /// The folder a player gets, started as a player starts it, from a directory that is not of the game. Whole it
-/// runs until its window is closed. With something missing it says what in one line and ends.
+/// shows colonists that move, until its window is closed. With something missing it says what in one line and ends.
 /// </summary>
 public sealed class PlayerStartTests(VirtualScreen screen) : IClassFixture<VirtualScreen>
 {
     // A start or an end is a matter of a second; the limit only stops a hang.
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(1);
 
-    private static readonly TimeSpan WhileItRuns = TimeSpan.FromSeconds(3);
-
     [PublishedFact(PublishedKind.Player, starts: true)]
-    public async Task TheWholeGame_RunsUntilItsWindowIsClosed()
+    public async Task TheWholeGame_ShowsAColonyThatMoves_UntilItsWindowIsClosed()
     {
         using var copy = new GameCopy(PublishedKind.Player);
         using RunningGame game = copy.Start(screen.Name);
 
-        await Task.Delay(WhileItRuns);
-        game.HasEnded.Should().BeFalse("nobody has closed it");
-        await CloseTheWindowAsync(game);
+        // The picture of the build with the bridge says nothing of this one: its main loop is compiled apart.
+        await UntilAsync(game, "show more than one colour", () => HasColours(GameWindow.Look(screen.Name)));
+        // The first pictures also differ because the colony is still arriving in them.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        byte[] first = GameWindow.Look(screen.Name);
+        await UntilAsync(game, "show a colonist that has moved", () => HasMoved(first, GameWindow.Look(screen.Name)));
+        await UntilAsync(game, "take the message to close", () => GameWindow.AskToClose(screen.Name));
         (int exitCode, List<string> output, List<string> errors) = await game.EndAsync(Limit);
 
         exitCode.Should().Be(0, string.Join('\n', errors));
@@ -83,13 +86,20 @@ public sealed class PlayerStartTests(VirtualScreen screen) : IClassFixture<Virtu
             .Which.Should().StartWith("[CANNOT START] ").And.Contain(name);
     }
 
-    private async Task CloseTheWindowAsync(RunningGame game)
+    // The sky alone is one colour.
+    private static bool HasColours(byte[] pixels)
+        => MemoryMarshal.Cast<byte, int>(pixels) is { Length: > 0 } all && all.IndexOfAnyExcept(all[0]) >= 0;
+
+    private static bool HasMoved(byte[] before, byte[] now)
+        => now.Length == before.Length && !now.AsSpan().SequenceEqual(before);
+
+    private static async Task UntilAsync(RunningGame game, string what, Func<bool> done)
     {
         Stopwatch clock = Stopwatch.StartNew();
-        while (!GameWindow.AskToClose(screen.Name))
+        while (!done())
         {
-            game.HasEnded.Should().BeFalse("it has shown no window yet");
-            clock.Elapsed.Should().BeLessThan(Limit, "the game has to show its window");
+            game.HasEnded.Should().BeFalse($"it has to {what} first");
+            clock.Elapsed.Should().BeLessThan(Limit, $"the game has to {what}");
             await Task.Delay(100);
         }
     }

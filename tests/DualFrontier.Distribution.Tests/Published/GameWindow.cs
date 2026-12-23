@@ -4,16 +4,57 @@ using System.Runtime.InteropServices;
 namespace DualFrontier.Distribution.Tests.Published;
 
 /// <summary>
-/// The window of the game on a virtual display, closed as a player closes it: by the message that a window
-/// manager sends. No window manager runs there, so the test sends it.
+/// The window of the game on a virtual display: what a player sees in it, and its end as a player ends it, by
+/// the message that a window manager sends. No window manager runs there, so the test sends it.
 /// </summary>
 internal static class GameWindow
 {
     private const string Xcb = "libxcb.so.1";
     private const byte ClientMessage = 33;
+    private const byte ZPixmap = 2;
+
+    // The size the game opens its window with.
+    private const ushort Width = 1280;
+    private const ushort Height = 720;
+
+    /// <summary>
+    /// The pixels of the window, four bytes each and row by row; empty as long as there is no window that shows
+    /// something. Asked of the display and not of the game, so it works for a build without the bridge.
+    /// </summary>
+    public static byte[] Look(string display) => WithTheWindow(display, (connection, window) =>
+    {
+        IntPtr image = xcb_get_image_reply(
+            connection,
+            xcb_get_image(connection, ZPixmap, window, 0, 0, Width, Height, planes: uint.MaxValue),
+            IntPtr.Zero);
+        // The display refuses while the window is not shown yet.
+        if (image == IntPtr.Zero)
+            return [];
+        var pixels = new byte[xcb_get_image_data_length(image)];
+        Marshal.Copy(xcb_get_image_data(image), pixels, 0, pixels.Length);
+        free(image);
+        return pixels;
+    }) ?? [];
 
     /// <summary>Asks the one window of the display to close; false as long as there is none.</summary>
-    public static bool AskToClose(string display)
+    public static bool AskToClose(string display) => WithTheWindow(display, (connection, window) =>
+    {
+        var message = new CloseMessage
+        {
+            ResponseType = ClientMessage,
+            Format = 32,
+            Window = window,
+            Type = Atom(connection, "WM_PROTOCOLS"),
+            Protocol = Atom(connection, "WM_DELETE_WINDOW"),
+        };
+        xcb_send_event(connection, 0, window, 0, message);
+        // A question with an answer: the server drops what it has not read yet of a client that disconnects.
+        Atom(connection, "WM_PROTOCOLS");
+        return true;
+    });
+
+    /// <summary>Runs the action on the one window of the display; the default when there is none.</summary>
+    private static T? WithTheWindow<T>(string display, Func<IntPtr, uint, T> action)
     {
         IntPtr connection = xcb_connect(display, IntPtr.Zero);
         try
@@ -27,23 +68,9 @@ internal static class GameWindow
             int windows = xcb_query_tree_children_length(tree);
             uint window = windows == 0 ? 0 : (uint)Marshal.ReadInt32(xcb_query_tree_children(tree));
             free(tree);
-            if (windows == 0)
-                return false;
             if (windows > 1)
                 throw new InvalidOperationException($"{windows} windows are open and not one");
-
-            var message = new CloseMessage
-            {
-                ResponseType = ClientMessage,
-                Format = 32,
-                Window = window,
-                Type = Atom(connection, "WM_PROTOCOLS"),
-                Protocol = Atom(connection, "WM_DELETE_WINDOW"),
-            };
-            xcb_send_event(connection, 0, window, 0, message);
-            // A question with an answer: the server drops what it has not read yet of a client that disconnects.
-            Atom(connection, "WM_PROTOCOLS");
-            return true;
+            return windows == 0 ? default : action(connection, window);
         }
         finally
         {
@@ -117,6 +144,19 @@ internal static class GameWindow
     [DllImport(Xcb)]
     private static extern uint xcb_send_event(
         IntPtr connection, byte propagate, uint destination, uint mask, in CloseMessage message);
+
+    [DllImport(Xcb)]
+    private static extern uint xcb_get_image(
+        IntPtr connection, byte format, uint drawable, short x, short y, ushort width, ushort height, uint planes);
+
+    [DllImport(Xcb)]
+    private static extern IntPtr xcb_get_image_reply(IntPtr connection, uint cookie, IntPtr error);
+
+    [DllImport(Xcb)]
+    private static extern IntPtr xcb_get_image_data(IntPtr reply);
+
+    [DllImport(Xcb)]
+    private static extern int xcb_get_image_data_length(IntPtr reply);
 
     // xcb gives its replies away, and they come from malloc.
     [DllImport("libc.so.6")]

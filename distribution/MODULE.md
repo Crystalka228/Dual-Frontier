@@ -75,7 +75,7 @@ The game is `DualFrontier.Launcher` in that folder. Both folders are ignored by 
 | `RootModListTests` | the two lists of root mods are one | nothing |
 | `DistributionFolderTests`, `GatheredFilesTests`, `RefusedPublishTests` | only the right folder is deleted; what makes no distribution is refused, and before anything is written. They run targets of a copy of the project | nothing |
 | `Published/FolderContentTests` | the exact files (`PublishedFiles.cs` is the list), no part of the bridge in `dist/`, no mod with `hotReload` | the published folders |
-| `Published/PlayerStartTests` | a copy of `dist/` outside the repository runs until its window is closed; six broken copies each say in one line what is missing | `dist/`, Xvfb, the software Vulkan driver |
+| `Published/PlayerStartTests` | a copy of `dist/` outside the repository shows a colony that moves until its window is closed; six broken copies each say in one line what is missing | `dist/`, Xvfb, the software Vulkan driver |
 | `Published/PictureTests` | a copy of `dist-devbridge/` after 60 ticks looks like the reference picture and ends cleanly | `dist-devbridge/` and the same |
 
 - **They never publish.** A folder that is missing, of another commit, or older than a changed source proves

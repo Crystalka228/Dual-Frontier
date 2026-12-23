@@ -47,7 +47,8 @@ and field compute. The Launcher is its production user.
   asset root, a shader that is missing, cut or no SPIR-V. A shader the driver refuses or a failed
   `vkCreateDevice` is not one of them: the cause is not known there, and the exception ends the process.
 - `Create` releases in a `finally`, so a caller can say in the filter of its catch why it failed before the
-  release begins. When nothing catches the exception nothing is released.
+  release begins. When nothing catches the exception, .NET writes it first and may still run the
+  `finally`: do not count on either.
 - A driver that draws on the processor is chosen only when no hardware can draw, so an old card is refused
   with advice and not replaced. Among hardware the tier goes first, then discrete, integrated, virtual.
   `HardwareCapabilityCheck.ShortfallOf` is the one definition of the tier, for the choice and the refusal.

@@ -146,7 +146,8 @@ src/
 
   // ====== Presentation host ======
   DualFrontier.Launcher/
-    Program.cs                         // Main(): Runtime.Create + EngineComposer + main loop (§2.2, §2.4)
+    Program.cs                         // Main(): the start, the main loop and the release (§2.2, §2.4)
+    Game.cs                            // the parts of a running game: Runtime.Create + EngineComposer + renderer
     LauncherRenderer.cs                // IRenderer impl: bridge drain → dispatch → RecordSpritesFrame (§2.3, §5.3)
     RenderCommandDispatcher.cs / SceneState.cs / LauncherProceduralAtlas.cs / PawnSpriteEntry.cs
 
@@ -420,7 +421,7 @@ disk PNG file
   → Sprite instances → SpriteRenderer.Submit   (consumed by the Launcher's SceneState)
 ```
 
-`AssetManager` finds a relative root from the directory of the manifest upwards (`RuntimeOptions.AssetSearchStart`, `ProgramDirectory.FindUpwards`); `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Program.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
+`AssetManager` finds a relative root from the directory of the manifest upwards (`RuntimeOptions.AssetSearchStart`, `ProgramDirectory.FindUpwards`); `Runtime.Create` loads sprite shader modules through the resolved root (`Runtime.cs`). The production atlas today is procedurally generated in the Launcher (`LauncherProceduralAtlas`) and uploaded once at composition (`Game.cs`); atlas metadata format (code vs data file) remains an open decision (§8).
 
 ### 2.8 Relationship to the K substrate
 

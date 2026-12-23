@@ -29,8 +29,8 @@ presentation bridge.
   Both are written before anything is released, because a release can hang or end the process:
   `TryStart` writes them in the filter of its catch, and `Runtime.Create` and `EngineComposer.CreateSession`
   release in a `finally`. With a `catch` in their place the release would come first. Then the atlas and
-  the runtime go, and the exit code is 1. `TryStart` catches no other exception: a defect before the main loop releases nothing
-  and ends the process as a crash (exit code 134 on Linux).
+  the runtime go, and the exit code is 1. `TryStart` catches no other exception: a defect before the main loop
+  ends the process as a crash (exit code 134 on Linux), and what .NET still releases then is not promised.
 - Exit code 0 follows the closing of the window. Exit code 2 is a refused command line, in a bridge
   build only.
 - The command line is not read, except in a build with `-p:DevBridge=true`: there it takes the flags of the
