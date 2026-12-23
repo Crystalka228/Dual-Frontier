@@ -1,0 +1,45 @@
+name: Governance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The governance duty of a document-tier commit (DEVELOPMENT_HYGIENE section 3),
+# measured on the merge result of a pull request. It needs no native library and
+# proves neither the solution build nor the full suite.
+
+jobs:
+  governance:
+    name: Governance validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install the SDK global.json names
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Validate the corpus, gates armed
+        run: dotnet run --project tools/DualFrontier.Governance -- validate --armed
+
+      # validate does not compare the derived register with its sources.
+      - name: Derived register is current
+        run: |
+          dotnet run --project tools/DualFrontier.Governance -- sync
+          git diff --exit-code
+
+      - name: Governance tests
+        run: dotnet test tests/DualFrontier.Governance.Tests -c Release
