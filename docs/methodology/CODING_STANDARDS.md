@@ -693,6 +693,8 @@ The `<scope>` vocabulary: **`analyzer`, `build`, `chore`, `ci`, `docs`, `feat`,
 
 Vocabulary amendment: the vocabulary gains `ci` (workflow files under `.github/workflows/`) and `build` (MSBuild/CMake build wiring); the `!` suffix marks a breaking change (`refactor(boundary)!:`); the GitHub merge subject is the one sanctioned unprefixed subject. Other post-codification out-of-vocabulary subjects are recorded exceptions.
 
+A merge of `main` into a work branch is `chore(merge): main into <branch>`.
+
 The GitHub merge subject is the one GitHub generates for a pull-request merge
 commit (`Merge pull request #<n> from <branch>`, section 8.3).
 
@@ -752,22 +754,22 @@ descriptive, not mandated.
   reviewer's view of the reasoning is exactly the sequence as authored.
 - **A PR lands as a merge commit.** A pull request lands on `main` as a two-parent merge commit made by the operator, or by the architect under the delegation of section 8.4. Squash-merge and rebase-merge are forbidden: each replaces the authored sequence with commits nobody authored. Fast-forward-only is not required. Recorded exceptions, not precedent: PRs #55 and #56 reached `main` squash-merged (`17b3719`, `3000285`); history is not rewritten to repair them.
 
-  The merge commit is the record of the ratification act (section 8.4).
+  The operator's merge is the record of the ratification act (section 8.4). Under a delegation that record is the closure event.
 
 ### §8.4 — The integrator opens the PR; the operator merges or delegates the merge
 
-Roles: the OPERATOR ratifies and merges, or delegates the merge as below; the ARCHITECT authors briefs and orchestrates the cascade through subagents; the INTEGRATOR (a subagent) is the only committer on the work branch, pushes it once at closure and opens the PR. In a small act (`DEVELOPMENT_SYSTEM.md` section 4) the architect does the integrator's part.
+Roles: the OPERATOR ratifies and merges, or delegates the merge as below; the ARCHITECT authors briefs and orchestrates the cascade through subagents; the INTEGRATOR (a subagent) is the only committer on the work branch, pushes it at closure, opens the PR, and pushes again only to add repair commits. In a small act (`DEVELOPMENT_SYSTEM.md` section 4), and where no agent can work in the cascade worktree (section 2.2 there), the architect does the integrator's part.
 
 At the closure boundary the integrator **pushes its work branch to `origin` and
 opens a pull request against `main`**. No agent **pushes to `main`**. The merge
-is the operator's act (Crystalka) -- that is where ratification happens.
+is the operator's act (Crystalka).
 
 The operator may delegate the merge to the architect by an explicit word for a
-NAMED series of cascades. The delegation covers that series only and ends with
-it. Under it the architect merges its own pull request, by merge commit, after
-the checks are green and the automated review has had its window and its
-findings are settled; the closure event of each cascade names the delegation.
-Without such a word no agent merges.
+NAMED cascade, small act or series of them. The delegation covers what it names
+and ends with it. Under it the architect merges its own pull request, by merge
+commit, after the checks are green, the review window the operator's word sets
+has passed, and the findings of the automated review are settled. The closure
+event quotes the delegation and its scope. Without such a word no agent merges.
 
 The architect authors the brief and orchestrates the cascade.
 
@@ -781,7 +783,7 @@ intent is fully preserved and strengthened:
 | Concern | Push as ratification | PR + merge (operator, or delegated) |
 |---|---|---|
 | `main` mutated by an agent | prevented | prevented — pushing to `main` is still forbidden, and an agent merges only under the delegation |
-| Human ratification of a cascade | the push | the merge |
+| Human ratification of a cascade | the push | the merge, or the delegation quoted in the closure event |
 | Work survives a session ending | not addressed (lost in cloud sessions) | the branch is on `origin` |
 | Review surface | none — a purely local branch | the PR diff, per-commit |
 
@@ -840,8 +842,8 @@ registry).
 **CI truth:** two workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project, on every pull request and every push to `main`; `.github/workflows/gitleaks.yml` is the secret scan. No CI job builds the solution or runs the full suite -- the ledger row F-92 owns that gap. Acceptance is the local chain.
 
 The Gitleaks workflow scans the full reachable history on push, pull request and
-manual dispatch (`docs/SECRET_SCANNING.md`). The local chain is the gates above,
-run before the PR is opened.
+manual dispatch (`docs/SECRET_SCANNING.md`). The local chain is the gates above.
+What a change owes of it before the PR is opened is `DEVELOPMENT_HYGIENE.md` section 3.
 
 ## §10 — Amendment Protocol & Change History
 
@@ -869,7 +871,8 @@ This document is Tier 1 LOCKED. An amendment proceeds:
    `RESERVED_SURFACE_MUTABILITY.md` (the `Skeleton revisions` body law, section
    8.2; marker-family semantics, section 5; atomic-commit discipline, section 8),
    `METHODOLOGY.md` (commit-discipline rules), `DEVELOPMENT_SYSTEM.md`
-   (brief-integration rules),
+   (brief-integration rules; comment law, sections 6.2 and 6.3; commit, push and
+   merge law, sections 8.1 to 8.4; gates, section 9; this protocol),
    `BRIEF_TEMPLATE.md` (push law, section 8.4; no-squash and merge form, section
    8.3), and the architecture documents that cite section 6.1 (citation form).
 
@@ -881,7 +884,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED series of cascades; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. In a small act the architect does the integrator's part (section 8.4). **MINOR** per section 10.1 rule 3 (a new rule, additive). |
+| **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED cascade, small act or series, and the closure event quotes the word; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. The architect does the integrator's part in a small act and where no agent can work in the cascade worktree (section 8.4). **Section 8.1** gives the subject of a merge of `main` into a work branch. **Section 9** points at `DEVELOPMENT_HYGIENE.md` section 3 for what a change owes. **MINOR** per section 10.1 rule 3 (a new rule, additive). |
 | **4.1.0** | 2026-12-22 | CI_GOVERNANCE, operator ruling 2026-12-22. **Section 9** states the CI truth with the governance workflow in it: `validate --armed`, the derived-register check and the governance tests run on every pull request; the build and the full suite stay local (F-92). **Section 4.2** SDK floor 10.0.204 -> 10.0.405. **Section 4.3** pins refreshed, the missing YamlDotNet row added, the package count dropped from the prose, and one new rule: the Roslyn pins never exceed the Roslyn of the SDK floor. **MINOR** per section 10.1 rule 3 (a new rule, additive). |
 | **4.0.2** | 2026-11-22 | REV_3 (CORPUS_REVISION_1). The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows). **Section 5.2** names `docs/LEDGER.md` as the file whose row a `TODO(F-<n>)` marker names (the row must be OPEN, so it is a live row); the 2.1.3 row below names the archive as the home of F-33, which is CLOSED. Pointer correction; no rule changes. **PATCH** per section 10.1 rule 3. |
 | **4.0.1** | 2026-11-22 | REV_2 (CORPUS_REVISION_1). **Section 10.1 rule 4** said an amendment rides a `governance(...)` commit; practice, measured over the amendments of the standing documents, is `docs(<document>)` for the amendment (REV_1 landed 4.0.0 as `docs(coding-standards)`, and the testing, hygiene and metrics amendments the same way) and `governance(...)` for a cascade's enrollment and closure commits. The rule now states the practice, with the vocabulary of section 8.1 unchanged. Correction of a rule to the commits it governs; no new rule. **PATCH** per section 10.1 rule 3. |

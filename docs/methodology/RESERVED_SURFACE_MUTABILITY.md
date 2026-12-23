@@ -99,7 +99,7 @@ The following are NOT mutable. A cascade commit altering any of them is a govern
 - **Declared S-LOCKs.** A cascade commit can satisfy or fail an S-LOCK; it can never weaken or remove one.
   (An S-LOCK's own stated conditional — e.g., S-LOCK-4's «+0 or +1 only» clause — is part of the lock; staying within the conditional is compliance, not revision.)
 - **`register_id` permanence.** File renames are surface; the register identity is not. Identity changes require a supersedes chain.
-- **The lifecycle state machine** (Draft → AUTHORED → LOCKED → EXECUTED / SUPERSEDED per FRAMEWORK). No skipping, no reverting.
+- **The lifecycle state machine**: the transitions of `FRAMEWORK.md` section 3.3.1 and no others.
 - **Atomic-commit discipline** per `CODING_STANDARDS.md` §8 — no squash, no force-push, no history rewrite. The history is the research dataset; §6 below is direct evidence of why.
 - **REGISTER-derived governance state** (lifecycle, tier, category, audit trail). Mutated only through the register protocol of `FRAMEWORK.md` section 14.8 and the closure protocol of `DEVELOPMENT_SYSTEM.md` section 5 — cited here, not restated.
 - **The additive-semver Mod API law (К-L21, reserved).** Reserved status does not make it surface; it is structure-in-waiting.
@@ -169,7 +169,7 @@ Principle changes (§2) additionally require Crystalka ratification.
 
 ## Change history
 
-- **v1.0.4 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1) PATCH: section 4 points at `KERNEL_ARCHITECTURE.md` Part 0 for the К-L set instead of a stale composition and count, and names the reserved Mod API law К-L21; section 7 follows; the citations of the register and closure protocols and the authority list of section 2 point at `FRAMEWORK.md` section 14 and `DEVELOPMENT_SYSTEM.md`. No principle change.
+- **v1.0.4 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1) PATCH: section 4 points at `KERNEL_ARCHITECTURE.md` Part 0 for the К-L set instead of a stale composition and count, and names the reserved Mod API law К-L21; section 7 follows; the lifecycle bullet points at `FRAMEWORK.md` section 3.3.1 instead of a chain that skipped the brief path; the citations of the register and closure protocols and the authority list of section 2 point at `FRAMEWORK.md` section 14 and `DEVELOPMENT_SYSTEM.md`. No principle change.
 - **v1.0.3 (2026-11-22)** -- REV_3 (CORPUS_REVISION_1) PATCH: the section 1 (a) honesty note links the findings ledger at its new file (F-7 is a CLOSED row, so `docs/LEDGER_ARCHIVE.md`) where it linked the ROADMAP Findings ledger; the F-ledger left ROADMAP. Pointer correction; no rule changes.
 - **v1.0.2 (2026-07-17)** — STACK_UPDATE Phase H doc census PATCH (EVT-2026-07-17-STACK_UPDATE): §6 delta-1 row's framework-compatibility clause updated to the landed solution TFM — «netstandard2.0 cannot reference net8.0» → «…net10.0» (the clause tracks the live Contracts target, matching the analyzer csproj's own updated comment); the delta narrative, classification, and every other §6 row unchanged. Catalog clarification per the amendment protocol's PATCH class.
 - **v1.0.1 (2026-07-02)** — F-27(a) PATCH at the A'.9.1 Phase δ rider: §3 item 1's on-disk-proof bullets updated from the superseded dot/hyphen descriptor duality to the underscore truth (Phase β descriptor-ID adjudication, Crystalka-ratified 2026-07-01); the item's principle (descriptor ID = contract, file/class name = surface) unchanged. Catalog clarification per the amendment protocol's PATCH class.

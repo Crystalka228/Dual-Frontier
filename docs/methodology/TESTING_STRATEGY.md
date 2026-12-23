@@ -525,8 +525,8 @@ shell reports a larger skip count; closure reports name the skipped tests, not o
 
     timeout --kill-after=30s <duration> dotnet test DualFrontier.sln -c Release --no-build --logger "trx;LogFilePrefix=full" --results-directory "$RESULTS" > "$RESULTS/full.out.log" 2>&1
 
-**Per-suite** (the closure-protocol route, per `DEVELOPMENT_SYSTEM.md` section 5 and `DEVELOPMENT_HYGIENE.md` section 3) -- the same shape with
-one project path per section 2.1 project as the closure scope requires, e.g.
+**Per-suite** (for a commit that owes only the test projects its file set reaches, `DEVELOPMENT_HYGIENE.md` section 3, per-commit duty by tier) -- the same shape with
+one project path per section 2.1 project that is owed, e.g.
 `dotnet test tests/DualFrontier.Core.Tests/ -c Release --no-build ...`.
 
 Heavy-test exclusion (fast default sweep) and inclusion -- append to the shape above:
@@ -563,7 +563,7 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 2. **Rationale** — the driving decision, citing its authority (Q-series, К-L, F-entry, lesson, brief).
 3. **Semver** — PATCH (pin/baseline refresh, cross-reference fix), MINOR (new layer, new census family, new convention — additive), MAJOR (contract change: pin semantics, boundary rule, closure obligations).
 4. **Register update** -- bump `version`, `last_modified` and the review fields in this document's own frontmatter (the source of truth, `FRAMEWORK.md` section 14.1); regenerate the derived register with `dotnet run --project tools/DualFrontier.Governance -- sync` and run `-- validate --armed`; the cascade's closure record carries the audit-trail event.
-5. **Propagation** — citing documents checked and updated. Known citers to check on amendment: active briefs (§6 consumers), `CODING_STANDARDS.md` (§5 census expression registry), `RESERVED_SURFACE_MUTABILITY.md` (census-delta law), `DEVELOPMENT_SYSTEM.md` (sections 3.3 and 5 interlock), `ANALYZER_RULES.md` (§3.5 convention consumer), `docs/ROADMAP.md` (Analyzer track), `docs/LEDGER.md` (F-ledger).
+5. **Propagation** — citing documents checked and updated. Known citers to check on amendment: active briefs (§6 consumers), `CODING_STANDARDS.md` (§5 census expression registry), `RESERVED_SURFACE_MUTABILITY.md` (census-delta law), `DEVELOPMENT_SYSTEM.md` (sections 3.3, 3.7 and 5 interlock), `BRIEF_TEMPLATE.md` and `RECON_KICKOFF_TEMPLATE.md` (sections 2.6, 4 and 6.1), `ANALYZER_RULES.md` (§3.5 convention consumer), `docs/ROADMAP.md` (Analyzer track), `docs/LEDGER.md` (F-ledger).
 
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 

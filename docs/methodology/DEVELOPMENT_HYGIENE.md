@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.1.1
+version: 3.2.0
 first_authored: 2026-06-29
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 3.1.0 -> 3.1.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the repository map lists DEVELOPMENT_SYSTEM.md and section 5 points at CODING_STANDARDS section 8.4 for who merges. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -190,7 +190,8 @@ The gates and their pass criteria are `CODING_STANDARDS.md` section 9; this list
 
 **Per-commit duty by tier.** The chain above is the duty of a STAGE, not of every
 commit. A DOCUMENT-tier commit -- its file set (`git diff --name-only <base>`) is only
-Markdown documents, governance YAML under `docs/governance/` and the derived registers --
+Markdown documents, governance YAML under `docs/governance/`, the governance tool's
+configuration YAML under `tools/governance/` and the derived registers --
 runs `validate --armed` (exit 0; `sync` first when a frontmatter block changed) and the
 governance test project (`tests/DualFrontier.Governance.Tests`), nothing more. A
 CODE-tier commit -- any other file -- runs the build (0W/0E), the test projects whose
@@ -198,7 +199,8 @@ assemblies the file set reaches, and `validate --armed`. A commit that touches
 `native/`, MSBuild or CMake wiring (`*.csproj`, `*.props`, `*.targets`, `CMakeLists.txt`),
 `global.json` or `Directory.Packages.props` is CODE tier and runs the FULL suite. The
 whole chain above (selftest, build, full suite, dev smoke, validate) runs once per
-stage: after a wave's last landing and before the push at closure. A red stage gate is
+stage: after a wave's last landing and before the push at closure. A stage whose commits
+are all document tier owes the document-tier gates and not the chain. A red stage gate is
 bisected over that stage's commits.
 
 ## §4 — Tooling reality
@@ -223,7 +225,7 @@ bisected over that stage's commits.
 
 ## §5 — Branch and push policy
 
-- **Roles:** the OPERATOR ratifies and merges, or delegates the merge (`CODING_STANDARDS.md` section 8.4); the ARCHITECT authors briefs and orchestrates the cascade through subagents; the INTEGRATOR (a subagent) is the only committer on the work branch, pushes it once at closure and opens the PR.
+- **Roles:** who commits, pushes, opens the pull request and merges is `CODING_STANDARDS.md` section 8.4.
 - **Push** (`CODING_STANDARDS.md` section 8.4): at closure the integrator runs `git push -u origin <branch>`, then `gh pr create --base main`. It never pushes to `main` and never merges the PR -- who merges is `CODING_STANDARDS.md` section 8.4. Expect an auto-mode re-confirmation on the push.
 - **Merge** (`CODING_STANDARDS.md` section 8.3): A pull request lands on `main` as a two-parent merge commit (who makes it: `CODING_STANDARDS.md` section 8.4). Squash-merge and rebase-merge are forbidden: each replaces the authored sequence with commits nobody authored. Fast-forward-only is not required. Recorded exceptions, not precedent: PRs #55 and #56 reached `main` squash-merged (`17b3719`, `3000285`); history is not rewritten to repair them.
   The measure is `git log --first-parent main --format='%h %p %s'`: a landed PR shows two parent hashes.
@@ -265,9 +267,10 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.1.1 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5
+- **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5
   points at `CODING_STANDARDS.md` section 8.4 for who merges, which now has a delegation form (section 10.1 rule 5 of
-  that document). **PATCH** per section 8 rule 3.
+  that document). Section 3: a stage of document-tier commits owes the document-tier gates and not the whole chain,
+  and the governance tool's configuration counts as document tier. **MINOR** per section 8 rule 3.
 - **v3.1.0 (2026-12-22)** -- CI_GOVERNANCE. `.github/workflows/governance.yml` landed: the repository map and the CI
   truth of section 3 name it and what it runs; the build and the full suite stay in the local chain (F-92). Section 6
   carries the SDK floor 10.0.405 and states how a NuGet advisory reaches a clean restore and not a warm checkout.

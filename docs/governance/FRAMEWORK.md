@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it; section 14.8 names the governance workflow; sections 3.3.1 and 3.4 name the path of a cascade brief. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -54,7 +54,7 @@ Falsifiable claim: register reduces governance-tracking cognitive load to the po
 
 ### 1.1 Primary role — agent navigation surface
 
-The register's primary function is **navigation aid for AI agents** operating in the project's session-mode pipeline (per [METHODOLOGY](../methodology/METHODOLOGY.md) section 2, pipeline architecture). Without the register, knowledge about «which test verifies K-L11?» or «what's the architectural authority for component storage?» or «what documents typically change when K-series milestones close?» lives implicitly in:
+The register's primary function is **navigation aid for AI agents** operating in the project's pipeline (per [METHODOLOGY](../methodology/METHODOLOGY.md) section 2, pipeline architecture). Without the register, knowledge about «which test verifies K-L11?» or «what's the architectural authority for component storage?» or «what documents typically change when K-series milestones close?» lives implicitly in:
 
 - Cross-references within individual documents (linearly read, hard to query)
 - Author memory (lost across sessions)
@@ -235,7 +235,7 @@ Draft → Live                       (Tier 2 documents finalized for active use)
 Draft → LOCKED                     (Tier 1 documents reach first stable version)
 Draft → AUTHORED                   (Tier 3 brief authoring complete)
 Draft → AUTHORED-SKELETON          (skeleton authored from forward planning)
-Draft → EXECUTED                   (Tier 3 closure report authored)
+Draft → EXECUTED                   (Tier 3 closure report authored; a cascade brief at its closing landing)
 
 Live → STALE                       (audit flags review overdue)
 Live → DEPRECATED                  (live tracker retired; example: PHASE_A_PRIME_SEQUENCING absorbed by MIGRATION_PLAN v1.1)
@@ -278,7 +278,7 @@ The default combinations a document is expected to follow. A document outside th
 | A | 1 | LOCKED, SUPERSEDED, Draft (pre-lock only) | Tier 1 dominant |
 | B | 1 | LOCKED, SUPERSEDED, Draft | Same as A |
 | C | 2 | Live, STALE | STALE flagged by audit |
-| D | 3 | AUTHORED-SKELETON, AUTHORED, EXECUTED, DEPRECATED, SUPERSEDED | Brief-specific |
+| D | 3 | Draft, AUTHORED-SKELETON, AUTHORED, EXECUTED, DEPRECATED, SUPERSEDED | A cascade brief goes Draft to EXECUTED (DEVELOPMENT_SYSTEM section 3.3) |
 | E | 3 | EXECUTED, DEPRECATED | Historical immutable on creation |
 | F | 4 | Live, STALE | Updated with source commits |
 | G | 2 | Live | README and index files |
@@ -556,7 +556,7 @@ A Tier 1 document with `content_language: ru` is a translation candidate: Tier 1
 
 This framework is falsified if any of:
 
-1. **Navigation aid claim fails**: agent's session-mode pipeline becomes slower or less reliable with register than without (measurable via task-level metrics in PIPELINE_METRICS over 6-12 months post-A'.4.5)
+1. **Navigation aid claim fails**: agent's pipeline becomes slower or less reliable with register than without (measurable via task-level metrics in PIPELINE_METRICS over 6-12 months post-A'.4.5)
 2. **Decade-horizon scalability fails**: register schema doesn't accommodate genuine evolution needs without disruptive MAJOR bumps every 6 months (vs anticipated 1-2 MINOR amendments + occasional MAJOR within first year, then stabilization)
 3. **Construction-by-rationale fails**: tooling validation produces false positives or false negatives at a rate that requires constant exceptions -- rationale overrides or gate waivers accumulating without follow-up cleanup
 4. **Post-session protocol staleness**: register itself becomes stale despite Q-A45-X5 enforcement; a sampled review finds more than 10% of Tier 1 documents `STALE` or past `next_review_due`. The tool has no STALE scan, so this is measured by a query over the derived archive until the instrument is built (14.10)
@@ -571,7 +571,7 @@ Falsification mechanism: PIPELINE_METRICS records per-milestone metrics; quarter
 This framework is intentionally bespoke for:
 
 - **Solo developer + AI agent pipeline** — single owner; AI as primary register reader/writer
-- **Session-mode boundary** (per METHODOLOGY section 2, pipeline architecture) — deliberation sessions + execution sessions both touch register
+- **Agent boundary** (per METHODOLOGY section 2.1.1, configurations) -- several agents read the register; one lands its changes
 - **Decade-horizon planning** — schema designed for 10+ year evolution
 - **Open-source-separately property** — framework portable as standalone governance device
 
@@ -605,7 +605,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.6 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 names the files of the findings ledger, `docs/LEDGER.md` and `docs/LEDGER_ARCHIVE.md`, where it named `docs/ROADMAP.md` (the F-ledger left ROADMAP at REV_3). A pointer correction; the gate's behaviour is not restated by this row. |
 | 2.1.7 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the gate as the tool runs it after the ledger split (14.2: the tool wins and the clause is narrowed to it). The ledger is the `ledgers` list of the configuration, one path and one vocabulary severity per file; structural checks are Reports in every listed file; an id is unique across all the files and strictly increasing within each; vocabulary checks carry the severity the configuration sets for the file (the live file Report, the archive Monitor), where the row had called them Monitors until the vocabulary was normalised; a configured ledger file that is absent is skipped; the table's separator row joins the structural checks. A restatement of what the tool already does; no behaviour changes. |
 | 2.1.8 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the tool's new reading of a missing ledger file (14.2: the tool wins and the clause is narrowed to it): a configured ledger file that is absent from the root is a Report naming its path, where 2.1.7 recorded it as skipped; the gate stays inert only when the configuration file itself is absent. A behaviour change of the tool and its restatement in one landing. |
-| 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does. No schema or gate change. |
+| 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 

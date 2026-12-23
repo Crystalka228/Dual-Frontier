@@ -224,6 +224,6 @@ Per FRAMEWORK §7.2 Tier 1 LOCKED amendment protocol. Amendment к PA-001 in par
 
 ---
 
-**End of PROJECT_AXIOMS.md v1.0 LOCKED**
+**End of PROJECT_AXIOMS.md**
 
 **Forward maintenance**: PA-001..PA-004 are foundational axioms. Amendment requires Tier 1 LOCKED amendment protocol per FRAMEWORK §7.2. New PA-N additions follow same protocol (PROJECT_AXIOMS MINOR version bump). Anchor references к codebase reality should be re-verified at each MINOR-bump amendment via Phase 0 §2.3-style codebase reality audit.
