@@ -5058,6 +5058,23 @@ documents:
   review_cadence: on-status-transition
   reviewer: Crystalka
   provenance_note: Authored at CD1 with hand-authored schema-2.0 frontmatter (the 2.0 enrollment discipline); this pre-migration SoT entry mirrors that frontmatter so the migrator carries the file through the live flip (the control dry-run showed frontmatter-only enrollees would be auto-excluded by the migrator's orphan branch).
+- register_id: DOC-E-ROADMAP_HISTORY
+  path: docs/reports/ROADMAP_HISTORY_REPORT.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Crystalka
+  version: 1.0.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: "null"
+  title: ROADMAP history -- the body of docs/ROADMAP.md as it stood on 2026-12-22, whole
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- moved out of docs/ROADMAP.md, unchanged. EXECUTED on creation.
+  reviewer: Crystalka
 - register_id: DOC-E-SCHEDULER_STRESS_TEST_SUITE
   path: docs/reports/SCHEDULER_STRESS_TEST_SUITE.md
   project: Dual Frontier
