@@ -74,7 +74,7 @@ ledgered, because a stale row under a verification stamp is a false certificatio
 | Runtime | Core.Interop |
 | Launcher | Application, Runtime (Application internals via `InternalsVisibleTo`) |
 | Crypto.Future | nothing (reserved surface) |
-| Mods | Contracts and the shared mods a mod depends on; `Vanilla.Scenario` also references Components, Systems and AI (mechanism below) |
+| Mods | Contracts **only**, and the shared mods a mod depends on; `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100; mechanism below) |
 
 **The mods row is a convention, not an enforced boundary.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; nothing enforces this, it is a convention the project files follow (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
 
@@ -109,7 +109,7 @@ One process, several thread populations:
 - **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs:90`; see [THREADING.md](./THREADING.md)).
 - **Native kernel thread pool** — sized to `std::thread::hardware_concurrency()` at native bootstrap (`native/DualFrontier.Core.Native/src/thread_pool.cpp:9`).
 
-Mods load into per-mod `AssemblyLoadContext`s in the same process; a faulting mod is contained, its systems skipped for the session, and the core keeps running ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)).
+Mods load into per-mod `AssemblyLoadContext`s in the same process; a mod whose system throws in `Update` is contained: its systems are skipped for the session and the core keeps running. The other fault paths, contained and not, are [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) §9.5.
 
 ## §6 Where the truth lives
 

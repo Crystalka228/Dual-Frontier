@@ -133,7 +133,7 @@ The capability grammar carries **one** shape: `<provider>.field.<verb>:<field-id
 
 **Corollary for reload.** Since nothing clears a field on unload, and `Register<T>` treats an identical re-registration as an idempotent no-op returning the existing handle, a mod reloading with the same field shape does not get a fresh field — `Initialize` re-runs, calls `RegisterField`, and receives the *same* handle over the *same*, still-populated buffer. This is the reverse of "content does not survive reload": content survives *by omission*, not by design — the same shape of gap the corpus documents for mod/engine shutdown generally, not fields-specific.
 
-A field is destroyed today only by explicit `FieldRegistry.Unregister` (design-available, production-unused) or with the native `World`, which the shutdown transaction destroys at session exit ([RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1).
+A field is destroyed today only by explicit `FieldRegistry.Unregister` (design-available, production-unused) or with the native `World`, which the shutdown transaction destroys at session exit ([RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps)).
 
 ## §10 CPU and GPU paths — exclusion, not fallback
 

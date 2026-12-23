@@ -298,9 +298,9 @@ requirements:
   - file: src/DualFrontier.Contracts/Scheduling/WakeAttributes.cs
     test_method: '[WakeOnEvent], [WakeOnState], [WakeOnInit], [WakeOnExplicit] attributes'
     verification_type: code_inspection
-  verification_status: VERIFIED
+  verification_status: PARTIAL
   verification_date: 2026-05-18
-  verification_milestone: K10.1 closure
+  verification_milestone: 'K10.1 closure; PARTIAL since REV_5A: the native substrate evidence holds, no production system is subscribed (F-70)'
 - id: REQ-K-L14
   title: Performance derives from architectural cleanliness
   source_document: DOC-A-KERNEL

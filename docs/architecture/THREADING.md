@@ -175,7 +175,7 @@ The exception path has no ruled order (ledger F-98).
 | [ECS.md](./ECS.md) | cites | `NativeWorld` span/batch protocol used inside a `SystemExecutionContext` |
 | [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) | defers-to | Enforcement model, Path β resolver, mod fault lifecycle |
 | [EVENT_BUS.md](./EVENT_BUS.md) · [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md) | cites | Deferred flush/bus tiers; fence-based GPU sync |
-| [ANALYZER_RULES.md](./ANALYZER_RULES.md) | cites | Shipped 17-rule registry and severities (§8) |
+| [ANALYZER_RULES.md](./ANALYZER_RULES.md) | cites | Shipped rule registry and severities (§8) |
 | [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) / [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) / [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) | defers-to | Concurrency and shutdown law (§10); cutover gates (§3) |
 | [FEEDBACK_LOOPS.md](../mechanics/FEEDBACK_LOOPS.md) / [COMPOSITE_REQUESTS.md](../mechanics/COMPOSITE_REQUESTS.md) / [COMBO_RESOLUTION.md](../mechanics/COMBO_RESOLUTION.md) (Category J) | cites | Gameplay applications for §7; multi-bus responses; `DamageIntent` ordering |
 

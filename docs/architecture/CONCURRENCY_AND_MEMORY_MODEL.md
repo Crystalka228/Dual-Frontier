@@ -95,7 +95,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | `SystemExecutionContext` current-context slot | The thread it is pushed on | `ThreadLocal<T>` per scheduler thread (THREADING §(execution context)); push/pop strictly scoped in `finally` (`ParallelSystemScheduler.cs:154-163`). The async ban exists because `await` breaks this affinity (THREADING §8 (async ban)) |
 | `IntentBatcher` caches | Resolver system's context | Enqueue during a phase, flush as a typed snapshot at the boundary (EVENT_BUS §(IntentBatcher)) |
 | `GameLoop` control flags (`_paused`, `_speedMultiplier`) | — (any controller context writes: menu hooks, pause coupling) | `volatile` fields (`GameLoop.cs:44-45`); T2 reads them each iteration (`:103,109`). Visibility-only guarantee — a write is *eventually* seen at the next loop iteration; no synchronization with the tick body (§4.11) |
-| `EngineSession` (world, bus bridge, mod pipeline, `GameServices`, loop, menu controller) | T1 | `ReportDegraded` is called from T3 workers inside a phase and is serialized by the session's health lock; `Dispose` runs the shutdown transaction (§6; RESOURCE_OWNERSHIP_AND_LIFETIME §4.1) |
+| `EngineSession` (world, bus bridge, mod pipeline, `GameServices`, loop, menu controller) | T1 | `ReportDegraded` is called from T3 workers inside a phase and is serialized by the session's health lock; `Dispose` runs the shutdown transaction (§6; RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps)) |
 
 ### 2.3 Presentation & GPU objects
 
@@ -208,7 +208,7 @@ Lock-free primitives sit **outside** the order and may be touched at any level: 
 
 ### 6.1 What the shutdown path guarantees
 
-`Program.Main` leaves the frame loop when the window closes, calls `EngineSession.Dispose` and then `LauncherRenderer.Shutdown`; the `using` declarations release the atlas texture and the runtime after that. `EngineSession.Dispose` is the shutdown transaction (К-L20); its release order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1. For threads it guarantees:
+`Program.Main` leaves the frame loop when the window closes, calls `EngineSession.Dispose` and then `LauncherRenderer.Shutdown`; the `using` declarations release the atlas texture and the runtime after that. `EngineSession.Dispose` is the shutdown transaction (К-L20); its release order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps). For threads it guarantees:
 
 - **A checked fence.** `GameLoop.TryStop` cancels the loop and joins T2 within `EngineSession.DefaultFenceDeadline` (5 s). The pipeline-quiescence wait that follows gets the same deadline again. The pipeline gate passes vacuously while no production code initialises the pipeline slots.
 - **No teardown without the fence.** If either wait fails, the session records a `ShutdownAbortReport` and calls `Environment.FailFast`, and no native state is dismantled ([ENGINE_LIFECYCLE_AND_TRANSACTIONS](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6).
@@ -228,7 +228,7 @@ It does not guarantee the following:
 
 1. **Quiesce.** Stop request → T2 finishes the in-flight `ExecuteTick` *including* the deferred flush and the Background drain, then exits `RunLoop`. The join has a named deadline (К-L20), and its expiry is a **fail-fast process abort with diagnostics** — never silent continuation past a live simulation thread. (The abnormal-exit contract — fail-fast WITHOUT native teardown, leak-on-abort — is owned by ENGINE_LIFECYCLE_AND_TRANSACTIONS §2.6, D10.)
 2. **Fence the pipeline.** Pipeline slots quiescent — every slot `Empty` or `ReadableAsTail`, the same predicate K-L18 uses (`df_pipeline_is_quiescent`; К-L18; `pipeline_slot.h:24-25`). The device wait (`vkDeviceWaitIdle`, VULKAN_SUBSTRATE §5.4) belongs to renderer and runtime teardown, which follows the world: the world releases its compute pipelines while the device is alive.
-3. **Teardown order.** Reverse acquisition order, ending with the world destroy, executed **deterministically on the thread that observed quiescence**; renderer and device come after the session. The step list is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1.
+3. **Teardown order.** Reverse acquisition order, ending with the world destroy, executed **deterministically on the thread that observed quiescence**; renderer and device come after the session. The step list is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
 4. **Abandoned-thread prohibition.** No thread that can reach `NativeWorld`, field storage, or a native queue may exist past step 3's world destroy. The finalizer is a backstop, not a teardown path; a finalizer-run `df_world_destroy` in a healthy shutdown is itself a defect.
 
 `SimulationStateController.PauseAsync → WaitForQuiescenceAsync → ResumeAsync` is the K-L18 template for mod operations; shutdown is the same protocol with teardown substituted for resume.

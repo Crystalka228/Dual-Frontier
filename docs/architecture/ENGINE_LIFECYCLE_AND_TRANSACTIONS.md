@@ -142,7 +142,7 @@ On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.Wai
 
 ### 2.6 World shutdown — the transaction
 
-World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1.
+World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
 
 **What begins it.** `Program.Main` calls `Dispose` when the window has closed. `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op.
 
@@ -292,4 +292,4 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |
+| 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |
