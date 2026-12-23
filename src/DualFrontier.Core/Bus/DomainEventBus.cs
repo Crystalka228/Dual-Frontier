@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Core.ECS;
@@ -20,16 +21,15 @@ namespace DualFrontier.Core.Bus;
 /// </para>
 ///
 /// <para>
-/// Both maps are keyed by <see cref="Type"/>, and a strong key keeps the load context of its type
-/// alive. The subscription map drops a key with its last subscriber, and an unloaded mod has none
-/// left. The delivery-mode cache never drops one: it holds every type that was published. That is
-/// harmless for an event of a shared mod, whose context is never collected (MOD_OS_ARCHITECTURE
-/// section 1.4), and it would keep a regular mod that publishes an event type of its own.
+/// Both maps are keyed by <see cref="Type"/>, and neither keeps a mod's load context alive: the
+/// delivery-mode memory holds its keys weakly, and a key of the subscription map goes with its
+/// last subscriber. A handler that stays subscribed holds its type whatever the key does, so the
+/// unload of a mod removes its subscriptions (MOD_OS_ARCHITECTURE section 9.4, the unload chain).
 /// </para>
 /// </summary>
 internal sealed class DomainEventBus
 {
-    private readonly ConcurrentDictionary<Type, DeliveryMode> _modeCache = new();
+    private readonly ConditionalWeakTable<Type, StrongBox<DeliveryMode>> _modeCache = new();
 
     private readonly ConcurrentDictionary<Type, List<Subscription>> _handlers = new();
     private readonly ConcurrentQueue<DeferredItem> _deferred = new();
@@ -222,7 +222,7 @@ internal sealed class DomainEventBus
     }
 
     private DeliveryMode GetDeliveryMode(Type eventType) =>
-        _modeCache.GetOrAdd(eventType, ResolveDeliveryMode);
+        _modeCache.GetValue(eventType, static t => new StrongBox<DeliveryMode>(ResolveDeliveryMode(t))).Value;
 
     private static DeliveryMode ResolveDeliveryMode(Type eventType)
     {

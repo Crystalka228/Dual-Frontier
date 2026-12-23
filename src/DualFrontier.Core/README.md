@@ -19,6 +19,9 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 
 - One bus is live. The genre properties of `IGameServices` return the same object over one
   `DomainEventBus` ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 1 and 4).
+- The bus remembers the delivery mode of an event type weakly and drops the type's subscriber list
+  with its last subscriber, so a mod's event type does not outlive the mod. Every strong container
+  of `Type` in `src/` is listed, with its reason, by `StrongTypeContainerMetaTests`.
 - A synchronous handler runs on the publisher's thread, inside a parallel phase, under the
   publisher's execution context. A handler subscribed through `SystemBase.Services` therefore sees
   the publisher's world and identity. One subscribed through `IModApi` or `ISystemContext` runs

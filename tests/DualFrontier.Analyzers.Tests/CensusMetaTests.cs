@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Xunit;
@@ -11,64 +8,24 @@ namespace DualFrontier.Analyzers.Tests;
 /// <summary>
 /// Repo-discipline meta-tests (TESTING_STRATEGY section 3.8): they read the src tree
 /// and assert the section 4 census pins from inside the suite at every run; the
-/// registered rg expressions stay the closure-audit cross-check (section 7). Files
-/// are enumerated with git ls-files: the census counts tracked files only, so an
-/// untracked file under src/ never moves a pin even where rg would count it.
+/// registered rg expressions stay the closure-audit cross-check (section 7). The
+/// census counts tracked files only (<see cref="RepoTree"/>), so an untracked file
+/// under src/ never moves a pin even where rg would count it.
 /// </summary>
 public sealed class CensusMetaTests
 {
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("repo root (DualFrontier.sln) not found");
-    }
-
-    private static IReadOnlyList<string> TrackedSrcCsFiles()
-    {
-        string root = RepoRoot();
-        using var process = Process.Start(new ProcessStartInfo
-        {
-            FileName = "git",
-            Arguments = "ls-files -- src",
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        }) ?? throw new InvalidOperationException("could not start git");
-
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-
-        var files = new List<string>();
-        foreach (string line in output.Split('\n'))
-        {
-            string rel = line.Trim();
-            if (rel.EndsWith(".cs", StringComparison.Ordinal))
-            {
-                files.Add(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
-            }
-        }
-
-        files.Should().NotBeEmpty("git ls-files must find tracked src/*.cs");
-        return files;
-    }
-
     private static (int sites, int files) Census(Func<string, int> countInFile, Func<string, bool>? fileFilter = null)
     {
         int sites = 0;
         int files = 0;
-        foreach (string file in TrackedSrcCsFiles())
+        foreach (string file in RepoTree.TrackedCsFiles("src"))
         {
             if (fileFilter is not null && !fileFilter(file))
             {
                 continue;
             }
 
-            int n = countInFile(File.ReadAllText(file));
+            int n = countInFile(RepoTree.Read(file));
             if (n > 0)
             {
                 sites += n;

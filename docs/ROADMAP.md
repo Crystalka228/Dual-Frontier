@@ -182,7 +182,7 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
-- F-47, F-65, F-94, and with F-47 a rule against `async` in systems
+- A rule against `async` in systems
   ([CODING_STANDARDS](/docs/methodology/CODING_STANDARDS.md) section 2.7).
 - The native reentry detector extended to the scheduling-policy and event-type registries
   ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
