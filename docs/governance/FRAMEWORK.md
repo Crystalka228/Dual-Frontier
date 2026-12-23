@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.1.9
+version: 2.1.10
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.1.8 -> 2.1.9 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the closure-protocol citations point at DEVELOPMENT_SYSTEM section 5 and the methodology document lists name it; section 14.8 names the governance workflow; sections 3.3.1 and 3.4 name the path of a cascade brief. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.1.9 -> 2.1.10 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 4.3 states the K-L range the requirement entries hold. No schema change. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -351,7 +351,7 @@ Verification types extended beyond aerospace «behavioral/structural» to projec
 - `build_evidence` / `build_configuration` — build configuration enforces requirement (e.g., CMAKE_CXX_STANDARD)
 - `tooling_evidence` — tooling validates compliance
 
-K-L1..K-L11, Q-A07-6, Q-A45-X5, and future M-Lxx / G-Lxx / L-Lxx invariants are register requirement entries. Tracing «which test verifies K-L11?» becomes a YAML query, not a search across 4 files.
+K-L1..K-L19 with their sub-invariants, Q-A07-6, Q-A45-X5, and future M-Lxx / G-Lxx / L-Lxx invariants are register requirement entries. Tracing «which test verifies K-L11?» becomes a YAML query, not a search across 4 files.
 
 ### 4.4 Architectural Risk Analysis (IEC 61508 HARA re-purposed)
 
@@ -606,6 +606,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.7 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the gate as the tool runs it after the ledger split (14.2: the tool wins and the clause is narrowed to it). The ledger is the `ledgers` list of the configuration, one path and one vocabulary severity per file; structural checks are Reports in every listed file; an id is unique across all the files and strictly increasing within each; vocabulary checks carry the severity the configuration sets for the file (the live file Report, the archive Monitor), where the row had called them Monitors until the vocabulary was normalised; a configured ledger file that is absent is skipped; the table's separator row joins the structural checks. A restatement of what the tool already does; no behaviour changes. |
 | 2.1.8 | 2026-11-22 | REV_3 (CORPUS_REVISION_1) | PATCH -- the G-ROWFORM row of 14.5 states the tool's new reading of a missing ledger file (14.2: the tool wins and the clause is narrowed to it): a configured ledger file that is absent from the root is a Report naming its path, where 2.1.7 recorded it as skipped; the gate stays inert only when the configuration file itself is absent. A behaviour change of the tool and its restatement in one landing. |
 | 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
+| 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 

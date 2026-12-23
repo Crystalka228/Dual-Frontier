@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: AUTHORED
 owner: Crystalka
-version: 0.1.3
+version: 0.1.4
 first_authored: 2026-07-15
-last_modified: 2026-07-17
+last_modified: 2026-12-22
 content_language: en
 next_review_due: post-persistence-milestone closure
 title: Persistence Snapshot Contract — snapshot boundary, inclusion/exclusion, identity serialization law (A7 draft skeleton; invariants only)
 last_modified_commit: 6888246
 review_cadence: on-status-transition
-last_review_date: 2026-07-17
-last_review_event: 'DRAFTS_RATIFICATION Phase B (C4): HALT-1-ratified retargets PSC-1/PSC-2 — "schema v1" re-anchored (predecessor EVENT_BUS line retired; code truth background_queue.cpp:209 + EVENT_BUS §6 + historical/ KFNS Item 31); MOD_OS D-6 → §9.8; FIELDS save/load → §12 (FENCED, defers here); VULKAN → §7.1/§7.2/§5.4; §6.1 cite reform. Held AUTHORED per the standing item-[6] recommendation; hold note + sentinel flip land at the Phase C ratification commit.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.3 -> 0.1.4: the RNG example names ScenarioSeeder.SeedPawns. The document stays AUTHORED and is not ratified.'
 reviewer: Crystalka
 special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 ---
@@ -97,7 +97,7 @@ Normative-target composition of one snapshot. "Authority" names the fragment tha
 | Pending entity destructions | **Flushed pre-snapshot** | ECS line 100; §1 item 2 | The snapshot never contains a destroy-in-flight. |
 | Bus subscriptions (managed + native, incl. wake registrations) | **No** | MOD_OS §9.4 (inverse — the unload chain); EVENT_BUS §3 | Re-established by systems/mods during load-time registration, exactly as at boot/mod-load. |
 | Active mod set | **Yes (metadata)** | MOD_OS §9.8 (save-game implications) | `(modId, modVersion)` for every active mod. §4 governs mismatches. |
-| RNG streams | **Yes, once the RNG law lands** | [TIME_AND_CONSISTENCY_MODEL.md](./TIME_AND_CONSISTENCY_MODEL.md) | Today no RNG service exists — only scattered seeded `Random` instances (e.g. `GameBootstrap.cs:96`). Serialized RNG state is a precondition for the §6 reproducibility class. |
+| RNG streams | **Yes, once the RNG law lands** | [TIME_AND_CONSISTENCY_MODEL.md](./TIME_AND_CONSISTENCY_MODEL.md) | Today no RNG service exists — only scattered seeded `Random` instances (e.g. `ScenarioSeeder.SeedPawns`). Serialized RNG state is a precondition for the §6 reproducibility class. |
 | Config / map dimensions | **Yes** | FIELDS §12; `SaveMeta.cs` (MapWidth/MapHeight) | "Width / height mismatch between save and current registration is a load error — fields cannot resize across sessions." |
 | `ContractsVersion` + FHE fourth version field | **Yes (metadata)** | FHE D7 (lines 96–100, 161) | Persistence layer pins `ContractsVersion.Current`; FHE library version appended as fourth field, ignored when the library is absent. |
 

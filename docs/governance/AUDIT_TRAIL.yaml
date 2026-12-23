@@ -8215,3 +8215,120 @@ audit_trail:
     prior_events:
     - EVT-2026-11-22-REV_3
     - EVT-2026-12-22-CI_GOVERNANCE
+- id: EVT-2026-12-22-REV_5A
+  date: 2026-12-22
+  event: >-
+    REV_5A cascade executed -- the sixth cascade of CORPUS_REVISION_1. The architecture documents
+    describe the engine that exists. RESOURCE_OWNERSHIP_AND_LIFETIME 2.0.0 is rewritten from a
+    measurement of the code; the composition root deleted in August leaves the live documents;
+    the fault path of a mod, the shutdown transaction and the single managed bus are stated as
+    built; the Mod API law is К-L21 everywhere; every file-keyed evidence row of REQUIREMENTS
+    names something that exists.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_5A_BRIEF
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES_V2
+  - DOC-A-ARCHITECTURE_V2
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS_V2
+  - DOC-A-ECS_V2
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-FIELDS_V2
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-K_CLOSURE_REPORT
+  - DOC-A-K_EXTENSIONS_LEDGER
+  - DOC-A-K_L14_EVIDENCE_DASHBOARD
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PERFORMANCE_V2
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-PHASE_A_PRIME_SEQUENCING
+  - DOC-A-SCHEDULER_ARCHITECTURE
+  - DOC-A-THREADING_V2
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-A-PROJECT_AXIOMS
+  - DOC-A-SYNTHESIS_RATIONALE
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: b525b14..(the closure commit carries this entry)
+    key_commits:
+    - f49d0ab
+    - 01729c3
+    - 21f537c
+    - cfe26b2
+    - 7ba2edf
+    - 7d4148f
+    - 5e2963a
+    - 3ca580d
+    - 8921407
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22: start REV_5 right after REV_4; the shutdown order in
+    the ownership law follows the code, the native world before the GPU; the Mod API law is
+    К-L21 in PROJECT_AXIOMS too, the number only. The brief v1.0 applies those answers and the
+    recon; its own points are architect rulings E-5 to E-29 in the run home.
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", for the
+    series F-92, REV_4, REV_5 and REV_6; the pull request stays open ten minutes for the
+    automated review.
+
+
+    LAW THAT MOVED. RESOURCE_OWNERSHIP 4.1: S7 before S6 (operator). EXECUTION_AUTHORITY_MATRIX R9
+    is settled for the session root and the shutdown transaction. MOD_OS 9.5 and 11 promise what
+    runs. The invariant texts and the table of KERNEL_ARCHITECTURE Part 0 are byte-identical.
+    REQ-K-L8, REQ-K-L12 and REQ-K-L13 drop from VERIFIED to PARTIAL: nothing shows production
+    systems scheduled natively (F-70).
+
+
+    LEDGER. Closed: F-23, F-24, F-72, F-88, F-93. Appended: F-21, F-28, F-41, F-83, F-84. Minted:
+    F-97 (a contained mod fault is invisible), F-98 (the shutdown cannot be observed), F-99
+    (requirements that carry another invariant's number), F-100 (one mod breaks the
+    Contracts-only rule), F-101 (state machines ratified and unbuilt), F-102 (gameplay systems
+    subscribe past every record). Six findings about the code, none repaired here.
+
+
+    REVIEW. Two lenses at 7d4148f: 33 findings, 2 P1, 13 P2, 18 P3, all repaired but one that is
+    recorded below. The lens over the repairs: 12 more, no P1, 2 P2, repaired in 8921407 and read
+    once more, with no finding.
+
+
+    RECORD CORRECTIONS. In commit bodies: 7d4148f says eleven evidence files and nine documents;
+    the measure is eleven rows over eight files, and ten documents. 21f537c says five documents
+    called the shutdown unbuilt; four did. cfe26b2 says the parser would refuse the MODDING
+    example; ContractValidator would. Ruling E-12 said that a fault contained by the bus
+    quarantines the mod; the unit halted on it, and the code was right.
+
+
+    FRICTION, short form. (1) Recon did not open EVENT_BUS section 5, which contradicted the law
+    being edited; review found it as a P1. (2) A softened MUST and a softened "only" passed the
+    architect's reading and were caught by the second lens. (3) A repair deleted a dated note
+    that code cites by section; caught by the third read. (4) An architect ruling was wrong
+    against the recon; one halt, no rework. Measured: recon 169 to 328 s, writers 211 to 635 s,
+    lenses 337 and 349 s, in parallel. Not measured: the saving of the split.
+
+
+    GATES. Document tier in every commit and at closure: validate --armed exit 0, 384 documents, 0
+    errors, 0 gate findings; Governance.Tests 140 of 140; no src/, mods/, native/ or test file in
+    the range, no census pin moved. No build and no suite were run in this cascade.
+  cross_references:
+    ledger_rows:
+    - F-72
+    - F-84
+    - F-88
+    - F-93
+    - F-97
+    - F-98
+    - F-99
+    - F-100
+    - F-101
+    - F-102

@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: AUTHORED
 owner: Crystalka
-version: 1.0.1
+version: 1.0.2
 first_authored: 2026-06-12
-last_modified: 2026-06-12
+last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 2027-05-23
 title: DualFrontier К-Series Formal Closure Report
 last_modified_commit: 3fc90c5
 review_cadence: on-change+annual
-last_review_date: 2026-05-23
-last_review_event: "A'.8 К-series formal closure (Commit 1) — K_CLOSURE_REPORT.md authored Tier 1 AUTHORED Category A per Q-N-8-4 LOCKED amendment к Meta-Q1 Session 1 LOCKED commitment (initial lifecycle AUTHORED; LOCKED transition deferred к downstream review). 12 sections per Q-N-8-8 LOCKED (S-LOCK-3): exec summary + К-L14 thesis canonical text §1.2 (Q-N-8-2 verbatim per hybrid Q2 (c) policy) + К-Lxx 21 invariants enumeration + К-L14 evidence baseline 9 verifications с #7 honest soft-halt annotation (Q-N-8-3 LOCKED) + cascades closure summaries (включая А'.7.x К-extensions cascade #0 + А'.7.5 К-extensions cascade #1 detailed) + V substrate progress (RT cores V-series scope, NOT FO, per Q-N-8-6 LOCKED) + Lessons promotion individual decisions (12 FORMALIZE с #14 + #27 PROMOTED + 9 DEFER + 1 SUNSET per Q-N-8-5 LOCKED) + Roslyn analyzer rule specifications (18 active с DF015.1 NEW + 4 reserved) + Phase A' sequencing closure (14 cascades А'.0 through А'.8) + forward sequencing (Godot K-extensions #2 post-closure → V2 amendment → V2 → A'.9 → Mod API lock → Phase B per Q-N-8-6 LOCKED) + hypothesis tracking forward (К-L14 falsifiability criteria 1-4 active, 5 deferred, 6 Provisional Q-N-8-7 NEW) + cross-reference integrity verification (Q7.3/7.4 LOCKED hybrid frozen-core + amendment-addenda) + closure metrics + governance state. ~2296 lines. К-closure event boundary anchored here (per Q-N-8-4 amendment к Q8 LOCKED Session 1 — lifecycle anchor adjusted LOCKED → AUTHORED, semantic preserved)."
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): one dated note under the title marks the report as the record of the A-prime.8 closure and points at KERNEL_ARCHITECTURE Part 0. The body is unchanged.'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L14
@@ -30,6 +30,8 @@ special_case_rationale: "Tier 1 AUTHORED override per Q-N-8-4 LOCKED 2026-05-23 
 ---
 
 # DualFrontier К-Series Formal Closure Report
+
+> **Dated record (2026-12-22):** this report records the К-series as closed at A'.8 on 2026-05-23 and its body is not rewritten; the current invariant numbers, status and count are in [KERNEL_ARCHITECTURE.md](KERNEL_ARCHITECTURE.md) Part 0.
 
 > **Archival note (2026-06-12):** rule IDs in this report use the pre-A'.9.1 `DF###` namespace as shipped at А'.8; the current rule namespace and mapping live in ANALYZER_RULES §4 (rule registry).
 

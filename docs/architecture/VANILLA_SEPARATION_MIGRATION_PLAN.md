@@ -5,15 +5,15 @@ category: A
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 1.5.1
+version: 1.5.2
 first_authored: 2026-07-18
-last_modified: '2026-11-21'
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: 2026-Q4
 title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
 review_cadence: on-change
-last_review_date: 2026-07-19
-last_review_event: 'REV_0 2026-11-21 -- PATCH. Section 5 map: the DualFrontier.Systems stock is re-counted to 27 (classes deriving SystemBase); the earlier 29 counted every class under src/DualFrontier.Systems/, the two ManaLease helpers included; the boundary law section 3 carries the same figure. Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. W4 closes. BD-4 and BD-8 rows and the W4 narrative record what shipped, including the two things the wave had to CREATE rather than move (the boot-time mod-load path, which production never had, and the SDK surface vanilla needed) and the gate re-scoping from class level to assembly level.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.5.1 -> 1.5.2. The section 2 baseline carries the date it was measured; the BD-6 measured context is corrected. BD-6 stays open.'
 reviewer: Crystalka
 ---
 
@@ -56,7 +56,7 @@ Wave consequences:
 - **W7 (persistence)** carries NO backward-compatibility obligation toward harness-era saves: the PSC
   schema starts clean.
 
-## 2. Measured baseline (audit digest -- re-verify at each wave's Phase 0)
+## 2. Measured baseline (audit digest, measured 2026-07-18 at HEAD 4c58942 -- re-verify at each wave's Phase 0)
 
 - Compile boundary: 4 engine->game ProjectReference edges (all in
   `DualFrontier.Application.csproj`), 1 IVT (`Core.csproj` -> Systems), 1 test-fixture
@@ -88,7 +88,7 @@ NOT ratified; each decision gets its own recon-grounded deliberation at charteri
 | BD-3 | Generic event routing | 5 genre buses + IGameServices baked into Contracts/Core; ModBusRouter reflects over IGameServices properties; [SystemAccess] binds `nameof(IGameServices.X)` | W2 ✅ | **RESOLVED W2** (managed scope): the five genre buses + `IGameServices` collapsed to ONE generic `DomainEventBus` (BD-3b), the five getters now cosmetic bridges over it (`UnifiedBusParityTests`); the interfaces relocated out of Contracts to `Core.Bus` (BD-3a — ContractsVersion 1→2 MAJOR, a breaking interface removal); mods route by event type to the one dispatch (`ModBusRouter` + the `[EventBus]` attribute deleted; `[SystemAccess]` loses its `bus:` member, F-54); namespaced channel ownership via `KernelCapabilityRegistry.RegisterOwner` (mechanism, see BD-10). The native-facing parts — tier/latency on the event contract, native bus type IDs from a dynamic registry — stay FENCED behind the sovereign native switch, tracked as F-57 |
 | BD-4 | Distribution manifest shape | no config file or loader exists (EAM R13); 6 mods off-solution | W4 | `game.manifest.json`: product id/version, root mod set + constraints, default scenario, asset roots, save namespace, min engine capabilities |
 | BD-5 | Optional modules vs vanilla vs deletion | AI: only Pathfinding consumed (BehaviourTree/Jobs dormant); Persistence + Crypto.Future production-orphaned | W5 | Pathfinding -> L3 module; BehaviourTree/Jobs -> ride their first consumer; Crypto.Future -> deletion candidate; Persistence -> engine-generic core after DTO extraction |
-| BD-6 | Position/Health boundary test | kernel scans HealthComponent as capability marker; GameBootstrap uses PositionComponent generically | W5 (criterion recorded W1) | law from the assessment: if the kernel only stores bytes, the type is game/shared-mod-owned; if the kernel interprets it, it is a versioned L3 contract. Expect Position -> L3 spatial contract, Health -> vanilla. **Operational criterion (recorded W1)**: per component type, the boundary test asserts whether any engine (`src/`) code reads a specific field of the type as a capability marker or control input (INTERPRETS -> versioned L3 contract) versus only storing/relaying its bytes (game/shared-mod-owned); the executable Position/Health test lands at W5 when the slice moves |
+| BD-6 | Position/Health boundary test | the kernel-assembly capability scan is retired (BD-10, W2); no engine project reads `HealthComponent` or `PositionComponent` outside the gameplay stock in `DualFrontier.Components` and `DualFrontier.Systems`; the Scenario mod's `ScenarioSeeder` writes `PositionComponent` for every colonist and item it seeds | W5 (criterion recorded W1) | law from the assessment: if the kernel only stores bytes, the type is game/shared-mod-owned; if the kernel interprets it, it is a versioned L3 contract. Expect Position -> L3 spatial contract, Health -> vanilla. **Operational criterion (recorded W1)**: per component type, the boundary test asserts whether any engine (`src/`) code reads a specific field of the type as a capability marker or control input (INTERPRETS -> versioned L3 contract) versus only storing/relaying its bytes (game/shared-mod-owned); the executable Position/Health test lands at W5 when the slice moves |
 | BD-7 | Persistence ownership | EAM R12 vacant; 4 game DTO families engine-side; PSC held AUTHORED | W7 | engine snapshot = tick/time/RNG + identity + mod set + schema table + namespaced sections; mods own codecs/migrations; requires PSC ratification first |
 | BD-8 | Config ownership | DONE at W4: the eleven hardcoded scenario consts became `game.manifest.json`; the orphan DTO cluster (`Scene/` + `ScenarioDef` + `ScenarioLoader`, 530 lines / 15 files) was deleted, not migrated | W4 | scenario/config -> distribution manifest (L4) + owning mods (L5); orphans deleted, not migrated |
 | BD-9 | Presentation slots | 6 game command records; LayerType.CombatFeedback in Contracts | W6 | generic ordered layer/slot ids owned by engine; game layers registered by mods; engine renders primitives without knowing pawn/item semantics |

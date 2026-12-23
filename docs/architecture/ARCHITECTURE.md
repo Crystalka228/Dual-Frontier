@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
-last_modified: 2026-08-31
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Dual Frontier architecture (umbrella; authored rework)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-ARCHITECTURE
 last_modified_commit: f5c5e97
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- MINOR, amended post-review. The Application layer row, the reference-inventory rows and the scheduling paragraph are re-measured after the boundary cut: GameBootstrap anchors move to EngineComposer, and the scheduling paragraph records that the managed graph is now built EMPTY and rebuilt by the mod pipeline while the native dual-registration loop is fed nothing. The first pass MISSED the section 2 Application row and left the four cut edges standing under the section 2 verification stamp; an independent review found it and it is corrected. This event does NOT certify that every anchor to the deleted composition root is re-homed corpus-wide -- see F-84.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The Systems and mods rows, the scheduling and event-routing paragraphs, the AI and Persistence paragraphs and the fault sentence are re-measured, and section 2.1 states the grant rule and its test: one DomainEventBus, EngineComposer in place of the deleted composition root, AI referenced by the Scenario mod only.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 ---
@@ -69,29 +69,20 @@ ledgered, because a stale row under a verification stamp is a false certificatio
 | AI | Contracts, Components |
 | Persistence | Contracts, Components |
 | Core | Contracts, Core.Interop |
-| Systems | Contracts, Core, Components, Events, AI (Core internals via `InternalsVisibleTo`) |
+| Systems | Contracts, Core, Components, Events (Core internals via `InternalsVisibleTo`) |
 | Application | Contracts, Core, Core.Interop (W4: the Components / Events / Systems / AI edges are cut; ratchet baseline 0) |
 | Runtime | Core.Interop |
 | Launcher | Application, Runtime (Application internals via `InternalsVisibleTo`) |
 | Crypto.Future | nothing (reserved surface) |
-| Mods | Contracts **only** (mechanism below) |
+| Mods | Contracts **only**, and the shared mods a mod depends on; `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100; mechanism below) |
 
-**The mods row is a convention, not an enforced boundary.** *Compile-time:* every shipped mod's `.csproj` references Contracts only — verified for all seven (`mods/DualFrontier.Mod.Vanilla.Core/*.csproj:9` representative); nothing enforces this, it simply holds today (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
+**The mods row is a convention, not an enforced boundary.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; only the Example mod is held to it by a test (`ExampleModReferenceRatchetTests`); for the rest it is a convention the project files follow (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
 
 Every edge runs downward or laterally within a layer — never upward, never circular — sharper than "strictly downward." Two shapes beyond simple downward: lateral edges inside one layer (Events/AI/Persistence → Components, Domain; Core → Core.Interop, Infrastructure) and a layer-skip (`Runtime`, Presentation, references `Core.Interop`, Infrastructure, directly). The standing carve-out is Presentation → Domain: never direct; render-relevant domain events cross the `PresentationBridge` queue, dispatched render-side per frame (`RenderCommandDispatcher`).
 
-### §2.1 InternalsVisibleTo census
+### §2.1 InternalsVisibleTo
 
-Four `InternalsVisibleTo` grants cross project boundaries in production code (`*.Tests`/`*.Benchmarks` excluded). Counts are representative-anchor greps, order of magnitude only.
-
-| Grant | Declared at | Representative consumer | Load-bearing? |
-|---|---|---|---|
-| Core → Systems | `Core.csproj:16` | none beyond `nameof` on public interfaces + one doc comment | **Unused — removable now** |
-| Core → Application | `Core.csproj:17` | `GameServices` (`EngineComposer.cs:84`), `SystemMetadata` (`EngineComposer.cs:125`), `ParallelSystemScheduler` (`GameLoop.cs:38`, ~11), `DependencyGraph` (`EngineComposer.cs:95`) | Heavily load-bearing |
-| Core.Interop → Application | `Core.Interop.csproj:23` | internal `NativeMethods`, used by `ManagedBusBridge` + `SchedulerAdapter` (`SchedulerAdapter.cs:27`) | Load-bearing (one type) |
-| Application → Launcher | `Application.csproj:20` | `GameLoop` (~9), `EngineComposer`, `DistributionManifestLoader` | Load-bearing |
-
-`Core → Systems` is the one free cleanup here: nothing would stop compiling if it were deleted today.
+An `InternalsVisibleTo` grant from an engine assembly to a game assembly falls under boundary law B-1 ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)). The one sanctioned grant is `DualFrontier.Core` → `DualFrontier.Systems`, flagged removable, and `BoundaryRatchetTests.EngineToGame_InternalsVisibleTo_EqualFrozenBaseline` (`tests/DualFrontier.Governance.Tests/`) fails on any other from the six engine assemblies it names. A grant between engine assemblies does not cross that boundary, and the `.csproj` files are the list of them. Grants to `*.Tests` and `*.Benchmarks` are test access.
 
 ## §3 Scheduling and event routing: one story, not two
 
@@ -99,15 +90,15 @@ Per К-L12 (KERNEL_ARCHITECTURE.md Part 0): native kernel scheduling is sovereig
 
 Scheduling and event routing have not cut over. Today, in production:
 
-- **Scheduling.** Phases are planned by the managed `DependencyGraph` — built EMPTY at composition (`EngineComposer.cs:95-98`) and rebuilt with the real system set by `ModIntegrationPipeline.Apply` since W4 — and executed via `Parallel.ForEach` (`ParallelSystemScheduler.cs:149`, MaxDegreeOfParallelism = ProcessorCount − 2, `:90`). The dual-registration loop that also installs systems in the native `SystemGraph` (`EngineComposer.cs:107-119`) survives but is fed an empty core set, so the native graph holds nothing in production; it registers empty read/write component-id sets (`:113-114`) and a blanket Timer wake at rate 1 for every system (`:179`) — the native graph holds the systems but has no edges to decide with. The reverse-P/Invoke bridge that would let native dispatch drive managed execution (`ManagedSystemDispatcher.OnBatch`, `[UnmanagedCallersOnly]`, `ManagedSystemDispatcher.cs:75`; registered via `SchedulerAdapter.Register`, `SchedulerAdapter.cs:22`) is on disk and exercised only by `BatchedCallbackTests.cs` — zero production call sites, verified.
-- **Event routing.** Every production event travels one of five managed `DomainEventBus` instances behind `IGameServices` (`GameServices.cs:14-113`, constructed `GameBootstrap.cs:79`). `BusFacade.UseNativeBusForDispatch` defaults `false` (`BusFacade.cs:49`); no production code constructs a `BusFacade`. The only live native-bus touchpoint in production is the Background-tier idle-slot drain each tick (`GameLoop.cs:120-128`, via `ManagedBusBridge.DrainBackgroundBatch`).
+- **Scheduling.** Phases are planned by the managed `DependencyGraph` — built EMPTY at composition (`EngineComposer.CreateSession`) and rebuilt with the real system set by `ModIntegrationPipeline.Apply` since W4 — and executed via `Parallel.ForEach` (`ParallelSystemScheduler.ExecutePhase`; the `ParallelSystemScheduler` constructor sets MaxDegreeOfParallelism = ProcessorCount − 2). The dual-registration loop in `EngineComposer.CreateSession` that also installs systems in the native `SystemGraph` is fed an empty core set, so the native graph holds no systems in production (F-70); what the loop would register is empty read/write component-id sets and a Timer wake at rate 1. The reverse-P/Invoke bridge that would let native dispatch drive managed execution (`ManagedSystemDispatcher.OnBatch`, `[UnmanagedCallersOnly]`; registered via `SchedulerAdapter.Register`) is on disk and exercised only by `BatchedCallbackTests.cs` — zero production call sites.
+- **Event routing.** Every production event travels the one managed `DomainEventBus` behind `GameServices` (`src/DualFrontier.Core/Bus/GameServices.cs`, constructed in `EngineComposer.CreateSession`); the five `IGameServices` getters are bridges to it ([EVENT_BUS.md](./EVENT_BUS.md) §1). `BusFacade.UseNativeBusForDispatch` defaults `false`; no production code constructs a `BusFacade`. The native bus is touched in production by the Background-tier idle-slot drain each tick (`GameLoop.RunLoop`, via `ManagedBusBridge.DrainBackgroundBatch`), the per-mod unsubscribe of the unload chain, and the bus clear at shutdown (EVENT_BUS.md §4).
 
-> **FENCED (target / planned — not current truth):** the cutover to native sovereignty is gated, not scheduled — no date, only conditions. Gate conditions, the equivalence-proof obligation, and the deletion triggers for the managed `DependencyGraph` and the per-bus `DomainEventBus` internals are specified in [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) §3. Until those gates close, dual registration — every system in both graphs, every event representable on both bus vocabularies — is mandatory per that document's §3.3; a system or event visible to only one plane would make the equivalence gates untestable.
+> **FENCED (target / planned — not current truth):** the cutover to native sovereignty is gated, not scheduled — no date, only conditions. Gate conditions, the equivalence-proof obligation, and the deletion triggers for the managed `DependencyGraph` and the managed `DomainEventBus` internals are specified in [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) §3. Until those gates close, dual registration — every system in both graphs, every event representable on both bus vocabularies — is mandatory per that document's §3.3; a system or event visible to only one plane would make the equivalence gates untestable.
 
 ## §4 Governed vs ungoverned subsystems
 
-- **`DualFrontier.AI`** is production-consumed but ungoverned. Only `Pathfinding` is: `MovementSystem.cs`, `GameBootstrap.cs`, and scenario factories `RandomPawnFactory.cs` / `ItemFactory.cs` reference it directly. `BehaviourTree` and `Jobs` have zero consumers outside `DualFrontier.AI` itself — a dormant surface shipping inside the production dependency graph (Systems → AI, Application → AI per §2). No architecture document owns `DualFrontier.AI`.
-- **`DualFrontier.Persistence`** is production-orphaned. No `src/` or `mods/` project references it; its sole consumer anywhere is `tests/DualFrontier.Persistence.Tests`. The stub `SaveSystem` (`PipelineSlotInterop.cs:202`, `NotImplementedException`) is deliberate, but no architecture document records that the whole assembly ships disconnected from the running game.
+- **`DualFrontier.AI`** is production-consumed but ungoverned. Only `Pathfinding` is: the Scenario mod references it (`ScenarioMod`, `ScenarioSeeder`, `ScenarioTerrain`), and its `.csproj` is the only one under `src/` or `mods/` that references `DualFrontier.AI`; neither `Systems` nor `Application` does (`MovementSystem` takes the Contracts `IPathfindingService`). `BehaviourTree` and `Jobs` have zero consumers outside `DualFrontier.AI` itself — a dormant surface shipping with the distribution. No architecture document owns `DualFrontier.AI`.
+- **`DualFrontier.Persistence`** is production-orphaned. No `src/` or `mods/` project references it; its sole consumer anywhere is `tests/DualFrontier.Persistence.Tests`. The `SaveSystem` stub (`src/DualFrontier.Application/Save/SaveSystem.cs`, `NotImplementedException`) is deliberate and does not reference it, so the whole assembly is disconnected from the running game.
 
 ## §5 Runtime shape
 
@@ -118,7 +109,7 @@ One process, several thread populations:
 - **Managed scheduler workers** — `Parallel.ForEach` per phase, capped at `ProcessorCount − 2` (`ParallelSystemScheduler.cs:90`; see [THREADING.md](./THREADING.md)).
 - **Native kernel thread pool** — sized to `std::thread::hardware_concurrency()` at native bootstrap (`native/DualFrontier.Core.Native/src/thread_pool.cpp:9`).
 
-Mods load into per-mod `AssemblyLoadContext`s in the same process; a faulting mod is soft-unloaded without crashing the core ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)).
+Mods load into per-mod `AssemblyLoadContext`s in the same process; a mod whose system throws in `Update` is contained: its systems are skipped for the session and the core keeps running. The other fault paths, contained and not, are [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) §9.5.
 
 ## §6 Where the truth lives
 
@@ -131,7 +122,7 @@ Mods load into per-mod `AssemblyLoadContext`s in the same process; a faulting mo
 | [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) | manifests, capability model, ALC lifecycle, unload chain, enforcement/fault model (folds in former MOD_PIPELINE.md + ISOLATION.md) |
 | [VULKAN_SUBSTRATE.md](./VULKAN_SUBSTRATE.md) | GPU substrate: device/queue model, compute pipelines, shader toolchain |
 | [ECS.md](./ECS.md) | storage access protocol |
-| [CONTRACTS.md](./CONTRACTS.md) | marker interfaces, five-bus canon, mod-to-mod contracts, evolution rules |
+| [CONTRACTS.md](./CONTRACTS.md) | marker interfaces, the one-router bus contract history, mod-to-mod contracts, evolution rules |
 | `docs/mechanics/` (e.g. [COMBO_RESOLUTION.md](../mechanics/COMBO_RESOLUTION.md)) | gameplay-mechanic design intent (combo resolution, composite requests, resource models, golem ownership, feedback loops) — Category J, non-normative for engine authority |
 | [docs/ROADMAP.md](../ROADMAP.md) | forward state — architecture answers "what is", the roadmap alone answers "what's next" |
 
@@ -159,6 +150,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §2 Systems and mods rows, §3 scheduling and event routing, §4 `DualFrontier.AI`, the §5 fault sentence and the §6 CONTRACTS row describe the tree: one managed `DomainEventBus`, no AI reference from Systems or Application. §2.1 states the grant rule and the test that holds it in place of a census; §4 places the `SaveSystem` stub. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-1): §3 К-L15 quotation restored to canon fidelity — "для" reinstated inside the verbatim quote (the rework had silently anglicized it). |
 | **0.1.0** (AUTHORED, pending ratification) | 2026-07-15 | Corpus rework: one current/target story for scheduling + event routing (§3); corrected mods-row mechanism (§2); added IVT census (§2.1) and governed/ungoverned census (§4); repointed §6 to the post-rework corpus. |
 | 1.0.0 | 2026-06-12 | Predecessor's last LOCKED version (Architecture Truth Cascade rewrite). See `historical/ARCHITECTURE.md` for its full change history. |

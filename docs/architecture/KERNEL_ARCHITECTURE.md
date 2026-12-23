@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.2
+version: 1.4.3
 first_authored: 2026-07-15
-last_modified: 2026-08-31
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: DualFrontier Kernel — Architecture (authored rework; sole К-L canon carrier)
 supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
-last_review_date: 2026-08-20
-last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. K-L5 implementation artifacts name EngineComposer.cs instead of the deleted GameBootstrap.cs, and record why the successor deliberately does not carry the Bootstrap suffix: DFK005 permitted exactly one such name outside Core.Interop, and W4 retired that permission. Invariant text UNCHANGED. Also re-anchors the Phase M managed-composition entry point to EngineComposer.CreateSession, whose mods root is derived from the distribution root rather than passed as a string.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. Wiring notes, artifact lines, the bootstrap sequence, the ownership paragraph and the dependency facts outside the invariant texts and the summary table now describe EngineSession, one managed bus, an empty native scheduler graph and the csproj files as they are.'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -205,7 +205,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 
 **Falsifiability**: a managed-side component pool reintroduced; dual ownership boundaries (a component living managed and native simultaneously); production construction of the managed world.
 
-**Implementation artifacts**: `src/DualFrontier.Core.Interop/NativeWorld.cs` (opaque handle; `Dispose` :486, finalizer :496); `src/DualFrontier.Application/Loop/GameBootstrap.cs:76` (production construction); `tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs` (fixture only). Known lifetime gap: deterministic disposal never runs in production — §1.
+**Implementation artifacts**: `src/DualFrontier.Core.Interop/NativeWorld.cs` (opaque handle; `Dispose`, `DisposeChecked`, the finalizer); `src/DualFrontier.Application/Loop/EngineComposer.cs` (`CreateSession` -- production construction through `Bootstrap.Run`); `src/DualFrontier.Application/Loop/EngineSession.cs` (`Dispose` -- deterministic disposal through `NativeWorld.DisposeChecked`, К-L20); `tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs` (fixture only).
 
 **DF rule**: **DFK008** — outside Roslyn scope; process-invariant with a git pre-commit hook designated as the alternative mechanism (ANALYZER_RULES §4). No Roslyn rule exists or is scheduled.
 
@@ -219,7 +219,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 
 **Falsifiability**: vanilla privilege introduced (special registration surface, scheduler authority, or bus access); vanilla mods bypassing the К-L12 facade; «Vanilla = mods» purity failing the Phase B M-cycle verification.
 
-**Implementation artifacts**: `src/DualFrontier.Contracts/Modding/IModApi.cs` (v3 unified surface); `mods/DualFrontier.Mod.Vanilla.{Core,Combat,Magic,Inventory,Pawn,World}/` — vanilla mods compile against Contracts only, identically to `mods/DualFrontier.Mod.Example/` (csproj-verified; predecessor's `vanilla/Vanilla.*` layout corrected). No `ManagedSchedulerFacade.cs` exists — the facade role is carried by `ParallelSystemScheduler` (`src/DualFrontier.Core/Scheduling/`) plus `BusFacade` (`src/DualFrontier.Application/Bus/`).
+**Implementation artifacts**: `src/DualFrontier.Contracts/Modding/IModApi.cs` (v3 unified surface); `mods/DualFrontier.Mod.Vanilla.{Core,Combat,Magic,Inventory,Pawn,World}/` -- the vanilla domain mods register through the same surface as `mods/DualFrontier.Mod.Example/`; their csproj files reference Contracts and, for the five that are not Core, `Mod.Vanilla.Core` (§4 Rule 4; predecessor's `vanilla/Vanilla.*` layout corrected). No `ManagedSchedulerFacade.cs` exists — the facade role is carried by `ParallelSystemScheduler` (`src/DualFrontier.Core/Scheduling/`) plus `BusFacade` (`src/DualFrontier.Application/Bus/`).
 
 **DF rule**: **DFK009** — DEFERRED to the К-L21 LOCK cascade; no rule on disk (predecessor "Error, Active" claim withdrawn — Annex A-4).
 
@@ -247,7 +247,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 
 **Falsifiability**: production construction of the managed world; dual storage backbones reintroduced; К-L7/К-L8/К-L9 breaking under the completed migration.
 
-**Implementation artifacts**: `src/DualFrontier.Core.Interop/NativeWorld.cs` (production storage authority); `tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs` (fixture only); `GameBootstrap.cs:76` (sole production construction path).
+**Implementation artifacts**: `src/DualFrontier.Core.Interop/NativeWorld.cs` (production storage authority); `tests/DualFrontier.Core.Tests/Fixtures/ManagedTestWorld.cs` (fixture only); `EngineComposer.CreateSession` through `Bootstrap.Run` (sole production construction path).
 
 **DF rule**: **DFK011** — Error, enforcing.
 
@@ -261,7 +261,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 >
 > Cross-layer communication uses C ABI with batched callbacks (managed adapter receives batched managed-system dispatches from kernel scheduler). К-L6 SUPERSEDED by К-L12 — managed scheduler facade preserved for К-L9 «Vanilla = mods» uniformity.
 
-**Current/target wiring (2026-07-15).** CURRENT — systems are registered twice at startup (`GameBootstrap.cs:145-181`): once with the managed `DependencyGraph` and once with the native `SystemGraph`, whose registration passes **empty read/write component-id sets** (`GameBootstrap.cs:170-176`) plus a TimerWake at rate 1 for every system (`GameBootstrap.cs:179`). Production phases are planned by the managed `DependencyGraph` and executed via `Parallel.ForEach` (`ParallelSystemScheduler.cs:149`); the batched-callback adapter is on disk and test-exercised only (`BatchedCallbackTests.cs:30`).
+**Current/target wiring (2026-12-22).** CURRENT — `EngineComposer.CreateSession` builds both graphs from an empty core system set: the native registration loop runs zero times and `SystemGraphInterop.ComputeStaticGraph` runs over nothing. `ModIntegrationPipeline.Apply` rebuilds only the managed `DependencyGraph` with the mod systems, so the native `SystemGraph` is empty in production (ledger F-70). Production phases are planned by the managed `DependencyGraph` and executed via `Parallel.ForEach` (`ParallelSystemScheduler.ExecutePhase`); the batched-callback adapter is on disk and test-exercised only (`BatchedCallbackTests`).
 
 > **FENCED (target / planned — not current truth):** TARGET — sovereignty per the canonical text above: native per-tick graph over the runnable subset drives dispatch through the batched-callback ABI; the managed `DependencyGraph` is deleted. Cutover gates and the `DependencyGraph` deletion trigger per EXECUTION_AUTHORITY_MATRIX.md §3; sequencing per [docs/ROADMAP.md](../ROADMAP.md).
 
@@ -281,7 +281,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 >
 > Cache locality improvement: runnable subset is typically small (gameplay-state-dependent), improves CPU cache hit rates relative к full-inventory dispatch.
 
-**Current-wiring note (2026-07-15)**: production registration wakes every system with `TimerWake` rate 1 (`GameBootstrap.cs:179`) — the every-tick degenerate case — until `[WakeOn*]` declarations are marshalled through; the runnable-subset machinery is native-side complete and selftest-exercised ([THREADING.md](./THREADING.md)).
+**Current-wiring note (2026-12-22)**: no production system is subscribed to the native wake registry: the composer's registration loop, the only production caller of `SubscribeTimer`, runs over an empty core set (F-70). The runnable set is selected managed-side by `TickScheduler.ShouldRun` from each system's `[TickRate]`. Marshalling `[TickRate]` and `[WakeOn*]` declarations into the native registry is a target; the runnable-subset machinery is native-side complete and selftest-exercised ([THREADING.md](./THREADING.md)).
 
 **Falsifiability**: falsified if the wake type set expands without a principled К-extensions cascade; if full-inventory dispatch is reintroduced post-cutover; if cache locality degrades systematically (co-fires К-L14 criterion 1).
 
@@ -316,9 +316,9 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 >
 > Managed bus facade preserved as IModApi-exposed surface (К-L9 uniformity); implementation routes through C ABI bridge к native bus. Fast/background event publish/subscribe requires per-FQN per-tier capability declarations.
 
-**Current/target wiring (2026-07-15).** CURRENT — production events travel the five managed `DomainEventBus` instances (`GameServices.cs:16-113`: Combat/Inventory/Magic/World/Pawn buses); `BusFacade.UseNativeBusForDispatch` defaults `false` and no production code constructs a `BusFacade` (`BusFacade.cs:49`). Live native touchpoints today: the Background-tier drain each tick (`GameLoop.cs:120-128` via `ManagedBusBridge.DrainBackgroundBatch`) and per-mod bulk unsubscribe at unload (vacuous — production registers no native subscribers).
+**Current/target wiring (2026-12-22).** CURRENT — production events travel one managed `DomainEventBus`, held by `GameServices`; the five `IGameServices` genre getters return the same facade over it (`UnifiedGenreBus`). The native bus sits beside it: `BusFacade.UseNativeBusForDispatch` defaults `false` and no production code constructs a `BusFacade`. Live native touchpoints: the Background-tier drain each tick (`GameLoop.RunLoop` via `ManagedBusBridge.DrainBackgroundBatch`), the per-mod native unsubscribe at unload (vacuous — production registers no native subscribers) and `df_bus_clear` at shutdown (`ManagedBusBridge.Shutdown`, called by `EngineSession.Dispose`).
 
-> **FENCED (target / planned — not current truth):** TARGET — sovereign native routing per the canonical text above; the facade flag flips and the managed dispatch path retires. Gates per EXECUTION_AUTHORITY_MATRIX.md §3; sequencing per [docs/ROADMAP.md](../ROADMAP.md).
+> **FENCED (target / planned — not current truth):** TARGET — sovereign native routing per the canonical text above; the facade flag flips and the managed dispatch path retires (the managed-to-native cutover, ledger F-57). Gates per EXECUTION_AUTHORITY_MATRIX.md §3; sequencing per [docs/ROADMAP.md](../ROADMAP.md).
 
 **Falsifiability**: managed bus reclaiming sovereign authority; tier latency contracts violated (fast > 1ms; normal > 1 tick; background beyond its N-tick bound); mods reaching the native bus without capability declaration; К-L15.1 violation. **Falsifiability clauses bind the post-cutover end state; the pre-cutover wiring above is the sanctioned migration state, not a falsification.**
 
@@ -382,7 +382,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 
 **Falsifiability**: composition order violated; layer latency contracts cross-coupled; vanilla layer privilege at registration; CombatFeedback rendering degrading the К-L15 fast-tier contract.
 
-**Implementation artifacts**: `src/DualFrontier.Application/Display/{CompositionFramework,SimStateLayer,IntentOverlayLayer,CombatFeedbackLayer,Layer,ILayerRenderContext}.cs`; `src/DualFrontier.Contracts/Display/{LayerAttribute,LayerType}.cs`; layer-token scan `src/DualFrontier.Application/Modding/KernelCapabilityRegistry.cs:146-152` (predecessor's `Bootstrap/` path corrected).
+**Implementation artifacts**: `src/DualFrontier.Application/Display/{CompositionFramework,SimStateLayer,IntentOverlayLayer,CombatFeedbackLayer,Layer,ILayerRenderContext}.cs`; `src/DualFrontier.Contracts/Display/{LayerAttribute,LayerType}.cs`; layer-token scan `src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs`.
 
 **DF rule**: **DFK017** — Error, enforcing.
 
@@ -402,7 +402,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 
 **Falsifiability**: mod load/unload without the precondition check; a precondition bypass (helper API succeeding without verification); the Item 42 V-cleanup placeholder regressing.
 
-**Implementation artifacts**: `native/DualFrontier.Core.Native/src/mod_unload.cpp` (+ `include/mod_unload.h` — T0–T7 sequence, T0 = scheduler critical section); `include/pipeline_slot.h:117` (`df_pipeline_is_quiescent`); `src/DualFrontier.Application/Loop/SimulationStateController.cs` (helper API); `Application/Modding/ModMenuController.cs` (pause hook; predecessor's `Application/UI/` path corrected); `Application/Bridge/VResourceCleanup.cs` (Step 3.6 V placeholder — managed-side; predecessor's native `vulkan_mod_cleanup.cpp` does not exist). Chain detail defers to [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md).
+**Implementation artifacts**: `native/DualFrontier.Core.Native/src/mod_unload.cpp` (+ `include/mod_unload.h` — T0–T7 sequence; no scheduler critical section is taken, and T4 to T7 are stubs); `include/pipeline_slot.h:117` (`df_pipeline_is_quiescent`); `src/DualFrontier.Application/Loop/SimulationStateController.cs` (helper API); `Application/Modding/ModMenuController.cs` (pause hook; predecessor's `Application/UI/` path corrected); `Application/Bridge/VResourceCleanup.cs` (Step 3.6 V placeholder — managed-side; predecessor's native `vulkan_mod_cleanup.cpp` does not exist). Chain detail defers to [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md).
 
 **DF rule**: **DFK018** — DEFERRED to the К-L21 LOCK cascade; no rule on disk (predecessor "Error, Active" claim withdrawn — Annex A-4).
 
@@ -502,7 +502,7 @@ Analyzer census (ANALYZER_RULES §1.1): **18 detecting rules** — the 17 at Rel
 
 **Phase N — native bootstrap (one-shot, atomic).** `DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true)` (`src/DualFrontier.Core.Interop/Bootstrap.cs`) calls `df_engine_bootstrap`: the native side builds the declarative startup task graph (`bootstrap_graph.cpp`), Kahn-sorts it, and executes it in parallel on the thread pool's Bootstrap mode (`thread_pool.cpp`; its Scheduler mode is designed to arm after `SignalEngineReady` (`transition_to_scheduler_mode`, `thread_pool.cpp:63`) — the flip is selftest-exercised only today (`selftest.cpp:1699`); [THREADING.md](./THREADING.md)). Single-entry atomic: a fully initialized world handle returns, or the native side rolls back completely and returns null → `BootstrapFailedException`. `useRegistry: true` (production default) constructs the `ComponentTypeRegistry` against the returned handle (§3).
 
-**Phase M — managed composition.** Production entry point: `EngineComposer.CreateSession(PresentationBridge bridge, DistributionManifest manifest, string distributionRoot, ShutdownTransactionHooks? hooks = null)` (`src/DualFrontier.Application/Loop/EngineComposer.cs:70`). The mods root is derived from the distribution root rather than passed as a string, so no code path has to know the process working directory. Verified sequence, re-measured 2026-08-31 (the first pass re-anchored the entry-point sentence and left the recital below it describing the DELETED composition root — an independent review found it; every step is now read off `EngineComposer.cs` at HEAD):
+**Phase M — managed composition.** Production entry point: `EngineComposer.CreateSession(PresentationBridge bridge, DistributionManifest manifest, string distributionRoot, ShutdownTransactionHooks? shutdownHooks = null)` (`src/DualFrontier.Application/Loop/EngineComposer.cs`). The mods root is derived from the distribution root rather than passed as a string, so no code path has to know the process working directory. Sequence:
 
 1. `Bootstrap.Run` → `NativeWorld`, registry-bound (`:82`). **No component is registered here.** The vanilla 21 arrive from the scenario mod through `IModApi.RegisterComponent<T>` during its `Initialize`, and the registry the world hands over is EMPTY until then.
 2. `GameServices` + `TickScheduler` (`:84-85`); `ModRegistry` receives the tick source, the presentation sink and the manifest's `ScenarioConfig` (`:87-90`). There are NO domain-event → render-command bridge subscriptions: both ends of that round trip moved into the mod, which reports colonists by diffing a component span.
@@ -510,12 +510,12 @@ Analyzer census (ANALYZER_RULES §1.1): **18 detecting rules** — the 17 at Rel
 4. **The core system set is EMPTY by construction** (`:91`, `Array.Empty<SystemBase>()`). The ten gameplay systems are registered by the mod.
 5. **Dual scheduler registration** (`:95-119`): the managed `DependencyGraph` is built empty (`:95-98`) and rebuilt with the real set by `ModIntegrationPipeline.Apply`; the native registration loop iterates the empty core set, so `SystemGraphInterop` receives NOTHING and `ComputeStaticGraph()` runs over nothing (`:119`). Before W4 it held ten systems with empty access sets. That is a regression in К-L12's direction of travel and is ledgered as **F-70**, not sanctioned here.
 6. Mod stack (`ModLoader`/`ModFaultHandler`/`SystemMetadataBuilder`, `:121-126`); `ParallelSystemScheduler` (`:128-135`); `ModIntegrationPipeline` + `DefaultModDiscoverer` + `ModMenuController` (`:137-147`).
-7. **Boot-time mod load** (`:166`, `LoadRootMods`): the manifest's root mod ids are resolved through the discoverer and applied ONCE. A missing or refusing root mod is fatal, and the session is disposed before the throw escapes. Production had never loaded a mod before this wave.
-7. `ManagedBusBridge` (`:212`), `GameLoop` (`:214`), pause wiring, returned `GameContext` (`:219`).
+7. `ManagedBusBridge`, `GameLoop`, the menu pause hooks and `EngineSession`; the scheduler's `OnModQuarantined` is wired to `EngineSession.ReportDegraded`.
+8. **Boot-time mod load** (`LoadRootMods`): the manifest's root mod ids are resolved through the discoverer and applied ONCE. A missing or refusing root mod is fatal, and the session is disposed before the throw escapes. `CreateSession` returns the `EngineSession`.
 
 Mod (re)load happens post-bootstrap through `ModIntegrationPipeline.Apply` under the К-L18 quiescence protocol ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)); the native bootstrap graph is startup-only and never rebuilds.
 
-**Known ownership gap (current truth).** The `NativeWorld` from `:76` remains a `CreateLoop` local: `GameContext` (`GameContext.cs:19`) does not carry it, `df_world_destroy` is never called from Application or Launcher, disposal happens only at GC finalization (`NativeWorld.cs:486-500`), and `GameLoop.Stop` = cancel + `Thread.Join(2000)` (`GameLoop.cs:73-77`) can abandon a mid-tick sim thread. Shutdown ordering law is proposed in RESOURCE_OWNERSHIP_AND_LIFETIME.md; this paragraph records the gap as fact (session report N-19).
+**Ownership and shutdown.** `EngineSession` owns the `NativeWorld`, the `ManagedBusBridge`, the `ModIntegrationPipeline`, `GameServices`, the `GameLoop` and the menu controller. `EngineSession.Dispose` is the shutdown transaction (К-L20): no native teardown runs before the simulation thread is joined and the pipeline is quiescent, a missed fence fails fast without teardown, and the world is destroyed through the checked `NativeWorld.DisposeChecked`. The finalizer is a backstop for a world that no code disposed. The release order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) §4.1 (the eight steps).
 
 ## §2 — Storage model: NativeWorld, spans, batches
 
@@ -583,17 +583,17 @@ Verified against csproj truth at HEAD; the table under Rule 3 is the enforceable
 | Components | Contracts, Core.Interop |
 | Core | Contracts, Core.Interop |
 | Events | Contracts, Components |
-| Systems | Contracts, Core, Components, Events, AI |
+| Systems | Contracts, Core, Components, Events |
 | AI | Contracts, Components |
 | Persistence | Contracts, Components |
 | Crypto.Future | — (reserved; no references) |
 | Runtime | Core.Interop |
-| Application | Contracts, Core, Components, Core.Interop, Events, Systems, AI |
+| Application | Contracts, Core, Core.Interop |
 | Launcher | Application, Runtime (+ copies the native DLL) |
 
 Domain projects reach the kernel through Core.Interop wrapper types (`NativeWorld`, `SpanLease<T>`, `WriteBatch<T>`), never through raw `NativeMethods` (`internal`). The predecessor's "Domain projects don't know about Native existence — they see only `IGameContext`" is retired: no `IGameContext` type exists, and `Components → Core.Interop` is a legal, table-recorded edge (`InternedString`/`NativeMap` field types). Whether domain data structs *should* reference the interop assembly is an open design question (`Kernel.Abstractions` extraction, session report §8 AD-4), not a rule violation.
 
-**Rule 4 — mods compile against Contracts only.** Every mod csproj (all vanilla + Example) references exactly `DualFrontier.Contracts` (verified); mods reach the kernel exclusively through `IModApi` (implementation: `RestrictedModApi`), and the mod ALC provides per-mod collectible isolation plus shared-ALC type identity — it does **not** police references (`ModLoadContext.cs:29-54`; no refusal list — MODDING.md §5); the Contracts-only surface is compile-time convention (ARCHITECTURE.md §2).
+**Rule 4 — mods compile against Contracts only.** One project does not hold it (ledger F-100). As the csproj files stand, every mod references `DualFrontier.Contracts`; the five vanilla domain mods beside Core also reference `Mod.Vanilla.Core`, `Mod.Weather` references `Mod.Weather.Contracts`, and `Mod.Vanilla.Scenario` references Components, Systems and AI, which are game code under the composition law ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)) that still lives in `src/`. Mods reach the kernel exclusively through `IModApi` (implementation: `RestrictedModApi`), and the mod ALC provides per-mod collectible isolation plus shared-ALC type identity — it does **not** police references (`ModLoadContext.cs:29-54`; no refusal list — MODDING.md §5); the Contracts-only surface is compile-time convention (ARCHITECTURE.md §2).
 
 **Rule 5 — reverse-invocation discipline.** Native never invokes managed code except through the registered batched C ABI trampoline (`[UnmanagedCallersOnly]` `ManagedSystemDispatcher.OnBatch`, registered via `SchedulerAdapter.Register`) — the single sanctioned reverse path required by К-L12/К-L15 batched-callback dispatch. Ad-hoc reverse P/Invoke, synchronous per-system callbacks, and unregistered function pointers remain forbidden. (Replaces the predecessor's absolute "no callbacks к managed" Rule 5 and its Part 8 "never reverse P/Invoke" restatement, which contradicted Part 0 К-L12 with zero in-document reconciliation — Annex A row A-1. Anchors: `ManagedSystemDispatcher.cs:75`, `SchedulerAdapter.cs:22`.)
 
@@ -629,7 +629,7 @@ Ratification-critical change register for this rework: what the predecessor said
 | A-1 | Rule 5 (§1.5 dependency rules) | "**Rule 5**: Native side has no callbacks к managed. Direction unidirectional (managed → native always)." (old KERNEL_ARCHITECTURE.md:319); Part 8: "**Direction-discipline**: managed → native always, never reverse P/Invoke" (old :897) | "**Rule 5**: Native never invokes managed code except through the registered batched C ABI trampoline (`[UnmanagedCallersOnly]` `ManagedSystemDispatcher.OnBatch`, registered via `SchedulerAdapter.Register`) — the single sanctioned reverse path required by К-L12/К-L15 batched-callback dispatch. Ad-hoc reverse P/Invoke, synchronous per-system callbacks, and unregistered function pointers remain forbidden." Part-8-equivalent restated to match. | Session report §3 C3: Rule 5 vs К-L12 batched callbacks, zero in-doc reconciliation | src/DualFrontier.Application/Scheduler/ManagedSystemDispatcher.cs:75; SchedulerAdapter.cs:22 |
 | A-2 | К-L12 row (Part 0) | Canonical text K_CLOSURE_REPORT.md:497-501 (three blockquote paragraphs: "Native kernel scheduling: sovereign per-tick scheduling…"; "Kernel scheduling decisions made natively: dependency graph construction, runqueue maintenance, wake-up dispatch, phase composition, parallelism scheduling, priority arbitration, resource quota enforcement."; "Cross-layer communication uses C ABI with batched callbacks… К-L6 SUPERSEDED by К-L12 — managed scheduler facade preserved for К-L9…"); "Production manifestation" list naming scheduler_native.cpp/scheduler_graph.cpp/scheduler_runqueue.cpp/scheduler_wake.cpp/ManagedSchedulerFacade.cs with no unwired caveat (K_CLOSURE:508-514) | Canonical blockquote preserved VERBATIM. Appended subsection "**Current/target wiring (2026-07-15)**": CURRENT — systems registered twice (GameBootstrap.cs:145-181); native SystemGraph receives empty read/write sets + TimerWake rate 1; phases planned by managed DependencyGraph; executed via Parallel.ForEach (ParallelSystemScheduler.cs:149); batched-callback adapter on disk, test-exercised only. TARGET — sovereignty per canonical text; cutover gates + DependencyGraph deletion trigger per EXECUTION_AUTHORITY_MATRIX.md §3. Falsifiability clauses bind the post-cutover end state; the pre-cutover wiring above is the sanctioned migration state, not a falsification. Artifact list relabeled "Implementation artifacts (on disk; dispatch switch pending)" and corrected to the real tree (system_graph.cpp, wake_registry.cpp, scheduler_intrinsics.cpp, thread_pool.cpp; SchedulerAdapter.cs/ManagedSystemDispatcher.cs). | Session report §3 C1 + §6.1 N-1 (K_CLOSURE §2.14 "Production manifestation" overstatement; THREADING truth) | GameBootstrap.cs:145-181; ParallelSystemScheduler.cs:149; native/DualFrontier.Core.Native/src/system_graph.cpp |
 | A-3 | К-L15 row (Part 0) | Canonical text K_CLOSURE_REPORT.md:577-584 (blockquote: "Native bus authority: native kernel owns sovereign event routing…"; three-tier fast/normal/background definitions; "Managed bus facade preserved as IModApi-exposed surface (К-L9 uniformity)…") + Production manifestation incl. BusFacade.cs (K_CLOSURE:592-600) | Canonical blockquote preserved VERBATIM. Appended subsection "**Current/target wiring (2026-07-15)**": CURRENT — production events travel the five managed DomainEventBus instances (GameServices.cs:16-113); `BusFacade.UseNativeBusForDispatch` defaults false and no production code constructs a BusFacade (BusFacade.cs:49); live native touchpoints today: Background-tier drain each tick (GameLoop.cs:120-128 via ManagedBusBridge.DrainBackgroundBatch) and per-mod bulk unsubscribe at unload (vacuous — production registers no native subscribers). TARGET — sovereign native routing per canonical text; gates per EXECUTION_AUTHORITY_MATRIX.md §3. Falsifiability clauses bind the post-cutover end state. | Session report §3 C2 (authority-vs-traffic split; EVENT_BUS honesty) | GameServices.cs:16-113; BusFacade.cs:49; GameLoop.cs:120-128 |
-| A-4 | Part 0 metadata rows (non-invariant) | K_CLOSURE §2 per-invariant metadata claims "DF### rule: DF012 (Error, Active)" / "DF015 (Error, Active)" etc. | DF-rule status rows corrected to the shipped analyzer truth: 17 rules shipped per ANALYZER_RULES (DFK-namespace); DFK012/DFK015-base are DEFERRED (К-L20 LOCK cascade); Active claims removed where no rule exists on disk. Invariant texts untouched by this row. | Session report §6.4 N-26 (13 declared-not-implemented); analyzer registry census | tools/DualFrontier.Analyzers/Rules/ census; ANALYZER_RULES deferral tables |
+| A-4 | Part 0 metadata rows (non-invariant) | K_CLOSURE §2 per-invariant metadata claims "DF### rule: DF012 (Error, Active)" / "DF015 (Error, Active)" etc. | DF-rule status rows corrected to the shipped analyzer truth: 17 rules shipped per ANALYZER_RULES (DFK-namespace); DFK012/DFK015-base are DEFERRED (К-L21 LOCK cascade); Active claims removed where no rule exists on disk. Invariant texts untouched by this row. | Session report §6.4 N-26 (13 declared-not-implemented); analyzer registry census | tools/DualFrontier.Analyzers/Rules/ census; ANALYZER_RULES deferral tables |
 
 ---
 
@@ -649,7 +649,7 @@ Ratification-critical change register for this rework: what the predecessor said
 | [K_CLOSURE_REPORT.md](K_CLOSURE_REPORT.md) | cites | Closure-evidence record; Part 0 consolidation source; §1.2 remains the К-L14 carrier per Q-N-8-2 |
 | IDENTITY_AND_ABI_CONTRACT.md | cites | Version-0 resolution + full ABI protocol/error taxonomy — ratification expands §2/§5 |
 | EXECUTION_AUTHORITY_MATRIX.md | cites | Cutover gates + deletion triggers for К-L12/К-L15 target states |
-| RESOURCE_OWNERSHIP_AND_LIFETIME.md | cites | Shutdown/dispose-order law for the §1 ownership gap |
+| RESOURCE_OWNERSHIP_AND_LIFETIME.md | cites | Ownership, release order and shutdown law for the §1 ownership paragraph |
 | [docs/ROADMAP.md](../ROADMAP.md) | cites | All forward-scheduled work (K-series record, analyzer track, cutover sequencing) |
 
 ## Amendment protocol
@@ -660,6 +660,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |
 | 1.4.2 | 2026-08-31 | **PATCH — W4_COMPOSITION_ROOT.** К-L5 implementation artifacts: `Loop/GameBootstrap.cs` → `Loop/EngineComposer.cs`. The invariant text is UNCHANGED — it forbids managed bootstrap FRAGMENTS duplicating the native graph, and one composer is still one entry. Recorded alongside it: the successor deliberately carries no `Bootstrap` suffix, because DFK005 permitted exactly one such name outside `DualFrontier.Core.Interop` and W4 retired that permission rather than transferring it. |
 | 1.4.1 | 2026-08-22 | **PATCH — ID_B_ENTITY_VERSIONS, PR #51 review fixes.** К-L22's canonical text is **byte-unchanged**; its implementation-artifacts line and §2's read protocol are restated to the corrected mechanism. The versions view now TOMBSTONES a destroyed-but-unflushed slot, so an id a span reconstructs for the surviving component row fails closed rather than naming the pair a recycle will mint (an ID-B-introduced fail-open, caught in review). The create guard is narrowed to the table-GROWTH path and its refusal is raised as an exception, never a silent `EntityId.Invalid`. The mutation + view family is serialized by one mutex. |
 | 1.4.0 | 2026-08-22 | **ID_B_ENTITY_VERSIONS** — Part 0 seats **К-L22 — Entity identity honesty** (AUTHORED): span and batch ABI surfaces must surface true entity versions, and managed code must not construct an `EntityId` whose `Version` it did not receive from the world. Series state 22 → 23 active, table rows 23 → 24, summary table row added, analyzer census 17 → 18 rules. §2's read protocol and its identity teaching example are rewritten from "there is no correct way to reconstruct a full `EntityId` from a span" to the shipped versions-view idiom `new EntityId(idx, lease.Versions[idx])`, with the entity-index-vs-dense-position trap called out inline; the fabrication history is retained as the cautionary record it is. Closes F-59. MINOR per the §Amendment-protocol convention (new К-L). |

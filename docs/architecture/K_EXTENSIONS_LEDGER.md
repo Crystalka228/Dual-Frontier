@@ -7,14 +7,14 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-07-02
-last_modified: 2026-07-02
+last_modified: 2026-12-22
 content_language: mixed
 next_review_due: 2026-Q3
 title: К-extensions Cascade Ledger — Dual Frontier
 last_modified_commit: 59c1802
 review_cadence: on-change+quarterly
-last_review_date: 2026-05-24
-last_review_event: "A'.9.0 Reconnaissance / К-extensions cascade #4 β1+β2 (bundled per brief Q-J-8 squashing allowance) — §3.5 К-extensions cascade #4 entry added (A'.9.0 Reconnaissance, dual designation, execution branch main per Crystalka ratification, comprehensive 7-domain reconnaissance via multi-agent dispatch, Phase 0 anomalies — pre-existing ANALYZER_RULES.md + A_PRIME_9_ROSLYN_ANALYZER_BRIEF.md AUTHORED-SKELETONs, Lessons surfaced including #N14 third application + #N13 second application + observational reconnaissance evidence type formalized, К-L14 verification #13 first observational reconnaissance evidence). §4 forward roadmap updated (К-extensions cascade #5 = A'.9.1 Analyzer Infrastructure first analyzer implementation cascade; cascade #6+ A'.9.2/A'.9.3; V-extension + К-L20 LOCK cascade enumeration). Sister artifact к K_CLOSURE_REPORT.md (closure event boundary preserved) + K_L14_EVIDENCE_DASHBOARD.md (metrics — verification #13) + PHASE_A_PRIME_SEQUENCING.md (chronology — A'.9.0 entry). Prior context: К-extensions cascade #2 authored ε4 — initial AUTHORED entry с retroactive cascades #0 (А'.7.x) + #1 (А'.7.5) + #2 (Godot Full Deprecation); cascade #3 δ4 — §3.4 cascade #3 entry."
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the two forward items name the Mod API law K-L21 and its analyzer family DFK021.'
 reviewer: Crystalka
 provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensions cascade narratives post-А'.8 closure event boundary. Created К-extensions cascade #2 ε4 per Q-G-11 LOCKED (d) — separate companion document over inline expansion of closure report. Sister к K_L14_EVIDENCE_DASHBOARD.md (metrics) + PHASE_A_PRIME_SEQUENCING.md (chronology)."
 ---
@@ -254,7 +254,7 @@ A'.9.1 shipped the in-repo Roslyn analyzer infrastructure (К-extensions cascade
 
 #### §3.6.3 — Forward implications
 
-- **К-L20 LOCK cascade** (deferred, Mod-API-coupled per Q-L-11): DFK009 / DFK012 / DFK015 / DFK018 + DFK020 family (~20 sub-rules) + DFC001.A/.B; the reserved DFC### namespace + DualFrontier.ModSurface category activate there ([ROADMAP «Analyzer track»](../ROADMAP.md)).
+- **К-L21 LOCK cascade** (deferred, Mod-API-coupled per Q-L-11): DFK009 / DFK012 / DFK015 / DFK018 + DFK021 family (~20 sub-rules) + DFC001.A/.B; the reserved DFC### namespace + DualFrontier.ModSurface category activate there ([ROADMAP «Analyzer track»](../ROADMAP.md)).
 - **Hardware tier expansion cascade** (deferred, audience-driven per Lesson #N17 FORMALIZED): DFK019_B runtime tier check + DFK016 threshold customization API.
 - **PublicApiAnalyzers** re-activation conditions per Q-L-13 live in [ROADMAP «Analyzer track»](../ROADMAP.md).
 - **PERMANENTLY ABSENT** (PA-001/PA-002 anchors): code-fix providers (Q-L-15), BannedApiAnalyzer (Q-L-12), DFK010 (Q-L-9).
@@ -287,7 +287,7 @@ Anticipated К-extensions cascades:
 - **К-extensions cascade #5 = A'.9.1 Analyzer Infrastructure** — **REALIZED 2026-07-02, see §3.6** (17 rules shipped at Release 1.0 severities; cleanup + severity promotion executed within the cascade as Phases β/γ).
 - **К-extensions cascade #6+** — A'.9.2/A'.9.3 (severity promotion + DC###/DL### rule cascades) per report §10 prerequisite 7 decomposition recommendation
 - **Post-A'.9 cascade**: V-extension (per Crystalka «расширять V» direction)
-- **К-L20 LOCK cascade**: Mod API lock milestone + DFK020 family activation (20 sub-rules per report §6.2)
+- **К-L21 LOCK cascade**: Mod API lock milestone + DFK021 family activation (20 sub-rules per report §6.2)
 
 ---
 <!-- Auto-generated from docs/governance/REGISTER.yaml — DO NOT EDIT MANUALLY -->

@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.6
+version: 1.0.7
 first_authored: 2026-07-15
-last_modified: 2026-08-31
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
-title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fenced open)
+title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
 supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Two Launcher composition anchors re-homed from GameBootstrap to EngineComposer, with the note that the Launcher composes a session whose content arrives from the distribution manifest rather than from the composer itself.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.6 -> 1.0.7. Section 3.2 says IModApi.Fields is null in production and names what the mods register, and the title says device-lost is fail-fast v1; section 3.3 says the lifetime document holds no per-handle rows for mod GPU resources.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -454,9 +454,9 @@ Per К-L9 «vanilla = mods» (KERNEL_ARCHITECTURE.md Part 0), compute shaders be
 
 ### 3.2 On-disk truth
 
-- **`IModApi.Fields` is wired.** Production constructs `RestrictedFieldApi` over the kernel field registry when native field storage is present (`src/DualFrontier.Application/Modding/RestrictedModApi.cs:85,213`). The contract (`src/DualFrontier.Contracts/Modding/IModFieldApi.cs`) exposes `RegisterField<T>(string id, int width, int height)`, `GetField<T>(string id)`, `IsRegistered(string id)` — string field ids namespaced by mod id (`"vanilla.magic.mana"` for mod `vanilla.magic`), capability-gated at acquisition. Storage semantics defer to [FIELDS.md](./FIELDS.md).
-- **`IModApi.ComputePipelines` is a placeholder returning `null`.** The production property is hardwired: `public IModComputePipelineApi? ComputePipelines => null;` (`RestrictedModApi.cs:216`). The contract itself (`src/DualFrontier.Contracts/Modding/IModComputePipelineApi.cs`) carries only a `Name` property and a self-describing placeholder comment — there is **no registration or dispatch member in the contract today**, and no `DispatchCompute` symbol exists anywhere in `src/` (grep-verified). Mods must null-check and degrade gracefully.
-- **The vanilla mods are strict-v3 skeletons.** `Vanilla.Magic`'s `Initialize` is an empty TODO body (`mods/DualFrontier.Mod.Vanilla.Magic/MagicMod.cs:19-22`); `Vanilla.Electricity`, `Vanilla.Water`, and `Vanilla.Movement` do not exist as projects (`mods/` census: Example + Vanilla.{Combat,Core,Inventory,Magic,Pawn,World}).
+- **`IModApi.Fields` is not wired in production.** `RestrictedModApi` builds `RestrictedFieldApi` only when it receives a field registry, and `ModIntegrationPipeline.Apply` constructs it without one, so `Fields` is `null`. The contract (`src/DualFrontier.Contracts/Modding/IModFieldApi.cs`) exposes `RegisterField<T>(string id, int width, int height)`, `GetField<T>(string id)`, `IsRegistered(string id)` — string field ids namespaced by mod id (`"vanilla.magic.mana"` for mod `vanilla.magic`), capability-gated at acquisition. Storage semantics defer to [FIELDS.md](./FIELDS.md).
+- **`IModApi.ComputePipelines` is a placeholder returning `null`.** The production property is hardwired: `public IModComputePipelineApi? ComputePipelines => null;` (`RestrictedModApi`). The contract itself (`src/DualFrontier.Contracts/Modding/IModComputePipelineApi.cs`) carries only a `Name` property and a self-describing placeholder comment — there is **no registration or dispatch member in the contract today**, and no `DispatchCompute` symbol exists anywhere in `src/` (grep-verified). Mods must null-check and degrade gracefully.
+- **No mod registers a compute pipeline.** `Vanilla.{Combat,Inventory,Magic,Pawn,World}` register nothing: `Initialize` logs the slice's promise, and the mechanics are W5 work. `Vanilla.Core` is the shared mod that holds those promises. `Vanilla.Scenario` and the Weather pair ship content and no pipeline. `Vanilla.Electricity`, `Vanilla.Water` and `Vanilla.Movement` do not exist as projects.
 - **The V1 pipeline is engine-composed.** Where V1 runs at all (smoke test, tests), pipelines are constructed via the `Runtime` factories (§4.3), not via any mod surface.
 
 ### 3.3 Mod unload — V resource cleanup (Step 3.6)
@@ -467,7 +467,7 @@ The mod-unload chain (MOD_OS_ARCHITECTURE.md §9-series law) includes a V-substr
 - **No native primitive exists.** `df_vulkan_unload_mod_resources` has **no symbol in the native tree** (grep over `native/` headers and sources: zero hits) — the predecessor presented the C signature and `VulkanModUnloadResult` struct as a landed ABI; on disk they are design-only, mirrored in shape by the managed `Result` class. This document records the C-level surface as design, not shipped.
 - **Precondition already real.** The К-L18 quiescent-state check that must precede Step 3.6 *is* shipped — `df_pipeline_is_quiescent` (§2.5) — so the ordering contract holds even while the cleanup body is vacuous.
 
-> **FENCED (target / planned — not current truth):** Full implementation lands when mod-registered Vulkan resources exist to clean: the native `df_vulkan_unload_mod_resources(const char* mod_id, VulkanModUnloadResult* out)` primitive performing `vkDestroyPipeline` / `vkFreeDescriptorSets` / `vkDestroyBuffer` / `vkDestroyImage` over per-mod-tracked handles, best-effort sequential, error messages surfaced in the result struct; the managed wrapper switches from placeholder to P/Invoke translation. Per-mod resource tracking parallels the pipeline-registration bookkeeping of §4.3. Sequenced with the mod-facing registration surface (§3.1) — see [ROADMAP §Native foundation tracks](../ROADMAP.md); resource-ownership rows for these handles belong to [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) at its ratification.
+> **FENCED (target / planned — not current truth):** Full implementation lands when mod-registered Vulkan resources exist to clean: the native `df_vulkan_unload_mod_resources(const char* mod_id, VulkanModUnloadResult* out)` primitive performing `vkDestroyPipeline` / `vkFreeDescriptorSets` / `vkDestroyBuffer` / `vkDestroyImage` over per-mod-tracked handles, best-effort sequential, error messages surfaced in the result struct; the managed wrapper switches from placeholder to P/Invoke translation. Per-mod resource tracking parallels the pipeline-registration bookkeeping of §4.3. Sequenced with the mod-facing registration surface (§3.1) — see [ROADMAP §Native foundation tracks](../ROADMAP.md); [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) holds no per-handle lifetime rows for them; they are added there with the registration surface.
 
 ---
 
@@ -599,7 +599,7 @@ The production frame loop uses the smoke-test-proven pattern (`LauncherRenderer.
 
 ### 5.4 Device-wide waitIdle census
 
-`vkDeviceWaitIdle` is deliberately rare. Every **production** call site at HEAD, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation, both triggers (`LauncherRenderer.cs:129,187`); renderer shutdown (`LauncherRenderer.cs:205`); runtime disposal (`Runtime.cs:446`). The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. The two shutdown-path calls (renderer, runtime) are, per the session shutdown audit (N-19), the only real quiesce waits in the entire process shutdown sequence — the process-wide shutdown gap is owned by [ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6, not this document.
+`vkDeviceWaitIdle` is deliberately rare. Every **production** call site at HEAD, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation, both triggers (`LauncherRenderer.cs:129,187`); renderer shutdown (`LauncherRenderer.cs:205`); runtime disposal (`Runtime.cs:446`). The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
 
 ### 5.5 Why relaxed read visibility is acceptable (carried rationale)
 
@@ -714,6 +714,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | REV_5A (CORPUS_REVISION_1) (v1.0.6 → v1.0.7 PATCH): §3.2 `IModApi.Fields` is not wired in production; the §3.2 mod census and the title say what is on disk; §3.3 pointer to the lifetime document. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |
