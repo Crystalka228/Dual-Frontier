@@ -7,14 +7,14 @@ lifecycle: LOCKED
 owner: Crystalka
 version: 1.2.1
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q3
 title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
 supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
+last_review_date: 2026-12-23
 last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
@@ -44,7 +44,7 @@ The architectural authority for Dual Frontier's unified Vulkan 1.3 layer — one
 The V substrate runs on exactly one hardware tier and refuses to start on anything below it. Per К-L19 (KERNEL_ARCHITECTURE.md Part 0), the mandate is **Vulkan 1.3 API + a compute-capable queue family**, and the enforcement is **fail-fast at startup, not graceful degradation**. Two shipped enforcement sites, both verified at HEAD `35364c2`:
 
 1. **Instance-level version gate** — `VulkanInstance` asks for the Vulkan loader, verifies that `vkEnumerateInstanceVersion` gives at least `VK_API_VERSION_1_3`, and throws `CannotStartException` otherwise (`VulkanInstance.VerifyLoaderVersion`).
-2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs`); it checks the version of the selected device, which is not that of the loader, and requires a compute queue family (`HardwareCapabilityCheck.ShortfallOf`, which the choice of the device asks too), throwing `HardwareCapabilityException`; the message names the first cards of the tier. A device of the tier is chosen before a discrete one below it. No further substrate composition occurs after a rejection.
+2. **Composition-level capability gate** — `Runtime.Create` invokes `HardwareCapabilityCheck.Verify` immediately after `VulkanDevice` construction (`src/DualFrontier.Runtime/Runtime.cs`); it checks the version of the selected device, which is not that of the loader, and requires a compute queue family (`HardwareCapabilityCheck.ShortfallOf`, which the choice of the device asks too), throwing `HardwareCapabilityException`; its message names the device and what it lacks. A device of the tier is chosen before a discrete one below it. No further substrate composition occurs after a rejection.
 
 The hardware-tier exclusion is an accepted architectural choice, not an oversight: the corresponding CPU execution story is an equivalence *oracle*, never a runtime fallback (§6). Revisiting the tier floor is an audience-driven decision tracked in [ROADMAP §Hardware tier expansion cascade](../ROADMAP.md); nothing in this document creates a fallback obligation.
 
@@ -173,7 +173,7 @@ assets/
 mods/                                  // strict-v3 skeletons + example (§3.2)
   DualFrontier.Mod.Example/
   DualFrontier.Mod.Vanilla.{Combat,Core,Inventory,Magic,Pawn,World}/
-  Directory.Build.targets              // manifest copy + hotReload Release rewrite — NO shader builds (§1.4)
+  Directory.Build.targets              // copies each mod, rewrites hotReload in Release — NO shader builds (§1.4)
 
 native/
   DualFrontier.Core.Native/            // C++ kernel (CMake)

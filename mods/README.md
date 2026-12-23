@@ -56,7 +56,7 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Mods directory index

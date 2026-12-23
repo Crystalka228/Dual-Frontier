@@ -110,6 +110,9 @@ public sealed class DistributionFolderTests : IDisposable
     [InlineData("Configuration=Debug", "is a Release build")]
     [InlineData("NoBuild=true", "without --no-build")]
     [InlineData("RuntimeIdentifier=solaris-x64", "cannot be made here")]
+    [InlineData("RuntimeIdentifier=linux-s390x", "cannot be made here")]
+    [InlineData("OutDir=../elsewhere/", "OutDir is set")]
+    [InlineData("UseAppHost=false", "no program to start")]
     [InlineData("PublishDir=../elsewhere/", "and nowhere else")]
     [InlineData("PublishDir=../dist-devbridge/", "and nowhere else")]
     public async Task WhatMakesNoDistribution_IsRefusedWithTheReason(string property, string reason)

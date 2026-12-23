@@ -55,13 +55,13 @@ The game is `DualFrontier.Launcher` in that folder. Both folders are ignored by 
   without `game.manifest.json` is not deleted but refused, unless it is empty.
 - **The two forms share `dist/`.** The last publish decides which one it is.
 - **The bridge cannot get into `dist/`.** Builds with and without it share `bin/` and `obj/`, so what an
-  earlier build left there is never taken: `--no-build` is refused, and so is `--no-restore` after a restore
-  for the other kind.
+  earlier build left there is never taken: `--no-build` is refused, and so is a Launcher or a dependency file
+  of the other kind. Do not publish both kinds at once.
 - An output folder (`-o`) is refused. Copy the result instead.
 - Without the native library the error comes after the build of the managed projects, because the
   Launcher is asked for it.
 - The first self-contained publish fetches the runtime from the package source.
-- A folder for another operating system is refused: the kernel is built for the system it is built on.
+- A folder for another operating system or processor is refused: the kernel is built for the system it is built on.
 - The folder is not everything: a player also needs a Vulkan driver and the X libraries that the root
   [README](/README.md) names. A .NET runtime in a home directory is found only through `DOTNET_ROOT`.
 - A build of the solution builds this project too, to an empty assembly, and assembles nothing.

@@ -5,8 +5,9 @@
   -->
   <PropertyGroup>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <PublishDir>$(MSBuildThisFileDirectory)..\dist\</PublishDir>
-    <PublishDir Condition="'$(DevBridge)' == 'true'">$(MSBuildThisFileDirectory)..\dist-devbridge\</PublishDir>
+    <!-- Relative, because the SDK cannot copy to a full path that holds an apostrophe. -->
+    <PublishDir>..\dist\</PublishDir>
+    <PublishDir Condition="'$(DevBridge)' == 'true'">..\dist-devbridge\</PublishDir>
   </PropertyGroup>
 
   <!--
@@ -42,12 +43,12 @@
     <Error Condition="'$(Configuration)' != 'Release'"
            Text="A distribution is a Release build: only there are the manifests of the vanilla mods written for a player. Publish with -c Release." />
     <!-- The kernel is built for the system it is built on, whatever the runtime identifier says. -->
-    <PropertyGroup>
-      <_RuntimeOfThisSystem Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-</_RuntimeOfThisSystem>
-      <_RuntimeOfThisSystem Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-</_RuntimeOfThisSystem>
-    </PropertyGroup>
-    <Error Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('$(_RuntimeOfThisSystem)'))"
+    <Error Condition="'$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != '$(NETCoreSdkPortableRuntimeIdentifier)'"
            Text="A distribution for $(RuntimeIdentifier) cannot be made here: its native library has to be built on that system. Publish there." />
+    <Error Condition="'$(OutDir)' != '$(OutputPath)'"
+           Text="OutDir is set, and every project would build into that one folder, the mods over each other. Publish without it." />
+    <Error Condition="'$(UseAppHost)' == 'false'"
+           Text="Without its host the folder has no program to start. Publish without UseAppHost=false." />
     <Error Condition="'$(NoBuild)' == 'true'"
            Text="A distribution is built by its own publish: what was built before may hold the development bridge. Publish without --no-build." />
     <Error Condition="'$([MSBuild]::NormalizeDirectory($(PublishDir)))' != '$([MSBuild]::NormalizeDirectory($(_DistributionFolder)))'"
@@ -76,13 +77,18 @@
     <Error Condition="'@(_NativeLibrary)' == ''"
            Text="The native library is not built, and this project does not build it. Run in the root of the repository: cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build -G Ninja -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build native/DualFrontier.Core.Native/build" />
 
-    <!-- The dependency file follows the last restore, and a restore for the bridge names the bridge. -->
+    <!-- The builds with and without the bridge share obj/. The dependency file follows the last restore, and the
+         Launcher itself may come from a build of the other kind that ran at the same time. -->
     <PropertyGroup>
       <_DependencyFile Condition="'%(_DistributionFile.RelativePath)' == 'DualFrontier.Launcher.deps.json'">%(_DistributionFile.FullPath)</_DependencyFile>
-      <_NamesTheBridge>$([System.IO.File]::ReadAllText('$(_DependencyFile)').Contains('DualFrontier.DevBridge'))</_NamesTheBridge>
+      <_LauncherFile Condition="'%(_DistributionFile.RelativePath)' == 'DualFrontier.Launcher.dll'">%(_DistributionFile.FullPath)</_LauncherFile>
+      <_WantsTheBridge>false</_WantsTheBridge>
+      <_WantsTheBridge Condition="'$(DevBridge)' == 'true'">true</_WantsTheBridge>
+      <_DependenciesNameTheBridge>$([System.IO.File]::ReadAllText('$(_DependencyFile)').Contains('DualFrontier.DevBridge'))</_DependenciesNameTheBridge>
+      <_LauncherNamesTheBridge>$([System.IO.File]::ReadAllText('$(_LauncherFile)').Contains('DualFrontier.DevBridge'))</_LauncherNamesTheBridge>
     </PropertyGroup>
-    <Error Condition="('$(DevBridge)' == 'true' and !$(_NamesTheBridge)) or ('$(DevBridge)' != 'true' and $(_NamesTheBridge))"
-           Text="The last restore was for the other kind of build, with or without the development bridge. Publish without --no-restore." />
+    <Error Condition="'$(_DependenciesNameTheBridge)' != '$(_WantsTheBridge)' or '$(_LauncherNamesTheBridge)' != '$(_WantsTheBridge)'"
+           Text="The Launcher in bin/ is of the other kind of build, with or without the development bridge. Publish without --no-restore and one kind after the other; if it stays, delete bin/ and obj/ of src/DualFrontier.Launcher." />
   </Target>
 
   <!--
