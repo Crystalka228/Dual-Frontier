@@ -20,8 +20,9 @@ reviewer: Crystalka
 # tools/briefs
 
 The execution briefs of past and current cascades. A brief is the specification of one cascade:
-its facts, deliverables, writer specifications and halt conditions. When a change needs one:
-[DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 3.3; its form:
+its facts, deliverables, writer specifications and halt conditions. When a change needs none:
+[DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 4; what a brief carries:
+section 3.3; its form:
 [BRIEF_TEMPLATE](/docs/methodology/BRIEF_TEMPLATE.md).
 
 ## Boundaries

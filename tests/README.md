@@ -20,7 +20,7 @@ section 8. Read section 8 before the first run: piping `dotnet test` can hang th
 - The `Fixture.*` projects are mods for the loader to load, not libraries. The Modding tests
   reference them with `ReferenceOutputAssembly=false`, so their types never enter the default
   load context. A new fixture needs the same edge, or a targeted run uses a stale or missing
-  copy.
+  copy. The one exception is `Fixture.VanillaMod_HotReloadOverride`, which its test builds itself.
 - A new Vulkan struct that crosses P/Invoke gets a `Marshal.SizeOf` test against its size in
   the Vulkan specification, in `DualFrontier.Runtime.Tests/Vulkan`.
 

@@ -26,11 +26,12 @@ compute side. Managed code reaches it only through `DualFrontier.Core.Interop`.
 
 - It knows nothing of the game.
 - The only surface is the C ABI (`DF_API`); the C++ classes are not exported. Its error
-  semantics: [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md) section 5;
-  ownership and layout across it:
-  [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) sections 3 and 4.
+  semantics: [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md) section 5 and
+  [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 4;
+  ownership and layout across it: section 3 of the latter.
 - Native code calls managed code only through the registered batched trampoline
-  (KERNEL_ARCHITECTURE section 4, Rule 5).
+  (KERNEL_ARCHITECTURE section 4, Rule 5). The bus subscribe functions take a callback as well;
+  no production code uses them.
 
 ## What the code does not show
 

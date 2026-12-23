@@ -63,6 +63,11 @@ The module documents (`README.md`, `MODULE.md`) sit beside the code they describ
 - [SYNTHESIS_RATIONALE](/docs/governance/SYNTHESIS_RATIONALE.md): where do the register's rules come from?
 - [BYPASS_LOG](/docs/governance/BYPASS_LOG.md): when was the governance gate skipped?
 
+## Drafts and design
+
+- [PERSISTENCE_SNAPSHOT_CONTRACT](/docs/architecture/PERSISTENCE_SNAPSHOT_CONTRACT.md): what must a save hold (a draft, not law)?
+- [mechanics](/docs/mechanics/README.md): how are the game mechanics meant to work?
+
 ## Live trackers
 
 - [ROADMAP](/docs/ROADMAP.md): what is closed and what comes next.

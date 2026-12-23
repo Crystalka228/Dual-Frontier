@@ -58,10 +58,6 @@ legend, which is declared once in the live file. A move or a split of the ledger
 Report naming its path; a config that cannot be read (no `ledgers`, an entry without a `path`, an unknown `vocabulary`, a path listed twice)
 is a Report. The rules are FRAMEWORK section 14.5. The file is configuration, not a register entry.
 
-### `MODULE.md`
-
-This file. Enrolled in the register as `DOC-F-TOOLS-GOVERNANCE`.
-
 ## Running the tool
 
 ```bash
@@ -94,12 +90,6 @@ in [`DEVELOPMENT_HYGIENE.md`](../../docs/methodology/DEVELOPMENT_HYGIENE.md) sec
 
 The walk is the filesystem, not the git index, so a `.md` file anywhere under the root is in scope
 unless excluded: run artifacts, patches and reports that are `.md` files live outside the tree.
-
-## Retired
-
-The PowerShell scripts that once lived here (`sync_register.ps1`, `render_register.ps1`,
-`query_register.ps1`) are retired. The register is plain YAML: read `REGISTER.yaml` or
-`CURRENT_AUTHORITY_SURFACE.yaml` directly, or filter them with any YAML tool.
 
 ## See also
 

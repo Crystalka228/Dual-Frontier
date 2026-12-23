@@ -16,11 +16,12 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 
 ## What the code does not show
 
-- One bus is live. The five genre properties of `IGameServices` return the same object over one
+- One bus is live. The genre properties of `IGameServices` return the same object over one
   `DomainEventBus` ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 1 and 4).
 - A synchronous handler runs on the publisher's thread, inside a parallel phase, under the
   publisher's execution context. A handler subscribed through `SystemBase.Services` therefore sees
-  the publisher's world and identity. Handlers must not block.
+  the publisher's world and identity. One subscribed through `IModApi` or `ISystemContext` runs
+  under its own captured context. Handlers must not block.
 - `[Deferred]` events wait for the end of the current phase; one published during that flush waits
   for the next.
 - Subscribing an equal delegate twice does nothing. A system that subscribes owes an

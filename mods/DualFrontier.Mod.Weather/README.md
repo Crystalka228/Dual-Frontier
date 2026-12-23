@@ -18,7 +18,8 @@ the publish and subscribe capabilities for the event
   entity, so the weather resumes and does not reset.
 - On dispose it removes its tint. Dropping the subscription alone would leave the last tint on
   the scene.
-- Its component is private and is not `[ModAccessible]`: no other mod can read it.
+- Its component carries no `[ModAccessible]`, so it has no capability token, and another regular
+  mod cannot name its type.
 
 ## Tests
 

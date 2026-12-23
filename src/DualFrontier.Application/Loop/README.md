@@ -19,9 +19,10 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   because the world releases its compute pipelines while the device is still alive. The host
   calls `session.Dispose` before it shuts the renderer down.
 - Shutdown first stops the thread and waits for the pipeline, with a deadline for each wait. A
-  missed wait, or a world that refuses destruction, ends the process without native teardown.
-- There is no retry: a second `Dispose` does nothing, even after a step threw. No member of the
-  session throws after disposal.
+  missed wait ends the process with no teardown. A world that refuses destruction ends it too,
+  after the mods, native scheduler and bus are gone.
+- There is no retry: a second `Dispose` does nothing, even after a step threw. Use after
+  disposal is not detected: `Controller` still reaches the pipeline of a destroyed world.
 - Cancelling the loop does not cut a catch-up batch: up to five ticks may still run.
 - Pausing sets a flag and returns. It does not wait for the tick in progress.
   `SimulationStateController` likewise sets a flag; with no pipeline initialised, "quiescent"

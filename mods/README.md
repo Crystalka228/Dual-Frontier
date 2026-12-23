@@ -14,7 +14,7 @@ The other mods are not loaded by the game:
   shipped game drives the mod menu, so it runs only in tests;
 - the Example mod is copied to the test fixtures only.
 
-The five domain mods (World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. Each logs
+The domain mods (World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. Each logs
 what it will own; the gameplay systems still live in `src/DualFrontier.Systems`.
 
 ## Boundaries

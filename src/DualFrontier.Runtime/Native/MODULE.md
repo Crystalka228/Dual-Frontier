@@ -36,7 +36,8 @@ constants. Only the rest of Runtime calls them.
 Vulkan:
 - The library is declared as `vulkan-1.dll` everywhere. On Linux a resolver loads
   `libvulkan.so.1`. An assembly takes one resolver, so extend it rather than add a second.
-- Extension functions are not exports of the loader; fetch them with `vkGetInstanceProcAddr`.
+- The surface and swapchain functions (KHR) are exports of the loader and are imported directly.
+  The debug-utils functions (EXT) are not: fetch them with `vkGetInstanceProcAddr`.
 - The driver writes whole C structs. A managed struct shorter than the C one corrupts memory, so
   padding is declared by hand. `VkPhysicalDeviceProperties` is 824 bytes on x64,
   `VkPhysicalDeviceMemoryProperties` 520. Add a size test with every new struct.

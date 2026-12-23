@@ -192,8 +192,8 @@ Each tier defines governance regime: change authority, review cadence, approval 
 #### 3.2.4 Tier 4 — Module-local
 
 - **Documents**: src/ READMEs + tests/ README + mods/ READMEs + native/ MODULE.md + tools/**/MODULE.md
-- **Which directories have one**: every project under `src/` and `mods/` that holds behaviour, the native kernel, the `tests/` root, and a subfolder only when it has rules of its own. A test fixture has none, and neither has a tool whose document stands elsewhere.
-- **What it holds, and nothing else**: the purpose; the boundaries, by pointer to their law; what the code does not show (ownership, threads, order, a stub that looks finished, a type nobody calls); where the tests are. It holds no list of files or types, no code example, no task list, no phase, no history and no count: those repeat the code and age with it.
+- **Which directories have one**: every project under `src/` and `mods/`, the native kernel, the roots `mods/` and `tests/`, `tools/briefs` and `tools/governance`, and a subfolder only when it has rules of its own. A test fixture has none, nor has a tool whose document stands elsewhere, nor a mod with no mechanics yet, which `mods/README.md` names.
+- **What it holds, and nothing else**: the purpose; the boundaries, by pointer to their law; what the code does not show (ownership, threads, order, a stub that looks finished, a type nobody calls); where the tests are. It holds no list of files or types, no code example, no task list, no phase, no history and no count: those repeat the code and age with it. The document of a tool also holds its commands, options, exit codes and configuration files.
 - **Change authority**: updated as part of any commit touching the module's source
 - **Review cadence**: `on-source-commit+quarterly` — with source commits + quarterly Phase-led sweep (precedent: A'.0.5 Phase 6)
 - **Approval gate**: grouped with source commit (no separate gate)

@@ -28,7 +28,7 @@ fields.
 - Field storage belongs to the kernel
   ([FIELDS](../../../docs/architecture/FIELDS.md)); dispatch and its guarantees are
   [VULKAN_SUBSTRATE](../../../docs/architecture/VULKAN_SUBSTRATE.md) sections 4.3 and 5.1.
-- Every shader has a CPU reference kernel in `DualFrontier.Core.Interop/CpuKernels` (section 6.2).
+- The diffusion shader has CPU reference kernels in `DualFrontier.Core.Interop/CpuKernels` (section 6.2).
 
 ## What the code does not show
 - No production code dispatches compute. The tests and the smoke scenes do.

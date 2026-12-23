@@ -15,7 +15,7 @@ because a mod's load context cannot find them in the mod directory.
 
 - Seeding runs from a world-seeder hook, outside the system graph. A seeding system would be a
   second writer of components that gameplay systems already own.
-- The colony is seeded once, marked by a private component. Terrain is scattered at every
+- The colony is seeded once, marked by a component of this mod's own. Terrain is scattered at every
   initialization, because the grid is new each time.
 - Unloading leaves the colony entities in the world.
 - The gameplay systems subscribe to the bus outside the mod's records, so unload does not

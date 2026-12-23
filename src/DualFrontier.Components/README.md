@@ -13,8 +13,8 @@ lives in `src/`.
   ([MOD_OS_ARCHITECTURE](../../docs/architecture/MOD_OS_ARCHITECTURE.md), the capability model).
 
 ## What the code does not show
-- The engine registers none of these types. Without the scenario mod no vanilla component exists
-  in the registry.
+- The engine registers none of these types. The scenario mod does, except `FactionComponent` and
+  `WorkbenchComponent`. A type nobody registered gets an id under `kernel` on first use.
 - A `default` value or a fresh array element skips field initialisers: a `MindComponent` made that
   way has zero mood and a zero break threshold.
 - `StorageComponent` holds native containers. A `default` one has no valid map, reports itself not
