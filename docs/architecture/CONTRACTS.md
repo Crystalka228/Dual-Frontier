@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.0
+version: 2.2.1
 first_authored: 2026-07-15
-last_modified: '2026-08-31'
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: 2027-Q3
 title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
 supersedes:
 - DOC-A-CONTRACTS
 review_cadence: on-change+annual
-last_review_date: 2026-07-19
-last_review_event: 'MINOR 2.0.0 -> 2.1.0 2026-08-20 (W3_WEATHER_SLICE C8, DOC-D-W3_WEATHER_SLICE_BRIEF; operator ratification 2026-08-20): NEW section 4.2 records the four additive Sdk/ISystemContext members -- entity lifecycle (CreateEntity/DestroyEntity/IsEntityAlive, gap G1) and SetAmbientTint (gap G2) -- with ContractsVersion.Current 2.0.0 -> 2.1.0; additive for mods because the interface is engine-implemented, so ^2.0.0 pins stay satisfied; zero native change (all four promote existing engine primitives); IPresentationSink deliberately kept out of Contracts; BD-9/W6 absorption trigger recorded; section 5 current version corrected. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 2.2.0 -> 2.2.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 3 states what the shipped mods share, section 5 says what CI runs instead of saying there is none, and section 6 numbers the reserved Mod API analyzer family DFK021. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 ---
@@ -82,7 +82,7 @@ public class ArtifactMod : IMod
 }
 ```
 
-The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs:7-17`) a type-vendor assembly in the shared ALC. Both are structurally legal; only the fixture test suite exercises the Shared path today — all seven shipped mods reference `DualFrontier.Contracts` alone.
+The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs:7-17`) a type-vendor assembly in the shared ALC. Both are structurally legal. No mod under `mods/` publishes an `IModContract`; two of them are shared mods, `dualfrontier.vanilla.core` and `dualfrontier.weather.contracts`, and the Weather pair uses the shared path for its event type.
 
 ## §4 Contract evolution
 
@@ -147,7 +147,7 @@ Two declaration paths, both wired into production (not test-only):
 - **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), checked by `ContractsVersion.IsCompatible` (`:84-94`).
 - **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.cs:56-61`), checked by `IsSatisfiedBy` (`:100-110`).
 
-Both run inside `ContractValidator.ValidateContractsVersions` (`ContractValidator.cs:124-178`), invoked from `ModIntegrationPipeline`'s production `Apply` (`:371`) — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), though nothing in-repo re-runs those tests on every change (there is no CI).
+Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), though no workflow re-runs those tests: the only tests CI runs are the governance tests (`.github/workflows/governance.yml`).
 
 State the direction precisely: **not** "refuses newer major only." Both paths require the running build's major to **exactly equal** the mod's required major — a mismatch either direction is refused. Within a matching major it is a genuine floor: required minor.patch must be ≤ the running build's, with no way to express a ceiling short of the next major — except the v2 exact form (`apiVersion` without `^`), which pins the version outright.
 
@@ -157,7 +157,7 @@ State the direction precisely: **not** "refuses newer major only." Both paths re
 
 ## §6 Enforcement reality
 
-The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents 17 enforced rules, wired into all 12 `src/` projects. None of the 17 is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK020 family) names one either.
+The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents the enforced rules, wired into all 12 `src/` projects. None of them is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK021 family) names one either.
 
 **W2/BD-3 dissolved this gap rather than filling it.** `[SystemAccess]` no longer declares buses — its `bus:`/`Buses` members were deleted with the genre taxonomy (F-54, W2 C2/C4) — and one generic router replaced the five genre buses (§2). There is no per-genre publish scope left for an analyzer to verify; the capability gate (`kernel.publish:<FQN>`, MOD_OS_ARCHITECTURE.md §3.6) is now the only publish-authorization boundary, and it is enforced at runtime, not by dependency graph.
 
@@ -169,7 +169,7 @@ The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus pu
 | MOD_OS_ARCHITECTURE.md | defers-to | capability grammar, ALC, manifest schema |
 | MODDING.md | cites | ALC resolution truth (no refusal list) + author guide |
 | ECS.md | defers-to | component storage/access rules |
-| ANALYZER_RULES.md | cites | shipped enforcement (17 rules, A'.9.1) |
+| ANALYZER_RULES.md | cites | shipped enforcement |
 | KERNEL_ARCHITECTURE.md | cites | К-L3/К-L4 storage-path + type-id law, К-L9 |
 | ARCHITECTURE.md | cites | umbrella census; sibling document |
 | EXECUTION_AUTHORITY_MATRIX.md | cites | R5/R6 event-routing cutover context |
@@ -182,6 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |
 | **2.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C2/C3.** NEW §4.2 records four additive `Sdk/ISystemContext` members — the entity lifecycle (`CreateEntity`/`DestroyEntity`/`IsEntityAlive`, closing gap G1) and the `SetAmbientTint` presentation primitive (gap G2) — with `ContractsVersion.Current` 2.0.0 → 2.1.0 (`:20`); §5 current version corrected 2.0.0 → 2.1.0. Additive for mods (engine-implemented interface, mods consume only), so `^2.0.0` pins stay satisfied. Zero native change: all four promote primitives the engine already had. `SetAmbientTint` absorption trigger recorded (BD-9/W6). EVT-2026-08-20-W3_WEATHER_SLICE. |
 | **2.0.0** | 2026-07-19 | **MAJOR — W2_BUS_CAPABILITY C7 (BD-3a/BD-3b).** The five bus interfaces + `IGameServices` left `DualFrontier.Contracts` for `DualFrontier.Core.Bus` (breaking interface removal); `ContractsVersion.Current` 1.0.0 → 2.0.0 (`:20`). §2 rewritten from the five-bus canon to the departure record + the one-router collapse (getters now cosmetic bridges); §4 generalizes the members-bearing-interface breaking rule off the departed `IGameServices`, and names interface *removal* as breaking; §5 current version corrected 1.0.0 → 2.0.0; §6 bus-publish-scoping gap dissolved with `[SystemAccess(bus:)]` (F-54). Scope row updated. EVT-2026-07-19-W2_BUS_CAPABILITY. |

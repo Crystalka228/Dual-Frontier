@@ -245,17 +245,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.0
+  version: 2.2.1
   first_authored: 2026-07-15
-  last_modified: 2026-08-31
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
   supersedes:
   - DOC-A-CONTRACTS
   review_cadence: on-change+annual
-  last_review_date: 2026-07-19
-  last_review_event: 'MINOR 2.0.0 -> 2.1.0 2026-08-20 (W3_WEATHER_SLICE C8, DOC-D-W3_WEATHER_SLICE_BRIEF; operator ratification 2026-08-20): NEW section 4.2 records the four additive Sdk/ISystemContext members -- entity lifecycle (CreateEntity/DestroyEntity/IsEntityAlive, gap G1) and SetAmbientTint (gap G2) -- with ContractsVersion.Current 2.0.0 -> 2.1.0; additive for mods because the interface is engine-implemented, so ^2.0.0 pins stay satisfied; zero native change (all four promote existing engine primitives); IPresentationSink deliberately kept out of Contracts; BD-9/W6 absorption trigger recorded; section 5 current version corrected. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 2.2.0 -> 2.2.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 3 states what the shipped mods share, section 5 says what CI runs instead of saying there is none, and section 6 numbers the reserved Mod API analyzer family DFK021. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 - register_id: DOC-A-ECS
@@ -823,9 +823,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
-  last_modified: 2026-08-20
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -833,8 +833,8 @@ documents:
   - DOC-A-MODDING
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
-  last_review_date: 2026-07-17
-  last_review_event: 'MINOR 1.0.2 -> 1.1.0 2026-08-20 (W3_WEATHER_SLICE C8): NEW section 3.1 documents ISystemContext for authors (per-tick surface, W3 entity lifecycle + SetAmbientTint, hold-the-id vs do-not-hold-the-context); section 7 gains the strict-gate opt-in rule (declaring any token enforces all) and the owner-namespaced token rule with dependency-vs-capability doing different jobs; section 9 records the shipped Weather pair as the copyable reference plus the three shape mistakes (assembly name = mod id, Private=false, shared-mod session lifetime). No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 1.1.0 -> 1.1.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the examples match the present SDK -- no bus attribute, apiVersion ^2.0.0, owner-namespaced capability tokens, the full IModApi member list. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -871,9 +871,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.3
+  version: 1.5.0
   first_authored: 2026-07-15
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Mod OS Architecture (authored rework; merges MOD_PIPELINE + ISOLATION — one unload chain, one fault timing, one capability grammar)
@@ -882,8 +882,8 @@ documents:
   - DOC-A-MOD_PIPELINE
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
-  last_review_date: 2026-11-22
-  last_review_event: 'PATCH 1.4.2 -> 1.4.3 2026-11-22 (REV_3 (CORPUS_REVISION_1)): the 1.3.1 history row cross-references F-60 at the file that holds it, docs/LEDGER_ARCHIVE.md; the F-ledger left ROADMAP. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'MINOR 1.4.3 -> 1.5.0 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the fault path is stated as the scheduler and the bus route it -- detection and quarantine are present truth, nothing surfaces a fault (F-97) -- and event routing, the shutdown use of UnloadAll and the K-L21 numbering match the code. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE

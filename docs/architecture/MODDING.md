@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
-last_modified: '2026-08-20'
+last_modified: '2026-12-22'
 content_language: en
 next_review_due: 2027-Q3
 title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-MODDING
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
-last_review_date: 2026-07-17
-last_review_event: 'MINOR 1.0.2 -> 1.1.0 2026-08-20 (W3_WEATHER_SLICE C8): NEW section 3.1 documents ISystemContext for authors (per-tick surface, W3 entity lifecycle + SetAmbientTint, hold-the-id vs do-not-hold-the-context); section 7 gains the strict-gate opt-in rule (declaring any token enforces all) and the owner-namespaced token rule with dependency-vs-capability doing different jobs; section 9 records the shipped Weather pair as the copyable reference plus the three shape mistakes (assembly name = mod id, Private=false, shared-mod session lifetime). No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-22
+last_review_event: 'PATCH 1.1.0 -> 1.1.1 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the examples match the present SDK -- no bus attribute, apiVersion ^2.0.0, owner-namespaced capability tokens, the full IModApi member list. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -40,7 +40,7 @@ A practical guide for mod authors: what `IMod`/`IModApi` let you do, what the ma
 
 ## 1. Why contracts, not references
 
-A mod project has exactly one `ProjectReference`: `DualFrontier.Contracts`. It cannot reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — no project file makes `using DualFrontier.Core;` compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`; `ModLoader.cs:11-13`) and holds in practice: every one of the 7 mod projects under `mods/` and every test-fixture mod under `tests/Fixture.*` references only `DualFrontier.Contracts.csproj` (the sole exception is fixture-to-fixture, §9).
+A mod project references one engine project: `DualFrontier.Contracts`. It does not reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — so `using DualFrontier.Core;` does not compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`; `ModLoader.cs:11-13`) and holds in practice: nine of the ten mod projects under `mods/` reference no other engine project; the exception is `dualfrontier.vanilla.scenario`, the product's own composition mod, which also references `Components`, `Systems` and `AI` (MOD_OS_ARCHITECTURE.md §1.4). A mod also references the shared mods it depends on (§9).
 
 A mod interacts with the running game exclusively through `IModApi`, handed to it in `IMod.Initialize`. Slower to write than RimWorld-style Harmony patching, but a mod that only calls declared, versioned surface keeps working across core and other-mod updates.
 
@@ -67,6 +67,8 @@ public interface IModApi
     void RegisterComponent<T>() where T : unmanaged, IComponent;        // Path α — NativeWorld struct storage
     void RegisterManagedComponent<T>() where T : class, IComponent;     // Path β — per-mod managed store, needs [ManagedStorage]
     void RegisterSystem<T>() where T : class;
+    void RegisterSystem<T>(Func<ISystemServices, T> factory) where T : class;
+    void RegisterWorldSeeder(Action<ISystemContext> seed);
 
     void Publish<T>(T evt) where T : IEvent;
     void Subscribe<T>(Action<T> handler) where T : IEvent;
@@ -76,6 +78,7 @@ public interface IModApi
 
     IReadOnlySet<string> GetKernelCapabilities();
     ModManifest GetOwnManifest();
+    ScenarioConfig? Scenario { get; }
     void Log(ModLogLevel level, string message);
 
     IModFieldApi? Fields { get; }
@@ -88,7 +91,7 @@ Two members need a current-truth correction against the old guide:
 - **`Fields`** — doc comment says "null on builds without K9 field storage support." K9 storage itself *is* shipped (`RawTileField<T>`, see [FIELDS](./FIELDS.md)), but the sub-API is gated separately: the sole production construction site, `ModIntegrationPipeline.cs:399`, calls `new RestrictedModApi(mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities)` — no `fieldRegistry` argument. `Fields` is `null` in every mod loaded through the production pipeline today, regardless of K9's storage-layer status. Null-check unconditionally.
 - **`ComputePipelines`** — always `null` (`RestrictedModApi.cs:216`, hardwired). The old guide's "null pre-K9 (lands at G0)" is stale terminology: G0 was superseded by the V substrate (Q-G-2); V0/V1 shipped the kernel-side compute path, but mod-facing registration is Planned — see [ROADMAP](../ROADMAP.md) §Native foundation tracks.
 
-`Publish`/`Subscribe` are capability-gated: `RestrictedModApi.EnforceCapability` (`RestrictedModApi.cs:230-247`) builds the token `kernel.{publish|subscribe}:{EventType.FullName}` and requires it in `capabilities.required` — *unless* the manifest's capability set is empty entirely, in which case the call is allowed with a console warning ("v1 manifests are accepted in a grace period"). Don't rely on the grace period; declare your tokens (§7).
+`Publish`/`Subscribe` are capability-gated: `RestrictedModApi.EnforceCapability` builds the token `{owner}.{publish|subscribe}:{EventType.FullName}`, where the owner is `mod.<id>` of the mod that vends the type and `kernel` when no owner is registered, and requires it in `capabilities.required` (a mod needs none for a type it registered itself) — *unless* the manifest's capability set is empty entirely, in which case the call is allowed with a console warning ("v1 manifests are accepted in a grace period"). Don't rely on the grace period; declare your tokens (§7).
 
 ### 3.1 `ISystemContext` — what a SYSTEM may do per tick
 
@@ -140,13 +143,16 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 {
   "manifestVersion": "3", "id": "com.example.voidmagic", "name": "Void Magic",
   "version": "1.2.0", "author": "Example Modder", "kind": "regular",
-  "apiVersion": "^1.0.0",
+  "apiVersion": "^2.0.0",
   "entryAssembly": "VoidMagic.dll", "entryType": "VoidMagic.VoidMagicMod",
   "hotReload": true,
-  "dependencies": [ { "id": "com.example.artifactmod", "optional": true } ],
+  "dependencies": [
+    { "id": "com.example.voidmagic.shared" },
+    { "id": "com.example.artifactmod", "optional": true }
+  ],
   "replaces": [],
   "capabilities": {
-    "required": ["kernel.subscribe:VoidMagic.Shared.VoidSpellCastEvent"],
+    "required": ["mod.com.example.voidmagic.shared.subscribe:VoidMagic.Shared.VoidSpellCastEvent"],
     "provided": []
   }
 }
@@ -156,7 +162,7 @@ Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
 - `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`).
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
-- **Contracts-version constraint — two real fields, not one.** `ModManifest.cs` carries both: `RequiresContractsVersion` (line 81), the v1-era field — consumed by the legacy Phase-A path, which strips any `^`/`~` prefix (`ContractsVersion.cs:59-61`) and applies floor-within-major semantics via `IsCompatible`; it cannot express an exact pin; and `ApiVersion` (line 115), the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser` reads both (`:66` and `:192-220`); Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"1.0.0"`). **Six of the seven shipped mods declare `apiVersion` with a caret** (`"^1.0.0"`); the Example mod omits it and falls back to the `requiresContractsVersion` default (`"1.0.0"`) — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
+- **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — consumed by the legacy Phase-A path, which strips any `^`/`~` prefix (`ContractsVersion.Parse`) and applies floor-within-major semantics via `IsCompatible`; it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current` (`2.2.0`), so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs:687-776`).
 - `hotReload` — opt-in boolean, defaults `false` (`ManifestParser.cs:72`).
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.cs:274-285`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read at `ManifestParser.cs:345-356`). A missing required dependency blocks loading; a missing optional one does not.
@@ -201,7 +207,7 @@ Mods do not reference each other's assemblies. A mod that wants to expose an API
 
 ## 9. The shared-mod pattern — the only way to share an event type
 
-This is the fix for the old guide's broken quickstart: `DualFrontier.Events`/`Components` are not in a mod's reference surface (§1), and `DualFrontier.Contracts` defines only the `IEvent` marker interface and bus-routing attributes — no concrete event type lives there to subscribe to (verified: the only `*Event*` files in `DualFrontier.Contracts` are the `IEvent` marker, the `IEventBus` interface, and the two bus-routing attributes `EventBusAttribute.cs`/`EventTierAttribute.cs`). A mod cannot `Subscribe<DeathEvent>` any core event, and cannot `Subscribe<T>` another mod's event type unless that type comes from somewhere both ALCs agree on.
+This is the fix for the old guide's broken quickstart: `DualFrontier.Events`/`Components` are not in a mod's reference surface (§1), and `DualFrontier.Contracts` defines only the `IEvent` marker interface, the `IEventBus` interface and the `[EventTier]` attribute — no concrete event type lives there to subscribe to (the only `*Event*` files in `DualFrontier.Contracts` are `IEvent.cs`, `IEventBus.cs` and `EventTierAttribute.cs`). A mod cannot `Subscribe<DeathEvent>` any core event, and cannot `Subscribe<T>` another mod's event type unless that type comes from somewhere both ALCs agree on.
 
 That somewhere is a **shared mod** — `"kind": "shared"`, no `IMod`, no entry point, loaded once into a singleton `SharedModLoadContext` that every regular mod's `ModLoadContext` delegates to for names it recognizes (`ModLoadContext.cs:45-54`). Tested and working (`tests/Fixture.SharedEvents` + `Fixture.PublisherMod` + `Fixture.SubscriberMod`), and SHIPPED as of W3 — `mods/DualFrontier.Mod.Weather.Contracts` + `mods/DualFrontier.Mod.Weather` is a complete working pair to copy from, exercised end to end through the real pipeline by `WeatherWaveGateTests`.
 
@@ -220,11 +226,9 @@ Three things that trip up a first attempt, all learned from building that pair:
 
 ```csharp
 // MyFirstMod.Events/ItemBlessedEvent.cs
-using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 namespace MyFirstMod.Events;
 
-[EventBus("World")]
 public sealed record ItemBlessedEvent(EntityId ItemId) : IEvent;
 ```
 
@@ -236,9 +240,14 @@ The regular mod references the shared project with `Private=false`, exactly as t
 </ProjectReference>
 ```
 
-Different reason than the old guide gave for the `Contracts` reference (that blanket claim matches no shipped mod's `.csproj` — none of the 7 vanilla/example mods set `Private` on `Contracts`, which resolves from the default context regardless). For a shared-mod reference specifically, `Private=false` stops your build bundling a redundant copy into your own output folder — a copy that, if ever loaded instead of the shared ALC's, hands you a different `Type` for the "same" event and silently breaks `Subscribe`/`Publish` matching.
+Different reason than the old guide gave for the `Contracts` reference (every project under `mods/` sets `Private=false` on `Contracts` too, so no mod folder carries a second copy of it). For a shared-mod reference specifically, `Private=false` stops your build bundling a redundant copy into your own output folder — a copy that, if ever loaded instead of the shared ALC's, hands you a different `Type` for the "same" event and silently breaks `Subscribe`/`Publish` matching.
 
 ```csharp
+// MyFirstMod/MyFirstMod.cs
+using DualFrontier.Contracts.Modding;
+using MyFirstMod.Events;
+namespace MyFirstMod;
+
 public sealed class MyFirstMod : IMod
 {
     public void Initialize(IModApi api) => api.Subscribe<ItemBlessedEvent>(OnItemBlessed);
@@ -249,12 +258,12 @@ public sealed class MyFirstMod : IMod
 
 ## 10. Step-by-step: your first mod
 
-1. **Shared-events project** (skip if you only consume events another mod already vends): `dotnet new classlib -n MyFirstMod.Events -f net10.0`, reference only `DualFrontier.Contracts`, add your event type(s), `"kind": "shared"` manifest (§9).
+1. **Shared-events project** (skip if you only consume events another mod already vends): `dotnet new classlib -n MyFirstMod.Events -f net10.0`, reference only `DualFrontier.Contracts`, set `<AssemblyName>` to the mod id, add your event type(s), `"kind": "shared"` manifest (§9).
 2. **Mod project**: `dotnet new classlib -n MyFirstMod -f net10.0`. Reference `DualFrontier.Contracts` and, if used, the shared-events project with `Private=false`.
 3. **Write the `IMod` implementation** — as in §9.
-4. **Write `mod.manifest.json`** — `manifestVersion: "3"`, `apiVersion` with a caret range, `capabilities.required` naming every event FQN you publish/subscribe (§7).
+4. **Write `mod.manifest.json`** — `manifestVersion: "3"`, `apiVersion` with a caret range, the shared mod in `dependencies`, and `capabilities.required` naming every event you publish/subscribe under its owner (§7).
 5. **Build and place in `mods/com.example.myfirstmod/`** (and `mods/com.example.myfirstmod.events/` if used) — each directory holds its built `.dll` alongside its `mod.manifest.json`.
-6. **Launch the game.** The mod menu applies mods and rebuilds the scheduler; nothing changes mid-session (MOD_OS_ARCHITECTURE.md owns that pipeline).
+6. **List the ids in `rootMods` of `game.manifest.json` and launch the game.** The Launcher loads that set, the shared mod included, from the distribution root's `mods/` directory once at boot, and refuses to start if one of them fails. No mod menu UI drives `ModMenuController`, so nothing else is loaded (MOD_OS_ARCHITECTURE.md owns the pipeline).
 
 ## 11. Unload and reload
 
@@ -270,7 +279,7 @@ The exact unload sequence — order, atomic vs. best-effort, timeout behavior �
 | [CONTRACTS](./CONTRACTS.md) | defers-to | Canonical `IModApi`/`IModContract` surface and the bus list `Publish`/`Subscribe` route through. |
 | [ARCHITECTURE](./ARCHITECTURE.md) | cites | Layer map; the "mods reference only Contracts" row this guide demonstrates in practice. |
 | [FIELDS](./FIELDS.md) | cites | `RawTileField<T>` storage backing `IModFieldApi`, when wired. |
-| [EVENT_BUS](./EVENT_BUS.md) | cites | Bus tiers (`fast`/`normal`/`background`) that capability tokens and `[EventBus]` route through. |
+| [EVENT_BUS](./EVENT_BUS.md) | cites | Bus tiers (`fast`/`normal`/`background`) that capability tokens and `[EventTier]` name. |
 
 ## Amendment protocol
 
@@ -280,6 +289,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The examples match the present SDK: the shared-event record carries no bus attribute (none exists), the manifest example declares `apiVersion` `^2.0.0` and an owner-namespaced token with its shared dependency, section 3 lists every `IModApi` member and the owner-namespaced gate, sections 1 and 9 state what the shipped projects reference, and section 10 names the shared assembly by its mod id and loads a mod through `rootMods`. |
 | **1.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C8.** NEW §3.1 documents `ISystemContext` for mod AUTHORS (the per-tick surface, the W3 entity lifecycle and `SetAmbientTint`, and the hold-the-id / do-not-hold-the-context split). §7 gains the two capability rules W3 made real: declaring ANY token opts a mod into strict enforcement of all of them, and cross-owner tokens name the OWNING shared mod rather than `kernel`, with dependency and capability doing different jobs. §9 records the shipped Weather pair as the copyable reference and the three shape mistakes that break a first attempt (assembly name, `Private=false`, shared-mod session lifetime). EVT-2026-08-20-W3_WEATHER_SLICE. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R2-9..R2-14): apiVersion census corrected 7→6-of-7 (Example omits it); v1-field characterization corrected to code truth (parser strips `^`/`~`, gate is floor-within-major — no exact pin); `*Event*` census gains `IEventBus.cs`; fixture anchor `:9`→`:11`; TechArch 11.8 naming anchor `:16-20`→`:10`; §7 regex restored verbatim (both `?:` non-capturing markers). |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework: reclassified guide/non-normative; manifest examples corrected to the real v3 schema (`apiVersion`/`requiresContractsVersion` dual path, `dependencies[].optional`, no `optionalDependencies`); quickstart replaced with the verified shared-mod pattern; ALC "refusal list" corrected to the actual compile-time-reference-surface model; unload/reload deferred to MOD_OS_ARCHITECTURE.md. |

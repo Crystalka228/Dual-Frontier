@@ -28,7 +28,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.2.0
+  version: 2.2.1
 - register_id: DOC-A-ECS_V2
   path: docs/architecture/ECS.md
   category: A
@@ -106,13 +106,13 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.1.0
+  version: 1.1.1
 - register_id: DOC-A-MOD_OS_ARCHITECTURE
   path: docs/architecture/MOD_OS_ARCHITECTURE.md
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.3
+  version: 1.5.0
 - register_id: DOC-A-PERFORMANCE_V2
   path: docs/architecture/PERFORMANCE.md
   category: A
