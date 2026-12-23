@@ -54,6 +54,11 @@ the game running between calls.
   pictures. `Verdicts/` holds the words and the match with an announced failure. `Runs/RunStore` is the state
   directory. The command line and the server call them and keep no rule of their own about what is a breakage;
   a new front end does the same.
+- **One home for the limits and the texts.** `Limits` holds what a caller may ask for (ticks, entities, lines
+  of the log, tolerance, zoom, seconds) with the defaults, `WholeNumber` the sentence for a number outside, and
+  `Replies/ReplyText` the text below a verdict. An argument outside its limit is refused before the engine is
+  asked. One answer lists 1000 entities or lines at most: `--offset` leads to the other entities, and the
+  whole log is `engine.log` in the directory of the run.
 - **A crash, a kill and an end nobody saw** are three failures (`engine-crashed`, `killed-from-outside`,
   `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, with a short pause between
   (`kill -ABRT $pid; sleep 0.3; kill -ABRT $pid`): .NET swallows the first SIGSEGV or SIGABRT that comes from
@@ -188,6 +193,8 @@ that answer, and any permission to call its tools without a question, is the use
 `tests/DualFrontier.DevBridge.Client.Tests`: the library and the command line, with a fake engine that speaks
 the socket protocol from the contract structs, and shell scripts in place of the display server and the
 Launcher. No test needs a display. A run against the real engine is made by hand.
+`Fakes/StandInEngine` is the one home of those scripts and of their rules: how an engine is told to end, what
+it says last, and that its bridge opens only once it runs. A new test project takes it as a linked source.
 
 `tests/DualFrontier.DevBridge.Mcp.Tests` starts the built server as a process and speaks the protocol
 to it, with the same fake engine and scripts.

@@ -16,6 +16,7 @@ using DualFrontier.Core.Bus;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Randomness;
 using DualFrontier.Modding.Tests.Distribution;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
@@ -78,58 +79,32 @@ public sealed class EngineComposerIntegrationTests
     /// </summary>
     private sealed class Distribution : IDisposable
     {
-        public string Root { get; }
-        public string ModsRoot => Path.Combine(Root, EngineComposer.ModsDirectoryName);
+        private readonly TempDirectory _directory = new();
 
-        private Distribution(string root) { Root = root; }
+        public string Root => _directory.Path;
+        public string ModsRoot => _directory.File(EngineComposer.ModsDirectoryName);
 
         /// <summary>A root whose mods/ directory exists.</summary>
         public static Distribution WithModsDirectory()
         {
-            Distribution d = New();
+            Distribution d = new();
             Directory.CreateDirectory(d.ModsRoot);
             return d;
         }
 
         /// <summary>A root without a mods/ directory, as a first launch can find it.</summary>
-        public static Distribution WithoutModsDirectory() => New();
-
-        private static Distribution New()
-        {
-            string dir = Path.Combine(Path.GetTempPath(), $"df-composer-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(dir);
-            return new Distribution(dir);
-        }
+        public static Distribution WithoutModsDirectory() => new();
 
         /// <summary>Writes a discoverable manifest-only mod directory (no assembly).</summary>
         public void WriteManifestOnlyMod(string directoryName, string id)
-        {
-            string dir = Path.Combine(ModsRoot, directoryName);
-            Directory.CreateDirectory(dir);
-            File.WriteAllText(Path.Combine(dir, "mod.manifest.json"), ManifestJson(id));
-        }
-
-        public static string ManifestJson(string id) =>
-            "{ \"manifestVersion\": \"3\", \"id\": \"" + id +
-            "\", \"name\": \"Composer Fixture\", \"version\": \"1.0.0\" }";
+            => TestManifest.Write(Path.Combine(ModsRoot, directoryName), id);
 
         /// <summary>Copies a mod this test project's build deployed into its Fixtures/ tree.</summary>
         public void CopyDeployedFixture(string assemblyName)
-        {
-            string source = Path.Combine(AppContext.BaseDirectory, "Fixtures", assemblyName);
-            Directory.Exists(source).Should().BeTrue(
-                $"fixture '{assemblyName}' must have been deployed into Fixtures/ by its own build");
+            => TemporaryMods.CopyFixtureFiles(
+                assemblyName, Directory.CreateDirectory(Path.Combine(ModsRoot, assemblyName)).FullName);
 
-            string target = Path.Combine(ModsRoot, assemblyName);
-            Directory.CreateDirectory(target);
-            foreach (string file in Directory.GetFiles(source))
-                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
-        }
-
-        public void Dispose()
-        {
-            try { Directory.Delete(Root, recursive: true); } catch { /* best effort */ }
-        }
+        public void Dispose() => _directory.Dispose();
     }
 
     [Fact]
@@ -280,11 +255,7 @@ public sealed class EngineComposerIntegrationTests
         d.WriteManifestOnlyMod("inside", "tests.composer.inside");
 
         // A manifest directory sitting beside mods/ rather than inside it must not be found.
-        string stray = Path.Combine(d.Root, "outside");
-        Directory.CreateDirectory(stray);
-        File.WriteAllText(
-            Path.Combine(stray, "mod.manifest.json"),
-            Distribution.ManifestJson("tests.composer.outside"));
+        TestManifest.Write(Path.Combine(d.Root, "outside"), "tests.composer.outside");
 
         using EngineSession session = Compose(d);
         session.Controller.BeginEditing();
@@ -514,7 +485,7 @@ public sealed class EngineComposerIntegrationTests
     {
         // Exact on purpose: a mod that joins or leaves mods/ has to be named here
         // (MOD_OS_ARCHITECTURE section 1.1, three mod kinds).
-        string modsRoot = Path.Combine(FindRepoRoot(), "mods");
+        string modsRoot = Path.Combine(Repository.Root, "mods");
         var discoverer = new DefaultModDiscoverer(modsRoot);
 
         IReadOnlyList<DiscoveredModInfo> discovered = discoverer.Discover().Mods;
@@ -558,18 +529,5 @@ public sealed class EngineComposerIntegrationTests
                 $"vanilla.{slice} uses no mod but the shared vendor");
             mod.Manifest.Dependencies[0].ModId.Should().Be("dualfrontier.vanilla.core");
         }
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-                return dir.FullName;
-            dir = dir.Parent;
-        }
-        throw new InvalidOperationException(
-            $"Could not locate DualFrontier.sln walking up from {AppContext.BaseDirectory}");
     }
 }

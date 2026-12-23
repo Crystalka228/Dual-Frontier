@@ -5,6 +5,11 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+  <!-- Helpers that the test projects have in common: tests/README.md. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\TempDirectory.cs" LinkBase="Shared" />
+    <Using Include="DualFrontier.Tests.Shared" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

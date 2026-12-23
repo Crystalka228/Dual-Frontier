@@ -1,16 +1,17 @@
 using System;
 using System.IO;
+using DualFrontier.Modding.Tests.Sharing;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>Mod directories that one test needs. They are deleted with this object.</summary>
 internal sealed class TemporaryMods : IDisposable
 {
-    private readonly DirectoryInfo _temporary = Directory.CreateTempSubdirectory("df-modding-tests-");
+    private readonly TempDirectory _temporary = new();
 
     /// <param name="directoryName">Name of the directory that holds the mods.</param>
     internal TemporaryMods(string directoryName = "mods")
-        => Root = _temporary.CreateSubdirectory(directoryName).FullName;
+        => Root = Directory.CreateDirectory(_temporary.File(directoryName)).FullName;
 
     /// <summary>The directory that holds the mods.</summary>
     internal string Root { get; }
@@ -20,15 +21,8 @@ internal sealed class TemporaryMods : IDisposable
     /// </summary>
     internal string Write(string id, string kind, string entryAssembly = "", string entryType = "")
     {
-        string directory = Directory.CreateDirectory(Path.Combine(Root, id)).FullName;
-        File.WriteAllText(
-            Path.Combine(directory, "mod.manifest.json"),
-            $$"""
-            {
-              "manifestVersion": "3", "id": "{{id}}", "name": "{{id}}", "version": "1.0.0",
-              "kind": "{{kind}}", "entryAssembly": "{{entryAssembly}}", "entryType": "{{entryType}}"
-            }
-            """);
+        string directory = Path.Combine(Root, id);
+        TestManifest.Write(directory, id, kind, entryAssembly, entryType);
         return directory;
     }
 
@@ -43,13 +37,13 @@ internal sealed class TemporaryMods : IDisposable
     /// <summary>Copies the files of a deployed mod into <paramref name="directory"/>.</summary>
     internal static void CopyFixtureFiles(string name, string directory, bool withManifest = true)
     {
-        foreach (string file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", name)))
+        foreach (string file in Directory.GetFiles(TestModPaths.Of(name)))
         {
             string fileName = Path.GetFileName(file);
-            if (withManifest || fileName != "mod.manifest.json")
+            if (withManifest || fileName != TestManifest.FileName)
                 File.Copy(file, Path.Combine(directory, fileName));
         }
     }
 
-    public void Dispose() => _temporary.Delete(recursive: true);
+    public void Dispose() => _temporary.Dispose();
 }

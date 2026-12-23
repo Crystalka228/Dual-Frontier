@@ -1,12 +1,10 @@
 using System.Numerics;
 using DualFrontier.Core.Interop;
-using DualFrontier.Runtime;
 using DualFrontier.Runtime.Assets;
 using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Diagnostic;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Input;
-using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Sprite;
 using DualFrontier.Runtime.Window;
 
@@ -168,7 +166,7 @@ internal static class Program
             Console.WriteLine();
 
             Console.WriteLine("Compute pipeline round-trip (managed-side):");
-            string spvPath = LocateAsset("noop.comp.spv");
+            string spvPath = Repository.Shader("noop.comp.spv");
             byte[] spirv = File.ReadAllBytes(spvPath);
             using var module = new VulkanShaderModule(runtime.VulkanDevice, spirv);
             VulkanComputePipeline pipeline = runtime.ComputePipelines.Register(
@@ -696,19 +694,4 @@ internal static class Program
 
     private static void PrintFrameRate(double fps)
         => Console.WriteLine($"  {(fps >= 60.0 ? "[PASS]" : "[WARN] below 60:")} {fps:F1} loop iterations per second");
-
-    private static string LocateAsset(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could not locate DualFrontier.sln");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
-    }
 }

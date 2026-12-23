@@ -1,15 +1,10 @@
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
-using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Graphics;
 
-/// <summary>
-/// V0.B minimal graphics pipeline integration test (clearcolor fullscreen triangle).
-/// Verifies vkCreatePipelineLayout + vkCreateGraphicsPipelines с full state structures
-/// succeeds on real К-L19 hardware.
-/// </summary>
+/// <summary>The smallest graphics pipeline, a triangle over the whole window, is built on a real device.</summary>
 public sealed class VulkanGraphicsPipelineTests : IDisposable
 {
     private readonly IWindow _window;
@@ -41,21 +36,6 @@ public sealed class VulkanGraphicsPipelineTests : IDisposable
         _window.Dispose();
     }
 
-    private static string FindShaderPath(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could not locate DualFrontier.sln from test base dir.");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
-    }
-
     [RequiresDisplayFact]
     public void PipelineLayout_empty_constructs_non_zero()
     {
@@ -67,8 +47,8 @@ public sealed class VulkanGraphicsPipelineTests : IDisposable
     public void GraphicsPipeline_clearcolor_constructs_successfully()
     {
         using var layout = new VulkanPipelineLayout(_device);
-        using var vert = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("clearcolor.vert.spv"));
-        using var frag = VulkanShaderModule.LoadFromFile(_device, FindShaderPath("clearcolor.frag.spv"));
+        using var vert = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("clearcolor.vert.spv"));
+        using var frag = VulkanShaderModule.LoadFromFile(_device, Repository.Shader("clearcolor.frag.spv"));
         using var pipeline = new VulkanGraphicsPipeline(_device, layout, _renderPass, vert, frag);
         pipeline.Handle.Should().NotBe(IntPtr.Zero);
     }

@@ -9,24 +9,24 @@ namespace DualFrontier.Core.Interop.Tests;
 /// <summary>The upward search for the files of the game, and the refusal that names what is missing.</summary>
 public sealed class ProgramDirectoryTests : IDisposable
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("df-program-directory-").FullName;
+    private readonly TempDirectory _temporary = new();
     private readonly string _program;
 
     public ProgramDirectoryTests()
-        => _program = Directory.CreateDirectory(Path.Combine(_root, "game", "bin")).FullName;
+        => _program = Directory.CreateDirectory(Path.Combine(_temporary.Path, "game", "bin")).FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _temporary.Dispose();
 
     [Fact]
     public void The_nearest_directory_that_holds_the_marker_wins()
     {
-        File.WriteAllText(Path.Combine(_root, "marker"), "");
-        ProgramDirectory.FindUpwards("marker", File.Exists, out _, _program).Should().Be(_root);
+        File.WriteAllText(Path.Combine(_temporary.Path, "marker"), "");
+        ProgramDirectory.FindUpwards("marker", File.Exists, out _, _program).Should().Be(_temporary.Path);
 
-        File.WriteAllText(Path.Combine(_root, "game", "marker"), "");
+        File.WriteAllText(Path.Combine(_temporary.Path, "game", "marker"), "");
         ProgramDirectory.FindUpwards("marker", File.Exists, out IReadOnlyList<string> places, _program)
-            .Should().Be(Path.Combine(_root, "game"));
-        places.Should().Equal(Path.Combine(_program, "marker"), Path.Combine(_root, "game", "marker"));
+            .Should().Be(Path.Combine(_temporary.Path, "game"));
+        places.Should().Equal(Path.Combine(_program, "marker"), Path.Combine(_temporary.Path, "game", "marker"));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class ProgramDirectoryTests : IDisposable
         ProgramDirectory.FindUpwards(marker, Directory.Exists, out IReadOnlyList<string> places, _program)
             .Should().BeNull();
 
-        places.Should().StartWith(new[] { Path.Combine(_program, marker), Path.Combine(_root, "game", marker) });
+        places.Should().StartWith(new[] { Path.Combine(_program, marker), Path.Combine(_temporary.Path, "game", marker) });
         places[^1].Should().Be(Path.Combine(Path.GetPathRoot(_program)!, marker));
     }
 

@@ -1,3 +1,4 @@
+using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Verdicts;
 
 namespace DualFrontier.DevBridge.Cli;
@@ -5,7 +6,7 @@ namespace DualFrontier.DevBridge.Cli;
 internal static class Help
 {
     public static string Text =>
-        """
+        $"""
         df-devbridge: start the game on a virtual display, look at it, step it and read it, from a shell.
         df-devbridge stands for: dotnet tools/DualFrontier.DevBridge.Cli/bin/Release/net10.0/DualFrontier.DevBridge.Cli.dll
 
@@ -15,15 +16,16 @@ internal static class Help
           status                   tick, pause, health, mods, systems
           shot [--out FILE.png]    a picture of the window
           pause | resume           the bridge's hold on the pause
-          step [N]                 run exactly N ticks (1 to 1000, default 1) while paused
+          step [N]                 run exactly N ticks ({Range(Limits.StepTicks)}, default 1) while paused
           camera [--x X] [--y Y] [--zoom Z]
                                    read the camera, or change the values given
           components               the component types with their names
           entities NAME [--offset N] [--limit N]
-                                   the entities that hold a component
+                                   the entities that hold a component; N {Range(Limits.Entities)}, default {Limits.DefaultEntities}
           read NAME ENTITY         one component of one entity; ENTITY is index:version
           log [--lines N] [--filter TEXT]
-                                   the last lines the engine logged; works after it died
+                                   the last lines the engine logged; works after it died;
+                                   N {Range(Limits.LogLines)}, default {Limits.DefaultLogLines}
           compare REFERENCE.png [ACTUAL.png] [--tolerance 0..255] [--max-different N]
                   [--diff FILE.png] [--expect-difference]
                                    compare with a picture of now, or two files; with --expect-difference
@@ -67,4 +69,6 @@ internal static class Help
           df-devbridge start --expect-failure engine-crashed:OutOfMemory
           df-devbridge start --expect-failure degraded:the.id.of.a.mod
         """ + "\n";
+
+    private static string Range(WholeNumber range) => $"{range.Minimum} to {range.Maximum}";
 }

@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Xunit;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
 
@@ -48,15 +47,5 @@ public sealed class BoundedChildProcessTests
         result.ExitCode.Should().Be(3);
         result.Stdout.Should().Contain("out");
         result.Stderr.Should().Contain("err");
-    }
-}
-
-/// <summary>A test that runs Unix programs from <c>/bin</c>; skipped on Windows.</summary>
-[AttributeUsage(AttributeTargets.Method)]
-internal sealed class UnixFactAttribute : FactAttribute
-{
-    public UnixFactAttribute()
-    {
-        if (OperatingSystem.IsWindows()) Skip = "needs the Unix programs in /bin";
     }
 }

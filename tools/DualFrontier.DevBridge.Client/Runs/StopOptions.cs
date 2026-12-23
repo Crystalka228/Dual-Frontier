@@ -6,7 +6,7 @@ namespace DualFrontier.DevBridge.Client.Runs;
 public sealed record StopOptions
 {
     /// <summary>How long the engine has to end after it was asked to.</summary>
-    public required TimeSpan QuitTimeout { get; init; }
+    public TimeSpan QuitTimeout { get; init; } = Limits.DefaultQuitTimeout;
 
     /// <summary>How long each call of the stop waits.</summary>
     public DevBridgeClientOptions Client { get; init; } = new();

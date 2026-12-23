@@ -12,16 +12,16 @@ public sealed class BridgeSocketTests : IDisposable
 {
     private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("df-devbridge-tests-");
+    private readonly TempDirectory _directory = new();
 
-    private string SocketPath => Path.Combine(_directory.FullName, "engine.sock");
+    private string SocketPath => _directory.File("engine.sock");
 
-    public void Dispose() => _directory.Delete(recursive: true);
+    public void Dispose() => _directory.Dispose();
 
     [Fact]
     public void AMissingDirectory_IsMadePrivate_AndTheSocketGoesWithItsListener()
     {
-        string path = Path.Combine(_directory.FullName, "run", "engine.sock");
+        string path = Path.Combine(_directory.Path, "run", "engine.sock");
 
         using (BridgeSocket.Listen(path))
         {
@@ -38,7 +38,7 @@ public sealed class BridgeSocketTests : IDisposable
     [InlineData(UnixFileMode.OtherWrite | UnixFileMode.StickyBit)]
     public void ADirectoryOpenToOthers_IsRefused(UnixFileMode more)
     {
-        File.SetUnixFileMode(_directory.FullName, Private | more);
+        File.SetUnixFileMode(_directory.Path, Private | more);
 
         BridgeSocket.Refusal(SocketPath).Should().Contain("open to other users").And.Contain("chmod 700");
         Action listen = () => BridgeSocket.Listen(SocketPath);
@@ -77,7 +77,7 @@ public sealed class BridgeSocketTests : IDisposable
     [Fact]
     public void APathTheSystemCannotHold_IsRefusedBeforeAnythingIsMade()
     {
-        string directory = Path.Combine(_directory.FullName, new string('d', 100));
+        string directory = Path.Combine(_directory.Path, new string('d', 100));
 
         BridgeSocket.Refusal(Path.Combine(directory, "engine.sock")).Should().Contain("longer than");
         Directory.Exists(directory).Should().BeFalse();

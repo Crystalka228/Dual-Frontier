@@ -11,6 +11,14 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <!-- Helpers that the test projects have in common: tests/README.md. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\DotnetHost.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\TempDirectory.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\UnixFactAttribute.cs" LinkBase="Shared" />
+    <Using Include="DualFrontier.Tests.Shared" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -30,8 +38,7 @@
     <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeEngine.cs" Link="Fakes\FakeEngine.cs" />
     <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeLaunch.cs" Link="Fakes\FakeLaunch.cs" />
     <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\FakeRequest.cs" Link="Fakes\FakeRequest.cs" />
-    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\TempDirectory.cs" Link="Fakes\TempDirectory.cs" />
-    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\UnixFactAttribute.cs" Link="Fakes\UnixFactAttribute.cs" />
+    <Compile Include="..\DualFrontier.DevBridge.Client.Tests\Fakes\StandInEngine.cs" Link="Fakes\StandInEngine.cs" />
   </ItemGroup>
 
 </Project>

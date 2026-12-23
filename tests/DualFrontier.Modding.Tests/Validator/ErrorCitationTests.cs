@@ -33,7 +33,7 @@ public sealed class ErrorCitationTests
     {
         Dictionary<string, string> titles = Heading
             .Matches(File.ReadAllText(Path.Combine(
-                RepoRoot(), "docs", "architecture", "MOD_OS_ARCHITECTURE.md")).Replace("\r\n", "\n"))
+                Repository.Root, "docs", "architecture", "MOD_OS_ARCHITECTURE.md")).Replace("\r\n", "\n"))
             .ToDictionary(m => m.Groups["number"].Value, m => m.Groups["title"].Value.Replace("`", ""));
         titles.Should().NotBeEmpty("the headings must be found for this to mean anything");
 
@@ -62,7 +62,7 @@ public sealed class ErrorCitationTests
 
     private static IEnumerable<(string File, string Literal)> ErrorTexts()
     {
-        string folder = Path.Combine(RepoRoot(), "src", "DualFrontier.Application", "Modding");
+        string folder = Path.Combine(Repository.Root, "src", "DualFrontier.Application", "Modding");
         foreach (string path in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
         {
             string code = string.Join('\n', File.ReadAllLines(path)
@@ -70,14 +70,5 @@ public sealed class ErrorCitationTests
             foreach (Match literal in StringLiteral.Matches(Concatenation.Replace(code, "")))
                 yield return (Path.GetFileName(path), literal.Value);
         }
-    }
-
-    private static string RepoRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "DualFrontier.sln")))
-            directory = directory.Parent;
-        return directory?.FullName
-            ?? throw new InvalidOperationException("DualFrontier.sln is in no parent directory");
     }
 }

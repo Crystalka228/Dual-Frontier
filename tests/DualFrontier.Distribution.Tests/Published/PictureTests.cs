@@ -67,7 +67,7 @@ public sealed class PictureTests
 
     private static void EqualsTheReference(FrameImage picture)
     {
-        string directory = Path.Combine(RepositoryFiles.Root, "tests", "DualFrontier.Distribution.Tests", "Published");
+        string directory = Path.Combine(Repository.Root, "tests", "DualFrontier.Distribution.Tests", "Published");
         FrameImage reference = FrameImage.LoadPng(Path.Combine(directory, "after-60-ticks.png"));
         ImageComparison comparison = ImageComparison.Compare(reference, picture, Tolerance);
         if (comparison.Matches(maxDifferentPixels: 0))

@@ -7,6 +7,14 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Helpers that the test projects have in common: tests/README.md. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\BoundedChildProcess.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\Git.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
+    <Using Include="DualFrontier.Tests.Shared" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit" />
 

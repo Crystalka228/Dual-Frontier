@@ -1,9 +1,9 @@
 using System;
 using Xunit;
 
-namespace DualFrontier.DevBridge.Client.Tests;
+namespace DualFrontier.Tests.Shared;
 
-/// <summary>A test that runs bash, setsid and /proc; skipped on Windows.</summary>
+/// <summary>A test that starts Unix programs or reads <c>/proc</c>; skipped on Windows.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 internal sealed class UnixFactAttribute : FactAttribute
 {
@@ -11,7 +11,7 @@ internal sealed class UnixFactAttribute : FactAttribute
     {
         if (OperatingSystem.IsWindows())
         {
-            Skip = "needs bash, setsid and /proc";
+            Skip = "needs the programs and the /proc of a Unix system";
         }
     }
 }

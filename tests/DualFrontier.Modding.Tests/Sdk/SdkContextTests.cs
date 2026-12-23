@@ -6,7 +6,6 @@ using DualFrontier.Application.Bridge.Commands;
 using DualFrontier.Application.Modding;
 using DualFrontier.Core.Modding;
 using DualFrontier.Contracts.Attributes;
-using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Math;
 using DualFrontier.Contracts.Modding;
@@ -21,8 +20,6 @@ using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Sdk;
-
-// ---- Test doubles ----
 
 internal struct SdkTestComponent : IComponent
 {
@@ -54,31 +51,6 @@ public sealed class SdkStubSystemB : SystemBase
     public override void Update(float delta) { }
 }
 
-/// <summary>
-/// Records what a mod asked of the presentation, so that a test needs no renderer.
-/// </summary>
-internal sealed class RecordingPresentationSink : IPresentationSink
-{
-    public List<(float R, float G, float B, float Strength)> Calls { get; } = new();
-
-    public void SetAmbientTint(float r, float g, float b, float strength)
-        => Calls.Add((r, g, b, strength));
-
-    /// <summary>Entity sprite calls, recorded in order: (entity, x, y) for show and move.</summary>
-    public List<(EntityId Entity, float X, float Y)> Shown { get; } = new();
-
-    public List<(EntityId Entity, float X, float Y)> Moved { get; } = new();
-
-    public List<EntityId> Hidden { get; } = new();
-
-    public void ShowEntitySprite(EntityId entity, float x, float y) => Shown.Add((entity, x, y));
-
-    public void MoveEntitySprite(EntityId entity, float x, float y) => Moved.Add((entity, x, y));
-
-    public void HideEntitySprite(EntityId entity) => Hidden.Add(entity);
-
-}
-
 internal sealed class StubPathfinding : IPathfindingService
 {
     public bool TryFindPath(GridVector from, GridVector to, out IReadOnlyList<GridVector> path)
@@ -89,15 +61,12 @@ internal sealed class StubPathfinding : IPathfindingService
 }
 
 /// <summary>
-/// What a mod system can do through <see cref="ISystemContext"/>: it reads the tick afresh, reaches a live
-/// world in every form of access, is registered with a factory or without one, and publishes through the
-/// capability gate. A fault of it is contained like that of any other mod system
-/// (MOD_OS_ARCHITECTURE section 9.5, the fault path).
+/// What an <see cref="ISimulationSystem"/> gets from its <see cref="ISystemContext"/>: the access forms
+/// against a live world, both ways to register a system, events that pass the capability gate, entities and
+/// presentation. A fault in its Tick is contained like that of any other system of a mod.
 /// </summary>
 public sealed class SdkContextTests
 {
-    // ---- Per-tick freshness ----
-
     [Fact]
     public void CurrentTick_ReadsTheLiveSource_NotACachedValue()
     {
@@ -108,8 +77,6 @@ public sealed class SdkContextTests
         tick = 42;
         view.CurrentTick.Should().Be(42, "the context reads SimTick live each call, so it is fresh per tick");
     }
-
-    // ---- Access-form semantics against a live world ----
 
     [Fact]
     public void AccessForms_DelegateToTheLiveWorld_PreservingSemantics()
@@ -127,13 +94,11 @@ public sealed class SdkContextTests
         SystemExecutionContext.PushContext(ctx);
         try
         {
-            // per-id
             view.HasComponent<SdkTestComponent>(e0).Should().BeTrue();
             view.TryGetComponent<SdkTestComponent>(e0, out SdkTestComponent c0).Should().BeTrue();
             c0.Value.Should().Be(10);
             view.GetComponent<SdkTestComponent>(e1).Value.Should().Be(20);
 
-            // span-read (+ Pairs)
             int sum = 0;
             int count;
             using (SpanScope<SdkTestComponent> span = view.AcquireSpan<SdkTestComponent>())
@@ -145,19 +110,16 @@ public sealed class SdkContextTests
             count.Should().Be(2);
             sum.Should().Be(30);
 
-            // batch-write (commit on scope exit)
             using (WriteScope<SdkTestComponent> batch = view.BeginBatch<SdkTestComponent>())
             {
                 batch.Update(e0, new SdkTestComponent { Value = 99 }).Should().BeTrue();
             }
             view.GetComponent<SdkTestComponent>(e0).Value.Should().Be(99, "the batch flushed on scope exit");
 
-            // intern / resolve
             StringHandle handle = view.InternString("hello");
             handle.IsEmpty.Should().BeFalse();
             view.Resolve(handle).Should().Be("hello");
 
-            // composite create + use
             CompositeHandle<int> composite = view.CreateComposite<int>();
             composite.IsValid.Should().BeTrue();
             view.CompositeAdd(composite, e0, 7).Should().BeTrue();
@@ -181,8 +143,6 @@ public sealed class SdkContextTests
         act.Should().Throw<InvalidOperationException>("world access outside an active scheduler context must fail loudly");
     }
 
-    // ---- Factory registration: both paths ----
-
     [Fact]
     public void RegisterSystem_FactoryAndParameterless_BothRegisterCore()
     {
@@ -196,8 +156,6 @@ public sealed class SdkContextTests
         registry.GetCoreSystemInstances().Select(s => s.GetType())
             .Should().BeEquivalentTo(new[] { typeof(SdkStubSystemA), typeof(SdkStubSystemB) });
     }
-
-    // ---- Capability-gated events routed through the live gate ----
 
     [Fact]
     public void ContextPublish_UndeclaredEvent_ThrowsCapabilityViolationLoudly()
@@ -223,8 +181,6 @@ public sealed class SdkContextTests
 
         act.Should().NotThrow();
     }
-
-    // ---- Fault containment ----
 
     [Fact]
     public void FaultedSdkTick_IsContainedByD2_AndQuarantinesTheMod()
@@ -254,8 +210,6 @@ public sealed class SdkContextTests
             "the adapter is a SystemBase, so a faulted ISimulationSystem Tick routes through the scheduler's " +
             "existing D2 catch exactly as a SystemBase mod system — the mod is quarantined, not fatal");
     }
-
-    // ---- Entity lifecycle ----
 
     [Fact]
     public void EntityLifecycle_MintAttachRead_RoundTripsEntirelyThroughTheSdk()
@@ -324,8 +278,8 @@ public sealed class SdkContextTests
     [Fact]
     public void DestroyEntity_WhileASpanIsLive_FailsLoudly_InsteadOfBeingSilentlyRejected()
     {
-        // The native side refuses a destroy in silence while the world is borrowed, and the contract
-        // promises that the entity is dead at once. So the SDK has to say it.
+        // The native side ignores a destroy while the world is borrowed. The contract promises that the entity is
+        // dead at once, so the SDK throws instead.
         using var world = new NativeWorld();
         var view = new SystemContextView(new ModRegistry(), "test.mod", () => 0L);
         var ctx = new SystemExecutionContext(
@@ -377,8 +331,6 @@ public sealed class SdkContextTests
             "every on-disk manifest pins apiVersion ^2.0.0; neither bump must strand them");
     }
 
-    // ---- Presentation ----
-
     [Fact]
     public void SetAmbientTint_RoutesToTheInstalledPresentationSink()
     {
@@ -408,9 +360,8 @@ public sealed class SdkContextTests
     [Fact]
     public void SetAmbientTint_NeedsNoWorldContext_SoItIsSafeFromAnEventHandler()
     {
-        // The sink route never touches SystemExecutionContext.Current — unlike every
-        // component member — so presentation is callable from a subscriber handler
-        // regardless of whether the handler was wrapped in a captured scheduler context.
+        // Unlike the component members, presentation does not read SystemExecutionContext.Current, so an event
+        // handler may call it whether or not a system runs.
         var registry = new ModRegistry();
         var sink = new RecordingPresentationSink();
         registry.SetPresentationSink(sink);

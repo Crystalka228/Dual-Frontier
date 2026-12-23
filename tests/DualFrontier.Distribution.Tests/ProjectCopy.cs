@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -14,9 +13,10 @@ namespace DualFrontier.Distribution.Tests;
 /// </summary>
 internal sealed class ProjectCopy : IDisposable
 {
+    private readonly TempDirectory _temporary = new();
+
     public ProjectCopy()
     {
-        Root = Directory.CreateTempSubdirectory("df-distribution-tests-").FullName;
         Directory.CreateDirectory(Path.Combine(Root, "distribution"));
         foreach (string file in new[]
         {
@@ -24,11 +24,11 @@ internal sealed class ProjectCopy : IDisposable
             Path.Combine("distribution", Path.GetFileName(RepositoryFiles.DistributionProject)),
         })
         {
-            File.Copy(Path.Combine(RepositoryFiles.Root, file), Path.Combine(Root, file));
+            File.Copy(Path.Combine(Repository.Root, file), Path.Combine(Root, file));
         }
     }
 
-    public string Root { get; }
+    public string Root => _temporary.Path;
 
     /// <summary>Makes a folder with one file that no distribution has, and says where that file is.</summary>
     public string FolderWithAStranger(string name, bool withManifest)
@@ -102,47 +102,15 @@ internal sealed class ProjectCopy : IDisposable
 
     private async Task<(int ExitCode, string Output)> RunMsBuildAsync(string[] arguments, string[] properties)
     {
-        var info = new ProcessStartInfo(DotnetHost.Path)
-        {
-            WorkingDirectory = Path.Combine(Root, "distribution"),
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        info.ArgumentList.Add("msbuild");
-        info.ArgumentList.Add("-nologo");
-        foreach (string argument in arguments)
-            info.ArgumentList.Add(argument);
-        foreach (string property in properties)
-            info.ArgumentList.Add("-p:" + property);
+        ProcessStartInfo info = DotnetHost.Command(
+            ["msbuild", "-nologo", .. arguments, .. properties.Select(property => "-p:" + property)]);
+        info.WorkingDirectory = Path.Combine(Root, "distribution");
 
-        // `dotnet test` leaves settings of its own MSBuild behind, a DevBridge from the caller's environment
-        // would be read as the property, and a node that stays would hold the pipes open.
-        foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
-        {
-            string name = (string)variable.Key;
-            if (name.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("DevBridge", StringComparison.OrdinalIgnoreCase))
-            {
-                info.Environment.Remove(name);
-            }
-        }
-        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-
-        using Process process = Process.Start(info)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> errors = process.StandardError.ReadToEndAsync();
-        try
-        {
-            // Seconds of work; the limit only stops a hang.
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(5));
-        }
-        catch (TimeoutException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-        return (process.ExitCode, await output + await errors);
+        // Seconds of work; the limits only stop a hang.
+        BoundedChildProcess.Result build = await BoundedChildProcess.RunAsync(
+            info, exitLimit: TimeSpan.FromMinutes(5), flushLimit: TimeSpan.FromSeconds(10));
+        return (build.ExitCode, build.Stdout + build.Stderr);
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose() => _temporary.Dispose();
 }

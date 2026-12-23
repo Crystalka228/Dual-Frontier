@@ -247,6 +247,22 @@ public sealed class DevBridgeClient : IAsyncDisposable
             ReplyReader.Camera,
             cancellation);
 
+    /// <summary>
+    /// Changes the values that are given and leaves the others as they are; without any it only reads.
+    /// </summary>
+    public async Task<BridgeResult<CameraView>> AimCameraAsync(
+        float? x, float? y, float? zoom, CancellationToken cancellation = default)
+    {
+        BridgeResult<CameraView> camera = await CameraAsync(cancellation).ConfigureAwait(false);
+        if (!camera.IsOk || (x ?? y ?? zoom) is null)
+        {
+            return camera;
+        }
+
+        CameraView now = camera.Value!;
+        return await SetCameraAsync(x ?? now.X, y ?? now.Y, zoom ?? now.Zoom, cancellation).ConfigureAwait(false);
+    }
+
     /// <summary>Asks the engine to end in good order; it answers first and then closes.</summary>
     public Task<BridgeResult<bool>> QuitAsync(CancellationToken cancellation = default)
         => CallAsync(DevBridgeOp.Quit, default, ReplyReader.Nothing, cancellation);

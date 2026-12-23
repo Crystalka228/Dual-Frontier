@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using DualFrontier.DevBridge.Client.Engine;
-using DualFrontier.DevBridge.Client.Tests;
 using DualFrontier.DevBridge.Client.Tests.Fakes;
 
 namespace DualFrontier.DevBridge.Mcp.Tests;
@@ -21,9 +20,8 @@ internal sealed record ToolReply(bool IsError, string Text, IReadOnlyList<byte[]
 }
 
 /// <summary>
-/// The built server as a process, spoken to in JSON-RPC over its pipes, with shell scripts in place of
-/// the display and the engine and a fake engine on the socket the server names. Every line the server
-/// writes to standard output must be a message of the protocol.
+/// The built server as a process, spoken to in JSON-RPC over its pipes, with a <see cref="StandInEngine"/>.
+/// Every line the server writes to standard output must be a message of the protocol.
 /// </summary>
 internal sealed class McpHarness : IDisposable
 {
@@ -34,27 +32,24 @@ internal sealed class McpHarness : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(3);
 
     private readonly TempDirectory _directory = new();
-    private readonly CancellationTokenSource _end = new();
+    private readonly StandInEngine _engine;
     private readonly Dictionary<int, JsonNode> _early = new();
     private Process? _server;
-    private Task? _watch;
-    private FakeEngine? _engine;
     private int _lastId;
 
     public McpHarness()
     {
-        File.WriteAllText(
-            At("display.sh"), $"echo '{Noise}'\nprintf '7\\n' >&4\nexec sleep 600\n");
+        _engine = new StandInEngine(_directory.Path, Noise);
         WriteEngine("");
     }
 
     public string State => At("state");
 
-    public FakeEngine Engine => _engine!;
+    public FakeEngine Engine => _engine.Bridge;
 
     public Action<FakeEngine>? Prepare { get; set; }
 
-    /// <summary>With no fake engine behind the socket the start waits.</summary>
+    /// <summary>With no bridge behind the socket the start waits.</summary>
     public bool ServeSocket { get; set; } = true;
 
     public Process Server => _server!;
@@ -64,31 +59,19 @@ internal sealed class McpHarness : IDisposable
 
     public string At(string name) => _directory.File(name);
 
-    /// <summary>The engine script; <paramref name="first"/> runs before it waits for its end.</summary>
-    public void WriteEngine(string first) => File.WriteAllText(
-        At("engine.sh"),
-        "d=$(dirname \"$0\")\n" +
-        $"echo '{Noise}'\n" +
-        $"echo '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"{Noise}\"}}'\n" +
-        "echo '[Mod:a] loaded'\n" +
-        first +
-        "printf '%s\\n' \"$@\" >\"$d/args.partial\"; mv \"$d/args.partial\" \"$d/args\"\n" +
-        "while [[ ! -s $d/exit ]]; do sleep 0.05; done\n" +
-        "read -r code <\"$d/exit\"; rm \"$d/exit\"\n" +
-        "if [[ $code != 0 ]]; then echo '[FATAL] the main loop failed: boom' >&2; fi\n" +
-        "exit \"$code\"\n");
+    /// <summary>
+    /// The engine script, which also prints an answer of the protocol; <paramref name="first"/> runs before it
+    /// says that it runs.
+    /// </summary>
+    public void WriteEngine(string first)
+        => _engine.WriteScript($"echo '{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"{Noise}\"}}'\n" + first);
 
-    public void Exit(int code)
-    {
-        File.WriteAllText(At("exit.partial"), code + "\n");
-        File.Move(At("exit.partial"), At("exit"), overwrite: true);
-    }
+    /// <inheritdoc cref="StandInEngine.Exit"/>
+    public void Exit(int code) => _engine.Exit(code);
 
     public async Task StartServerAsync(params string[] extra)
     {
-        string root = Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "";
-        string dotnet = File.Exists(Path.Combine(root, "dotnet")) ? Path.Combine(root, "dotnet") : "dotnet";
-        ProcessStartInfo start = new(dotnet)
+        ProcessStartInfo start = new(DotnetHost.Path)
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -98,8 +81,8 @@ internal sealed class McpHarness : IDisposable
         foreach (string word in (string[])
                  [
                      Path.Combine(AppContext.BaseDirectory, "DualFrontier.DevBridge.Mcp.dll"),
-                     "--state", State, "--display-script", At("display.sh"),
-                     .. ScriptedEngine ? ["--engine-script", At("engine.sh")] : Array.Empty<string>(), .. extra,
+                     "--state", State, "--display-script", _engine.DisplayScript,
+                     .. ScriptedEngine ? ["--engine-script", _engine.EngineScript] : Array.Empty<string>(), .. extra,
                  ])
         {
             start.ArgumentList.Add(word);
@@ -191,8 +174,12 @@ internal sealed class McpHarness : IDisposable
     /// <summary>Starts an engine and returns the session and the answer.</summary>
     public async Task<(string Session, ToolReply Reply)> StartGameAsync(object? arguments = null)
     {
-        File.Delete(At("args"));
-        _watch = ServeAsync();
+        _engine.ForgetExit();
+        if (ServeSocket)
+        {
+            _engine.ServeNext(Prepare);
+        }
+
         ToolReply reply = await CallAsync("game_start", arguments);
         string? line = reply.Text.Split('\n').FirstOrDefault(l => l.StartsWith("session: ", StringComparison.Ordinal));
         return (line?["session: ".Length..] ?? "", reply);
@@ -220,7 +207,6 @@ internal sealed class McpHarness : IDisposable
 
     public void Dispose()
     {
-        _end.Cancel();
         if (_server is { HasExited: false })
         {
             // A server that a failed test left behind; its keeper ends the engine when it dies.
@@ -229,7 +215,7 @@ internal sealed class McpHarness : IDisposable
         }
 
         _server?.Dispose();
-        _engine?.Dispose();
+        _engine.Dispose();
         _directory.Dispose();
     }
 
@@ -252,27 +238,5 @@ internal sealed class McpHarness : IDisposable
     {
         await _server!.StandardInput.WriteLineAsync(message.ToJsonString());
         await _server.StandardInput.FlushAsync();
-    }
-
-    private async Task ServeAsync()
-    {
-        while (!_end.IsCancellationRequested && !File.Exists(At("args")))
-        {
-            await Task.Delay(20);
-        }
-
-        if (_end.IsCancellationRequested || !ServeSocket)
-        {
-            return;
-        }
-
-        string socket = File.ReadAllLines(At("args"))
-            .First(a => a.StartsWith("--dev-bridge=", StringComparison.Ordinal))["--dev-bridge=".Length..];
-        _engine?.Dispose();
-        _engine = new FakeEngine(socket)
-        {
-            Quit = () => Exit(0), Paused = File.ReadAllLines(At("args")).Contains("--dev-bridge-paused") ? 1 : 0,
-        };
-        Prepare?.Invoke(_engine);
     }
 }

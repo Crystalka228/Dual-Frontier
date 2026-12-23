@@ -21,7 +21,7 @@ internal sealed class EngineFixture : IDisposable
 {
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
 
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("df-devbridge-tests-");
+    private readonly TempDirectory _directory = new();
     private readonly ManualResetEventSlim _framesRun = new(true);
     private readonly Thread _mainThread;
     private volatile bool _stop;
@@ -35,7 +35,7 @@ internal sealed class EngineFixture : IDisposable
         Action<EngineFixture>? prepare = null, bool paused = true, TimeSpan? requestTimeout = null,
         bool simulate = true)
     {
-        SocketPath = Path.Combine(_directory.FullName, "engine.sock");
+        SocketPath = _directory.File("engine.sock");
         Session = EngineComposer.CreateSession(new PresentationBridge(), EmptyDistribution, AppContext.BaseDirectory);
         World = Field<NativeWorld>(Session, "_world");
         Pipeline = Field<ModIntegrationPipeline>(Session, "_pipeline");
@@ -114,7 +114,7 @@ internal sealed class EngineFixture : IDisposable
         _mainThread.Join(Patience).Should().BeTrue();
         Host.Close();
         Session.Dispose();
-        _directory.Delete(recursive: true);
+        _directory.Dispose();
     }
 
     private void RunFrames()

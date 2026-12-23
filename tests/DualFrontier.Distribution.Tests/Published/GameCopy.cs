@@ -10,13 +10,13 @@ namespace DualFrontier.Distribution.Tests.Published;
 /// </summary>
 internal sealed class GameCopy : IDisposable
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("df-distribution-game-").FullName;
+    private readonly TempDirectory _temporary = new();
 
     public GameCopy(PublishedKind kind)
     {
         PublishedFolder published = PublishedFolder.Of(kind);
-        Folder = Path.Combine(_root, "game");
-        Elsewhere = Path.Combine(_root, "elsewhere");
+        Folder = _temporary.File("game");
+        Elsewhere = _temporary.File("elsewhere");
         Directory.CreateDirectory(Elsewhere);
         foreach (string file in published.Files())
         {
@@ -49,5 +49,5 @@ internal sealed class GameCopy : IDisposable
         return new RunningGame(Process.Start(info)!);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _temporary.Dispose();
 }

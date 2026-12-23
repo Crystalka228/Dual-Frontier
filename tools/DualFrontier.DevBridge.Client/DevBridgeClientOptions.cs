@@ -19,6 +19,10 @@ public sealed record DevBridgeClientOptions
     /// </summary>
     public TimeSpan BusyDeadline { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>The options of a caller who gives one time for the engine to take and answer a request.</summary>
+    public static DevBridgeClientOptions Waiting(TimeSpan wait)
+        => new() { ConnectTimeout = wait, ReplyTimeout = wait, PendingDeadline = wait, BusyDeadline = wait };
+
     /// <summary>For an engine whose connection ended to have left an exit code.</summary>
     public TimeSpan LossSettle { get; init; } = TimeSpan.FromSeconds(20);
 }

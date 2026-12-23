@@ -19,14 +19,14 @@ public sealed class StartRefusalTests : IDisposable
     private readonly TextWriter _standardError = Console.Error;
     private readonly StringWriter _written = new();
     private readonly List<string> _order = new();
-    private readonly string _folder = Directory.CreateTempSubdirectory("df-start-refusal-").FullName;
+    private readonly TempDirectory _temporary = new();
 
     public StartRefusalTests() => Console.SetError(TextWriter.Synchronized(_written));
 
     public void Dispose()
     {
         Console.SetError(_standardError);
-        Directory.Delete(_folder, recursive: true);
+        _temporary.Dispose();
     }
 
     [Fact]
@@ -124,12 +124,12 @@ public sealed class StartRefusalTests : IDisposable
     public void TheHintForADeveloper_IsWrittenInASourceTreeOnly()
     {
         var refusal = new CannotStartException("a file is missing", "unpack it", "build it");
-        string program = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
+        string program = Directory.CreateDirectory(Path.Combine(_temporary.Path, "bin")).FullName;
 
         Program.WriteRefusal(refusal, program);
         _written.ToString().Should().NotContain("build it");
 
-        File.WriteAllText(Path.Combine(_folder, "DualFrontier.sln"), "");
+        File.WriteAllText(Path.Combine(_temporary.Path, "DualFrontier.sln"), "");
         Program.WriteRefusal(refusal, program);
         _written.ToString().TrimEnd().Should().EndWith(
             $"[CANNOT START] a file is missing; unpack it{Environment.NewLine}For a developer: build it");

@@ -2,24 +2,19 @@ using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.CpuKernels;
 using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Window;
 using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Compute;
 
 /// <summary>
-/// V1-7/V1-9 — CPU/GPU equivalence gate per S-LOCK-3 + VULKAN_SUBSTRATE.md
-/// section 11. Every V1 compute shader has а tolerance-bounded CPU reference;
-/// these tests verify the GPU shader matches that reference within tolerance.
+/// The diffusion shader against its reference on the processor, cell by cell and within a tolerance
+/// (VULKAN_SUBSTRATE section 6.2, CPU reference kernels).
 /// </summary>
 /// <remarks>
-/// Mathematical equivalence rationale: when conductivity is uniform (all cells
-/// hold D_self = D_neighbour = D), the asymmetric flow rule
-/// flow = min(D_self, D_neighbour) * delta collapses к the standard isotropic
-/// stencil D * laplacian. So IsotropicDiffusionKernel serves as the oracle для
-/// uniform-D inputs к V1DiffusionPipeline. AnisotropicDiffusionKernel serves
-/// as the oracle для per-cell varying D.
+/// The shader lets min(D of the cell, D of the neighbour) * difference flow. With one D for all cells that is the
+/// isotropic stencil, so <see cref="IsotropicDiffusionKernel"/> is the reference there, and
+/// <see cref="AnisotropicDiffusionKernel"/> where D changes from cell to cell.
 /// </remarks>
 public sealed class V1DiffusionEquivalenceTests : IDisposable
 {
@@ -54,7 +49,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         const float D = 0.1f, Decay = 0.0f, Dt = 1.0f;
         const int Iterations = 5;
 
-        // CPU side: IsotropicDiffusionKernel
         var cpuField = _cpuWorld.Fields.Register<float>("equiv.iso.cpu", W, H);
         cpuField.WriteCell(W / 2, H / 2, 100f);
         var cpuParams = new IsotropicDiffusionKernel.Parameters
@@ -65,7 +59,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         };
         IsotropicDiffusionKernel.Run(cpuField, cpuParams, Iterations);
 
-        // GPU side: V1DiffusionPipeline с uniform conductivity D
         var binding = new FieldStorageBinding(_gpuWorld);
         binding.Attach(_instance, _device).Should().BeTrue();
         var gpuField = _gpuWorld.Fields.Register<float>("equiv.iso.gpu", W, H);
@@ -74,7 +67,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, D);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.iso.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -86,7 +79,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
                     .Should().BeTrue($"iteration {i} dispatches successfully");
         }
 
-        // Compare cell-by-cell within tolerance.
         int mismatchCount = 0;
         float maxAbsDiff = 0;
         for (int y = 0; y < H; y++)
@@ -108,10 +100,8 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Isotropic_corner_source_reflective_boundary_matches_CPU_within_tolerance()
     {
-        // V1-8 edge case: source at corner (0,0) exercises the reflective-boundary
-        // code path on the CPU (edge cell uses self as out-of-bounds neighbour) and
-        // the "skip out-of-bounds neighbour" code path в the GLSL shader. These
-        // collapse к the same delta because min(D, D) * (P - P) = 0.
+        // A source in the corner: the reference takes the cell itself for a neighbour outside the field, and the
+        // shader leaves that neighbour out. Both give no flow.
         const int W = 32, H = 32;
         const float D = 0.1f, Decay = 0.0f, Dt = 1.0f;
         const int Iterations = 5;
@@ -132,7 +122,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, D);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.iso.corner.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -150,14 +140,13 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Isotropic_decay_only_no_diffusion_matches_CPU_within_tolerance()
     {
-        // V1-8 edge case: D=0 ⇒ no flow, every cell decays independently
-        // P(t+1) = P(t) - K · P(t) · dt. CPU + GPU should evolve identically per-cell.
+        // D = 0: nothing flows, and every cell decays alone, P(t+1) = P(t) - K * P(t) * dt.
         const int W = 16, H = 16;
         const float D = 0.0f, Decay = 0.1f, Dt = 1.0f;
         const int Iterations = 5;
 
         var cpuField = _cpuWorld.Fields.Register<float>("equiv.iso.decay.cpu", W, H);
-        // Non-uniform initial state — verifies decay applies к every cell, не just spike.
+        // Every cell has a value of its own, so a decay that reached the spike alone would show.
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++)
                 cpuField.WriteCell(x, y, (x + y) * 1.5f);
@@ -177,7 +166,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
                 gpuField.SetConductivity(x, y, D);
             }
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.iso.decay.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -195,8 +184,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Isotropic_combined_diffusion_and_decay_matches_CPU_within_tolerance()
     {
-        // V1-8 edge case: both terms active simultaneously. Verifies the combined
-        // delta = D · laplacian - K · center evolves identically on CPU + GPU.
+        // Flow and decay at once: D * laplacian - K * centre.
         const int W = 24, H = 24;
         const float D = 0.15f, Decay = 0.05f, Dt = 1.0f;
         const int Iterations = 5;
@@ -217,7 +205,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, D);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.iso.mix.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -239,9 +227,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [InlineData(20)]
     public void Isotropic_iteration_count_matches_CPU_within_tolerance(int iterations)
     {
-        // V1-8 edge case: multi-iteration evolution across {1, 5, 10, 20} iterations.
-        // Larger iter counts accumulate floating-point error, but well within tolerance
-        // because the stencil is contracting (laplacian-based, не amplifying).
+        // Rounding adds up with the steps, but stays small: the stencil only averages and does not amplify.
         const int W = 32, H = 32;
         const float D = 0.1f, Decay = 0.0f, Dt = 1.0f;
 
@@ -261,7 +247,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, D);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, $"equiv.iso.iter{iterations}.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -283,7 +269,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         const float WireD = 1.0f, OffWireD = 0.01f, Decay = 0.0f, Dt = 0.1f;
         const int Iterations = 3;
 
-        // CPU side: AnisotropicDiffusionKernel
         var cpuField = _cpuWorld.Fields.Register<float>("equiv.aniso.cpu", W, H);
         cpuField.WriteCell(0, H / 2, 100f);
         for (int y = 0; y < H; y++)
@@ -299,7 +284,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         };
         AnisotropicDiffusionKernel.Run(cpuField, cpuParams, Iterations);
 
-        // GPU side: V1DiffusionPipeline с same conductivity map
         var binding = new FieldStorageBinding(_gpuWorld);
         binding.Attach(_instance, _device).Should().BeTrue();
         var gpuField = _gpuWorld.Fields.Register<float>("equiv.aniso.gpu", W, H);
@@ -308,7 +292,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, y == H / 2 ? WireD : OffWireD);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.aniso.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -320,7 +304,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
                     .Should().BeTrue();
         }
 
-        // Compare cell-by-cell.
         int mismatchCount = 0;
         float maxAbsDiff = 0;
         for (int y = 0; y < H; y++)
@@ -342,18 +325,13 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Isotropic_long_run_mass_conserved_and_matches_CPU_within_tolerance()
     {
-        // V1-11 multi-iteration evolution + mass conservation invariant.
-        // 50 iterations c reflective boundary + no decay → total mass at end
-        // should equal the initial spike mass within FP tolerance. CPU + GPU
-        // both must satisfy this, AND must agree cell-by-cell.
+        // Many steps without decay and with a reflecting edge: the sum of the field stays on both sides.
         const int W = 16, H = 16;
         const float D = 0.1f, Decay = 0.0f, Dt = 1.0f;
         const int Iterations = 50;
         const float InitialMass = 100f;
         const float MassTolerance = 0.01f;
-        // Long-run tolerance — Δ accumulates over 50 iterations as ~iter × eps × |values|.
-        // Max value during evolution ≈ 25 (spreading spike on 16×16), so accumulated
-        // error ≈ 50 × 1e-7 × 25 ~ 1e-4; well within the 1e-3 IsotropicTolerance bound.
+        // Rounding grows about as steps * epsilon * value: 50 * 1e-7 * 25 is 1e-4.
         const float LongRunTolerance = IsotropicTolerance;
 
         var cpuField = _cpuWorld.Fields.Register<float>("equiv.iso.long.cpu", W, H);
@@ -372,7 +350,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, D);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.iso.long.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -387,8 +365,6 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         AssertCellWiseEquivalent(cpuField, gpuField, W, H, LongRunTolerance,
                                  $"iso long-run {Iterations} iter");
 
-        // Mass conservation invariant on both sides: no decay + reflective boundary ⇒
-        // total field mass at end = total field mass at start.
         float cpuTotal = 0, gpuTotal = 0;
         for (int y = 0; y < H; y++)
         {
@@ -403,9 +379,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
         gpuTotal.Should().BeApproximately(InitialMass, MassTolerance,
             "GPU mass conservation under no-decay diffusion с reflective boundary");
 
-        // Convergence indicator: max - min cell range narrows as field approaches equilibrium.
-        // Equilibrium на 16×16 = InitialMass / 256 ≈ 0.39. Current state should be closer к
-        // uniform than the original 100-vs-0 spike.
+        // The spread between the cells narrows on the way to the equilibrium.
         float min = float.MaxValue, max = float.MinValue;
         for (int y = 0; y < H; y++)
         {
@@ -423,9 +397,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Anisotropic_insulator_column_blocks_propagation_matches_CPU_within_tolerance()
     {
-        // V1-10: full insulator column (D=0) blocks propagation на one side.
-        // Cells на the far side of the wall must remain at 0 (no flow can cross),
-        // and CPU + GPU must agree cell-by-cell.
+        // A whole column with D = 0: nothing crosses it.
         const int W = 32, H = 32;
         const int WallX = 15;
         const float OpenD = 0.5f, WallD = 0.0f, Decay = 0.0f, Dt = 0.5f;
@@ -451,7 +423,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             for (int x = 0; x < W; x++)
                 gpuField.SetConductivity(x, y, x == WallX ? WallD : OpenD);
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.aniso.wall.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -465,7 +437,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
 
         AssertCellWiseEquivalent(cpuField, gpuField, W, H, AnisotropicTolerance, "aniso wall column");
 
-        // Sanity: behaviour matches physical expectation — far side of wall stayed at 0.
+        // Two sides that agree on a wrong picture would pass the comparison above.
         for (int y = 0; y < H; y++)
         {
             for (int x = WallX + 1; x < W; x++)
@@ -479,12 +451,11 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
     [RequiresVulkanFact]
     public void Anisotropic_insulator_with_gap_propagates_through_gap_matches_CPU_within_tolerance()
     {
-        // V1-10 extension: wall с gap. Flow channels through gap; CPU + GPU agree.
+        // The same wall with a gap: the flow goes through the gap.
         const int W = 32, H = 32;
         const int WallX = 15;
         const int GapYStart = H / 2 - 2, GapYEnd = H / 2 + 2;
-        // 4·D·dt = 0.4 stays below 1.0 CFL bound for the 4-neighbour explicit-Euler stencil;
-        // higher values oscillate (center ↔ neighbours alternating) which masks real diffusion.
+        // 4 * D * dt stays below 1. Above that the explicit stencil oscillates and hides the diffusion.
         const float OpenD = 0.5f, WallD = 0.0f, Decay = 0.0f, Dt = 0.2f;
         const int Iterations = 12;
 
@@ -513,7 +484,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
                 gpuField.SetConductivity(x, y, wall ? WallD : OpenD);
             }
 
-        byte[] spirv = File.ReadAllBytes(FindShaderPath("diffusion.comp.spv"));
+        byte[] spirv = File.ReadAllBytes(Repository.Shader("diffusion.comp.spv"));
         var pipeline = new V1DiffusionPipeline(binding, "equiv.aniso.gap.pipeline", spirv);
         var pc = new DiffusionPushConstants
         {
@@ -527,9 +498,7 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
 
         AssertCellWiseEquivalent(cpuField, gpuField, W, H, AnisotropicTolerance, "aniso wall с gap");
 
-        // Sanity: wall-blocked cells (y outside the gap, x past the wall) stayed at 0,
-        // while open-side cells received some flow. Verifies the wall configuration is
-        // actually constraining the simulation, не just an inert decoration.
+        // The wall must hold here too, and the open side must have received something.
         for (int y = 0; y < H; y++)
         {
             if (y >= GapYStart && y < GapYEnd) continue; // gap rows can have flow
@@ -568,20 +537,5 @@ public sealed class V1DiffusionEquivalenceTests : IDisposable
             $"[{scenario}] all cells must agree within {tolerance:F4} tolerance. " +
             $"Max abs diff: {maxAbsDiff:F6}. First mismatch at ({firstMismatch.x},{firstMismatch.y}): " +
             $"cpu={firstMismatch.cpuVal:F6}, gpu={firstMismatch.gpuVal:F6}");
-    }
-
-    private static string FindShaderPath(string name)
-    {
-        string baseDir = AppContext.BaseDirectory;
-        var dir = new DirectoryInfo(baseDir);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "DualFrontier.sln")))
-        {
-            dir = dir.Parent;
-        }
-        if (dir == null)
-        {
-            throw new InvalidOperationException("Could не locate DualFrontier.sln");
-        }
-        return Path.Combine(dir.FullName, "assets", "shaders", name);
     }
 }

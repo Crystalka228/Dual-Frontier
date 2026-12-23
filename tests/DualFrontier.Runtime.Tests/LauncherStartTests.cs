@@ -13,12 +13,12 @@ namespace DualFrontier.Runtime.Tests;
 /// </summary>
 public sealed class LauncherStartTests : IDisposable
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("df-launcher-start-").FullName;
+    private readonly TempDirectory _temporary = new();
     private readonly string _game;
 
     public LauncherStartTests()
     {
-        _game = Directory.CreateDirectory(Path.Combine(_root, "game")).FullName;
+        _game = Directory.CreateDirectory(Path.Combine(_temporary.Path, "game")).FullName;
         foreach (string file in Directory.GetFiles(AppContext.BaseDirectory, "DualFrontier.*"))
             File.Copy(file, Path.Combine(_game, Path.GetFileName(file)));
         File.Copy(Path.Combine(AppContext.BaseDirectory, "game.manifest.json"), Manifest);
@@ -26,7 +26,7 @@ public sealed class LauncherStartTests : IDisposable
 
     private string Manifest => Path.Combine(_game, "game.manifest.json");
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _temporary.Dispose();
 
     /// <summary>
     /// The process is started in a directory that holds a manifest: the refusal shows that it was not taken
@@ -35,7 +35,7 @@ public sealed class LauncherStartTests : IDisposable
     [Fact]
     public void AnIncompleteFolder_IsOneLineAndExitCodeOne()
     {
-        string elsewhere = Directory.CreateDirectory(Path.Combine(_root, "elsewhere")).FullName;
+        string elsewhere = Directory.CreateDirectory(Path.Combine(_temporary.Path, "elsewhere")).FullName;
         File.Move(Manifest, Path.Combine(elsewhere, "game.manifest.json"));
 
         (int exit, string error) = Start(elsewhere);
@@ -49,7 +49,7 @@ public sealed class LauncherStartTests : IDisposable
     public void AComputerThatLacksSomething_IsOneLineAndExitCodeOne()
     {
         // Without a display, or without the libraries of one: this machine need not have them.
-        (int exit, string error) = Start(_root, withDisplay: false);
+        (int exit, string error) = Start(_temporary.Path, withDisplay: false);
 
         exit.Should().Be(1, error);
         error.TrimEnd().Should().StartWith("[CANNOT START] ").And.NotContain("\n").And.NotContain("Exception");
@@ -63,9 +63,9 @@ public sealed class LauncherStartTests : IDisposable
     public void ARefusalBehindTheWindow_IsWrittenBeforeAnythingIsReleased()
     {
         CopyShadersTo(_game);
-        File.WriteAllText(Path.Combine(_root, "DualFrontier.sln"), "");
+        File.WriteAllText(Path.Combine(_temporary.Path, "DualFrontier.sln"), "");
 
-        (int exit, string error) = Start(_root);
+        (int exit, string error) = Start(_temporary.Path);
 
         exit.Should().Be(1, error);
         string[] lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -83,13 +83,13 @@ public sealed class LauncherStartTests : IDisposable
     public void TheAssets_AreLookedForFromTheManifest()
     {
         CopyShadersTo(_game);
-        File.Move(Manifest, Path.Combine(_root, "game.manifest.json"));
+        File.Move(Manifest, Path.Combine(_temporary.Path, "game.manifest.json"));
 
-        (int exit, string error) = Start(_root);
+        (int exit, string error) = Start(_temporary.Path);
 
         exit.Should().Be(1, error);
         error.Should().StartWith("[CANNOT START] the game is incomplete: its folder 'assets/shaders' is missing " +
-            $"(looked for {Path.Combine(_root, "assets", "shaders")}, ").And.NotContain(_game);
+            $"(looked for {Path.Combine(_temporary.Path, "assets", "shaders")}, ").And.NotContain(_game);
     }
 
     private static void CopyShadersTo(string folder)
@@ -103,21 +103,16 @@ public sealed class LauncherStartTests : IDisposable
 
     private (int Exit, string Error) Start(string workingDirectory, bool withDisplay = true)
     {
-        string root = Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "";
-        string dotnet = Path.Combine(root, "dotnet");
-        var start = new ProcessStartInfo(File.Exists(dotnet) ? dotnet : "dotnet")
+        var start = new ProcessStartInfo(DotnetHost.Path, [Path.Combine(_game, "DualFrontier.Launcher.dll")])
         {
-            RedirectStandardError = true,
             WorkingDirectory = workingDirectory,
         };
-        start.ArgumentList.Add(Path.Combine(_game, "DualFrontier.Launcher.dll"));
         if (!withDisplay)
             start.Environment.Remove("DISPLAY");
 
-        using Process process = Process.Start(start)!;
-        using var limit = new Timer(_ => process.Kill(), null, TimeSpan.FromMinutes(3), Timeout.InfiniteTimeSpan);
-        string error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        return (process.ExitCode, error);
+        // A start that is refused takes a moment; the limits only stop a hang.
+        BoundedChildProcess.Result run = BoundedChildProcess.Run(
+            start, exitLimit: TimeSpan.FromMinutes(3), flushLimit: TimeSpan.FromSeconds(10));
+        return (run.ExitCode, run.Stderr);
     }
 }

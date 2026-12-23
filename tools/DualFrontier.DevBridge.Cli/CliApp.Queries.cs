@@ -7,9 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client;
-using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Replies;
 using DualFrontier.DevBridge.Client.Runs;
@@ -32,29 +30,10 @@ internal sealed partial class CliApp
 
             EngineStatus status = read.Value!;
             RunVerdict health = attachment.Tracked.Health(status, _commandLine);
-            StringBuilder text = new();
-            text.Append($"tick {status.Tick}, {(status.Paused ? "paused" : "running")}, health {status.Health}\n");
-            foreach (HealthReason reason in status.Reasons)
-            {
-                text.Append($"  fault at tick {reason.Tick} in {reason.Mod ?? reason.Source}: {reason.Fault} ({reason.Advice})\n");
-            }
-
-            text.Append($"mods ({status.Mods.Count}):\n");
-            foreach (ModState mod in status.Mods)
-            {
-                text.Append($"  {mod.Id} {mod.Version} {mod.State}{(mod.Fault is null ? "" : ": " + mod.Fault)}\n");
-            }
-
-            text.Append($"systems ({status.Systems.Count}):\n");
-            foreach (SystemState system in status.Systems)
-            {
-                text.Append($"  phase {system.Phase}  {system.Name}  ({system.Owner})\n");
-            }
-
             return new Outcome
             {
                 Verdict = health,
-                Text = text.ToString(),
+                Text = ReplyText.Of(status),
                 Result = JsonSerializer.SerializeToNode(status, JsonOptions),
             };
         }).ConfigureAwait(false);
@@ -108,7 +87,7 @@ internal sealed partial class CliApp
     private async Task<Outcome> StepAsync()
     {
         _args.Allow(0, 1);
-        int ticks = _args.Words.Count == 0 ? 1 : CliArguments.ParseInt("step", _args.Words[0], 1);
+        int ticks = _args.Words.Count == 0 ? 1 : CliArguments.ParseInt("step", _args.Words[0], Limits.StepTicks);
         return await WithEngineAsync(
             attachment => SimOutcomeAsync(
                 attachment, client => client.StepAsync(ticks), (run, sim) => run.Stepped(ticks, sim))).ConfigureAwait(false);
@@ -139,17 +118,11 @@ internal sealed partial class CliApp
     private async Task<Outcome> CameraAsync()
     {
         _args.Allow(0, 0, "x", "y", "zoom");
-        float? x = _args.Float("x"), y = _args.Float("y"), zoom = _args.Float("zoom");
+        float? x = _args.Float("x"), y = _args.Float("y"), zoom = Limits.Zoom("--zoom", _args.Float("zoom"));
         return await WithEngineAsync(async attachment =>
         {
-            BridgeResult<CameraView> camera = await attachment.Client!.CameraAsync().ConfigureAwait(false);
-            if (camera.IsOk && (x ?? y ?? zoom) is not null)
-            {
-                CameraView now = camera.Value!;
-                camera = await attachment.Client.SetCameraAsync(x ?? now.X, y ?? now.Y, zoom ?? now.Zoom)
-                    .ConfigureAwait(false);
-            }
-
+            BridgeResult<CameraView> camera =
+                await attachment.Client!.AimCameraAsync(x, y, zoom).ConfigureAwait(false);
             if (!camera.IsOk)
             {
                 return Problem(attachment, camera, _commandLine);
@@ -160,9 +133,7 @@ internal sealed partial class CliApp
             return new Outcome
             {
                 Verdict = attachment.Tracked.AsIntended($"the camera was {did}", "camera"),
-                Text = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"x {view.X}, y {view.Y}, zoom {view.Zoom}, window {view.ViewportWidth}x{view.ViewportHeight}\n"),
+                Text = ReplyText.Of(view),
                 Result = JsonSerializer.SerializeToNode(view, JsonOptions),
             };
         }).ConfigureAwait(false);
@@ -180,16 +151,10 @@ internal sealed partial class CliApp
                 return Problem(attachment, list, _commandLine);
             }
 
-            StringBuilder text = new();
-            foreach (ComponentInfo component in list.Value!)
-            {
-                text.Append($"{component.Id,4}  {component.Name}  ({component.Owner}, {component.Size} bytes, {component.Rows} rows)\n");
-            }
-
             return new Outcome
             {
-                Verdict = attachment.Tracked.AsIntended($"{list.Value.Count} component types", "components"),
-                Text = text.ToString(),
+                Verdict = attachment.Tracked.AsIntended($"{list.Value!.Count} component types", "components"),
+                Text = ReplyText.Of(list.Value),
                 Result = JsonSerializer.SerializeToNode(list.Value, JsonOptions),
             };
         }).ConfigureAwait(false);
@@ -199,8 +164,8 @@ internal sealed partial class CliApp
     {
         _args.Allow(1, 1, "offset", "limit");
         string name = _args.Words[0];
-        int offset = _args.Int("offset", 0) ?? 0;
-        int limit = _args.Int("limit", 0) ?? 20;
+        int offset = _args.Int("offset", Limits.Offset) ?? 0;
+        int limit = _args.Int("limit", Limits.Entities) ?? Limits.DefaultEntities;
         return await WithEngineAsync(async attachment =>
         {
             BridgeResult<EntityPage> page =
@@ -210,17 +175,16 @@ internal sealed partial class CliApp
                 return Problem(attachment, page, _commandLine);
             }
 
-            string[] entities = page.Value!.Entities.Select(e => e.ToString()).ToArray();
             JsonArray array = new();
-            foreach (string entity in entities)
+            foreach (EntityRef entity in page.Value!.Entities)
             {
-                array.Add(entity);
+                array.Add(entity.ToString());
             }
 
             return new Outcome
             {
                 Verdict = attachment.Tracked.AsIntended($"{page.Value.Total} entities hold {name}", "entities"),
-                Text = entities.Length == 0 ? "" : string.Join('\n', entities) + "\n",
+                Text = ReplyText.Of(page.Value),
                 Result = new JsonObject { ["total"] = page.Value.Total, ["entities"] = array },
             };
         }).ConfigureAwait(false);
@@ -230,11 +194,7 @@ internal sealed partial class CliApp
     {
         _args.Allow(2, 2);
         string name = _args.Words[0];
-        if (!EntityRef.TryParse(_args.Words[1], out EntityRef entity))
-        {
-            throw new UsageException($"an entity is index:version or its number, not \"{_args.Words[1]}\"");
-        }
-
+        EntityRef entity = EntityRef.Parse(_args.Words[1]);
         return await WithEngineAsync(async attachment =>
         {
             BridgeResult<ComponentValue> value =
@@ -245,11 +205,10 @@ internal sealed partial class CliApp
             }
 
             ComponentValue component = value.Value!;
-            string fields = JsonSerializer.Serialize(component.Fields, new JsonSerializerOptions { WriteIndented = true });
             return new Outcome
             {
                 Verdict = attachment.Tracked.AsIntended($"read {component.Component} of {component.Entity}", "read"),
-                Text = $"{component.Component} of {component.Entity} ({component.Owner})\n{fields}\n",
+                Text = ReplyText.Of(component),
                 Result = new JsonObject
                 {
                     ["entity"] = component.Entity.ToString(), ["component"] = component.Component,
@@ -262,7 +221,7 @@ internal sealed partial class CliApp
     private async Task<Outcome> LogAsync()
     {
         _args.Allow(0, 0, "lines", "filter");
-        int lines = _args.Int("lines", 1) ?? 40;
+        int lines = _args.Int("lines", Limits.LogLines) ?? Limits.DefaultLogLines;
         string? filter = _args.Value("filter");
         DevBridgeClientOptions clientOptions = ClientOptions();
         TrackedRun tracked = Kept();

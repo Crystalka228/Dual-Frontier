@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client;
 using DualFrontier.DevBridge.Client.Replies;
 using DualFrontier.DevBridge.Client.Runs;
@@ -17,8 +16,6 @@ namespace DualFrontier.DevBridge.Mcp;
 
 internal sealed partial class EngineHost
 {
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
-
     /// <summary>
     /// Reads the arguments of a tool, then asks the engine; an engine that is gone is a verdict of its own.
     /// </summary>
@@ -59,26 +56,7 @@ internal sealed partial class EngineHost
 
         EngineStatus status = read.Value!;
         RunVerdict health = running.Tracked.Health(status, "status");
-        StringBuilder text = new();
-        text.Append($"tick {status.Tick}, {(status.Paused ? "paused" : "running")}, health {status.Health}\n");
-        foreach (HealthReason reason in status.Reasons)
-        {
-            text.Append($"  fault at tick {reason.Tick} in {reason.Mod ?? reason.Source}: {reason.Fault} ({reason.Advice})\n");
-        }
-
-        text.Append($"mods ({status.Mods.Count}):\n");
-        foreach (ModState mod in status.Mods)
-        {
-            text.Append($"  {mod.Id} {mod.Version} {mod.State}{(mod.Fault is null ? "" : ": " + mod.Fault)}\n");
-        }
-
-        text.Append($"systems ({status.Systems.Count}):\n");
-        foreach (SystemState system in status.Systems)
-        {
-            text.Append($"  phase {system.Phase}  {system.Name}  ({system.Owner})\n");
-        }
-
-        return ToolAnswer.Of(health, text.ToString());
+        return ToolAnswer.Of(health, ReplyText.Of(status));
     }
 
     private Func<DevBridgeClient, Task<CallToolResult>> Pause(Running running, ToolArguments args, CancellationToken cancellation)
@@ -97,7 +75,7 @@ internal sealed partial class EngineHost
 
     private Func<DevBridgeClient, Task<CallToolResult>> Step(Running running, ToolArguments args, CancellationToken cancellation)
     {
-        int ticks = args.RequiredWhole("ticks", 1, (int)DevBridgeContract.MaxStepTicks);
+        int ticks = args.RequiredWhole("ticks", Limits.StepTicks);
         return async client =>
         {
             BridgeResult<SimState> before = await client.SimStateAsync(cancellation).ConfigureAwait(false);
@@ -118,42 +96,27 @@ internal sealed partial class EngineHost
 
     private Func<DevBridgeClient, Task<CallToolResult>> Camera(Running running, ToolArguments args, CancellationToken cancellation)
     {
-        float? x = args.Real("x"), y = args.Real("y"), zoom = args.Real("zoom");
-        if (zoom is <= 0)
-        {
-            throw new UsageException($"`zoom` is a number above 0, not {zoom.Value.ToString(CultureInfo.InvariantCulture)}");
-        }
-
+        float? x = args.Real("x"), y = args.Real("y"), zoom = Limits.Zoom("`zoom`", args.Real("zoom"));
         return async client =>
         {
-            BridgeResult<CameraView> camera = await client.CameraAsync(cancellation).ConfigureAwait(false);
-            bool moved = (x ?? y ?? zoom) is not null;
-            if (camera.IsOk && moved)
-            {
-                CameraView now = camera.Value!;
-                camera = await client.SetCameraAsync(x ?? now.X, y ?? now.Y, zoom ?? now.Zoom, cancellation)
-                    .ConfigureAwait(false);
-            }
-
+            BridgeResult<CameraView> camera =
+                await client.AimCameraAsync(x, y, zoom, cancellation).ConfigureAwait(false);
             if (!camera.IsOk)
             {
                 return Problem(running, camera, "camera");
             }
 
-            CameraView view = camera.Value!;
+            string did = (x ?? y ?? zoom) is null ? "read" : "moved";
             return ToolAnswer.Of(
-                running.Tracked.AsIntended(moved ? "the camera was moved" : "the camera was read", "camera"),
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"x {view.X}, y {view.Y}, zoom {view.Zoom}, window {view.ViewportWidth}x{view.ViewportHeight}"));
+                running.Tracked.AsIntended($"the camera was {did}", "camera"), ReplyText.Of(camera.Value!));
         };
     }
 
     private Func<DevBridgeClient, Task<CallToolResult>> Entities(Running running, ToolArguments args, CancellationToken cancellation)
     {
         string? name = args.Text("component");
-        int offset = args.Whole("offset", 0) ?? 0;
-        int limit = args.Whole("limit", 1, ToolCatalog.MaxListed) ?? 20;
+        int offset = args.Whole("offset", Limits.Offset) ?? 0;
+        int limit = args.Whole("limit", Limits.Entities) ?? Limits.DefaultEntities;
         return async client =>
         {
             if (name is null)
@@ -170,7 +133,7 @@ internal sealed partial class EngineHost
 
             return ToolAnswer.Of(
                 running.Tracked.AsIntended($"{page.Value!.Total} entities hold {name}", "entities_query"),
-                string.Join('\n', page.Value.Entities.Select(e => e.ToString())));
+                ReplyText.Of(page.Value));
         };
     }
 
@@ -190,26 +153,16 @@ internal sealed partial class EngineHost
             return Problem(running, count, "entities_query");
         }
 
-        StringBuilder text = new();
-        foreach (ComponentInfo component in list.Value!)
-        {
-            text.Append($"{component.Name}  ({component.Owner}, {component.Size} bytes, {component.Rows} rows)\n");
-        }
-
         string total = count.IsOk ? $"{count.Value} entities, " : "";
         return ToolAnswer.Of(
-            running.Tracked.AsIntended($"{total}{list.Value.Count} component types", "entities_query"), text.ToString());
+            running.Tracked.AsIntended($"{total}{list.Value!.Count} component types", "entities_query"),
+            ReplyText.Of(list.Value));
     }
 
     private Func<DevBridgeClient, Task<CallToolResult>> Component(Running running, ToolArguments args, CancellationToken cancellation)
     {
         string name = args.RequiredText("component");
-        string written = args.RequiredText("entity");
-        if (!EntityRef.TryParse(written, out EntityRef entity))
-        {
-            throw new UsageException($"an entity is index:version or its number, not \"{written}\"");
-        }
-
+        EntityRef entity = EntityRef.Parse(args.RequiredText("entity"));
         return async client =>
         {
             BridgeResult<ComponentValue> value =
@@ -222,15 +175,14 @@ internal sealed partial class EngineHost
             ComponentValue component = value.Value!;
             return ToolAnswer.Of(
                 running.Tracked.AsIntended($"read {component.Component} of {component.Entity}", "component_read"),
-                $"{component.Component} of {component.Entity} ({component.Owner})\n" +
-                JsonSerializer.Serialize(component.Fields, Indented));
+                ReplyText.Of(component));
         };
     }
 
     private async Task<CallToolResult> LogAsync(ToolArguments args, CancellationToken cancellation)
     {
         Running running = Attached(args);
-        int lines = args.Whole("lines", 1, ToolCatalog.MaxListed) ?? 40;
+        int lines = args.Whole("lines", Limits.LogLines) ?? Limits.DefaultLogLines;
         string? filter = args.Text("contains");
 
         LogReading log = await running.Tracked

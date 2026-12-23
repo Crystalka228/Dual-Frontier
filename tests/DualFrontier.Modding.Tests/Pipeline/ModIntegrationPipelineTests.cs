@@ -2,14 +2,10 @@ using System;
 using System.Collections.Generic;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Attributes;
-using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
-using DualFrontier.Core.Bus;
 using DualFrontier.Core.ECS;
-using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
-using DualFrontier.Modding.Tests.Fixtures;
 using DualFrontier.Modding.Tests.Fixtures.GoodMod;
 using AwesomeAssertions;
 using Xunit;
@@ -17,19 +13,18 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// End-to-end coverage for <see cref="ModIntegrationPipeline.Apply"/> and
-/// <see cref="ModIntegrationPipeline.UnloadAll"/>: happy path, version
-/// conflict, write conflict, build failure atomicity, and unload semantics.
+/// <see cref="ModIntegrationPipeline.Apply"/> and <see cref="ModIntegrationPipeline.UnloadAll"/> over
+/// in-memory mods: what a success changes, and that a refused batch changes nothing.
 /// </summary>
-// EQ_A3 F-50: this suite drives real native mod-unload (df_scheduler_unload_mod_native_state,
-// process-global), now fail-loud-guarded; serialize with the other native-unload suites.
+// The unload calls a native primitive that is one for the process and refuses concurrent callers, so
+// the suites that unload mods run one after the other.
 [Collection("GameLoopSerial")]
 public sealed class ModIntegrationPipelineTests
 {
     [Fact]
     public void Pipeline_with_valid_mod_loads_and_rebuilds_scheduler()
     {
-        Harness h = Harness.WithCore(new CoreSystemA());
+        using var h = new ApplyHarness(new CoreSystemA());
         IReadOnlyList<SystemPhase> before = h.Scheduler.Phases;
 
         LoadedMod mod = InjectMod(h, "com.example.good", new GoodMod(),
@@ -38,16 +33,14 @@ public sealed class ModIntegrationPipelineTests
 
         result.Success.Should().BeTrue();
         result.LoadedModIds.Should().ContainSingle().Which.Should().Be("com.example.good");
-        // The scheduler has been rebuilt: the phase-list reference changed.
         h.Scheduler.Phases.Should().NotBeSameAs(before);
-        // The mod's new system is now part of the scheduler's phases.
         FindSystem<GoodSystem>(h.Scheduler).Should().NotBeNull();
     }
 
     [Fact]
     public void Pipeline_with_version_conflict_rejects_mod_keeps_old_scheduler()
     {
-        Harness h = Harness.WithCore(new CoreSystemA());
+        using var h = new ApplyHarness(new CoreSystemA());
         IReadOnlyList<SystemPhase> before = h.Scheduler.Phases;
 
         LoadedMod mod = InjectMod(h, "com.example.future", new GoodMod(),
@@ -58,14 +51,13 @@ public sealed class ModIntegrationPipelineTests
         result.Success.Should().BeFalse();
         result.Errors.Should().Contain(e =>
             e.Kind == ValidationErrorKind.IncompatibleContractsVersion);
-        // Atomicity: the scheduler's old phase list is left untouched.
         h.Scheduler.Phases.Should().BeSameAs(before);
     }
 
     [Fact]
     public void Pipeline_with_write_conflict_rejects_both_mods_with_precise_message()
     {
-        Harness h = Harness.WithCore(new CoreSystemA());
+        using var h = new ApplyHarness(new CoreSystemA());
         IReadOnlyList<SystemPhase> before = h.Scheduler.Phases;
 
         LoadedMod modA = InjectMod(h, "com.example.a", new WriteAMod1(),
@@ -83,18 +75,15 @@ public sealed class ModIntegrationPipelineTests
         result.Errors.Should().Contain(e =>
             e.ModId == "com.example.b" &&
             e.ConflictingModId == "com.example.a");
-        // The scheduler has not changed.
         h.Scheduler.Phases.Should().BeSameAs(before);
     }
 
     [Fact]
     public void Pipeline_build_failure_leaves_old_scheduler_intact()
     {
-        // Setup: the mod registers a system that introduces a cycle in the
-        // graph via mutual read/write with a core system. Write-write
-        // validation lets it through (no direct write-write), but Build()
-        // detects the cycle.
-        Harness h = Harness.WithCore(new CoreReadsBWritesA());
+        // Two systems that read what the other writes: no write conflict for the validator, but a cycle for the
+        // graph.
+        using var h = new ApplyHarness(new CoreReadsBWritesA());
         IReadOnlyList<SystemPhase> before = h.Scheduler.Phases;
 
         LoadedMod mod = InjectMod(h, "com.example.cycle", new CycleMod(),
@@ -102,14 +91,13 @@ public sealed class ModIntegrationPipelineTests
         PipelineResult result = h.Pipeline.Apply(new[] { mod.ModId });
 
         result.Success.Should().BeFalse();
-        // The old phase-list reference must persist — atomicity.
         h.Scheduler.Phases.Should().BeSameAs(before);
     }
 
     [Fact]
     public void Pipeline_unload_removes_mod_systems_from_scheduler()
     {
-        Harness h = Harness.WithCore(new CoreSystemA());
+        using var h = new ApplyHarness(new CoreSystemA());
 
         LoadedMod mod = InjectMod(h, "com.example.good", new GoodMod(),
             new[] { typeof(GoodSystem) });
@@ -118,95 +106,18 @@ public sealed class ModIntegrationPipelineTests
 
         h.Pipeline.UnloadAll();
 
-        // After UnloadAll the mod systems are gone; only the core systems remain.
         FindSystem<GoodSystem>(h.Scheduler).Should().BeNull();
         FindSystem<CoreSystemA>(h.Scheduler).Should().NotBeNull();
     }
 
-    // --- Harness ------------------------------------------------------------
-
-    private sealed class Harness
-    {
-        public ModLoader Loader { get; }
-        public ModRegistry Registry { get; }
-        public ContractValidator Validator { get; }
-        public ModContractStore ContractStore { get; }
-        public IGameServices Services { get; }
-        public ParallelSystemScheduler Scheduler { get; }
-        public ModIntegrationPipeline Pipeline { get; }
-
-        // Keeps the native world -- and therefore the component registry bound to its
-        // handle -- alive for as long as the harness is in use.
-        public NativeWorld World { get; }
-
-        private Harness(
-            ModLoader loader,
-            ModRegistry registry,
-            ContractValidator validator,
-            ModContractStore contractStore,
-            IGameServices services,
-            ParallelSystemScheduler scheduler,
-            ModIntegrationPipeline pipeline,
-            NativeWorld world)
-        {
-            Loader = loader;
-            Registry = registry;
-            Validator = validator;
-            ContractStore = contractStore;
-            Services = services;
-            Scheduler = scheduler;
-            Pipeline = pipeline;
-            World = world;
-        }
-
-        public static Harness WithCore(params SystemBase[] coreSystems)
-        {
-            var loader = new ModLoader();
-            var registry = new ModRegistry();
-            registry.SetCoreSystems(coreSystems);
-            var validator = new ContractValidator();
-            var contractStore = new ModContractStore();
-            var services = new GameServices();
-
-            // Initial scheduler — core only. The pipeline will call Rebuild later.
-            // Production-faithful world (ID-A / D2): the mods this harness injects claim Path α
-            // components, so they need a real ComponentTypeRegistry to take ids from. The world is
-            // held by the returned Harness rather than disposed here -- the previous `using` freed
-            // it before any test had run, leaving the scheduler and the pipeline pointing at a
-            // destroyed world, which was harmless only for as long as nothing called into it.
-            NativeWorld nativeWorld = DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true);
-            var ticks = new TickScheduler();
-            var graph = new DependencyGraph();
-            foreach (SystemBase s in coreSystems)
-                graph.AddSystem(s);
-            graph.Build();
-            var scheduler = SchedulerTestFixture.BuildIsolated(graph.GetPhases(), ticks, nativeWorld);
-
-            var pipeline = new ModIntegrationPipeline(
-                loader, registry, validator, contractStore, services, scheduler, new ModFaultHandler(),
-                nativeWorld.Registry);
-
-            return new Harness(loader, registry, validator, contractStore, services, scheduler, pipeline, nativeWorld);
-        }
-    }
-
     /// <summary>
-    /// ID-A / Codex P2 on PR #50 — a batch that fails after a mod registered its component
-    /// must withdraw that component's identity. MOD_OS_ARCHITECTURE §8.3 makes the
-    /// regular-mod batch all-or-nothing, and component registration had been escaping it:
-    /// the row outlived a load that never committed.
-    ///
-    /// <para>
-    /// The good mod initializes first and claims its component; the second mod then throws
-    /// from Initialize, which fails the whole batch at stage [4]. The assertion is on the
-    /// identity space, not on the error list — the error was already reported correctly
-    /// before this fix; what leaked was state.
-    /// </para>
+    /// Component ids that a batch has taken go back when the batch is refused (MOD_OS_ARCHITECTURE section 8.3,
+    /// the commit guarantee). The good mod registers its component first, then the other one throws.
     /// </summary>
     [Fact]
     public void FailedApply_WithdrawsComponentIdentitiesTheBatchCreated()
     {
-        Harness h = Harness.WithCore();
+        using var h = new ApplyHarness();
         LoadedMod good = InjectMod(h, "com.example.good", new GoodMod(), new[] { typeof(GoodSystem) });
         LoadedMod thrower = InjectMod(h, "com.example.thrower", new ThrowingInitMod(), Array.Empty<Type>());
 
@@ -227,7 +138,7 @@ public sealed class ModIntegrationPipelineTests
     }
 
     private static LoadedMod InjectMod(
-        Harness h,
+        ApplyHarness h,
         string modId,
         IMod instance,
         IReadOnlyList<Type> declaredSystemTypes,
@@ -260,8 +171,6 @@ public sealed class ModIntegrationPipelineTests
         return null;
     }
 
-    // --- Core stub systems --------------------------------------------------
-
     public sealed class CoreComponentX : IComponent { public int X { get; init; } }
     public sealed class CoreComponentY : IComponent { public int Y { get; init; } }
     public sealed class ConflictComponent : IComponent { public int V { get; init; } }
@@ -273,9 +182,7 @@ public sealed class ModIntegrationPipelineTests
         public override void Update(float delta) { }
     }
 
-    // For the build-failure test: Core reads ComponentY and writes ComponentX.
-    // The mod system reads ComponentX and writes ComponentY. This creates a
-    // Core → Mod → Core cycle in the graph that Build() catches.
+    // With CycleModSystem this is the cycle that Build finds.
     [SystemAccess(reads: new[] { typeof(CycleModComponent) }, writes: new[] { typeof(CoreComponentX) })]
     [TickRate(DualFrontier.Contracts.Attributes.TickRates.NORMAL)]
     public sealed class CoreReadsBWritesA : SystemBase
@@ -301,8 +208,6 @@ public sealed class ModIntegrationPipelineTests
         }
         public void Unload() { }
     }
-
-    // --- Write-write conflict stubs -----------------------------------------
 
     [SystemAccess(reads: new Type[0], writes: new[] { typeof(ConflictComponent) })]
     [TickRate(DualFrontier.Contracts.Attributes.TickRates.NORMAL)]

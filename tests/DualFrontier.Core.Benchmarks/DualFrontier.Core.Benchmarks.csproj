@@ -13,6 +13,12 @@
     <PackageReference Include="BenchmarkDotNet" />
   </ItemGroup>
 
+  <!-- Helpers that the test projects have in common: tests/README.md. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
+    <Using Include="DualFrontier.Tests.Shared" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.Core\DualFrontier.Core.csproj" />

@@ -33,7 +33,7 @@ internal sealed record ServerSettings
 
     public DevBridgeClientOptions Client { get; init; } = new();
 
-    public TimeSpan QuitTimeout { get; init; } = TimeSpan.FromSeconds(60);
+    public TimeSpan QuitTimeout { get; init; } = Limits.DefaultQuitTimeout;
 
     /// <exception cref="UsageException">A parameter the server does not have, or a bad value.</exception>
     public static ServerSettings Parse(string[] args, string currentDirectory, string stateDirectory)
@@ -79,7 +79,7 @@ internal sealed record ServerSettings
                     settings = settings with { QuitTimeout = Seconds(name, value) };
                     break;
                 case "--wait":
-                    settings = settings with { Client = Waiting(Seconds(name, value)) };
+                    settings = settings with { Client = DevBridgeClientOptions.Waiting(Seconds(name, value)) };
                     break;
                 default:
                     throw new UsageException($"there is no parameter {name}\n{Usage}");
@@ -90,10 +90,6 @@ internal sealed record ServerSettings
     }
 
     private static TimeSpan Seconds(string name, string value)
-        => int.TryParse(value, out int seconds) && seconds > 0
-            ? TimeSpan.FromSeconds(seconds)
-            : throw new UsageException($"{name} is a number of seconds above 0, not \"{value}\"");
-
-    private static DevBridgeClientOptions Waiting(TimeSpan wait)
-        => new() { PendingDeadline = wait, ReplyTimeout = wait, ConnectTimeout = wait, BusyDeadline = wait };
+        => TimeSpan.FromSeconds(Limits.Seconds.Require(
+            name, int.TryParse(value, out int seconds) ? seconds : null, $"\"{value}\""));
 }

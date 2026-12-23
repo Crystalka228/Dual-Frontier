@@ -36,7 +36,7 @@ public sealed class ExampleModReferenceRatchetTests
     public void ExampleMod_ProjectReferences_AreContractsOnly()
     {
         string csproj = Path.Combine(
-            ModProjectFiles.RepoRoot(), "mods", "DualFrontier.Mod.Example", "DualFrontier.Mod.Example.csproj");
+            Repository.Root, "mods", "DualFrontier.Mod.Example", "DualFrontier.Mod.Example.csproj");
         File.Exists(csproj).Should().BeTrue($"the example mod project must exist at {csproj}");
 
         References(csproj).Should().BeEquivalentTo(new[] { "DualFrontier.Contracts" },
@@ -70,7 +70,7 @@ public sealed class ExampleModReferenceRatchetTests
     public void SharedBuildFiles_AddNoReferenceToAMod(string file)
     {
         // A reference inherited from here would not appear in any mod's project file.
-        References(Path.Combine(ModProjectFiles.RepoRoot(), file)).Should().BeEmpty();
+        References(Path.Combine(Repository.Root, file)).Should().BeEmpty();
     }
 
     [Theory]

@@ -21,7 +21,7 @@ public sealed class CommentLawMetaTests
     private static readonly Dictionary<(string Family, string Root), (int Matches, int Files)> Pins = new()
     {
         { ("bare TODO", "src"), (92, 44) },
-        { ("bare TODO", "tests"), (1, 1) },
+        { ("bare TODO", "tests"), (0, 0) },
         { ("brief", "src"), (2, 2) },
         { ("brief", "tests"), (5, 5) },
         { ("campaign", "src"), (0, 0) },
@@ -29,17 +29,17 @@ public sealed class CommentLawMetaTests
         { ("commit hash", "src"), (0, 0) },
         { ("commit hash", "tests"), (0, 0) },
         { ("decision record", "src"), (60, 40) },
-        { ("decision record", "tests"), (37, 22) },
+        { ("decision record", "tests"), (35, 20) },
         { ("ledger row", "src"), (9, 7) },
-        { ("ledger row", "tests"), (20, 18) },
+        { ("ledger row", "tests"), (13, 11) },
         { ("lesson", "src"), (5, 5) },
         { ("lesson", "tests"), (7, 5) },
         { ("milestone", "src"), (293, 116) },
-        { ("milestone", "tests"), (254, 112) },
+        { ("milestone", "tests"), (190, 92) },
         { ("phase", "src"), (71, 41) },
-        { ("phase", "tests"), (24, 15) },
+        { ("phase", "tests"), (14, 12) },
         { ("pull request", "src"), (0, 0) },
-        { ("pull request", "tests"), (15, 9) },
+        { ("pull request", "tests"), (13, 7) },
     };
 
     // [ReservedStub] reasons in src that name a phase, a cascade, a lesson or a milestone.

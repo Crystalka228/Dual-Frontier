@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -76,52 +75,15 @@ public sealed class ProjectEvaluationTests
 
     private static async Task<JsonElement> EvaluateToJsonAsync(string project, string property, params string[] questions)
     {
-        var info = new ProcessStartInfo(DotnetHost())
-        {
-            WorkingDirectory = Path.Combine(RepositoryFiles.Root, "src", project),
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        info.ArgumentList.Add("msbuild");
-        info.ArgumentList.Add(project + ".csproj");
-        foreach (string question in questions)
-            info.ArgumentList.Add(question);
-        if (property.Length > 0)
-            info.ArgumentList.Add(property);
+        ProcessStartInfo info = DotnetHost.Command(
+            ["msbuild", project + ".csproj", .. questions, .. property.Length > 0 ? [property] : Array.Empty<string>()]);
+        info.WorkingDirectory = Path.Combine(Repository.Root, "src", project);
 
-        // `dotnet test` leaves settings of its own MSBuild behind, a DevBridge from the caller's
-        // environment would be read as the property, and a node that stays would hold the pipes open.
-        foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
-        {
-            string name = (string)variable.Key;
-            if (name.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("DevBridge", StringComparison.OrdinalIgnoreCase))
-            {
-                info.Environment.Remove(name);
-            }
-        }
-        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        // Seconds of work; the limits only stop a hang.
+        BoundedChildProcess.Result evaluation = await BoundedChildProcess.RunAsync(
+            info, exitLimit: TimeSpan.FromMinutes(5), flushLimit: TimeSpan.FromSeconds(10));
+        evaluation.ExitCode.Should().Be(0, "{0}{1}", evaluation.Stderr, evaluation.Stdout);
 
-        using Process process = Process.Start(info)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> errors = process.StandardError.ReadToEndAsync();
-        try
-        {
-            // Seconds of work; the limit only stops a hang.
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(5));
-        }
-        catch (TimeoutException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-        process.ExitCode.Should().Be(0, await errors + await output);
-
-        return JsonDocument.Parse(await output).RootElement;
+        return JsonDocument.Parse(evaluation.Stdout).RootElement;
     }
-
-    private static string DotnetHost()
-        => Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet"
-            ? Environment.ProcessPath!
-            : Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "", "dotnet");
 }

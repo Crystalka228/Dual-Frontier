@@ -15,10 +15,21 @@ section 8. Read section 8 before the first run: piping `dotnet test` can hang th
   that changes one joins the `SharedNativeSingleton` collection (TESTING_STRATEGY section 2.8).
 - In the Modding suite, classes that run a real game loop or a real native unload join
   `GameLoopSerial`: the loop tests have wall-clock budgets, and the unload is process-wide.
+- A test that loads a mod takes its pipeline from `ApplyHarness` (`DualFrontier.Modding.Tests/Pipeline`),
+  which is wired like the composition root. What a test needs otherwise is an option there, with its
+  reason; a pipeline put together in the test can pass on a wiring the game does not have.
 - The `Fixture.*` projects are mods for the loader to load, not libraries. The Modding tests
   reference them with `ReferenceOutputAssembly=false`, so their types never enter the default
   load context. A new fixture needs the same edge, or a targeted run uses a stale or missing
   copy. The one exception is `Fixture.VanillaMod_HotReloadOverride`, which its test builds itself.
+- `Shared/` is no project. It holds the helpers that several test projects need, as sources that a
+  project links: the root of the repository and git (`Repository`, `Git`), a child process with a
+  limit on its time and its output (`BoundedChildProcess`), the `dotnet` program (`DotnetHost`), a
+  temporary directory (`TempDirectory`) and the attributes for tests that need Unix. A project
+  names each file it uses, `<Compile Include="..\Shared\Git.cs" LinkBase="Shared" />`, and the
+  namespace once, `<Using Include="DualFrontier.Tests.Shared" />`. `Git` needs `Repository` and
+  `BoundedChildProcess`. `DualFrontier.Governance.Tests` has its own way to the root, the one of the
+  tool it tests.
 - A new Vulkan struct that crosses P/Invoke gets a `Marshal.SizeOf` test against its size in
   the Vulkan specification, in `DualFrontier.Runtime.Tests/Vulkan`.
 
