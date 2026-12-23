@@ -19,6 +19,10 @@ public static class LinkGate
     /// <summary>The closed rows of the findings ledger keep their words, so what they name is watched, not required.</summary>
     public const string ClosedRowsPath = "docs/LEDGER_ARCHIVE.md";
 
+    // Longer than any path. A link that is never closed would otherwise be read to the end of its line, and
+    // a line of such links as often as it has links.
+    private const int LongestDestination = 4096;
+
     private const string Numbers = @"(?<lines>\d+(?:[-\u2013]\d+)?(?:,\d+(?:[-\u2013]\d+)?)*)(?![\p{L}\p{N}_])";
 
     private static readonly Regex LineAnchor = new(
@@ -181,13 +185,14 @@ public static class LinkGate
             if (start < text.Length && text[start] == '<')
             {
                 start++;
-                end = text.IndexOf('>', start);
+                end = text.IndexOf('>', start, Math.Min(LongestDestination, text.Length - start));
                 next = end + 1;
             }
             else
             {
                 int depth = 0;
-                for (end = start; end < text.Length && !char.IsWhiteSpace(text[end]); end++)
+                int last = Math.Min(text.Length, start + LongestDestination);
+                for (end = start; end < last && !char.IsWhiteSpace(text[end]); end++)
                 {
                     depth += text[end] == '(' ? 1 : text[end] == ')' ? -1 : 0;
                     if (depth < 0)

@@ -304,6 +304,32 @@ public sealed class LinkGateTests
         }
     }
 
+    /// <summary>
+    /// Text that makes a careless search read the rest of the line again from every sign. Each document takes
+    /// a fraction of a second; the bound is far above that and far below what the square of the length costs.
+    /// </summary>
+    [Theory]
+    [InlineData("[a](")]
+    [InlineData("[a](<")]
+    [InlineData("[a](x \"")]
+    [InlineData("![[")]
+    [InlineData("`a``b")]
+    [InlineData("a.cs:1,")]
+    public void ALongLineOfOpenSigns_IsReadOnce(string sign)
+    {
+        string line = string.Concat(Enumerable.Repeat(sign, 40_000));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        Check($"{line}\n\n# {line}\n\n[a](gone.md)").Should().Contain(f => f.Message.Contains("'gone.md'"));
+
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(8));
+    }
+
+    /// <summary>Documents may link in a circle: the gate asks each for its headings and follows no link.</summary>
+    [Fact]
+    public void DocumentsThatLinkInACircle_AreReadOnceEach()
+        => Check("# Here\n\n[a](DOC.md#here) [b](OTHER.md#top)").Should().BeEmpty();
+
     private static string Enrolled(string id) =>
         $"---\nregister_id: {id}\nproject: Dual Frontier\ncategory: A\ntier: 2\nlifecycle: Live\nowner: x\nversion: '1'\n" +
         "first_authored: '2026-01-01'\nlast_modified: '2026-01-01'\ncontent_language: en\nnext_review_due: 'null'\n---\n";
