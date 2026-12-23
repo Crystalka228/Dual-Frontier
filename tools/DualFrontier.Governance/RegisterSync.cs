@@ -146,6 +146,7 @@ public static class RegisterSync
         findings.AddRange(Validators.SupplementPathFindings(supplement, path => IsFileUnder(repoRoot, path)));
         findings.AddRange((globals ?? GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot))).Validate());
         findings.AddRange(LedgerRowForm.Validate(repoRoot));
+        findings.AddRange(LinkGate.Validate(repoRoot, load.Docs));
         return findings;
     }
 

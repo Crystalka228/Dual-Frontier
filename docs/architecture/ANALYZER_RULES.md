@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.6
+version: 1.1.7
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -18,7 +18,7 @@ supersedes:
 last_modified_commit: edb267a
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.5 -> 1.1.6. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.6 -> 1.1.7. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -84,7 +84,7 @@ Composition: 9 Architecture + 6 NativeBoundary + 3 Discipline = 18, matching the
 
 ### §1.2 — Wiring truth
 
-`src/Directory.Build.props:30-35` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to all 12 managed `src/` projects (verified by directory listing: AI, Application, Components, Contracts, Core, Core.Interop, Crypto.Future, Events, Launcher, Persistence, Runtime, Systems):
+`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to all 12 managed `src/` projects (verified by directory listing: AI, Application, Components, Contracts, Core, Core.Interop, Crypto.Future, Events, Launcher, Persistence, Runtime, Systems):
 
 ```xml
 <ItemGroup Label="DualFrontier.Analyzers (К-extensions cascade #5)">
@@ -95,7 +95,7 @@ Composition: 9 Architecture + 6 NativeBoundary + 3 Discipline = 18, matching the
 </ItemGroup>
 ```
 
-This `src/`-scoped file explicitly imports the repo-root `Directory.Build.props` (`src/Directory.Build.props:28`) — MSBuild's directory-walk auto-discovery uses "first found wins," so the explicit `<Import>` is what lets this file inherit `net10.0` + `TreatWarningsAsErrors` + `Nullable` + `ImplicitUsings` rather than silently shadowing them. `tools/` and `tests/` projects sit outside `src/`'s scope by placement — the analyzer does not analyze its own source or its own tests. The analyzer project itself deliberately stays `netstandard2.0` — the Roslyn-host load-compatibility floor (Q-L-4) that the solution-wide net10.0 move (STACK_UPDATE, 2026-07-17) does not lift — with its `LangVersion` pinned explicit `14.0` since that same cascade (STACK_UPDATE D2; previously a machine-dependent `latest`). Three independent surfaces must agree on each rule's shipped severity, and were re-checked rule-by-rule this rework: the descriptor's `defaultSeverity` (source), the root `.editorconfig`'s `dotnet_diagnostic.<ID>.severity` key, and `AnalyzerReleases.Shipped.md`'s Release 1.0 row. All 17 agree; a divergence in any one would be a defect, not a valid override (§3).
+This `src/`-scoped file explicitly imports the repo-root `Directory.Build.props` (the `Import` element of `src/Directory.Build.props`) — MSBuild's directory-walk auto-discovery uses "first found wins," so the explicit `<Import>` is what lets this file inherit `net10.0` + `TreatWarningsAsErrors` + `Nullable` + `ImplicitUsings` rather than silently shadowing them. `tools/` and `tests/` projects sit outside `src/`'s scope by placement — the analyzer does not analyze its own source or its own tests. The analyzer project itself deliberately stays `netstandard2.0` — the Roslyn-host load-compatibility floor (Q-L-4) that the solution-wide net10.0 move (STACK_UPDATE, 2026-07-17) does not lift — with its `LangVersion` pinned explicit `14.0` since that same cascade (STACK_UPDATE D2; previously a machine-dependent `latest`). Three independent surfaces must agree on each rule's shipped severity, and were re-checked rule-by-rule this rework: the descriptor's `defaultSeverity` (source), the root `.editorconfig`'s `dotnet_diagnostic.<ID>.severity` key, and `AnalyzerReleases.Shipped.md`'s Release 1.0 row. All 17 agree; a divergence in any one would be a defect, not a valid override (§3).
 
 ### §1.3 — Tests
 
@@ -217,6 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.7 | 2026-12-23 | **PATCH -- GRAPH_A.** Section 1 names `src/Directory.Build.props` and its `Import` element where it gave lines the file does not have. |
 | 1.1.6 | 2026-12-23 | **PATCH -- DIST_1.** §4 and §5: the completeness of `[SystemAccess]` no longer waits for the lock of the Mod API. |
 | 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 says that ROADMAP lists the per-rule detail pages as a candidate, not as scheduled work. No rule, severity or shipped ID changes. |

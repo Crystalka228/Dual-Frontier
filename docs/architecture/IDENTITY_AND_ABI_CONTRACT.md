@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.1
+version: 1.4.2
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -82,7 +82,7 @@ One table, every identity the engine mints. Column definitions: **allocation** �
 
 **Status.** Option 1 below shipped as specified. The additive native pair `df_world_acquire_versions` / `df_world_release_versions` exposes the per-slot `versions_` table read-only; `SpanLease<T>.Versions` carries it managed-side; the three pair-iterators reconstruct true generations; every production fabrication site is migrated or waived; `EntityId.IsValid` and `entity_id.h::is_valid` are aligned; the law is seated as К-L22 (AUTHORED, [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) Part 0) and enforced by DFK022 at Error. Ledger row F-59 is CLOSED (`docs/LEDGER_ARCHIVE.md`). The option history below is retained deliberately — the rejected alternatives are why the shipped shape is the shape it is.
 
-**The defect, as it stood.** The pre-rework `KERNEL_ARCHITECTURE.md` §1.7 *taught* the pattern — `EntityId entity = new EntityId(lease.Indices[i], 0); // version not exposed via span` — and the pre-rework ECS canonical example repeated it, in the same file whose versioning law declares the version "the indicator of a dead reference" (now ECS §6 (versioning law)); both teaching sites are retired (historical/KERNEL_ARCHITECTURE.md, historical/ECS.md) and the successors carry the corrected non-fabricating form (ECS §4/§5 (fabricated-version defect), deferring the identity fix to this §2). Production followed the old teaching: ≈20 sites across nine systems fabricate version 0 (`HaulSystem.cs:54,110,144`, `NeedsSystem.cs:93`, `JobSystem.cs:100`, `ConsumeSystem.cs:57,132,152,177`, `MovementSystem.cs`, `MoodSystem.cs:40`, `SleepSystem.cs:57,101,185`, `PawnStateReporterSystem.cs:63`, `ComfortAuraSystem.cs:61,69`) plus `GameBootstrap.cs:241`; `EntityEncoder.cs:85` decodes saved index ranges to version 0, and `SpanLease.Pairs` fabricates `Version = 1` with an honest caveat comment (`SpanLease.cs:76-84,112`; sibling `WriteBatch.cs:221`). Because these fabricated ids flow into `TryGetComponent` lookups and batch records, generation validation collapses to "the index was never recycled" (session verdicts C10/N29). The window is real: `DestroyEntity` → `flush_destroyed` → free-list recycle can complete within the same tick sequence a stale fabricated id is still circulating in.
+**The defect, as it stood.** The pre-rework `KERNEL_ARCHITECTURE.md` §1.7 *taught* the pattern — `EntityId entity = new EntityId(lease.Indices[i], 0); // version not exposed via span` — and the pre-rework ECS canonical example repeated it, in the same file whose versioning law declares the version "the indicator of a dead reference" (now ECS §6 (versioning law)); both teaching sites are retired (historical/KERNEL_ARCHITECTURE.md, historical/ECS.md) and the successors carry the corrected non-fabricating form (ECS §4/§5 (fabricated-version defect), deferring the identity fix to this §2). Production followed the old teaching: ≈20 sites across nine systems fabricate version 0 (`HaulSystem.cs:54,110,144`, `NeedsSystem.cs:93`, `JobSystem.cs:100`, `ConsumeSystem.cs:57,132,152,177`, `MovementSystem.cs`, `MoodSystem.cs:40`, `SleepSystem.cs:57,101,185`, `PawnStateReporterSystem.cs:63`, `ComfortAuraSystem.cs:61,69`) plus `GameBootstrap` (since removed); `EntityEncoder.cs:85` decodes saved index ranges to version 0, and `SpanLease.Pairs` fabricates `Version = 1` with an honest caveat comment (`SpanLease.cs:76-84,112`; sibling `WriteBatch.cs:221`). Because these fabricated ids flow into `TryGetComponent` lookups and batch records, generation validation collapses to "the index was never recycled" (session verdicts C10/N29). The window is real: `DestroyEntity` → `flush_destroyed` → free-list recycle can complete within the same tick sequence a stale fabricated id is still circulating in.
 
 **The law.** Span and batch ABI surfaces MUST surface true versions; managed code MUST NOT construct an `EntityId` whose Version it did not receive from the world. Three candidate mechanisms:
 
@@ -346,6 +346,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.4.2** | 2026-12-23 | **PATCH -- GRAPH_A.** The defect account names `GameBootstrap` as removed where it gave a line of it. |
 | **1.4.1** | 2026-12-23 | **PATCH -- DIST_1.** §3.1: a library that cannot be loaded is refused like one that does not fit. |
 | **1.4.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §3.7, the development bridge. §3.1: an entry point behind a build option does not move the version. §4 lists the codes the bridge defines. §3.7 names the host, the managed provider, the fate of a late request and what a normal build holds. §3.7 says what of the bridge stays in a normal build. §3.7: a tick that throws gets no reply. |
 | **1.3.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §3.1 ships: `df_abi_version` at 1.0, read by the bootstrap before any other native call. §1 note 3 (a) ships at the native registry: another name on a registered event id is refused. §1 row 3, §3.3, §6 and the single-DLL law follow the check and the suite workflow. Line numbers into source files that moved are gone; files and members are named. |

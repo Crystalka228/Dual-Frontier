@@ -91,6 +91,10 @@ in [`DEVELOPMENT_HYGIENE.md`](../../docs/methodology/DEVELOPMENT_HYGIENE.md) sec
 The walk is the filesystem, not the git index, so a `.md` file anywhere under the root is in scope
 unless excluded: run artifacts, patches and reports that are `.md` files live outside the tree.
 
+The G-LINK gate (FRAMEWORK section 14.5) reads the same filesystem: a file not yet committed satisfies a link here and
+is missing on the hosted run. Build outputs, the directories `.gitignore` names and the subtrees
+`SCOPE_EXCLUSIONS.yaml` excludes are not part of its tree, so a link into one of them is dead.
+
 ## See also
 
 - [docs/governance/FRAMEWORK.md](../../docs/governance/FRAMEWORK.md) -- governance framework (section 14: the inverted register)

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.3
+version: 1.2.4
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -267,7 +267,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 1. **KERNEL §1.4 staleness — RESOLVED.** KERNEL_ARCHITECTURE §1.4 no longer carries the pool-idle / single-threaded-writes claims: the LOCKED successor retired them as pre-К10.1 text (KERNEL_ARCHITECTURE §6 (threading summary)) and delegates thread-safety to THREADING. §1-§2 here match the successor's truth; no live conflict remains.
 2. **Dual-executor ambiguity (Item 15).** In-batch execution is specified as "via TPL … Or sequential within batch if managed-side parallelism better dispatched at native level" (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 15 (dual-executor)). Unresolved: after the K-L12 cutover, who owns parallelism — TPL at N−2 or the native pool at hardware_concurrency? Both live = oversubscription (§1). This document cannot resolve it; it makes the collision countable.
 3. **FIELDS vs VULKAN visibility model — RESOLVED.** The FIELDS successor §10 (CPU/GPU exclusion — sync-dispatch fence semantics) corrected "non-blocking" to "Sync dispatch blocks; it does not return early", matching the K-L7 sync path (VULKAN_SUBSTRATE §5.1); §4.5 and the successor agree. The predecessor wording survives only at `historical/FIELDS.md`.
-4. **Dangling snapshot anchor (re-homed).** The predecessor's "Phase 5 — Feedback snapshot" anchor is retired; THREADING §7 now owns the rule and confirms no `*Snapshot` component and no scheduler copy-pass exist (`ParallelSystemScheduler.ExecuteTick`, `.cs:175-181`). Edge §4.4 is normative-only until the copy pass is built or the rule re-anchored — THREADING §7 independently flags the same dangling state, citing this draft §9 item 4.
+4. **Dangling snapshot anchor (re-homed).** The predecessor's "Phase 5 — Feedback snapshot" anchor is retired; THREADING §7 now owns the rule and confirms no `*Snapshot` component and no scheduler copy-pass exist (`ParallelSystemScheduler.ExecuteTick`). Edge §4.4 is normative-only until the copy pass is built or the rule re-anchored — THREADING §7 independently flags the same dangling state, citing this draft §9 item 4.
 5. **Version fabrication -- RESOLVED (К-L22).** `SpanLease<T>.Pairs` reconstructs true versions from the world's version table, so `is_alive` compares the generation the slot holds. The one waived `Version = 0` construction is `EntityEncoder`, a persistence decoder.
 6. **Backpressure is vocabulary, not behavior.** Bridge and deferred queues are unbounded (§2.2-2.3); the Background 10 MB cap fires only on `force_coalesce` (§3.3); BACKPRESSURE/EXPAND are accepted-but-unimplemented (`background_queue.cpp:124-130`). A bounded-queue law needs an owner (K-extensions, per the K10.2 scope note in the same file).
 7. **Per-entry-point thread affinity of the C ABI is undeclared** (the A6 gap): nothing today stops `AcquireSpan` or `write_cell` from the render thread. §2-§3 propose the affinities; the A6 ABI contract must stamp them per function.
@@ -286,6 +286,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.4 | 2026-12-23 | **PATCH -- GRAPH_A.** The snapshot item drops a line anchor that named no file. |
 | 1.2.3 | 2026-12-23 | **PATCH -- DIST_1.** §6: `Main` releases the runtime by name; a refused start has an order. |
 | 1.2.2 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused by a span of its own component only, whole, and never in silence. |
 | 1.2.1 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §7 says that a handler of a mod always has a context. |

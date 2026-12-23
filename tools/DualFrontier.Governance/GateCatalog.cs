@@ -19,10 +19,11 @@ public static class GateCatalog
     public const string Globals = "G-GLOBALS";
     public const string Ratio = "G-RATIO";
     public const string RowForm = "G-ROWFORM";
+    public const string Link = "G-LINK";
 
     /// <summary>Every gate id the tool can emit, in FRAMEWORK 14.5 table order.</summary>
     public static readonly IReadOnlyList<string> All = new[]
     {
-        Schema, Unique, Xref, CatLife, Terminal, Sentinel, EnrolledPath, Namespace, Globals, Ratio, RowForm,
+        Schema, Unique, Xref, CatLife, Terminal, Sentinel, EnrolledPath, Namespace, Globals, Ratio, RowForm, Link,
     };
 }
