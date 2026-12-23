@@ -62,8 +62,8 @@ Section numbers are stable: a deleted KIND section leaves its number unused.
   uses, and a census that targets them matches both scripts.
 - Cite by document, section and topic (`CODING_STANDARDS.md` section 6.1, citation
   form). A rule with a home is cited, never restated.
-- A figure carries the commit it was measured at. "None" and "only" name the
-  instrument that says so and what that instrument cannot see.
+- A figure, a "none" and an "only" are written as `DEVELOPMENT_SYSTEM.md` sections 3.2
+  (recon) and 5.2 (writing the record) ask.
 - Text the brief dictates for a tracker or a ledger row follows
   `DEVELOPMENT_SYSTEM.md` section 5.2 (writing the record).
 
@@ -120,10 +120,12 @@ basis: '<the recon report and the operator rulings the brief rests on, with date
 
 ## 3. Phase 0 -- preconditions and checkpoint [CORE]
 
-> Guidance: runs in the cascade worktree before a writer's patch lands. Keep the steps;
+> Guidance: the architect runs it in the cascade worktree before a writer is dispatched. Keep the steps;
 > fill in the expected values and the reads.
 
-1. **Facts.** Every (RV) fact of section 2 re-verified. A mismatch is H1.
+1. **Facts.** Every (RV) fact of section 2 re-verified. A figure the tree has moved
+   is recorded (`DEVELOPMENT_SYSTEM.md` section 3.6, standing cures); any other mismatch
+   is H1.
 2. **Baseline.** The stage gate of `DEVELOPMENT_HYGIENE.md` section 3 (local acceptance
    chain), with the native library present in the worktree (same section). When the base
    differs from a measured commit by documents only, that measurement is cited with its
@@ -227,7 +229,8 @@ Seams (integrator): <files>.
 > Guidance: what a halt is and who rules on it is `DEVELOPMENT_SYSTEM.md` section 6
 > (recover, adapt, halt). Keep H1-H6; add the halts this cascade alone needs.
 
-- **H1** a Phase 0 fact does not match.
+- **H1** a Phase 0 fact does not match, and the difference is not mutable surface
+  (`RESERVED_SURFACE_MUTABILITY.md` section 3).
 - **H2** a gate regresses against the Phase 0 baseline.
 - **H3** `validate --armed` is nonzero.
 - **H4** the recon or a survey contradicts the brief on a point a writer needs.

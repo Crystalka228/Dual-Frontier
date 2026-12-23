@@ -39,7 +39,8 @@ A change runs in one of two forms: a **cascade** (section 3), which has a brief,
 4), which has none.
 
 A **landing** is one commit of a cascade's commit plan. A **wave** is a set of landings whose writers work
-in parallel. A **stage** is the span closed by one stage gate (section 3.7).
+in parallel. A **stage** is a wave with its landings, or the
+work from the end of the last wave to the push.
 
 ## 2. Roles and places
 
@@ -67,7 +68,11 @@ Every agent is dispatched with an explicit model and an explicit effort. This do
   mutates code does so in a worktree of its own.
 - **The run home** is outside the tree (section 9).
 
-A unit or a lens removes its worktree after its patch and report are written.
+A unit or a lens removes its worktree after its patch and report are written, unless the tool that made the
+worktree keeps it. The architect then removes it after the landing.
+
+Where the tool lets no agent work in the cascade worktree, the architect does the integrator's part, and the
+event says so.
 
 ## 3. The stages
 
@@ -125,7 +130,8 @@ doubt: put it in the standing document, then cite it.
 
 ### 3.4 Dispatch
 
-A dispatch to an agent carries:
+The architect runs Phase 0 of the brief before the first dispatch of a writer. A recon dispatch is the
+filled RECON_KICKOFF_TEMPLATE. Any other dispatch carries:
 - the path of the brief, the numbers of the sections that are the agent's work, and the path of the rulings
   (section 6);
 - the base commit, and the exclusive file set or, for a lens, the axis;
@@ -195,9 +201,11 @@ difference is a halt.
 ### 3.8 Review and the stopping rule
 
 **The round.** After the last wave, two lenses read the tip of the branch on disjoint axes:
-- one takes the code and its tests, by mutation: it breaks each new guard and names the test that goes red;
-- the other takes the record, the law and the form: ledger rows, the event, frontmatter, figures, citations,
-  commit subjects.
+- one takes the code and its tests, by mutation: it breaks each new guard and names the test that goes red.
+  In a cascade that changes no code it takes the law itself: every pointer opened, contradictions between
+  documents, and whether an agent could follow the text;
+- the other takes the record and the form: ledger rows, frontmatter, figures, dates, bytes that should not
+  have moved, commit subjects and bodies.
 
 **A finding** carries an id, a priority, its place, the evidence and a proposed repair. A lens marks what it
 reproduced and what it did not. The priorities:
@@ -208,7 +216,8 @@ reproduced and what it did not. The priorities:
 
 **The repair round.**
 - The integrator reproduces each finding first, then marks it CONFIRMED or REFUSED with the measurement.
-- Each confirmed finding that changes the tree is repaired in its own commit, under the gates of its tier.
+- Each confirmed finding is repaired in a commit whose body names it, under the gates of its tier. Findings
+  of one theme may share a commit.
 - The proposed repair is a second claim. It is checked separately from the finding.
 - A repair that needs a decision the brief does not make is a halt.
 - The stage gate runs once after the last repair.
@@ -223,17 +232,22 @@ reproduced and what it did not. The priorities:
 **Automated review.** Findings of an automated review on the pull request are triaged the same way:
 reproduce, mark, repair, one lens over the repairs. A pull request gets at most two such reviews.
 
+**A repair after the closing landing** is a further commit under the gates of its tier. The event is not
+edited: the reading at the merge head records the commit, and the next event names it.
+
 ### 3.9 Publication, merge and verification
 
 - If `main` moved past the base, `main` is merged into the work branch before the closing landing, and the
   stage gate runs again. Conflicts follow section 3.6.
-- The architect finishes the line-by-line reading before the branch is pushed.
+- The architect finishes the line-by-line reading before the branch is pushed. That reading covers the
+  closing landing, which no lens has seen.
 - Push, pull request and merge: CODING_STANDARDS sections 8.3 and 8.4. A merge by anyone but the operator:
   section 8.4 alone decides.
 
 After the merge, the architect checks at the merge head that the merge has the form CODING_STANDARDS section
 8.3 requires and that its second parent is the tip the architect read, and runs the gates the change owes
-(section 3.7) again there. The verdict and the readings go to the run home. The cascade worktree is then
+(section 3.7) again there. The verdict and the readings go to the run home; those of a small act, which has
+none, go to the pull request. The cascade worktree is then
 removed.
 
 ## 4. The small act
@@ -249,7 +263,8 @@ A small act may not:
 A change that meets one of these limits, at the start or on the way, stops and becomes a cascade.
 
 A small act still owes:
-- the gates of its tier (section 3.7);
+- the gates of its tier (section 3.7), and nothing beyond them;
+- steps 2, 3, 4 and 7 of section 5.1, and section 5.2;
 - an event in the audit trail that names the row or quotes the ruling (section 5.3);
 - a pull request, to which section 3.9 applies. The architect does the integrator's part.
 
@@ -269,10 +284,10 @@ One protocol closes every cascade, whether it changed code, documents or both.
    [LEDGER](/docs/LEDGER.md).
 4. **Propagation.** A standing document whose prose the change made false is repaired in the same cascade.
    It is not left for a later audit.
-5. **Frontmatter and the derived register.** Every document touched, in the order of FRAMEWORK section 14.8
-   (closure steps).
-6. **The brief** becomes EXECUTED.
-7. **The event** (section 5.3).
+5. **The brief** becomes EXECUTED.
+6. **The event** (section 5.3).
+7. **Frontmatter and the derived register.** Every document touched, the brief included, in the order of
+   FRAMEWORK section 14.8 (closure steps). `sync` and `validate --armed` run last.
 8. **The closure report** (section 5.4).
 
 Steps 2 to 7 that are still open after the last wave ride one closing landing.
@@ -291,6 +306,7 @@ Steps 2 to 7 that are still open after the last wave ride one closing landing.
 - The event names the commits it covers by their real hashes. The commit that carries the event cannot know
   its own hash, and the event says so in words. No placeholder is written.
 - It records the ratification and every ruling that changed the brief.
+- It carries the rows of the friction table in short form, because the run home is not part of the record.
 
 ### 5.4 The closure report
 
@@ -359,7 +375,7 @@ To resume:
 Each cascade has one directory outside the repository tree: `/mnt/Work/Temporal/<tag>-run/` on the reference
 host.
 
-It holds the kickoff, `RULINGS.md`, the recon reports, the patches, the unit reports, the logs, the lens
+It holds the kickoff (the rails every dispatch of the run points at), `RULINGS.md`, the recon reports, the patches, the unit reports, the logs, the lens
 reports and the record of their findings, the closure report, the verification at the merge head and any
 pause note.
 

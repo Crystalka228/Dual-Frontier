@@ -24,7 +24,7 @@ measured facts. Its place in the cascade is `DEVELOPMENT_SYSTEM.md` section 3.2 
 the role is section 2 there.
 
 The agent is read-only and RETURNS its report as its final message. The architect files
-it: in the run home (`DEVELOPMENT_SYSTEM.md` section 9), or, when the brief rests on it,
+it in the run home (`DEVELOPMENT_SYSTEM.md` section 3.2). A brief may also ask for it to be
 enrolled at `docs/reports/<CASCADE_NAME>_RECON_REPORT.md` in the first commit of the
 cascade. An enrolled report carries frontmatter (category E, tier 3, `EXECUTED`,
 `next_review_due: null`, the fields of `FRAMEWORK.md` section 14.3); a Markdown file
@@ -38,8 +38,7 @@ without frontmatter inside the tree is a G-PATH error (section 14.5 there).
 3. Keep every numbered section. Tailor the T-tasks to two to four measurement fronts;
    keep the rules of section 1 and the self-attestation verbatim. Fronts that are
    independent go to separate agents, each with its own dispatch.
-4. Re-check on return: the architect opens in the tree the rows a brief will rest on
-   before the brief cites them.
+4. On return: `DEVELOPMENT_SYSTEM.md` section 3.2 (what the architect re-checks).
 
 ---
 
@@ -126,6 +125,8 @@ landings, the files two landings would both edit.
   - Every path:line opened, not recalled: <confirm>
   - Gaps, each with the rule that made it one: <list or none>
   - <Every site classified, if a classification recon>: <confirm>
+
+RETURNED: <number of findings>
 ```
 
 Values are reported exactly as measured. <date> is read with `date`.
