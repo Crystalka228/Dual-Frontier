@@ -26,15 +26,14 @@ internal sealed partial class EngineHost
 
             FrameImage frame = shot.Value!;
             string path = Path.Combine(running.Tracked.Run.Directory, $"shot-t{frame.Tick}-f{frame.FrameIndex}.png");
-            frame.SavePng(path);
             running.Tracked.Keep(frame);
-            running.Tracked.State.Tick = frame.Tick;
+            string full = running.Tracked.Write(path, frame) ? $"\nfull size: {path}" : "";
 
             (FrameImage seen, int factor) = ScaleDown(frame, maxWidth);
             string scaled = factor == 1 ? "" : $", scaled down {factor} times from {frame.Width}x{frame.Height}";
             return ToolAnswer.Of(
                 running.Tracked.AsIntended("a picture was taken", $"tick {frame.Tick}"),
-                $"tick {frame.Tick}, frame {frame.FrameIndex}, {seen.Width}x{seen.Height}{scaled}\nfull size: {path}",
+                $"tick {frame.Tick}, frame {frame.FrameIndex}, {seen.Width}x{seen.Height}{scaled}{full}",
                 seen);
         };
     }
@@ -62,7 +61,6 @@ internal sealed partial class EngineHost
 
             FrameImage actual = shot.Value!;
             running.Tracked.Keep(actual);
-            running.Tracked.State.Tick = actual.Tick;
             string seen = $"tick {actual.Tick}, frame {actual.FrameIndex}, {actual.Width}x{actual.Height}";
             if (expected is null)
             {
@@ -79,21 +77,14 @@ internal sealed partial class EngineHost
         };
     }
 
-    private static CallToolResult Verdict(
+    private CallToolResult Verdict(
         Running running, FrameImage expected, FrameImage actual, string referencePath, string seen,
         int tolerance, int maxDifferent, bool announced)
     {
         ImageComparison result = ImageComparison.Compare(expected, actual, tolerance);
-        string? diffPath = null;
-        if (result.Difference is not null)
-        {
-            diffPath = Path.Combine(running.Tracked.Run.Directory, "difference.png");
-            result.Difference.SavePng(diffPath);
-        }
-
         RunVerdict verdict = TrackedRun.JudgePictures(
-            running.Tracked, result, maxDifferent, announced, $"the picture of tick {actual.Tick}", referencePath,
-            diffPath, running.Tracked.State.LastFrame).Verdict;
+            running.Tracked, result, maxDifferent, announced, new PicturePair(referencePath, null, actual.Tick),
+            Path.Combine(running.Tracked.Run.Directory, "difference.png"), running.Tracked.State.LastFrame, _notes).Verdict;
 
         // What differs is drawn; pictures of other sizes have no drawing, so the one seen is shown.
         FrameImage? picture = result.Difference ?? (result.SizesDiffer ? actual : null);

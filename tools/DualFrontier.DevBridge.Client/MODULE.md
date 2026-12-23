@@ -46,23 +46,35 @@ the game running between calls.
   engine ends; then the keeper takes the display down. A tool signals a process only after it has
   compared the start time it recorded.
 - **An exit code is seen only by the keeper.** A later tool is not the engine's parent; it reads
-  the code from the run's record.
+  the code from the run's record. When the keeper was killed nobody sees the end, and the verdict says so.
 - **One home for the judging.** `Runs/TrackedRun` holds a run over several calls: what an answer means
-  (a success, a refusal, a failure), what earlier calls saw, the merge at the stop and the comparison of
-  pictures. `Runs/RunStore` is the state directory. The command line and the server call them and keep no
-  rule of their own about what is a breakage; a new front end does the same.
-- **Seen live.** .NET swallows one SIGSEGV or SIGABRT sent from outside, so a test that wants a crash by a
-  signal sends SIGABRT twice, or SIGKILL. At tick 0 the window shows an empty map, because colonists are
-  drawn from the first tick on.
+  (a success, a refusal, a failure), what earlier calls saw, the whole stop and the comparison of
+  pictures. `Verdicts/` holds the words and the match with an announced failure. `Runs/RunStore` is the state
+  directory. The command line and the server call them and keep no rule of their own about what is a breakage;
+  a new front end does the same.
+- **A crash, a kill and an end nobody saw** are three failures (`engine-crashed`, `killed-from-outside`,
+  `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, because .NET swallows the first
+  SIGSEGV or SIGABRT that comes from outside. SIGKILL and SIGTERM are kills from outside.
+- **At tick 0** the window shows an empty map, because colonists are drawn from the first tick on.
 - **One client at a time.** The engine closes a second connection at once. The client tries again
   for a few seconds before it reports that, because a tool that follows another can arrive before
   the engine has noticed that the first one left.
-- **What counts as a failure.** An engine that ends unasked, stops answering, breaks the
-  contract, runs degraded or has to be killed, a picture that differs from its reference, and a picture
-  that stays the same when a change was announced (`--expect-difference`, `expect_difference`). A
-  request the engine refuses is wrong use and leaves the run as it was.
-- **An announced failure** is judged at every command and becomes due only when the run is
-  stopped: one that never came is then a breakage.
+- **What counts as a failure.** An engine that ends unasked or badly, stops answering, breaks the
+  contract, runs degraded (one failure for each reason) or has to be killed, a step that ran fewer ticks than
+  asked, a start that did not show its pause, a picture that differs from its reference, a picture that stays
+  the same when a change was announced (`--expect-difference`, `expect_difference`), and a tool that itself
+  failed. A request the engine refuses is wrong use and leaves the run as it was.
+- **What is one failure.** An engine dies once. A hang lasts until the thread that hung answers again, and a
+  lost connection until the engine answers at all; two threads that hang are two failures. When the tool has
+  to kill the engine because of a hang, a lost connection or a failed bridge, the kill is no failure of its own.
+- **An announced failure** excuses the first failure of the run that it fits, and nothing beside it. The
+  text after the colon must occur in what was seen of that failure: the mod and its message, the operation
+  that failed, the names of the pictures, the exit code. For a crash that includes the line of the log with
+  the last word of the process (`[FATAL]`, an unhandled exception, a fail-fast), and no other line. It is judged at
+  every command and becomes due only when the run is stopped: one that never came is then a breakage.
+- **A stop can be interrupted** and called again. That it asked the engine to quit is saved before the
+  request goes out, so the end is then still one that was asked for.
+- **A file that cannot be written** changes no verdict. It is said below it, on a line `NOT WRITTEN:`.
 - A request answered with "pending" was not done and is sent again until a deadline; a request
   that was taken is waited for.
 
@@ -80,7 +92,7 @@ and `--wait` (seconds to wait for the engine).
 | ---- | ------- |
 | 0 | as intended |
 | 1 | breakage |
-| 2 | wrong use; nothing changed |
+| 2 | wrong use, or a file named by the caller that cannot be used; the run is as it was |
 | 3 | the announced failure, confirmed |
 
 ## Configuration and files
@@ -90,7 +102,7 @@ and `--wait` (seconds to wait for the engine).
 | `DF_LAUNCHER` | the Launcher's directory or DLL, when it is not the one of the surrounding repository |
 | `DF_DEVBRIDGE_STATE` | the state directory; default `$XDG_RUNTIME_DIR/df-devbridge`, else `~/.cache/df-devbridge` |
 | `engine.json` in the state directory | the run that goes on |
-| `runs/<id>/` in the state directory | socket, logs, record, pictures and verdict of one run; the last ten are kept |
+| `runs/<id>/` in the state directory | socket, logs, record, pictures and verdict of one run; the last ten are kept, and every one whose engine or display lives |
 
 There is no configuration file.
 
@@ -121,8 +133,9 @@ What the code does not show:
 
 - **Standard output is the protocol.** The server's own messages go to standard error, and what the engine
   prints goes to the run's `engine.log`.
-- **The client leaving ends the engine**, also in the middle of a call. A server that is killed takes its
-  engine with it, because the run is never released from its keeper.
+- **The client leaving ends the engine**, also in the middle of a call, and the run gets its `verdict.txt`. The
+  engine has 10 seconds for each answer then and 20 to end. A server that is killed takes its engine with it,
+  because the run is never released from its keeper; that run has no verdict.
 - **One state directory with the command line.** Runs, their verdicts and the references are kept there.
   The server does not take over an engine that the command line keeps: it names the run and refuses to
   start a second one. The command line does not see the server's engine.

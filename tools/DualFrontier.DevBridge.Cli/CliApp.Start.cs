@@ -59,37 +59,34 @@ internal sealed partial class CliApp
         EngineRun run = start.Run!;
         if (start.Failure is not null)
         {
-            RunVerdict failed = TrackedRun.NeverStarted(run, start.Failure, expected, "starting the engine");
-            TrackedRun.WriteVerdict(run, failed);
-            return new Outcome
-            {
-                Verdict = failed, Full = true, Text = $"run: {run.Directory}",
-                Result = new JsonObject { ["run"] = run.Directory },
-            };
+            return NeverStarted(TrackedRun.Begin(run, null, expected, store, _notes), start.Failure);
         }
 
         await using (run)
         await using (DevBridgeClient client = start.Client!)
         {
-            TrackedRun tracked = TrackedRun.Begin(run, expected, store);
+            TrackedRun tracked = TrackedRun.Begin(run, client, expected, store, _notes);
             SimState? sim = null;
             if (options.Paused)
             {
                 BridgeResult<SimState> read = await client.SimStateAsync().ConfigureAwait(false);
-                if (RunFailures.Of(read, "reading the state after the start") is RunFailure failure)
+                if (tracked.CheckStartedPaused(read) is RunFailure failure)
                 {
-                    // Not released: the run ends with this process.
-                    RunVerdict broken = TrackedRun.NeverStarted(run, failure, expected, failure.Where);
-                    return new Outcome { Verdict = broken, Full = true };
+                    await run.DisposeAsync().ConfigureAwait(false);
+                    return NeverStarted(tracked, failure);
                 }
 
                 sim = read.Value;
-                tracked.State.Tick = sim?.Tick;
             }
 
             // Saved before the release: a crash in between leaves a state without processes, never the
             // reverse.
-            tracked.Save();
+            if (!tracked.Save())
+            {
+                return Outcome.Wrong("the run cannot be kept for the next command, so the engine was ended");
+            }
+
+            _tracked = tracked;
             run.Release();
 
             EngineHello engine = client.Engine;
@@ -116,4 +113,10 @@ internal sealed partial class CliApp
             };
         }
     }
+    // The processes have ended before this is asked.
+    private static Outcome NeverStarted(TrackedRun tracked, RunFailure failure) => new()
+    {
+        Verdict = tracked.NeverStarted(failure), Full = true, Text = $"run: {tracked.Run.Directory}",
+        Result = new JsonObject { ["run"] = tracked.Run.Directory },
+    };
 }

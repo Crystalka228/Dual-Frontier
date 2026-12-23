@@ -66,10 +66,10 @@ public sealed class TrackedRunTests : IDisposable
     {
         TrackedRun run = Run();
 
-        await run.DiedAsync("before `status`");
-        RunVerdict second = await run.DiedAsync("before `shot`");
+        await run.GoneAsync("before `status`");
+        CallProblem second = await run.GoneAsync("before `shot`");
 
-        second.Where.Should().Be("before `status`");
+        second.Verdict!.Where.Should().Be("before `status`");
         run.State.Failures.Should().ContainSingle();
     }
 
@@ -102,11 +102,12 @@ public sealed class TrackedRunTests : IDisposable
         ImageComparison comparison = ImageComparison.Compare(Picture(200), Picture((byte)shade), 0);
 
         PictureVerdict picture = TrackedRun.JudgePictures(
-            run, comparison, 0, expectDifference, "the picture", "ref.png", null, null);
+            run, comparison, 0, expectDifference, new PicturePair("ref.png", null, 5), _directory.File("d.png"), null,
+            new FileNotes());
 
         picture.Same.Should().Be(same);
         picture.Verdict.Label.Should().Be(label);
-        picture.Verdict.Where.Should().Be("comparing the picture with ref.png");
+        picture.Verdict.Where.Should().Be("comparing the picture of tick 5 with ref.png");
         run.State.Failures.Should().HaveCount(kept);
     }
 
@@ -116,10 +117,11 @@ public sealed class TrackedRunTests : IDisposable
         ImageComparison comparison = ImageComparison.Compare(Picture(1), Picture(2), 0);
 
         PictureVerdict picture = TrackedRun.JudgePictures(
-            null, comparison, 0, false, "b.png", "a.png", "d.png", "b.png");
+            null, comparison, 0, false, new PicturePair("a.png", "b.png", null), _directory.File("d.png"), "b.png",
+            new FileNotes());
 
         picture.Verdict.Line.Should().Be("BREAKAGE: the picture differs from the reference");
-        picture.Verdict.Why.Should().EndWith("; the difference is drawn in d.png");
+        picture.Verdict.Why.Should().EndWith($"; the difference is drawn in {_directory.File("d.png")}");
         picture.Verdict.LastFrame.Should().Be("b.png");
     }
 
@@ -149,12 +151,12 @@ public sealed class TrackedRunTests : IDisposable
         await using DevBridgeClient client = start.Client!;
         await using EngineRun engine = start.Run!;
         RunStore store = new(_directory.File("state"));
-        TrackedRun run = TrackedRun.Begin(engine, null, store);
+        TrackedRun run = TrackedRun.Begin(engine, client, null, store);
         run.Explain(BridgeResult<int>.Broken("nonsense"), "camera");
 
-        RunClosing closing = await run.StopAsync(client, TimeSpan.FromMinutes(2));
+        RunClosing? closing = await run.StopAsync(client, new StopOptions { QuitTimeout = TimeSpan.FromMinutes(2) });
 
-        closing.Verdict.Line.Should().Be("BREAKAGE: the bridge sent something the contract does not allow");
+        closing!.Verdict.Line.Should().Be("BREAKAGE: the bridge sent something the contract does not allow");
         closing.ExitCode.Should().Be(0);
         closing.Tick.Should().Be(7);
         closing.Killed.Should().BeFalse();
@@ -170,7 +172,7 @@ public sealed class TrackedRunTests : IDisposable
         await using DevBridgeClient client = start.Client!;
         await using EngineRun engine = start.Run!;
         ProcessIdentity? process = engine.Engine;
-        TrackedRun run = TrackedRun.Begin(engine, null);
+        TrackedRun run = TrackedRun.Begin(engine, client, null);
 
         RunClosing closing = await run.ForceAsync("ending the server", "it did not end");
 
@@ -178,5 +180,187 @@ public sealed class TrackedRunTests : IDisposable
         closing.Verdict.Line.Should().Be("BREAKAGE: the engine had to be killed");
         (await FakeLaunch.GoneAsync(process)).Should().BeTrue();
         File.ReadAllText(Path.Combine(engine.Directory, "verdict.txt")).Should().Contain("it did not end");
+    }
+    [Fact]
+    public void AHangThatGoesOn_IsOneFailure_AndOneAfterAnAnswerIsAnother()
+    {
+        KeptRun state = Run(expect: "engine-hung").State;
+        RunFailure Hang(EngineThread thread, string why)
+            => new(FailureCodes.EngineHung, "hung", "here", why) { Thread = thread };
+
+        RunFailure first = state.Add(Hang(EngineThread.Simulation, "step"));
+        state.Add(Hang(EngineThread.Any, "hello")).Should().BeSameAs(first, "a bridge that is silent covers every thread");
+        state.Answered(EngineThread.Any).Should().BeFalse("the bridge answers and the simulation still hangs");
+        state.Add(Hang(EngineThread.Simulation, "pause")).Should().BeSameAs(first);
+        state.Add(Hang(EngineThread.Main, "picture")).Should().NotBeSameAs(first, "another thread hangs too");
+
+        state.Answered(EngineThread.Simulation).Should().BeTrue();
+        state.Add(Hang(EngineThread.Simulation, "step"));
+        state.Failures.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void ALostConnection_IsOneFailureUntilTheEngineAnswers()
+    {
+        KeptRun state = Run().State;
+        RunFailure Loss(string why) => new(FailureCodes.ConnectionLost, "lost", "here", why);
+
+        state.Add(Loss("closed"));
+        state.Add(Loss("nothing listens"));
+        state.Failures.Should().ContainSingle();
+        state.Answered(EngineThread.Any).Should().BeTrue();
+        state.Add(Loss("closed"));
+
+        state.Failures.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void ADeathThatNobodySaw_IsReplacedByItsCause_AndByNothingElse()
+    {
+        KeptRun state = Run().State;
+
+        state.Add(RunFailures.Ended(null, [], "first"));
+        state.Add(RunFailures.Ended(134, [], "second")).Code.Should().Be(FailureCodes.EngineCrashed);
+        state.Add(RunFailures.Ended(null, [], "third")).Code.Should().Be(FailureCodes.EngineCrashed);
+
+        state.Failures.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void AKeptRun_ComesBackAsItWas()
+    {
+        RunStore store = new(_directory.File("state"));
+        KeptRun state = Run(expect: "engine-hung", tick: 4).State with
+        {
+            Engine = new ProcessIdentity(12, 34), Display = new ProcessIdentity(56, 78), QuitAsked = true, KilledByTool = true,
+        };
+        state.Add(new RunFailure("engine-hung", "what", "where", "why")
+        {
+            Thread = EngineThread.Main, Evidence = "seen", Over = true,
+        });
+
+        store.Save(state);
+
+        store.Load().Should().BeEquivalentTo(state);
+    }
+
+    [Fact]
+    public void TwoCommandsAtOnce_LoseNoFailureOfEachOther()
+    {
+        RunStore store = new(_directory.File("state"));
+        store.Save(Run().State);
+        TrackedRun one = TrackedRun.Open(store.Load()!, store), two = TrackedRun.Open(store.Load()!, store);
+
+        one.Explain(BridgeResult<int>.Broken("nonsense"), "camera");
+        two.Explain(BridgeResult<int>.Unresponsive("no reply"), "status");
+        one.Explain(BridgeResult<int>.Broken("nonsense"), "camera");
+
+        store.Load()!.Failures.Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData(true, 0u)]
+    [InlineData(true, 2u)]
+    [InlineData(false, 1u)]
+    [InlineData(false, 3u)]
+    public void APauseThatTheEngineDoesNotShow_IsABreakage(bool asked, uint owners)
+    {
+        TrackedRun run = Run();
+
+        run.Paused(asked, new SimState(5, owners, 0)).Kind.Should().Be(VerdictKind.Breakage);
+        run.Paused(asked, new SimState(5, asked ? 1u : 2u, 0)).Kind.Should().Be(VerdictKind.AsIntended);
+        run.State.Failures.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void AToolThatFails_DoesNotLetTheRunEndAsIntended()
+    {
+        TrackedRun run = Run(tick: 3);
+
+        RunVerdict verdict = run.ToolFailed(new InvalidOperationException("oops"), "shot");
+
+        verdict.Line.Should().Be("BREAKAGE: this tool itself failed");
+        verdict.Where.Should().Be("during `shot`, after tick 3");
+        verdict.Why.Should().Be("InvalidOperationException: oops");
+        run.State.Failures.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AnInterruptedStop_LeavesItsOwnWorkToTheNextOne_AndACrashStaysOne()
+    {
+        TrackedRun quit = Run(), killed = Run();
+        File.WriteAllText(Path.Combine(_directory.Path, "record"), "exit 0\n");
+        quit.State.QuitAsked = true;
+        (await quit.GoneAsync("x")).Refusal.Should().Contain("already asked the engine to end");
+
+        File.WriteAllText(Path.Combine(_directory.Path, "record"), "exit 137\n");
+        killed.State.KilledByTool = true;
+        (await killed.GoneAsync("x")).Refusal.Should().NotBeNull();
+        (await Run().GoneAsync("x")).Verdict!.What.Should().Be("the engine was killed from outside");
+
+        File.WriteAllText(Path.Combine(_directory.Path, "record"), "exit 134\n");
+        killed = Run();
+        killed.State.KilledByTool = true;
+        (await killed.GoneAsync("x")).Verdict!.What.Should().Be("the engine crashed");
+    }
+
+    [UnixFact]
+    public async Task ARequestToQuitThatNeverArrived_IsForgotten_WhenTheEngineGoesOnDrawing()
+    {
+        using FakeLaunch launch = new();
+        EngineStart start = await launch.StartAsync();
+        await using DevBridgeClient client = start.Client!;
+        await using EngineRun engine = start.Run!;
+        TrackedRun run = TrackedRun.Begin(engine, client, null);
+        run.State.QuitAsked = true;
+
+        (await client.StatusAsync()).IsOk.Should().BeTrue();
+        run.State.QuitAsked.Should().BeTrue("the bridge answers also while the engine ends");
+        (await client.CameraAsync()).IsOk.Should().BeTrue();
+
+        run.State.QuitAsked.Should().BeFalse();
+    }
+
+    [UnixFact]
+    public async Task APictureThatWasNotTaken_IsAFailure_AndTheEngineIsStillAskedToQuit()
+    {
+        using FakeLaunch launch = new();
+        EngineStart start = await launch.StartAsync(prepare: fake => fake.On(
+            DevBridgeOp.FrameCapture, (r, c) => c.Refuse(r, DevBridgeStatus.CondPending, "the frame was lost")));
+        await using DevBridgeClient client = start.Client!;
+        await using EngineRun engine = start.Run!;
+        TrackedRun run = TrackedRun.Begin(engine, client, null);
+
+        RunClosing? closing = await run.StopAsync(client, new StopOptions
+        {
+            QuitTimeout = TimeSpan.FromMinutes(2),
+            Client = new DevBridgeClientOptions { PendingDeadline = TimeSpan.FromSeconds(1) },
+        });
+
+        closing!.Verdict.Line.Should().Be("BREAKAGE: the engine did not take the request");
+        closing.Verdict.Why.Should().Contain("FrameCapture").And.Contain("the frame was lost");
+        closing.Ending.Should().Be("cleanly");
+    }
+
+    [UnixFact]
+    public async Task AnEngineThatHangsAndDoesNotEndWhenAsked_HasOneFailure_TheHang()
+    {
+        using FakeLaunch launch = new();
+        EngineStart start = await launch.StartAsync(prepare: fake =>
+        {
+            fake.On(DevBridgeOp.SimStep, (_, _) => { });
+            fake.Quit = () => { };
+        });
+        await using DevBridgeClient client = start.Client!;
+        await using EngineRun engine = start.Run!;
+        TrackedRun run = TrackedRun.Begin(engine, client, FailureExpectation.Parse("engine-hung"));
+        client.Options = new DevBridgeClientOptions { ReplyTimeout = TimeSpan.FromSeconds(1) };
+        run.Explain(await client.StepAsync(5), "step").Verdict!.Label.Should().Be("EXPECTED FAILURE");
+
+        RunClosing? closing = await run.StopAsync(client, new StopOptions { QuitTimeout = TimeSpan.FromSeconds(1) });
+
+        closing!.Verdict.Line.Should().Be("EXPECTED FAILURE: the engine stopped answering");
+        closing.Killed.Should().BeTrue();
+        closing.ExitCode.Should().Be(137);
     }
 }

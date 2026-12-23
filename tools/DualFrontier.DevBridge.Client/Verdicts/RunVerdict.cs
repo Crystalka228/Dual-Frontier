@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 namespace DualFrontier.DevBridge.Client.Verdicts;
 
@@ -53,10 +54,10 @@ public sealed record RunVerdict(
     }
 
     /// <summary>
-    /// Judges <paramref name="failures"/>, in the order they were seen, against the announced one. With
-    /// <paramref name="runEnded"/> the run is over, so an announced failure that did not happen is itself
-    /// a breakage. <paramref name="intended"/> and <paramref name="where"/> are said when nothing went
-    /// wrong.
+    /// Judges <paramref name="failures"/>, in the order they were seen, against the announced one. The
+    /// announcement excuses the first failure that it fits and no other. With <paramref name="runEnded"/> the
+    /// run is over, so an announced failure that did not happen is itself a breakage.
+    /// <paramref name="intended"/> and <paramref name="where"/> are said when nothing went wrong.
     /// </summary>
     public static RunVerdict Judge(
         IReadOnlyList<RunFailure> failures,
@@ -67,30 +68,40 @@ public sealed record RunVerdict(
         string? lastFrame,
         IReadOnlyList<string> logTail)
     {
-        if (failures.Count == 0)
+        if (failures.Count > 0)
         {
-            return expected is not null && runEnded
-                ? new RunVerdict(
-                    VerdictKind.Breakage, $"the announced failure did not happen: {expected}", where,
-                    $"the run was announced to end with {expected} and nothing of the kind was seen", lastFrame, logTail)
-                : new RunVerdict(VerdictKind.AsIntended, intended, where, "nothing went wrong", lastFrame, logTail);
+            return JudgeShown(failures, failures, expected, lastFrame, logTail);
         }
 
-        if (expected is null)
+        return expected is not null && runEnded
+            ? new RunVerdict(
+                VerdictKind.Breakage, $"the announced failure did not happen: {expected}", where,
+                $"the run was announced to end with {expected} and nothing of the kind was seen", lastFrame, logTail)
+            : new RunVerdict(VerdictKind.AsIntended, intended, where, "nothing went wrong", lastFrame, logTail);
+    }
+
+    /// <summary>
+    /// Judges what one call saw, <paramref name="shown"/>, which is part of <paramref name="failures"/>: an
+    /// earlier call may have used up the announcement.
+    /// </summary>
+    public static RunVerdict JudgeShown(
+        IReadOnlyList<RunFailure> failures,
+        IReadOnlyList<RunFailure> shown,
+        FailureExpectation? expected,
+        string? lastFrame,
+        IReadOnlyList<string> logTail)
+    {
+        RunFailure? excused = expected is null ? null : failures.FirstOrDefault(expected.Matches);
+        RunFailure? worst = shown.FirstOrDefault(f => !ReferenceEquals(f, excused));
+        if (worst is null)
         {
-            return Of(VerdictKind.Breakage, failures[0], failures[0].Why, lastFrame, logTail);
+            return Of(VerdictKind.ExpectedFailure, excused!, $"{excused!.Why} (announced: {expected})", lastFrame, logTail);
         }
 
-        // One failure beside the announced one is enough for a breakage.
-        foreach (RunFailure failure in failures)
-        {
-            if (!expected.Matches(failure, logTail))
-            {
-                return Of(VerdictKind.Breakage, failure, $"{failure.Why} (announced was {expected})", lastFrame, logTail);
-            }
-        }
-
-        return Of(VerdictKind.ExpectedFailure, failures[0], $"{failures[0].Why} (announced: {expected})", lastFrame, logTail);
+        string announced = expected is null ? ""
+            : excused is null ? $" (announced was {expected})"
+            : $" (announced was {expected}, which came too: {excused.What}, {excused.Where})";
+        return Of(VerdictKind.Breakage, worst, worst.Why + announced, lastFrame, logTail);
     }
 
     private static RunVerdict Of(

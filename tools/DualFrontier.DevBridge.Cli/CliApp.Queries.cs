@@ -72,13 +72,19 @@ internal sealed partial class CliApp
             }
 
             FrameImage frame = shot.Value!;
+            attachment.Tracked.Keep(frame);
             string path = _args.Value("out") is string named
                 ? Path.GetFullPath(named, _context.CurrentDirectory)
                 : Path.Combine(attachment.Run.Directory, $"shot-t{frame.Tick}-f{frame.FrameIndex}.png");
-            frame.SavePng(path);
-            attachment.Tracked.Keep(frame);
-            attachment.State.Tick = frame.Tick;
-            attachment.Tracked.Save();
+            try
+            {
+                frame.SavePng(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Outcome.Wrong($"the picture cannot be written to {path}: {ex.Message}");
+            }
+
             return new Outcome
             {
                 Verdict = attachment.Tracked.AsIntended("a picture was taken", $"tick {frame.Tick}"),
@@ -92,10 +98,11 @@ internal sealed partial class CliApp
         }).ConfigureAwait(false);
     }
 
-    private async Task<Outcome> TimeAsync(Func<DevBridgeClient, Task<BridgeResult<SimState>>> ask, string did)
+    private async Task<Outcome> TimeAsync(
+        Func<DevBridgeClient, Task<BridgeResult<SimState>>> ask, Func<TrackedRun, SimState, RunVerdict> judge)
     {
         _args.Allow(0, 0);
-        return await WithEngineAsync(attachment => SimOutcomeAsync(attachment, ask, did)).ConfigureAwait(false);
+        return await WithEngineAsync(attachment => SimOutcomeAsync(attachment, ask, judge)).ConfigureAwait(false);
     }
 
     private async Task<Outcome> StepAsync()
@@ -103,11 +110,13 @@ internal sealed partial class CliApp
         _args.Allow(0, 1);
         int ticks = _args.Words.Count == 0 ? 1 : CliArguments.ParseInt("step", _args.Words[0], 1);
         return await WithEngineAsync(
-            attachment => SimOutcomeAsync(attachment, client => client.StepAsync(ticks), "stepped")).ConfigureAwait(false);
+            attachment => SimOutcomeAsync(
+                attachment, client => client.StepAsync(ticks), (run, sim) => run.Stepped(ticks, sim))).ConfigureAwait(false);
     }
 
     private async Task<Outcome> SimOutcomeAsync(
-        Attachment attachment, Func<DevBridgeClient, Task<BridgeResult<SimState>>> ask, string did)
+        Attachment attachment, Func<DevBridgeClient, Task<BridgeResult<SimState>>> ask,
+        Func<TrackedRun, SimState, RunVerdict> judge)
     {
         BridgeResult<SimState> answer = await ask(attachment.Client!).ConfigureAwait(false);
         if (!answer.IsOk)
@@ -116,24 +125,9 @@ internal sealed partial class CliApp
         }
 
         SimState sim = answer.Value!;
-        attachment.State.Tick = sim.Tick;
-        attachment.Tracked.Save();
-        List<string> owners = new();
-        if ((sim.PauseOwners & DevBridgeContract.PausedByBridge) != 0)
-        {
-            owners.Add("the bridge");
-        }
-
-        if ((sim.PauseOwners & DevBridgeContract.PausedByEngine) != 0)
-        {
-            owners.Add("the engine itself");
-        }
-
-        string pause = owners.Count == 0 ? "running" : "paused by " + string.Join(" and ", owners);
-        string ran = sim.TicksRun == 0 ? "" : $"ran {sim.TicksRun} ticks, ";
         return new Outcome
         {
-            Verdict = attachment.Tracked.AsIntended($"{did}: {ran}tick {sim.Tick}, {pause}", $"tick {sim.Tick}"),
+            Verdict = judge(attachment.Tracked, sim),
             Result = new JsonObject
             {
                 ["tick"] = sim.Tick, ["pauseOwners"] = sim.PauseOwners, ["ticksRun"] = sim.TicksRun,
@@ -271,32 +265,27 @@ internal sealed partial class CliApp
         int lines = _args.Int("lines", 1) ?? 40;
         string? filter = _args.Value("filter");
         DevBridgeClientOptions clientOptions = ClientOptions();
-        RunStore store = Store();
-        TrackedRun tracked = TrackedRun.Open(store.Load() ?? throw NoEngine(), store);
-
-        // A dead engine, or one that does not answer, still has its log file.
-        if (tracked.Run.EngineAlive)
+        TrackedRun tracked = Kept();
+        DevBridgeClient? client = null;
+        try
         {
-            BridgeResult<DevBridgeClient> connected = await DevBridgeClient
-                .ConnectAsync(tracked.Run.SocketPath, clientOptions, tracked.Run)
-                .ConfigureAwait(false);
-            if (connected.IsOk)
-            {
-                await using DevBridgeClient client = connected.Value!;
-                BridgeResult<IReadOnlyList<string>> tail = await client.LogTailAsync(lines, filter).ConfigureAwait(false);
-                if (tail.IsOk)
+            LogReading log = await tracked.ReadLogAsync(
+                async () =>
                 {
-                    return LogOutcome(
-                        tracked.AsIntended($"{tail.Value!.Count} lines from the engine", "log"), tail.Value);
-                }
+                    BridgeResult<DevBridgeClient> connected = await tracked.AttachAsync(clientOptions).ConfigureAwait(false);
+                    client = connected.Value;
+                    return connected;
+                },
+                lines, filter, _commandLine).ConfigureAwait(false);
+            return LogOutcome(log.Verdict, log.Lines);
+        }
+        finally
+        {
+            if (client is not null)
+            {
+                await client.DisposeAsync().ConfigureAwait(false);
             }
         }
-
-        IReadOnlyList<string> file = tracked.Run.LogTail(lines, filter);
-        RunVerdict verdict = tracked.Run.EngineAlive
-            ? tracked.AsIntended($"{file.Count} lines from the log file", "log")
-            : await tracked.DiedAsync("before `log`").ConfigureAwait(false);
-        return LogOutcome(verdict, file);
     }
 
     private static Outcome LogOutcome(RunVerdict verdict, IReadOnlyList<string> lines)

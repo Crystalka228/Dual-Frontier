@@ -25,12 +25,22 @@ namespace DualFrontier.DevBridge.Mcp;
 /// </summary>
 internal sealed partial class EngineHost
 {
+    // After the client has left nobody waits for an answer: the engine gets a short time for each call, and a
+    // limit over all of them.
     private static readonly TimeSpan LastQuit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan LastStop = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LastCall = TimeSpan.FromSeconds(10);
+    private static readonly DevBridgeClientOptions LastCalls = new()
+    {
+        ConnectTimeout = LastCall, ReplyTimeout = LastCall, PendingDeadline = LastCall, BusyDeadline = LastCall,
+        LossSettle = LastCall,
+    };
 
     private readonly ServerSettings _settings;
     private readonly RunStore _store;
     private readonly References _references;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly FileNotes _notes = new();
     private Running? _running;
 
     public EngineHost(ServerSettings settings)
@@ -53,6 +63,21 @@ internal sealed partial class EngineHost
         await _gate.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
+            CallToolResult answer = await AnswerAsync(tool, arguments, parameters, cancellation).ConfigureAwait(false);
+            return ToolAnswer.With(answer, _notes.Take());
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<CallToolResult> AnswerAsync(
+        string tool, IDictionary<string, JsonElement>? arguments, IReadOnlyCollection<string> parameters,
+        CancellationToken cancellation)
+    {
+        try
+        {
             ToolArguments args = new(arguments, parameters);
             Console.Error.WriteLine($"df-devbridge: {tool}");
             return tool switch
@@ -69,17 +94,16 @@ internal sealed partial class EngineHost
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PngDecoderException)
         {
-            // A file of the references or the state directory: nothing of the engine.
+            // A file of the references, or the state directory before anything was started or asked. A file of
+            // a run never comes here: it is a note below the verdict.
             return ToolAnswer.Wrong(ex.Message);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Console.Error.WriteLine(ex);
-            return ToolAnswer.Wrong($"the server itself failed: {ex.GetType().Name}: {ex.Message}");
-        }
-        finally
-        {
-            _gate.Release();
+            return _running is Running running
+                ? ToolAnswer.Of(running.Tracked.ToolFailed(ex, tool), "game_stop closes the run")
+                : ToolAnswer.OfTheTool(ex);
         }
     }
 
@@ -94,24 +118,29 @@ internal sealed partial class EngineHost
                 return;
             }
 
-            using CancellationTokenSource limit = new(LastQuit);
+            RunClosing closing;
+            using CancellationTokenSource limit = new(LastStop);
             try
             {
-                RunClosing closing = await CloseRunAsync(LastQuit, limit.Token).ConfigureAwait(false);
-                Console.Error.WriteLine($"df-devbridge: the client left; {closing.Verdict.Line}");
+                closing = await CloseRunAsync(
+                        new StopOptions { QuitTimeout = LastQuit, Client = LastCalls, Force = true }, limit.Token)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"df-devbridge: ending the engine by force: {ex.Message}");
-                if (_running is not null)
-                {
-                    await _running.Tracked
+                closing = await _running.Tracked
                     .ForceAsync(
                         "ending the server",
-                        $"it did not end within {LastQuit.TotalSeconds:0} seconds after the client left")
+                        $"it did not end within {LastStop.TotalSeconds:0} seconds after the client left")
                     .ConfigureAwait(false);
                 _running = null;
-                }
+            }
+
+            Console.Error.WriteLine($"df-devbridge: the client left; {closing.Verdict.Line}");
+            foreach (string note in _notes.Take())
+            {
+                Console.Error.WriteLine($"df-devbridge: not written: {note}");
             }
         }
         finally
@@ -186,28 +215,25 @@ internal sealed partial class EngineHost
         }
 
         EngineRun run = start.Run!;
+        TrackedRun tracked = TrackedRun.Begin(run, start.Client, expected, notes: _notes);
         if (start.Failure is not null)
         {
-            RunVerdict failed = TrackedRun.NeverStarted(run, start.Failure, expected, "starting the engine");
-            TrackedRun.WriteVerdict(run, failed);
-            return ToolAnswer.Of(failed, $"run: {run.Directory}", full: true);
+            return ToolAnswer.Of(tracked.NeverStarted(start.Failure), $"run: {run.Directory}", full: true);
         }
 
-        TrackedRun tracked = TrackedRun.Begin(run, expected);
         _running = new Running(Path.GetFileName(run.Directory), tracked) { Client = start.Client };
 
         SimState? sim = null;
         if (paused)
         {
             BridgeResult<SimState> read = await start.Client!.SimStateAsync(cancellation).ConfigureAwait(false);
-            if (!read.IsOk)
+            if (tracked.CheckStartedPaused(read) is RunFailure failure)
             {
                 // The session stays: log_tail and game_stop work on it.
-                return Problem(_running, read, "reading the state after the start", $"session: {_running.Id}\n");
+                return ToolAnswer.Of(tracked.Judge(failure), $"session: {_running.Id}\ngame_stop closes the run");
             }
 
             sim = read.Value;
-            tracked.State.Tick = sim!.Tick;
         }
 
         EngineHello hello = start.Client!.Engine;
@@ -224,11 +250,13 @@ internal sealed partial class EngineHost
     private async Task<CallToolResult> StopAsync(ToolArguments args, CancellationToken cancellation)
     {
         Running running = Attached(args);
-        RunClosing closing = await CloseRunAsync(_settings.QuitTimeout, cancellation).ConfigureAwait(false);
+        RunClosing closing = await CloseRunAsync(
+                new StopOptions { QuitTimeout = _settings.QuitTimeout, Client = _settings.Client, Force = true }, cancellation)
+            .ConfigureAwait(false);
 
         StringBuilder text = new();
         text.Append($"exit code: {closing.ExitCode?.ToString() ?? "not seen"}\n");
-        text.Append($"ended: {(closing.Killed ? "killed by force" : closing.ExitCode == 0 ? "cleanly" : "not cleanly")}\n");
+        text.Append($"ended: {closing.Ending}\n");
         text.Append($"run: {running.Tracked.Run.Directory}\n");
         if (closing.Failures.Count > 1)
         {
@@ -242,21 +270,15 @@ internal sealed partial class EngineHost
         return ToolAnswer.Of(closing.Verdict, text.ToString(), full: true);
     }
 
-    private async Task<RunClosing> CloseRunAsync(TimeSpan quitTimeout, CancellationToken cancellation)
+    private async Task<RunClosing> CloseRunAsync(StopOptions options, CancellationToken cancellation)
     {
         Running running = _running!;
-        DevBridgeClient? client = running.Tracked.Run.EngineAlive
-            ? (await ConnectedAsync(running, cancellation).ConfigureAwait(false)).Client
-            : null;
-
-        RunClosing closing = await running.Tracked.StopAsync(client, quitTimeout, cancellation).ConfigureAwait(false);
-        if (running.Client is not null)
-        {
-            await running.Client.DisposeAsync().ConfigureAwait(false);
-        }
-
+        RunClosing? closing = await running.Tracked
+            .StopAsync(running.IsBroken ? null : running.Client, options, cancellation)
+            .ConfigureAwait(false);
+        await running.DisposeClientAsync().ConfigureAwait(false);
         _running = null;
-        return closing;
+        return closing ?? throw new InvalidOperationException("A forced stop was refused.");
     }
 
     private Running Attached(ToolArguments args)
@@ -277,44 +299,32 @@ internal sealed partial class EngineHost
             : throw new UsageException($"there is no session {session}; the current one is {_running.Id}");
     }
 
-    // A connection that broke is opened again while the engine still runs. Without a client there is the
-    // failure that says why, or none when another tool holds the bridge.
-    private async Task<(DevBridgeClient? Client, RunFailure? Failure)> ConnectedAsync(
-        Running running, CancellationToken cancellation)
+    /// <summary>The connection of the session, or a new one after a call has said that it broke.</summary>
+    private async Task<BridgeResult<DevBridgeClient>> ConnectedAsync(Running running, CancellationToken cancellation)
     {
-        if (running.Client is not null)
+        if (running.Client is DevBridgeClient client && !running.IsBroken)
         {
-            return (running.Client, null);
+            return BridgeResult<DevBridgeClient>.Ok(client);
         }
 
-        BridgeResult<DevBridgeClient> connected = await DevBridgeClient
-            .ConnectAsync(running.Tracked.Run.SocketPath, _settings.Client, running.Tracked.Run, cancellation)
-            .ConfigureAwait(false);
-        if (connected.IsOk)
-        {
-            running.Client = connected.Value;
-            return (running.Client, null);
-        }
-
-        return (null, running.Tracked.Note(connected, "attaching again"));
+        await running.DisposeClientAsync().ConfigureAwait(false);
+        BridgeResult<DevBridgeClient> connected =
+            await running.Tracked.AttachAsync(_settings.Client, cancellation).ConfigureAwait(false);
+        running.Client = connected.Value;
+        return connected;
     }
 
-    private CallToolResult Problem<T>(Running running, BridgeResult<T> answer, string during, string text = "")
+    private static CallToolResult Problem<T>(Running running, BridgeResult<T> answer, string during)
     {
         CallProblem problem = running.Tracked.Explain(answer, during);
-        if (problem.Verdict is null)
-        {
-            throw new UsageException(problem.Refusal!);
-        }
-
-        if (answer.Outcome is BridgeOutcome.Lost or BridgeOutcome.Broken && running.Client is DevBridgeClient broken)
-        {
-            running.Client = null;
-            _ = broken.DisposeAsync().AsTask();
-        }
-
-        return ToolAnswer.Of(problem.Verdict, text + "game_stop closes the run");
+        running.NoteEnd();
+        return Problem(problem);
     }
+
+    private static CallToolResult Problem(CallProblem problem)
+        => problem.Verdict is null
+            ? throw new UsageException(problem.Refusal!)
+            : ToolAnswer.Of(problem.Verdict, "game_stop closes the run");
 
     private static void TryRemove(string directory)
     {
@@ -327,7 +337,7 @@ internal sealed partial class EngineHost
         }
     }
 
-    /// <summary>The run that goes on; <see cref="Client"/> is null after its connection broke.</summary>
+    /// <summary>The run that goes on; <see cref="Client"/> is null when attaching again has failed.</summary>
     private sealed class Running(string id, TrackedRun tracked)
     {
         public string Id { get; } = id;
@@ -335,5 +345,21 @@ internal sealed partial class EngineHost
         public TrackedRun Tracked { get; } = tracked;
 
         public DevBridgeClient? Client { get; set; }
+
+        /// <summary>A call has told of the end of the connection. Until one has, the next call must find it.</summary>
+        public bool IsBroken { get; private set; }
+
+        /// <summary>After a call that told what went wrong.</summary>
+        public void NoteEnd() => IsBroken = Client is { ConnectionEnded: true };
+
+        public async Task DisposeClientAsync()
+        {
+            IsBroken = false;
+            if (Client is DevBridgeClient client)
+            {
+                Client = null;
+                await client.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 }

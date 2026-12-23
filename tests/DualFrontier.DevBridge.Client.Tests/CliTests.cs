@@ -17,17 +17,6 @@ public sealed class CliTests
 {
     private static string First(string output) => output.Split('\n')[0];
 
-    private static ProcessIdentity?[] Processes(CliHarness cli)
-    {
-        using JsonDocument state = JsonDocument.Parse(File.ReadAllText(cli.File("engine.json")));
-        EngineRun run = EngineRun.Open(
-            state.RootElement.GetProperty("RunDirectory").GetString()!,
-            new ProcessIdentity(
-                state.RootElement.GetProperty("KeeperPid").GetInt32(),
-                state.RootElement.GetProperty("KeeperStart").GetUInt64()));
-        return [run.Keeper, run.Engine, run.Display];
-    }
-
     [UnixFact]
     public async Task AWholeRun_KeepsTheEngineBetweenCalls_AndEndsAsIntended()
     {
@@ -37,7 +26,7 @@ public sealed class CliTests
         exit.Should().Be(0, output);
         First(output).Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
         output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.0");
-        ProcessIdentity?[] processes = Processes(cli);
+        ProcessIdentity?[] processes = cli.Processes();
         FakeLaunch.Alive(processes).Should().HaveCount(3);
 
         (exit, output) = await cli.RunAsync("status");
@@ -98,7 +87,7 @@ public sealed class CliTests
     {
         using CliHarness cli = new();
         await cli.StartAsync();
-        ProcessIdentity?[] processes = Processes(cli);
+        ProcessIdentity?[] processes = cli.Processes();
         cli.Launch.Exit(134);
         (await FakeLaunch.GoneAsync(processes)).Should().BeTrue("the keeper takes the display down with the engine");
 
@@ -262,7 +251,7 @@ public sealed class CliTests
     {
         using CliHarness cli = new();
         await cli.StartAsync();
-        ProcessIdentity?[] processes = Processes(cli);
+        ProcessIdentity?[] processes = cli.Processes();
 
         (int exit, string output) = await cli.RunAsync("start");
         exit.Should().Be(2, output);

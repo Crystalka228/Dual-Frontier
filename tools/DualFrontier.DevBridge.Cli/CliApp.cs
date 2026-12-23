@@ -29,6 +29,10 @@ internal sealed partial class CliApp
     private readonly CliContext _context;
     private readonly CliArguments _args;
     private readonly string _commandLine;
+    private readonly FileNotes _notes = new();
+
+    // The run this command works on, once it is known.
+    private TrackedRun? _tracked;
 
     private CliApp(CliContext context, CliArguments args, string commandLine)
     {
@@ -40,6 +44,7 @@ internal sealed partial class CliApp
     public static async Task<int> RunAsync(IReadOnlyList<string> args, CliContext context)
     {
         Outcome outcome;
+        CliApp? app = null;
         bool json = args.Contains("--json");
         try
         {
@@ -50,7 +55,8 @@ internal sealed partial class CliApp
                 return parsed.Command is null && !parsed.Has("help") ? 2 : 0;
             }
 
-            outcome = await new CliApp(context, parsed, string.Join(' ', args)).DispatchAsync().ConfigureAwait(false);
+            app = new CliApp(context, parsed, string.Join(' ', args));
+            outcome = await app.DispatchAsync().ConfigureAwait(false);
         }
         catch (UsageException ex)
         {
@@ -58,10 +64,16 @@ internal sealed partial class CliApp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PngDecoderException)
         {
-            // A file the caller named, or the state directory: nothing of the engine.
+            // A file the caller named, or the state directory before anything was started or asked. A file of
+            // a run never comes here: it is a note below the verdict.
             outcome = Outcome.Wrong(ex.Message);
         }
+        catch (Exception ex)
+        {
+            outcome = app?.Failed(ex) ?? Outcome.OfTheTool(ex);
+        }
 
+        outcome = outcome with { Notes = app?._notes.Take() ?? [] };
         context.Output.Write(json ? outcome.ToJson() : outcome.ToText());
         return outcome.ExitCode;
     }
@@ -72,8 +84,8 @@ internal sealed partial class CliApp
             "start" => StartAsync(),
             "status" => StatusAsync(),
             "shot" => ShotAsync(),
-            "pause" => TimeAsync(client => client.PauseAsync(), "paused"),
-            "resume" => TimeAsync(client => client.ResumeAsync(), "released the pause"),
+            "pause" => TimeAsync(client => client.PauseAsync(), (run, sim) => run.Paused(true, sim)),
+            "resume" => TimeAsync(client => client.ResumeAsync(), (run, sim) => run.Paused(false, sim)),
             "step" => StepAsync(),
             "camera" => CameraAsync(),
             "components" => ComponentsAsync(),
@@ -105,6 +117,18 @@ internal sealed partial class CliApp
 
     private static UsageException NoEngine() => new("no engine is running; `start` one");
 
+    private Outcome? Failed(Exception exception)
+        => _tracked is null
+            ? null
+            : new Outcome { Verdict = _tracked.ToolFailed(exception, _commandLine), Text = "`stop` closes the run\n" };
+
+    /// <summary>The run that <c>start</c> kept.</summary>
+    private TrackedRun Kept()
+    {
+        RunStore store = Store();
+        return _tracked = TrackedRun.Open(store.Load() ?? throw NoEngine(), store, _notes);
+    }
+
     /// <summary>
     /// Attaches to the kept engine and runs <paramref name="action"/>; an engine that is gone is a verdict
     /// of its own.
@@ -112,38 +136,29 @@ internal sealed partial class CliApp
     private async Task<Outcome> WithEngineAsync(Func<Attachment, Task<Outcome>> action)
     {
         DevBridgeClientOptions clientOptions = ClientOptions();
-        RunStore store = Store();
-        TrackedRun tracked = TrackedRun.Open(store.Load() ?? throw NoEngine(), store);
+        TrackedRun tracked = Kept();
         if (!tracked.Run.EngineAlive)
         {
-            return await GoneAsync(tracked).ConfigureAwait(false);
+            return Problem(await tracked.GoneAsync($"before `{_commandLine}`").ConfigureAwait(false));
         }
 
-        BridgeResult<DevBridgeClient> connected = await DevBridgeClient
-            .ConnectAsync(tracked.Run.SocketPath, clientOptions, tracked.Run)
-            .ConfigureAwait(false);
+        BridgeResult<DevBridgeClient> connected = await tracked.AttachAsync(clientOptions).ConfigureAwait(false);
         if (!connected.IsOk)
         {
-            return Problem(new Attachment(tracked), connected, "attaching");
+            return Problem(tracked.Explain(connected, "attaching"));
         }
 
         await using Attachment attachment = new(tracked) { Client = connected.Value };
         return await action(attachment).ConfigureAwait(false);
     }
 
-    private async Task<Outcome> GoneAsync(TrackedRun tracked)
-    {
-        RunVerdict verdict = await tracked.DiedAsync($"before `{_commandLine}`").ConfigureAwait(false);
-        return new Outcome { Verdict = verdict, Text = "`stop` closes the run\n" };
-    }
-
     private static Outcome Problem<T>(Attachment attachment, BridgeResult<T> answer, string during)
-    {
-        CallProblem problem = attachment.Tracked.Explain(answer, during);
-        return problem.Verdict is null
+        => Problem(attachment.Tracked.Explain(answer, during));
+
+    private static Outcome Problem(CallProblem problem)
+        => problem.Verdict is null
             ? Outcome.Wrong(problem.Refusal!)
             : new Outcome { Verdict = problem.Verdict, Text = "`stop` closes the run\n" };
-    }
 
     private static void TryRemove(string directory)
     {

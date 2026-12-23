@@ -4,23 +4,26 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using DualFrontier.DevBridge.Client.Imaging;
-using DualFrontier.DevBridge.Client.Replies;
-using DualFrontier.DevBridge.Client.Verdicts;
 
 namespace DualFrontier.DevBridge.Client.Engine;
 
 /// <summary>
 /// One started engine: its keeper, its display and its process, as the record in the run directory
 /// names them. A tool that started it owns it until <see cref="Release"/>; a later tool opens it again
-/// by the directory and the keeper's identity. Only processes whose start time was read are signalled.
+/// by the directory and the identities it was given. Only processes whose start time was read are signalled.
 /// </summary>
 public sealed class EngineRun : IEngineObserver, IAsyncDisposable
 {
+    /// <summary>How far back the cause of an end is looked for: a stack trace follows the line that names it.</summary>
+    internal const int CauseLines = 400;
+
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
 
     private Process? _keeperProcess;
+
+    // What the record said when it was last read: it may be gone at the next look.
+    private KeeperRecord _seen = KeeperRecord.Empty;
 
     internal EngineRun(string directory, ProcessIdentity keeper, Process? keeperProcess)
     {
@@ -48,10 +51,15 @@ public sealed class EngineRun : IEngineObserver, IAsyncDisposable
 
     public bool EngineAlive => Record is { ExitCode: null, Engine: { IsAlive: true } };
 
-    internal KeeperRecord Record => KeeperRecord.Read(Path.Combine(Directory, "record"));
+    internal KeeperRecord Record => _seen = KeeperRecord.Read(Path.Combine(Directory, KeeperRecord.FileName)).Over(_seen);
 
-    /// <summary>A run that another process started.</summary>
-    public static EngineRun Open(string directory, ProcessIdentity keeper) => new(directory, keeper, null);
+    /// <summary>
+    /// A run that another process started. <paramref name="engine"/> and <paramref name="display"/> are used
+    /// when the record of the run does not name them.
+    /// </summary>
+    public static EngineRun Open(
+        string directory, ProcessIdentity keeper, ProcessIdentity? engine = null, ProcessIdentity? display = null)
+        => new(directory, keeper, null) { _seen = KeeperRecord.Empty with { Engine = engine, Display = display } };
 
     public IReadOnlyList<string> LogTail(int maxLines, string? filter = null)
         => LogFile.Tail(EngineLogPath, maxLines, filter);
@@ -104,80 +112,18 @@ public sealed class EngineRun : IEngineObserver, IAsyncDisposable
     public async Task<EngineLoss> DescribeLossAsync(string detail, TimeSpan settle, CancellationToken cancellation)
     {
         int? code = await WaitForExitAsync(settle, cancellation).ConfigureAwait(false);
-        return new EngineLoss(EngineAlive, code, LogTail(40), detail);
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            detail += $"; the run directory {Directory} is gone, and the socket with it";
+        }
+
+        return new EngineLoss(EngineAlive, code, LogTail(CauseLines), detail);
     }
 
     /// <summary>
-    /// Ends the engine in good order through <paramref name="client"/>, by force when it does not end,
-    /// and says what was wrong. Without a client the engine can only be ended by force.
+    /// Waits for the keeper to take the display down, and ends what stays: a keeper that was killed has left
+    /// the display behind.
     /// </summary>
-    public async Task<StopReport> StopAsync(
-        DevBridgeClient? client, TimeSpan quitTimeout, CancellationToken cancellation = default)
-    {
-        List<RunFailure> failures = new();
-        FrameImage? frame = null;
-        EngineStatus? status = null;
-        bool asked = false;
-
-        if (!EngineAlive)
-        {
-            int? ended = await WaitForExitAsync(Grace, cancellation).ConfigureAwait(false);
-            failures.Add(RunFailures.Ended(ended, LogTail(40), "before the stop"));
-        }
-        else if (client is not null)
-        {
-            BridgeResult<FrameImage> picture = await client.CaptureFrameAsync(cancellation).ConfigureAwait(false);
-            frame = picture.Value;
-            Add(failures, RunFailures.Of(picture, "taking the last picture"));
-            if (picture.Outcome != BridgeOutcome.Lost)
-            {
-                BridgeResult<EngineStatus> state = await client.StatusAsync(cancellation).ConfigureAwait(false);
-                status = state.Value;
-                Add(failures, RunFailures.Of(state, "reading the status at the stop"));
-                if (status is { Degraded: true })
-                {
-                    Add(failures, RunFailures.Degraded(status, "seen at the stop"));
-                }
-
-                if (state.Outcome != BridgeOutcome.Lost)
-                {
-                    BridgeResult<bool> quit = await client.QuitAsync(cancellation).ConfigureAwait(false);
-                    asked = true;
-
-                    // A connection that ends right after the request is the engine leaving.
-                    if (quit.Outcome != BridgeOutcome.Lost)
-                    {
-                        Add(failures, RunFailures.Of(quit, "asking the engine to quit"));
-                        asked = quit.IsOk;
-                    }
-                }
-            }
-        }
-
-        int? code = await WaitForExitAsync(asked ? quitTimeout : TimeSpan.Zero, cancellation).ConfigureAwait(false);
-        if (code is null && EngineAlive)
-        {
-            Add(failures, new RunFailure(
-                FailureCodes.EngineKilled,
-                "the engine had to be killed",
-                "stopping it",
-                asked
-                    ? $"it did not end within {quitTimeout.TotalSeconds:0} seconds of being asked to quit"
-                    : "it could not be asked to quit"));
-            Kill();
-        }
-        else if (code is not null and not 0 && !Has(failures, FailureCodes.EngineCrashed))
-        {
-            Add(failures, new RunFailure(
-                FailureCodes.EngineCrashed, "the engine crashed", "shutting down",
-                ExitWords.Explain(code) + RunFailures.Cause(LogTail(40))));
-        }
-
-        await CloseAsync(cancellation).ConfigureAwait(false);
-        return new StopReport(failures, frame, status, code);
-    }
-
-    /// <summary>Waits for the keeper to take the display down, and ends what stays.</summary>
     public async Task CloseAsync(CancellationToken cancellation = default)
     {
         if (!await KeeperEndsAsync(Grace, cancellation).ConfigureAwait(false))
@@ -185,7 +131,11 @@ public sealed class EngineRun : IEngineObserver, IAsyncDisposable
             Kill();
         }
 
+        Display?.Kill();
         TryDelete(SocketPath);
+
+        // The part of a killed keeper that watches the pipe waits for its end.
+        _keeperProcess?.StandardInput.Close();
         _keeperProcess?.Dispose();
         _keeperProcess = null;
     }
@@ -222,7 +172,7 @@ public sealed class EngineRun : IEngineObserver, IAsyncDisposable
             return;
         }
 
-        if (Keeper.IsAlive)
+        if (Keeper.IsAlive || EngineAlive)
         {
             Kill();
         }
@@ -251,16 +201,6 @@ public sealed class EngineRun : IEngineObserver, IAsyncDisposable
 
         return true;
     }
-
-    private static void Add(List<RunFailure> failures, RunFailure? failure)
-    {
-        if (failure is not null)
-        {
-            failures.Add(failure);
-        }
-    }
-
-    private static bool Has(List<RunFailure> failures, string code) => failures.Exists(f => f.Code == code);
 
     private static void TryDelete(string path)
     {

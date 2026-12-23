@@ -4,7 +4,9 @@ using System.IO.Pipes;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using DualFrontier.DevBridge.Client.Engine;
+using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Replies;
+using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Tests.Fakes;
 using DualFrontier.DevBridge.Client.Verdicts;
 using Xunit;
@@ -18,6 +20,9 @@ namespace DualFrontier.DevBridge.Client.Tests;
 public sealed class EngineProcessTests
 {
     private static readonly TimeSpan QuitTimeout = TimeSpan.FromMinutes(2);
+
+    private static async Task<RunClosing> StopAsync(EngineRun run, DevBridgeClient client, TimeSpan quitTimeout)
+        => (await TrackedRun.Begin(run, client, null).StopAsync(client, new StopOptions { QuitTimeout = quitTimeout }))!;
 
     [UnixFact]
     public async Task Start_PutsTheEngineOnTheDisplayOfTheRun_WithTheBridgeOption()
@@ -58,17 +63,15 @@ public sealed class EngineProcessTests
         EngineRun run = start.Run!;
         ProcessIdentity? engine = run.Engine, display = run.Display;
 
-        StopReport report = await run.StopAsync(start.Client, QuitTimeout);
+        RunClosing report = await StopAsync(run, start.Client!, QuitTimeout);
         await start.Client!.DisposeAsync();
 
         report.Failures.Should().BeEmpty();
         report.ExitCode.Should().Be(0);
-        report.LastFrame!.Width.Should().Be(2);
-        report.Status!.Degraded.Should().BeFalse();
+        FrameImage.LoadPng(report.Verdict.LastFrame!).Width.Should().Be(2);
         (await FakeLaunch.GoneAsync(engine, display, run.Keeper)).Should().BeTrue();
         File.Exists(run.SocketPath).Should().BeFalse();
-        RunVerdict.Judge(report.Failures, null, true, "stopped", "the run", null, []).Kind
-            .Should().Be(VerdictKind.AsIntended);
+        report.Verdict.Kind.Should().Be(VerdictKind.AsIntended);
     }
 
     [UnixFact]
@@ -81,7 +84,7 @@ public sealed class EngineProcessTests
                 3, false, "degraded",
                 "[{\"source\":\"mod\",\"mod\":\"mod.x\",\"fault\":\"bang\",\"tick\":2,\"advice\":\"a\"}]")))));
 
-        StopReport report = await start.Run!.StopAsync(start.Client, QuitTimeout);
+        RunClosing report = await StopAsync(start.Run!, start.Client!, QuitTimeout);
         await start.Client!.DisposeAsync();
 
         report.Failures.Should().ContainSingle().Which.Code.Should().Be(FailureCodes.Degraded);
@@ -122,7 +125,7 @@ public sealed class EngineProcessTests
         EngineRun run = start.Run!;
         ProcessIdentity? engine = run.Engine, display = run.Display;
 
-        StopReport report = await run.StopAsync(start.Client, TimeSpan.FromSeconds(1));
+        RunClosing report = await StopAsync(run, start.Client!, TimeSpan.FromSeconds(1));
         await start.Client!.DisposeAsync();
 
         report.Failures.Should().ContainSingle().Which.Code.Should().Be(FailureCodes.EngineKilled);
@@ -191,7 +194,7 @@ public sealed class EngineProcessTests
 
         EngineRun later = EngineRun.Open(fake.RunDirectory, keeper);
         BridgeResult<DevBridgeClient> client = await DevBridgeClient.ConnectAsync(later.SocketPath, observer: later);
-        StopReport report = await later.StopAsync(client.Value, QuitTimeout);
+        RunClosing report = await StopAsync(later, client.Value!, QuitTimeout);
         await client.Value!.DisposeAsync();
 
         report.Failures.Should().BeEmpty();
@@ -240,6 +243,37 @@ public sealed class EngineProcessTests
 
         start.Failure!.What.Should().Contain("display");
         start.Failure.Why.Should().Contain("no screen");
+    }
+
+    [UnixTheory]
+    [InlineData("no-such-setsid", "bash", "no-such-setsid could not be run, so nothing was started", "no-such-setsid")]
+    [InlineData("setsid", "no-such-bash", "the engine could not be started", "is no-such-bash installed?")]
+    public async Task AProgramOfTheKeeperThatIsMissing_IsNamed(string session, string shell, string what, string why)
+    {
+        using FakeLaunch fake = new();
+
+        EngineStart start = await EngineProcess.StartAsync(fake.Options() with { KeeperCommand = [session, shell] });
+
+        start.Started.Should().BeFalse();
+        start.Failure!.Code.Should().Be(FailureCodes.StartFailed);
+        start.Failure.What.Should().Be(what);
+        start.Failure.Why.Should().Contain(why);
+    }
+
+    [UnixFact]
+    public async Task AnOwnedRunWhoseKeeperWasKilled_EndsWithItsOwner()
+    {
+        using FakeLaunch fake = new();
+        EngineStart start = await fake.StartAsync();
+        await start.Client!.DisposeAsync();
+        EngineRun run = start.Run!;
+        ProcessIdentity? engine = run.Engine, display = run.Display;
+        run.Keeper.Kill();
+        (await FakeLaunch.GoneAsync(run.Keeper)).Should().BeTrue();
+
+        await run.DisposeAsync();
+
+        (await FakeLaunch.GoneAsync(engine, display)).Should().BeTrue();
     }
 
     [UnixFact]

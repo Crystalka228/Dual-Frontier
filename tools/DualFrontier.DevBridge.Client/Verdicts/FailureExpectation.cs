@@ -1,10 +1,9 @@
 using System;
-using System.Collections.Generic;
 namespace DualFrontier.DevBridge.Client.Verdicts;
 
 /// <summary>
-/// A failure the caller announced: its code and, to say which one of that kind, a piece of text that
-/// its description or the log must contain.
+/// A failure the caller announced: its code and, to say which one of that kind, a piece of text that must
+/// occur in what was seen of it.
 /// </summary>
 public sealed record FailureExpectation(string Code, string? Text)
 {
@@ -42,30 +41,14 @@ public sealed record FailureExpectation(string Code, string? Text)
                 $"\"{value}\" names no failure; the codes are {string.Join(", ", FailureCodes.All)}");
     }
 
-    public bool Matches(RunFailure failure, IReadOnlyList<string> logTail)
-    {
-        if (failure.Code != Code)
-        {
-            return false;
-        }
-
-        if (Text is null || Contains(failure.What) || Contains(failure.Where) || Contains(failure.Why))
-        {
-            return true;
-        }
-
-        foreach (string line in logTail)
-        {
-            if (Contains(line))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>
+    /// The log is not searched here: it names every mod at every start, so a text found somewhere in it says
+    /// nothing about this failure. A death carries the line that names its cause.
+    /// </summary>
+    public bool Matches(RunFailure failure)
+        => failure.Code == Code
+            && (Text is null
+                || (failure.Evidence ?? $"{failure.What}\n{failure.Why}").Contains(Text, StringComparison.OrdinalIgnoreCase));
 
     public override string ToString() => Text is null ? Code : $"{Code}:{Text}";
-
-    private bool Contains(string value) => value.Contains(Text!, StringComparison.OrdinalIgnoreCase);
 }

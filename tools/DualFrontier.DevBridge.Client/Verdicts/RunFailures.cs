@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DualFrontier.Core.Interop.DevBridge;
@@ -11,16 +12,24 @@ public static class RunFailures
 {
     /// <summary>
     /// The failure behind an answer, or null when the answer shows none: the call went well, or the
-    /// engine refused it, which is a mistake of the caller or a condition of the moment.
+    /// engine refused it, which is a mistake of the caller or a condition of the moment. An ended process
+    /// counts as one that nobody asked to end.
     /// </summary>
     public static RunFailure? Of<T>(BridgeResult<T> result, string where)
         => result.Outcome switch
         {
-            BridgeOutcome.Lost => Loss(result.Loss!, where),
+            BridgeOutcome.Lost when result.Loss!.EngineAlive => ConnectionLost(result.Loss, where),
+            BridgeOutcome.Lost => Ended(result.Loss!.ExitCode, result.Loss.LogTail, where),
             BridgeOutcome.NotTaken => new RunFailure(
-                FailureCodes.EngineHung, "the engine does not take requests", where, result.Message),
+                FailureCodes.EngineHung, "the engine did not take the request", where, result.Message)
+            {
+                Thread = result.Thread,
+            },
             BridgeOutcome.Unresponsive => new RunFailure(
-                FailureCodes.EngineHung, "the engine stopped answering", where, result.Message),
+                FailureCodes.EngineHung, "the engine stopped answering", where, result.Message)
+            {
+                Thread = result.Thread,
+            },
             BridgeOutcome.Broken => new RunFailure(
                 FailureCodes.BridgeFailed, "the bridge sent something the contract does not allow", where, result.Message),
             BridgeOutcome.Refused when result.Status == DevBridgeStatus.FailProvider => new RunFailure(
@@ -28,43 +37,117 @@ public static class RunFailures
             _ => null,
         };
 
-    /// <summary>The engine process ended, or was found to have ended, without being asked to.</summary>
-    public static RunFailure Ended(int? exitCode, IReadOnlyList<string> logTail, string where)
-        => exitCode == 0
-            ? new RunFailure(
-                FailureCodes.EngineExited, "the engine ended before it was asked to", where,
-                ExitWords.Explain(exitCode) + Cause(logTail))
-            : new RunFailure(
-                FailureCodes.EngineCrashed, "the engine crashed", where, ExitWords.Explain(exitCode) + Cause(logTail));
-
-    public static RunFailure Degraded(EngineStatus status, string where)
+    /// <summary>
+    /// The engine process has ended. <paramref name="asked"/> says that it was asked to, which makes a failure
+    /// of every end but one with exit code 0; the caller does not ask here about that one.
+    /// </summary>
+    public static RunFailure Ended(int? exitCode, IReadOnlyList<string> logTail, string where, bool asked = false)
     {
-        string why = string.Join(
-            "; ",
-            status.Reasons.Select(r => $"{(r.Mod is null ? "the engine" : "mod " + r.Mod)} faulted at tick {r.Tick}: {r.Fault}"));
-        return new RunFailure(
-            FailureCodes.Degraded, "the engine runs degraded", where, why.Length == 0 ? "it says no reason" : why);
+        (string code, string what) = ExitWords.KindOf(exitCode) switch
+        {
+            ExitKind.Unseen => (FailureCodes.ExitUnseen, asked
+                ? "the engine ended when it was asked to, and nobody saw how"
+                : "the engine is gone, and nobody saw how it ended"),
+            ExitKind.Crash => (FailureCodes.EngineCrashed, "the engine crashed"),
+            ExitKind.FromOutside => (FailureCodes.KilledFromOutside, "the engine was killed from outside"),
+            ExitKind.Error => (FailureCodes.EngineExited, asked
+                ? "the engine ended with an error when it was asked to stop"
+                : "the engine ended with an error before it was asked to"),
+            _ => (FailureCodes.EngineExited, "the engine ended before it was asked to"),
+        };
+
+        // What the log says last has nothing to do with a signal from somewhere else.
+        string cause = code == FailureCodes.KilledFromOutside ? "" : CauseSentence(logTail);
+        return new RunFailure(code, what, where, ExitWords.Explain(exitCode) + cause)
+        {
+            Evidence = ExitWords.Fact(exitCode) + cause,
+        };
     }
 
-    /// <summary>The line of the log that says most about an end, as a sentence to add; empty without one.</summary>
-    internal static string Cause(IReadOnlyList<string> logTail)
+    /// <summary>The process ended before it could be spoken to.</summary>
+    public static RunFailure EndedAtTheStart(int exitCode, IReadOnlyList<string> logTail, string where)
+    {
+        string cause = CauseSentence(logTail);
+        return new RunFailure(
+            FailureCodes.StartFailed, "the engine ended before the bridge opened", where,
+            ExitWords.Explain(exitCode) + cause)
+        {
+            Evidence = ExitWords.Fact(exitCode) + cause,
+        };
+    }
+
+    /// <summary>The tool itself failed, which is neither a wrong use nor known to be the engine's fault.</summary>
+    public static RunFailure OfTheTool(Exception exception, string where)
+        => new(
+            FailureCodes.ToolFailed, "this tool itself failed", where, $"{exception.GetType().Name}: {exception.Message}");
+
+    /// <summary>One failure for each reason, so that announcing one of them excuses no other.</summary>
+    public static IReadOnlyList<RunFailure> Degraded(EngineStatus status, string where)
+    {
+        if (!status.Degraded)
+        {
+            return [];
+        }
+
+        if (status.Reasons.Count == 0)
+        {
+            return [new RunFailure(FailureCodes.Degraded, "the engine runs degraded", where, "it says no reason")];
+        }
+
+        return status.Reasons.Select(reason =>
+        {
+            // The reason says that the mod faulted; the message of the fault stands with the mod.
+            string? message = status.Mods.FirstOrDefault(m => m.Id == reason.Mod)?.Fault;
+            string fault = message is null ? reason.Fault : $"{reason.Fault}: {message}";
+            return new RunFailure(
+                FailureCodes.Degraded, "the engine runs degraded", where,
+                $"{(reason.Mod is null ? "the engine" : "mod " + reason.Mod)} faulted at tick {reason.Tick}: {fault}");
+        }).ToArray();
+    }
+
+    /// <summary>
+    /// The sentence that adds the cause of an end as the log names it, empty when it names none. An exception
+    /// that was only logged is no cause: the engine went on after it.
+    /// </summary>
+    private static string CauseSentence(IReadOnlyList<string> logTail)
     {
         for (int i = logTail.Count - 1; i >= 0; i--)
         {
-            string line = logTail[i];
-            if (line.Contains("[FATAL]") || line.Contains("Unhandled exception") || line.Contains("Exception:"))
+            string line = logTail[i].Trim();
+            if (!IsLastWord(line))
             {
-                return $"; the log says: {line.Trim()}";
+                continue;
             }
+
+            for (int next = i + 1; next < logTail.Count; next++)
+            {
+                string more = logTail[next].Trim();
+                bool goesOn = more.StartsWith("--->", StringComparison.Ordinal)
+                    || more.StartsWith("what():", StringComparison.Ordinal)
+                    || (next == i + 1 && line == "Process terminated.");
+                if (!goesOn)
+                {
+                    break;
+                }
+
+                line += " " + more;
+            }
+
+            return $"; the log says: {line}";
         }
 
         return string.Empty;
     }
 
-    private static RunFailure Loss(EngineLoss loss, string where)
-        => loss.EngineAlive
-            ? new RunFailure(
-                FailureCodes.ConnectionLost, "the connection to the engine ended and the engine still runs", where,
-                loss.Detail + Cause(loss.LogTail))
-            : Ended(loss.ExitCode, loss.LogTail, where);
+    // The launcher, the runtime (an unhandled exception, a fail-fast) and the C++ library, before they abort.
+    private static bool IsLastWord(string line)
+        => line.Contains("[FATAL]", StringComparison.Ordinal)
+            || line.Contains("Unhandled exception", StringComparison.Ordinal)
+            || line.StartsWith("Process terminated.", StringComparison.Ordinal)
+            || line.StartsWith("terminate called", StringComparison.Ordinal);
+
+    private static RunFailure ConnectionLost(EngineLoss loss, string where)
+        => new(
+            FailureCodes.ConnectionLost, "the connection to the engine ended and the engine still runs", where,
+            loss.Detail);
 }

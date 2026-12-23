@@ -9,7 +9,10 @@ public static class LogFile
 {
     private const int Window = 256 * 1024;
 
-    /// <summary>The last lines of the file, oldest first; empty when there is no file.</summary>
+    /// <summary>
+    /// The last lines of the file, oldest first; empty when there is no file. A file that cannot be read gives
+    /// one line that says so: the log stands beside a verdict and must not take its place.
+    /// </summary>
     public static IReadOnlyList<string> Tail(string path, int maxLines, string? filter = null)
     {
         if (maxLines <= 0 || !File.Exists(path))
@@ -18,20 +21,13 @@ public static class LogFile
         }
 
         string text;
-        using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        try
         {
-            bool cut = stream.Length > Window;
-            if (cut)
-            {
-                stream.Seek(-Window, SeekOrigin.End);
-            }
-
-            using StreamReader reader = new(stream, Encoding.UTF8);
-            text = reader.ReadToEnd();
-            if (cut)
-            {
-                text = text[(text.IndexOf('\n') + 1)..];
-            }
+            text = ReadEnd(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [$"(the log cannot be read: {ex.Message})"];
         }
 
         string[] lines = text.Split('\n');
@@ -50,5 +46,18 @@ public static class LogFile
 
         kept.Reverse();
         return kept;
+    }
+    private static string ReadEnd(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        bool cut = stream.Length > Window;
+        if (cut)
+        {
+            stream.Seek(-Window, SeekOrigin.End);
+        }
+
+        using StreamReader reader = new(stream, Encoding.UTF8);
+        string text = reader.ReadToEnd();
+        return cut ? text[(text.IndexOf('\n') + 1)..] : text;
     }
 }

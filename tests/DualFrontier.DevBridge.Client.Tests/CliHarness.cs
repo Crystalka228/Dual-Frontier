@@ -15,12 +15,26 @@ internal sealed class CliHarness : IDisposable
     private readonly TempDirectory _state = new();
     private Action<FakeEngine>? _prepare;
     private FakeEngine? _engine;
+    private ProcessIdentity?[] _processes = [];
 
     public FakeLaunch Launch { get; } = new();
 
     public FakeEngine Engine => _engine!;
 
     public string State => _state.Path;
+
+    /// <summary>A last change to how the engine is started.</summary>
+    public Func<EngineProcessOptions, EngineProcessOptions>? Alter { get; set; }
+
+    /// <summary>The directory of the run that is kept.</summary>
+    public string RunDirectory
+    {
+        get
+        {
+            using JsonDocument document = JsonDocument.Parse(System.IO.File.ReadAllText(File("engine.json")));
+            return document.RootElement.GetProperty("RunDirectory").GetString()!;
+        }
+    }
 
     public string File(string name) => Path.Combine(_state.Path, name);
 
@@ -51,21 +65,32 @@ internal sealed class CliHarness : IDisposable
     {
         (int exit, string output) = await RunAsync(["start", .. options]);
         exit.Should().Be(0, output);
+        _processes = Processes();
+    }
+
+    /// <summary>The keeper, the engine and the display of the kept run.</summary>
+    public ProcessIdentity?[] Processes()
+    {
+        using JsonDocument state = JsonDocument.Parse(System.IO.File.ReadAllText(File("engine.json")));
+        EngineRun run = EngineRun.Open(
+            state.RootElement.GetProperty("RunDirectory").GetString()!,
+            new ProcessIdentity(
+                state.RootElement.GetProperty("KeeperPid").GetInt32(),
+                state.RootElement.GetProperty("KeeperStart").GetUInt64()));
+        return [run.Keeper, run.Engine, run.Display];
     }
 
     public void Dispose()
     {
         // A run that a failed test left behind ends with the test.
-        string state = File("engine.json");
-        if (System.IO.File.Exists(state))
+        if (System.IO.File.Exists(File("engine.json")))
         {
-            using JsonDocument document = JsonDocument.Parse(System.IO.File.ReadAllText(state));
-            EngineRun.Open(
-                    document.RootElement.GetProperty("RunDirectory").GetString()!,
-                    new ProcessIdentity(
-                        document.RootElement.GetProperty("KeeperPid").GetInt32(),
-                        document.RootElement.GetProperty("KeeperStart").GetUInt64()))
-                .Kill();
+            _processes = [.. _processes, .. Processes()];
+        }
+
+        foreach (ProcessIdentity? process in _processes)
+        {
+            process?.Kill();
         }
 
         _engine?.Dispose();
@@ -82,8 +107,11 @@ internal sealed class CliHarness : IDisposable
             Client = options.Client,
         };
         PrivateDirectory.Create(options.RunDirectory);
-        _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s")) { Quit = () => Launch.Exit(0) };
+        _engine = new FakeEngine(Path.Combine(options.RunDirectory, "s"))
+        {
+            Quit = () => Launch.Exit(0), Paused = options.Paused ? 1 : 0,
+        };
         _prepare?.Invoke(_engine);
-        return fake;
+        return Alter?.Invoke(fake) ?? fake;
     }
 }

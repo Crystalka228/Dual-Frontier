@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -55,7 +57,21 @@ public static class EngineProcess
         }
 
         PrivateDirectory.Create(directory);
-        EngineRun run = StartKeeper(options, directory, socket, command, workingDirectory);
+        EngineRun run;
+        try
+        {
+            run = StartKeeper(options, directory, socket, command, workingDirectory);
+        }
+        catch (Win32Exception ex)
+        {
+            return new EngineStart(
+                new EngineRun(directory, default, null), null,
+                new RunFailure(
+                    FailureCodes.StartFailed, $"{options.KeeperCommand[0]} could not be run, so nothing was started",
+                    Starting, ex.Message),
+                null);
+        }
+
         try
         {
             (DevBridgeClient? client, RunFailure? failure) =
@@ -84,26 +100,40 @@ public static class EngineProcess
         string lastProblem = "the socket did not appear";
         while (true)
         {
+            // In this order: what a keeper wrote before it ended is then in the record.
+            bool keeperGone = !run.Keeper.IsAlive;
             KeeperRecord record = run.Record;
             if (record.DisplayFailed)
             {
+                string last = LastLine(Path.Combine(run.Directory, "display.log"));
+                string display = options.DisplayCommand[0];
                 return (null, new RunFailure(
-                    FailureCodes.StartFailed, "the virtual display did not start", Starting,
-                    "the display server ended at once" + LastLine(Path.Combine(run.Directory, "display.log"))));
+                    FailureCodes.StartFailed,
+                    last.Contains($"{display}: command not found", StringComparison.Ordinal)
+                        ? $"the virtual display did not start: {display} is not installed or not on the PATH"
+                        : "the virtual display did not start",
+                    Starting,
+                    "the display server ended at once" + last));
             }
 
             if (record.ExitCode is int code)
             {
-                return (null, new RunFailure(
-                    FailureCodes.StartFailed, "the engine ended before the bridge opened", Starting,
-                    ExitWords.Explain(code) + RunFailures.Cause(run.LogTail(40))));
+                return (null, RunFailures.EndedAtTheStart(code, run.LogTail(EngineRun.CauseLines), Starting));
             }
 
-            if (!run.Keeper.IsAlive && record.ExitCode is null)
+            if (keeperGone)
             {
+                // The script opens its log before anything else.
+                string log = Path.Combine(run.Directory, "keeper.log");
                 return (null, new RunFailure(
-                    FailureCodes.StartFailed, "the engine could not be started", Starting,
-                    "the keeper of the processes ended" + LastLine(Path.Combine(run.Directory, "keeper.log"))));
+                    FailureCodes.StartFailed,
+                    record.Engine is null
+                        ? "the engine could not be started"
+                        : "the start was given up, because the keeper of the engine ended",
+                    Starting,
+                    File.Exists(log)
+                        ? "the keeper of the processes ended" + LastLine(log)
+                        : $"the keeper script did not run; is {options.KeeperCommand[^1]} installed?"));
             }
 
             // Not before the keeper has written who the engine is: every later question about the run
@@ -165,14 +195,18 @@ public static class EngineProcess
             resource.CopyTo(file);
         }
 
-        ProcessStartInfo start = new("setsid")
+        ProcessStartInfo start = new(options.KeeperCommand[0])
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = workingDirectory ?? directory,
         };
-        start.ArgumentList.Add("bash");
+        foreach (string word in options.KeeperCommand.Skip(1))
+        {
+            start.ArgumentList.Add(word);
+        }
+
         start.ArgumentList.Add(script);
         start.ArgumentList.Add(directory);
         foreach (string word in options.DisplayCommand)

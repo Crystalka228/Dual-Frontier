@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using AwesomeAssertions;
 using DualFrontier.DevBridge.Client.Engine;
+using DualFrontier.DevBridge.Client.Runs;
 using Xunit;
 
 namespace DualFrontier.DevBridge.Client.Tests;
@@ -54,5 +57,45 @@ public sealed class FilesTests
         tail.Should().NotBeEmpty().And.OnlyContain(line => line.StartsWith("line "));
         tail[^1].Should().StartWith("line 19999");
         tail.Count.Should().BeLessThan(20_000);
+    }
+    [UnixFact]
+    public void ANewRun_RemovesTheOldestDirectories_ButNoneWhoseProcessesLive()
+    {
+        using TempDirectory directory = new();
+        RunStore store = new(directory.File("state"));
+        ProcessIdentity own = ProcessIdentity.Of(Environment.ProcessId)!.Value;
+        List<string> runs = new();
+        for (int i = 0; i < 13; i++)
+        {
+            runs.Add(store.NewRun());
+            if (i < 3)
+            {
+                // The first two live, by their engine and by their display; the number of the third was used again.
+                string who = i == 1 ? "display" : "engine";
+                ulong start = i == 2 ? own.StartTime + 1 : own.StartTime;
+                File.WriteAllText(Path.Combine(runs[i], "record"), $"{who} {own.Pid} {start}\n");
+            }
+
+            // Directories are ordered by the time they were made.
+            Thread.Sleep(5);
+        }
+
+        runs.FindAll(Directory.Exists).Should().Equal([runs[0], runs[1], .. runs[3..]]);
+    }
+
+    [UnixFact]
+    public void ALogThatCannotBeRead_IsSaidInItsPlace()
+    {
+        using TempDirectory directory = new();
+        File.WriteAllText(directory.File("log"), "a");
+        File.SetUnixFileMode(directory.File("log"), UnixFileMode.None);
+
+        IReadOnlyList<string> tail = LogFile.Tail(directory.File("log"), 3);
+
+        // Root reads everything.
+        if (Environment.UserName != "root")
+        {
+            tail.Should().ContainSingle().Which.Should().StartWith("(the log cannot be read: ");
+        }
     }
 }

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using DualFrontier.DevBridge.Client.Verdicts;
 
@@ -11,6 +13,9 @@ internal sealed record Outcome
 
     public string? WrongUse { get; init; }
 
+    /// <summary>What could not be written, said below the verdict.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     public string Text { get; init; } = string.Empty;
 
     public JsonNode? Result { get; init; }
@@ -22,16 +27,22 @@ internal sealed record Outcome
 
     public static Outcome Wrong(string message) => new() { WrongUse = message };
 
+    /// <summary>The tool itself failed before it knew of a run.</summary>
+    public static Outcome OfTheTool(Exception exception)
+        => new()
+        {
+            Verdict = RunVerdict.Judge(
+                [RunFailures.OfTheTool(exception, "before any run was known")], null, runEnded: false, "", "", null, []),
+        };
+
     /// <summary>The first line is the verdict.</summary>
     public string ToText()
     {
-        if (Verdict is null)
-        {
-            return $"WRONG USE: {WrongUse}\n";
-        }
-
-        string head = Full || Verdict.Kind != VerdictKind.AsIntended ? Verdict.Describe(Full ? 20 : 30) : Verdict.Line + "\n";
-        return Text.Length == 0 ? head : head + Text.TrimEnd('\n') + "\n";
+        string head = Verdict is null ? $"WRONG USE: {WrongUse}\n"
+            : Full || Verdict.Kind != VerdictKind.AsIntended ? Verdict.Describe(Full ? 20 : 30)
+            : Verdict.Line + "\n";
+        string notes = string.Concat(Notes.Select(note => $"NOT WRITTEN: {note}\n"));
+        return head + notes + (Text.Length == 0 ? "" : Text.TrimEnd('\n') + "\n");
     }
 
     /// <summary>One object, the verdict first.</summary>
@@ -70,6 +81,11 @@ internal sealed record Outcome
         }
 
         JsonObject all = new() { ["verdict"] = verdict };
+        if (Notes.Count > 0)
+        {
+            all["notWritten"] = new JsonArray(Notes.Select(note => (JsonNode)JsonValue.Create(note)!).ToArray());
+        }
+
         if (Result is not null)
         {
             all["result"] = Result;

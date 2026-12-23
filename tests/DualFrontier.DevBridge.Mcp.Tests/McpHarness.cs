@@ -35,7 +35,7 @@ internal sealed class McpHarness : IDisposable
 
     private readonly TempDirectory _directory = new();
     private readonly CancellationTokenSource _end = new();
-    private readonly List<string> _stray = new();
+    private readonly Dictionary<int, JsonNode> _early = new();
     private Process? _server;
     private Task? _watch;
     private FakeEngine? _engine;
@@ -120,32 +120,28 @@ internal sealed class McpHarness : IDisposable
     }
 
     public async Task<JsonNode> RequestAsync(string method, JsonObject parameters)
-    {
-        int id = ++_lastId;
-        await SendAsync(new JsonObject
-        {
-            ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters,
-        });
-        while (true)
-        {
-            string line = await _server!.StandardOutput.ReadLineAsync().WaitAsync(Patience)
-                ?? throw new InvalidOperationException($"the server ended before it answered {method}");
-            JsonNode message = Message(line);
-            if (message["id"]?.GetValue<int>() == id)
-            {
-                return message;
-            }
-        }
-    }
+        => await ReplyAsync(await SendRequestAsync(method, parameters));
 
     public async Task<ToolReply> CallAsync(string tool, object? arguments = null)
-    {
-        Task<JsonNode> call = RequestAsync("tools/call", new JsonObject
+        => await AnswerAsync(await SendCallAsync(tool, arguments));
+
+    /// <summary>Sends a call without waiting; its number goes to <see cref="AnswerAsync"/> or <see cref="CancelAsync"/>.</summary>
+    public Task<int> SendCallAsync(string tool, object? arguments = null)
+        => SendRequestAsync("tools/call", new JsonObject
         {
             ["name"] = tool,
             ["arguments"] = JsonSerializer.SerializeToNode(arguments ?? new { }),
         });
-        JsonNode message = await call;
+
+    /// <summary>What a client sends that no longer wants the answer.</summary>
+    public Task CancelAsync(int id) => SendAsync(new JsonObject
+    {
+        ["jsonrpc"] = "2.0", ["method"] = "notifications/cancelled", ["params"] = new JsonObject { ["requestId"] = id },
+    });
+
+    public async Task<ToolReply> AnswerAsync(int id)
+    {
+        JsonNode message = await ReplyAsync(id);
         message["error"].Should().BeNull("a tool answers, it does not fail the protocol: {0}", message.ToJsonString());
         JsonNode result = message["result"]!;
         string text = string.Join('\n', result["content"]!.AsArray()
@@ -160,6 +156,36 @@ internal sealed class McpHarness : IDisposable
             })
             .ToArray();
         return new ToolReply(result["isError"]?.GetValue<bool>() ?? false, text, images);
+    }
+
+    private async Task<int> SendRequestAsync(string method, JsonObject parameters)
+    {
+        int id = ++_lastId;
+        await SendAsync(new JsonObject
+        {
+            ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters,
+        });
+        return id;
+    }
+
+    // Answers of calls that overlap come in any order; one that is not asked for yet is put aside.
+    private async Task<JsonNode> ReplyAsync(int id)
+    {
+        while (true)
+        {
+            if (_early.Remove(id, out JsonNode? early))
+            {
+                return early;
+            }
+
+            string line = await _server!.StandardOutput.ReadLineAsync().WaitAsync(Patience)
+                ?? throw new InvalidOperationException($"the server ended before it answered request {id}");
+            JsonNode message = Message(line);
+            if (message["id"] is JsonNode answered)
+            {
+                _early.Add(answered.GetValue<int>(), message);
+            }
+        }
     }
 
     /// <summary>Starts an engine and returns the session and the answer.</summary>
@@ -243,7 +269,10 @@ internal sealed class McpHarness : IDisposable
         string socket = File.ReadAllLines(At("args"))
             .First(a => a.StartsWith("--dev-bridge=", StringComparison.Ordinal))["--dev-bridge=".Length..];
         _engine?.Dispose();
-        _engine = new FakeEngine(socket) { Quit = () => Exit(0) };
+        _engine = new FakeEngine(socket)
+        {
+            Quit = () => Exit(0), Paused = File.ReadAllLines(At("args")).Contains("--dev-bridge-paused") ? 1 : 0,
+        };
         Prepare?.Invoke(_engine);
     }
 }

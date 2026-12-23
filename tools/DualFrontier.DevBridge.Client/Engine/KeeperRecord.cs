@@ -12,15 +12,20 @@ internal sealed record KeeperRecord(
     int? ExitCode,
     bool Done)
 {
+    public const string FileName = "record";
+
+    public static KeeperRecord Empty { get; } = new(null, null, false, null, null, false);
+
+    /// <summary>What the file says; nothing when there is no file or it cannot be read.</summary>
     public static KeeperRecord Read(string path)
     {
-        KeeperRecord record = new(null, null, false, null, null, false);
+        KeeperRecord record = Empty;
         string text;
         try
         {
             text = File.ReadAllText(path);
         }
-        catch (FileNotFoundException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return record;
         }
@@ -43,6 +48,15 @@ internal sealed record KeeperRecord(
 
         return record;
     }
+
+    /// <summary>This record, with <paramref name="earlier"/> for what it does not name.</summary>
+    public KeeperRecord Over(KeeperRecord earlier) => new(
+        Display ?? earlier.Display,
+        DisplayNumber ?? earlier.DisplayNumber,
+        DisplayFailed || earlier.DisplayFailed,
+        Engine ?? earlier.Engine,
+        ExitCode ?? earlier.ExitCode,
+        Done || earlier.Done);
 
     // Without a start time the process had ended before the keeper could read it.
     private static ProcessIdentity? IdentityOf(string[] words)

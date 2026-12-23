@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DualFrontier.Core.Interop.DevBridge;
@@ -14,7 +15,8 @@ namespace DualFrontier.DevBridge.Client.Runs;
 /// <summary>
 /// A run over several calls: what counts as a failure of it, what earlier calls saw, and the verdicts. A
 /// tool asks here and keeps no rule of its own about what is a breakage. With a store every change that a
-/// later process must know is written there; without one the run lives in this object.
+/// later process must know is written there; without one the run lives in this object. A verdict never says
+/// better than what was seen, and a file that cannot be written changes none: it becomes a note.
 /// </summary>
 public sealed class TrackedRun
 {
@@ -23,12 +25,14 @@ public sealed class TrackedRun
     private static readonly TimeSpan SettleAfterEnd = TimeSpan.FromSeconds(10);
 
     private readonly RunStore? _store;
+    private readonly FileNotes _notes;
 
-    private TrackedRun(EngineRun run, KeptRun state, RunStore? store)
+    private TrackedRun(EngineRun run, KeptRun state, RunStore? store, FileNotes? notes)
     {
         Run = run;
         State = state;
         _store = store;
+        _notes = notes ?? new FileNotes();
     }
 
     public EngineRun Run { get; }
@@ -37,83 +41,124 @@ public sealed class TrackedRun
 
     private FailureExpectation? Expected => FailureExpectation.Parse(State.Expect);
 
+    private RunFailure? Hang => State.Failures.Find(f => f.Code == FailureCodes.EngineHung && !f.Over);
+
     /// <summary>A run that was kept, possibly by another process.</summary>
-    public static TrackedRun Open(KeptRun state, RunStore? store = null)
-        => new(EngineRun.Open(state.RunDirectory, new ProcessIdentity(state.KeeperPid, state.KeeperStart)), state, store);
+    public static TrackedRun Open(KeptRun state, RunStore? store = null, FileNotes? notes = null)
+        => new(
+            EngineRun.Open(
+                state.RunDirectory, new ProcessIdentity(state.KeeperPid, state.KeeperStart), state.Engine, state.Display),
+            state, store, notes);
 
     /// <summary>A run that has just started, with the failure announced for it. Not yet saved.</summary>
-    public static TrackedRun Begin(EngineRun run, FailureExpectation? expected, RunStore? store = null)
-        => new(
+    public static TrackedRun Begin(
+        EngineRun run, DevBridgeClient? client, FailureExpectation? expected, RunStore? store = null,
+        FileNotes? notes = null)
+    {
+        TrackedRun tracked = new(
             run,
             new KeptRun
             {
                 RunDirectory = run.Directory,
                 KeeperPid = run.Keeper.Pid,
                 KeeperStart = run.Keeper.StartTime,
+                Engine = run.Engine,
+                Display = run.Display,
                 Expect = expected?.ToString(),
             },
-            store);
+            store,
+            notes);
+        if (client is not null)
+        {
+            tracked.Watch(client);
+        }
 
-    /// <summary>The verdict of a start that did not lead to a run.</summary>
-    public static RunVerdict NeverStarted(EngineRun run, RunFailure failure, FailureExpectation? expected, string where)
-        => RunVerdict.Judge([failure], expected, runEnded: true, "started", where, null, run.LogTail(LogLines));
-
-    /// <summary>Leaves the verdict that closes a run beside its logs.</summary>
-    public static void WriteVerdict(EngineRun run, RunVerdict verdict)
-        => File.WriteAllText(Path.Combine(run.Directory, "verdict.txt"), verdict.Describe());
+        return tracked;
+    }
 
     /// <summary>
     /// Judges a comparison of two pictures. A difference nobody asked for is a failure of the run, and so is a
     /// picture that stays the same when a change was asked for; a difference that was asked for is as intended.
-    /// Without a run nothing is kept.
+    /// Without a run nothing is kept. The difference is drawn at <paramref name="drawAt"/>.
     /// </summary>
     public static PictureVerdict JudgePictures(
         TrackedRun? run, ImageComparison comparison, long maxDifferentPixels, bool expectDifference,
-        string actualName, string referencePath, string? differencePath, string? lastFrame)
+        PicturePair pair, string drawAt, string? lastFrame, FileNotes notes)
     {
+        string? drawn = comparison.Difference is FrameImage difference
+            && notes.Try($"the picture of the difference is not at {drawAt}", () => difference.SavePng(drawAt))
+                ? drawAt
+                : null;
         bool same = comparison.Matches(maxDifferentPixels);
-        string where = $"comparing {actualName} with {referencePath}";
-        string why = comparison.Summary + (differencePath is null ? "" : $"; the difference is drawn in {differencePath}");
+        string where = pair.Description;
+        string why = comparison.Summary + (drawn is null ? "" : $"; the difference is drawn in {drawn}");
+        string evidence = $"{pair.Files}: {comparison.Summary}";
         RunFailure? failure = (same, expectDifference) switch
         {
             (false, false) => new RunFailure(
-                FailureCodes.ImagesDiffer, "the picture differs from the reference", where, why),
+                FailureCodes.ImagesDiffer, "the picture differs from the reference", where, why) { Evidence = evidence },
             (true, true) => new RunFailure(
-                FailureCodes.ImagesUnchanged, "the picture stayed the same although a change was announced", where, why),
+                FailureCodes.ImagesUnchanged, "the picture stayed the same although a change was announced", where, why)
+            {
+                Evidence = evidence,
+            },
             _ => null,
         };
+        if (failure is not null)
+        {
+            return new PictureVerdict(
+                same,
+                run is not null
+                    ? run.Judge(run.Keep(failure))
+                    : RunVerdict.Judge([failure], null, runEnded: false, failure.What, where, lastFrame, []),
+                drawn);
+        }
+
         string intended = same
             ? $"the pictures match: {comparison.Summary}"
             : $"the pictures differ, as announced: {comparison.Summary}";
-        RunVerdict verdict = RunVerdict.Judge(
-            failure is null ? [] : [failure], run?.Expected, runEnded: false, intended, where, lastFrame,
-            run?.Run.LogTail(LogLines) ?? []);
-
-        if (run is not null && failure is not null)
-        {
-            run.State.Add(failure);
-            run.Save();
-        }
-
-        return new PictureVerdict(same, verdict);
+        return new PictureVerdict(
+            same, RunVerdict.Judge([], null, runEnded: false, intended, where, lastFrame, []), drawn);
     }
 
-    public void Save() => _store?.Save(State);
+    /// <summary>Writes the run for later processes; false when they will not know of the last change.</summary>
+    public bool Save()
+        => _store is null
+            || _notes.Try("a later command will not know what this one saw, because the run was not saved", () => _store.Save(State));
+
+    /// <summary>Writes a file of the run beside its logs; false, and a note, when that fails.</summary>
+    public bool Write(string path, FrameImage picture)
+        => _notes.Try($"the picture is not at {path}", () => picture.SavePng(path));
+
+    /// <summary>Attaches to the engine of the run. What goes wrong is not judged here.</summary>
+    public async Task<BridgeResult<DevBridgeClient>> AttachAsync(
+        DevBridgeClientOptions options, CancellationToken cancellation = default)
+    {
+        BridgeResult<DevBridgeClient> connected = await DevBridgeClient
+            .ConnectAsync(Run.SocketPath, options, Run, cancellation)
+            .ConfigureAwait(false);
+        if (connected.IsOk)
+        {
+            Watch(connected.Value!);
+        }
+
+        return connected;
+    }
 
     /// <summary>The verdict of a call that went well.</summary>
     public RunVerdict AsIntended(string intended, string where)
         => RunVerdict.Judge([], Expected, runEnded: false, intended, where, State.LastFrame, []);
 
-    /// <summary>Keeps the failure an answer shows, if it shows one.</summary>
+    /// <summary>Keeps the failure an answer shows, if it shows one, and returns it as the run holds it.</summary>
     public RunFailure? Note<T>(BridgeResult<T> answer, string where)
     {
-        RunFailure? failure = RunFailures.Of(answer, where);
-        if (failure is not null)
-        {
-            State.Add(failure);
-        }
+        RunFailure? failure = answer.Outcome != BridgeOutcome.Lost ? RunFailures.Of(answer, where)
+            : !answer.Loss!.EngineAlive ? EndOf(answer.Loss.ExitCode, where)
 
-        return failure;
+            // An engine that is quitting closes its end first.
+            : State.QuitAsked ? null
+            : RunFailures.Of(answer, where);
+        return failure is null ? null : Keep(failure);
     }
 
     /// <summary>
@@ -127,105 +172,403 @@ public sealed class TrackedRun
             throw new InvalidOperationException("A successful answer is no problem.");
         }
 
-        string where = State.Tick is long tick ? $"during `{during}`, after tick {tick}" : $"during `{during}`";
-        if (Note(answer, where) is not RunFailure failure)
+        if (Note(answer, During(during)) is RunFailure failure)
         {
-            string explanation = answer.Message.Length == 0 ? "it gave no reason" : answer.Message;
-            return new CallProblem(
-                answer.Status == DevBridgeStatus.CondBusy
-                    ? $"the engine is busy, try again: {explanation}"
-                    : $"the engine refused ({answer.Status}): {explanation}",
-                null);
+            return new CallProblem(null, Judge(failure));
         }
 
-        Save();
-        return new CallProblem(null, Judge(failure));
+        if (answer.Outcome == BridgeOutcome.Lost)
+        {
+            return EndedByAStop(answer.Loss!.EngineAlive);
+        }
+
+        string explanation = answer.Message.Length == 0 ? "it gave no reason" : answer.Message;
+        return new CallProblem(
+            answer.Status == DevBridgeStatus.CondBusy
+                ? $"the engine is busy, try again: {explanation}"
+                : $"the engine refused ({answer.Status}): {explanation}",
+            null);
     }
 
-    /// <summary>An engine that is gone without being asked: the first call that saw it tells where.</summary>
-    public async Task<RunVerdict> DiedAsync(string where)
+    /// <summary>What a call has to say that finds no engine; the first one that saw a death tells where.</summary>
+    public async Task<CallProblem> GoneAsync(string where)
     {
         int? code = await Run.WaitForExitAsync(SettleAfterEnd).ConfigureAwait(false);
-        RunFailure failure = RunFailures.Ended(code, Run.LogTail(LogLines), where);
-        failure = State.Failures.Find(f => f.Code == failure.Code) ?? failure;
-        State.Add(failure);
-        Save();
-        return Judge(failure);
+        return EndOf(code, where) is RunFailure failure
+            ? new CallProblem(null, Judge(Keep(failure)))
+            : EndedByAStop(engineAlive: false);
     }
 
-    /// <summary>The verdict of a status; a degraded engine is a failure of the run.</summary>
+    /// <summary>The verdict of a status; every reason of a degraded engine is a failure of the run.</summary>
     public RunVerdict Health(EngineStatus status, string seenBy)
     {
         State.Tick = status.Tick;
-        if (!status.Degraded)
+        IReadOnlyList<RunFailure> degraded = KeepDegraded(status, $"seen by `{seenBy}`");
+        if (degraded.Count > 0)
         {
-            Save();
-            return AsIntended("the engine is healthy", $"tick {status.Tick}");
+            return Judge(degraded);
         }
 
-        RunFailure degraded = RunFailures.Degraded(status, $"seen by `{seenBy}`");
-        State.Add(degraded);
         Save();
-        return Judge(degraded);
+        return AsIntended("the engine is healthy", $"tick {status.Tick}");
     }
 
-    /// <summary>Keeps a picture as the last one of the run and returns its path.</summary>
-    public string Keep(FrameImage frame)
+    /// <summary>The verdict of a step that was answered: as intended only when every tick asked for was run.</summary>
+    public RunVerdict Stepped(int asked, SimState sim)
+    {
+        State.Tick = sim.Tick;
+        if (sim.TicksRun != asked)
+        {
+            return Judge(Keep(new RunFailure(
+                FailureCodes.StepShort, $"the step ran {sim.TicksRun} of {asked} ticks", $"a step up to tick {sim.Tick}",
+                $"the engine is now {sim.Pause}; one that shuts down or takes the pause itself ends a step early")
+            {
+                Evidence = $"ran {sim.TicksRun} of {asked} ticks up to tick {sim.Tick}, {sim.Pause}",
+            }));
+        }
+
+        Save();
+        return AsIntended($"stepped: ran {sim.TicksRun} ticks, tick {sim.Tick}, {sim.Pause}", $"tick {sim.Tick}");
+    }
+
+    /// <summary>The verdict of a pause that was taken or released, by what the engine says of it.</summary>
+    public RunVerdict Paused(bool asked, SimState sim)
+    {
+        State.Tick = sim.Tick;
+        if (sim.PausedByBridge != asked)
+        {
+            return Judge(Keep(new RunFailure(
+                FailureCodes.BridgeFailed,
+                asked ? "the pause was asked for and not taken" : "the release of the pause was asked for and not done",
+                $"tick {sim.Tick}", $"the engine answered that it did so and is {sim.Pause}")));
+        }
+
+        Save();
+        return AsIntended($"{(asked ? "paused" : "released the pause")}: tick {sim.Tick}, {sim.Pause}", $"tick {sim.Tick}");
+    }
+
+    /// <summary>
+    /// Checks a start that was to be paused; the failure when the pause was not seen, which is one also when
+    /// the engine only would not say.
+    /// </summary>
+    public RunFailure? CheckStartedPaused(BridgeResult<SimState> read)
+    {
+        const string Where = "reading the state after the start";
+        if (!read.IsOk)
+        {
+            return Note(read, Where) ?? Keep(new RunFailure(
+                FailureCodes.StartFailed, "the engine runs and does not say whether it is paused", Where,
+                $"it refused ({read.Status}): {read.Message}"));
+        }
+
+        State.Tick = read.Value!.Tick;
+        return read.Value.PausedByBridge
+            ? null
+            : Keep(new RunFailure(
+                FailureCodes.StartFailed, "the engine runs and is not paused as it was asked to be", Where,
+                $"tick {read.Value.Tick}, {read.Value.Pause}"));
+    }
+
+    /// <summary>
+    /// The verdict of a start that did not lead to a run. The processes have ended; nothing is left to stop.
+    /// </summary>
+    public RunVerdict NeverStarted(RunFailure failure)
+    {
+        State.Add(failure);
+        return Close("started", failure.Where);
+    }
+
+    /// <summary>
+    /// The last lines of the log. A dead engine, or one that does not answer, still has its file, and what kept
+    /// the engine from answering is judged like in every other call.
+    /// </summary>
+    public async Task<LogReading> ReadLogAsync(
+        Func<Task<BridgeResult<DevBridgeClient>>> attach, int lines, string? filter, string during,
+        CancellationToken cancellation = default)
+    {
+        RunVerdict? problem = null;
+        string ended = "";
+        if (Run.EngineAlive)
+        {
+            BridgeResult<DevBridgeClient> connected = await attach().ConfigureAwait(false);
+            BridgeResult<IReadOnlyList<string>> tail = connected.IsOk
+                ? await connected.Value!.LogTailAsync(lines, filter, cancellation).ConfigureAwait(false)
+                : connected.As<IReadOnlyList<string>>();
+            if (tail.IsOk)
+            {
+                return new LogReading(AsIntended($"{tail.Value!.Count} lines from the engine", "log"), tail.Value, true);
+            }
+
+            problem = Explain(tail, during).Verdict;
+        }
+        else
+        {
+            CallProblem gone = await GoneAsync($"before `{during}`").ConfigureAwait(false);
+            problem = gone.Verdict;
+            ended = gone.Refusal is null ? "" : "; the engine has ended, as an interrupted stop asked it to";
+        }
+
+        IReadOnlyList<string> file = Run.LogTail(lines, filter);
+        return new LogReading(problem ?? AsIntended($"{file.Count} lines from the log file{ended}", "log"), file, false);
+    }
+
+    /// <summary>Keeps a picture as the last one of the run.</summary>
+    public void Keep(FrameImage frame)
     {
         string path = Path.Combine(Run.Directory, "last-frame.png");
-        frame.SavePng(path);
-        State.LastFrame = path;
-        return path;
+        if (Write(path, frame))
+        {
+            State.LastFrame = path;
+        }
+
+        State.Tick = frame.Tick ?? State.Tick;
+        Save();
     }
 
     /// <summary>
     /// Ends the engine and judges the whole run: what earlier calls saw and what the stop sees. The verdict is
-    /// written beside the logs and the store forgets the run. The client stays the caller's to dispose.
+    /// written beside the logs and the store forgets the run. Null, and nothing done, when another tool holds
+    /// the bridge and the options do not force the end. Without a <paramref name="client"/>, which stays the
+    /// caller's, it attaches here.
     /// </summary>
-    public async Task<RunClosing> StopAsync(
-        DevBridgeClient? client, TimeSpan quitTimeout, CancellationToken cancellation = default)
+    /// <remarks>
+    /// Everything is kept as soon as it is known, so that a stop after an interrupted one judges the same run.
+    /// </remarks>
+    public async Task<RunClosing?> StopAsync(
+        DevBridgeClient? client, StopOptions options, CancellationToken cancellation = default)
     {
-        StopReport report = await Run.StopAsync(client, quitTimeout, cancellation).ConfigureAwait(false);
-        if (report.LastFrame is not null)
+        if (!Run.EngineAlive)
         {
-            Keep(report.LastFrame);
+            return await EndedAsync("before the stop", cancellation).ConfigureAwait(false);
         }
 
-        foreach (RunFailure failure in report.Failures)
+        RunFailure? obstacle = null;
+        string why = "it could not be asked to quit";
+        DevBridgeClient? own = null;
+        try
         {
-            // The same death seen by an earlier call is told once.
-            if (!State.Failures.Exists(f => f.Code == failure.Code))
+            if (client is null)
             {
-                State.Add(failure);
+                BridgeResult<DevBridgeClient> connected =
+                    await AttachAsync(options.Client, cancellation).ConfigureAwait(false);
+                client = own = connected.Value;
+                if (!connected.IsOk)
+                {
+                    obstacle = Note(connected, "attaching for the stop");
+                    if (obstacle is null && !State.QuitAsked)
+                    {
+                        if (connected.Status == DevBridgeStatus.CondBusy && !options.Force)
+                        {
+                            return null;
+                        }
+
+                        why = $"it could not be asked to quit: {connected.Message}";
+                    }
+                }
+            }
+
+            if (client is not null)
+            {
+                client.Options = options.Client;
+                (obstacle, why) = await AskToQuitAsync(client, why, cancellation).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (own is not null)
+            {
+                await own.DisposeAsync().ConfigureAwait(false);
             }
         }
 
-        long? tick = report.Status?.Tick ?? State.Tick;
-        RunVerdict verdict = Close(
-            "the engine stopped when asked", tick is null ? "the whole run" : $"the whole run, {tick} ticks");
-        return new RunClosing(verdict, report.ExitCode, tick, State.Failures);
+        int? code = await Run
+            .WaitForExitAsync(State.QuitAsked ? options.QuitTimeout : TimeSpan.Zero, cancellation)
+            .ConfigureAwait(false);
+        if (code is null && Run.EngineAlive)
+        {
+            Kill(
+                obstacle ?? Hang,
+                "stopping it",
+                State.QuitAsked
+                    ? $"it did not end within {options.QuitTimeout.TotalSeconds:0} seconds of being asked to quit"
+                    : why);
+        }
+
+        return await EndedAsync("stopping it", cancellation).ConfigureAwait(false);
     }
 
     /// <summary>Ends an engine that did not end in the time there was, and judges the run.</summary>
     public async Task<RunClosing> ForceAsync(string where, string why)
     {
-        Run.Kill();
-        await Run.CloseAsync().ConfigureAwait(false);
-        State.Add(new RunFailure(FailureCodes.EngineKilled, "the engine had to be killed", where, why));
-        return new RunClosing(Close("the engine stopped", where), Run.ExitCode, State.Tick, State.Failures);
+        if (Run.EngineAlive)
+        {
+            Kill(Hang, where, why);
+        }
+
+        return await EndedAsync(where, CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>The verdict of one call that saw <paramref name="failure"/>; an announced one is not yet due.</summary>
-    public RunVerdict Judge(RunFailure failure)
-        => RunVerdict.Judge(
-            [failure], Expected, runEnded: false, failure.What, failure.Where, State.LastFrame, Run.LogTail(LogLines));
+    /// <summary>
+    /// The verdict of a call in which the tool itself failed. Nothing is known then of what the call was to
+    /// find out, so the run cannot end as intended.
+    /// </summary>
+    public RunVerdict ToolFailed(Exception exception, string during)
+        => Judge(Keep(RunFailures.OfTheTool(exception, During(during))));
+
+    /// <summary>
+    /// The verdict of one call that saw <paramref name="failure"/>, which the run has kept; an announced
+    /// failure is not yet due.
+    /// </summary>
+    public RunVerdict Judge(RunFailure failure) => Judge([failure]);
+
+    private RunVerdict Judge(IReadOnlyList<RunFailure> shown)
+        => RunVerdict.JudgeShown(State.Failures, shown, Expected, State.LastFrame, Run.LogTail(LogLines));
+
+    private static CallProblem EndedByAStop(bool engineAlive) => new(
+        "a stop that was interrupted has already asked the engine to end" +
+        (engineAlive ? ", which it is doing" : ", and it has ended") + "; stop the run again for its verdict",
+        null);
+
+    private string During(string call)
+        => State.Tick is long tick ? $"during `{call}`, after tick {tick}" : $"during `{call}`";
+
+    private RunFailure Keep(RunFailure failure)
+    {
+        RunFailure kept = State.Add(failure);
+        Save();
+        return kept;
+    }
+
+    private IReadOnlyList<RunFailure> KeepDegraded(EngineStatus status, string where)
+        => RunFailures.Degraded(status, where).Select(Keep).ToArray();
+
+    // The engine has ended: what is wrong with that, or null when it is what a stop asked for or did itself.
+    private RunFailure? EndOf(int? exitCode, string where)
+    {
+        if ((State.QuitAsked && exitCode == 0) || (State.KilledByTool && exitCode is null or ExitWords.Killed))
+        {
+            return null;
+        }
+
+        RunFailure failure = RunFailures.Ended(
+            exitCode, Run.LogTail(EngineRun.CauseLines), State.QuitAsked ? "shutting down" : where, State.QuitAsked);
+        return exitCode is null && !Directory.Exists(Run.Directory)
+            ? failure with { Why = $"{failure.Why}; the run directory {Run.Directory} is gone, and its record with it" }
+            : failure;
+    }
+
+    private void Watch(DevBridgeClient client)
+    {
+        client.Answered = Answered;
+        Answered(DevBridgeOp.Hello);
+    }
+
+    private void Answered(DevBridgeOp op)
+    {
+        EngineThread thread = EngineThreads.Of(op);
+        bool changed = State.Answered(thread);
+
+        // Quit is served by the same thread and in order: an engine that does more there was never reached by
+        // the request of the stop that was interrupted.
+        if (State.QuitAsked && thread == EngineThread.Main && op != DevBridgeOp.Quit)
+        {
+            State.QuitAsked = false;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            Save();
+        }
+    }
+
+    // Returns what kept the engine from being asked, or null, and the sentence for a kill without a failure.
+    private async Task<(RunFailure? Obstacle, string Why)> AskToQuitAsync(
+        DevBridgeClient client, string why, CancellationToken cancellation)
+    {
+        // The status first: it needs no thread but the bridge's own, so its silence is the silence of everything.
+        BridgeResult<EngineStatus> state = await client.StatusAsync(cancellation).ConfigureAwait(false);
+        RunFailure? noState = Note(state, "reading the status at the stop");
+        if (state.IsOk)
+        {
+            State.Tick = state.Value!.Tick;
+            KeepDegraded(state.Value, "seen at the stop");
+        }
+
+        if (client.ConnectionEnded || state.Outcome == BridgeOutcome.Unresponsive)
+        {
+            return (noState, why);
+        }
+
+        BridgeResult<FrameImage> picture = await client.CaptureFrameAsync(cancellation).ConfigureAwait(false);
+        RunFailure? noPicture = Note(picture, "taking the last picture");
+        if (picture.IsOk)
+        {
+            Keep(picture.Value!);
+        }
+
+        // The thread that has the picture in hand and does not answer would have to take the request to quit.
+        // A picture that only was not taken keeps nothing else from being asked.
+        if (client.ConnectionEnded || picture.Outcome == BridgeOutcome.Unresponsive)
+        {
+            return (noPicture, why);
+        }
+
+        // Before the request goes out: this process may not live to see the answer.
+        State.QuitAsked = true;
+        Save();
+        BridgeResult<bool> quit = await client.QuitAsync(cancellation).ConfigureAwait(false);
+        if (quit.IsOk || quit.Outcome == BridgeOutcome.Lost)
+        {
+            return (null, why);
+        }
+
+        State.QuitAsked = false;
+        RunFailure? refused = Note(quit, "asking the engine to quit");
+        Save();
+        return (refused, $"it refused to quit ({quit.Status}): {quit.Message}");
+    }
+
+    private void Kill(RunFailure? reason, string where, string why)
+    {
+        // Before the kill, for the same reason as the request to quit.
+        State.KilledByTool = true;
+        if (reason is null)
+        {
+            State.Add(new RunFailure(FailureCodes.EngineKilled, "the engine had to be killed", where, why));
+        }
+
+        Save();
+        Run.Kill();
+    }
+
+    private async Task<RunClosing> EndedAsync(string where, CancellationToken cancellation)
+    {
+        int? code = await Run.WaitForExitAsync(SettleAfterEnd, cancellation).ConfigureAwait(false);
+        if (EndOf(code, where) is RunFailure failure)
+        {
+            Keep(failure);
+        }
+
+        await Run.CloseAsync(cancellation).ConfigureAwait(false);
+        RunVerdict verdict = Close(
+            "the engine stopped when asked",
+            State.Tick is long tick ? $"the whole run, {tick} ticks" : "the whole run");
+        bool killed = State.KilledByTool && code is null or ExitWords.Killed;
+        return new RunClosing(verdict, code, State.Tick, State.Failures, killed);
+    }
 
     private RunVerdict Close(string intended, string where)
     {
         RunVerdict verdict = RunVerdict.Judge(
             State.Failures, Expected, runEnded: true, intended, where, State.LastFrame, Run.LogTail(LogLines));
-        WriteVerdict(Run, verdict);
-        _store?.Clear();
+        string path = Path.Combine(Run.Directory, "verdict.txt");
+        _notes.Try($"the verdict is not at {path}", () => File.WriteAllText(path, verdict.Describe()));
+        if (_store is not null)
+        {
+            _notes.Try("the run is over and still looks unfinished to the next command", _store.Clear);
+        }
+
         return verdict;
     }
 }

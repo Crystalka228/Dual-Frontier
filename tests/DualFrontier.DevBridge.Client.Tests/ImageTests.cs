@@ -47,6 +47,17 @@ public sealed class ImageTests
         (outside.DifferentPixels, outside.GreatestDifference).Should().Be((1L, 3));
     }
 
+    [Theory]
+    [InlineData(140, 100, 100)]
+    [InlineData(100, 60, 100)]
+    [InlineData(100, 100, 140)]
+    public void ADifferenceInOneChannelAlone_Counts(byte r, byte g, byte b)
+    {
+        ImageComparison result = ImageComparison.Compare(Grey(2, 2), With(Grey(2, 2), 1, 0, r, g, b), 0);
+
+        (result.DifferentPixels, result.GreatestDifference).Should().Be((1L, 40));
+    }
+
     [Fact]
     public void DifferentPixels_AreCountedOnce_AndBoxed()
     {

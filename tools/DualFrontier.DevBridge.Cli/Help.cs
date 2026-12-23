@@ -43,9 +43,10 @@ internal static class Help
         VERDICT, always the first line, and the exit code
           AS INTENDED        0
           BREAKAGE           1     with what happened, where, why, the last picture and the end of the log
-          WRONG USE          2     nothing changed
+          WRONG USE          2     also a file you named that cannot be used; the run is as it was
           EXPECTED FAILURE   3     the failure you announced, and it was that one
-        An announced failure that does not come is a BREAKAGE. Failure codes:
+        An announcement excuses one failure: a second one of the same kind is a BREAKAGE, and so is an announced
+        failure that does not come. A line NOT WRITTEN below the verdict names a file that is missing. Failure codes:
         """ + "\n  " + string.Join(", ", FailureCodes.All) + "\n" +
         """
 
@@ -61,7 +62,8 @@ internal static class Help
           df-devbridge camera --zoom 2
           df-devbridge stop
 
-          # a test of a failure: the text must be in the description or the log
+          # a test of a failure: the text must be in what is seen of it, for a crash also in its last log line
           df-devbridge start --expect-failure engine-crashed:OutOfMemory
+          df-devbridge start --expect-failure degraded:the.id.of.a.mod
         """ + "\n";
 }

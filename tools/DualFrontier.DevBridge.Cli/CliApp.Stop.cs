@@ -2,9 +2,7 @@ using System;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client;
-using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Runs;
 using DualFrontier.DevBridge.Client.Verdicts;
 
@@ -17,37 +15,22 @@ internal sealed partial class CliApp
         _args.Allow(0, 0, "force", "quit-timeout");
         int quitSeconds = _args.Int("quit-timeout", 1) ?? 60;
         DevBridgeClientOptions clientOptions = ClientOptions();
-        RunStore store = Store();
-        TrackedRun tracked = TrackedRun.Open(store.Load() ?? throw NoEngine(), store);
-        EngineRun run = tracked.Run;
-
-        DevBridgeClient? client = null;
-        if (run.EngineAlive)
+        TrackedRun tracked = Kept();
+        RunClosing? closing = await tracked
+            .StopAsync(
+                null,
+                new StopOptions
+                {
+                    QuitTimeout = TimeSpan.FromSeconds(quitSeconds), Client = clientOptions, Force = _args.Has("force"),
+                })
+            .ConfigureAwait(false);
+        if (closing is null)
         {
-            BridgeResult<DevBridgeClient> connected =
-                await DevBridgeClient.ConnectAsync(run.SocketPath, clientOptions, run).ConfigureAwait(false);
-            if (connected.IsOk)
-            {
-                client = connected.Value;
-            }
-            else if (connected.Status == DevBridgeStatus.CondBusy && !_args.Has("force"))
-            {
-                return Outcome.Wrong("another command holds the bridge; wait for it, or `stop --force`");
-            }
-            else
-            {
-                tracked.Note(connected, "attaching for the stop");
-            }
-        }
-
-        RunClosing closing = await tracked.StopAsync(client, TimeSpan.FromSeconds(quitSeconds)).ConfigureAwait(false);
-        if (client is not null)
-        {
-            await client.DisposeAsync().ConfigureAwait(false);
+            return Outcome.Wrong("another command holds the bridge; wait for it, or `stop --force`");
         }
 
         JsonArray others = new();
-        StringBuilder text = new($"run: {run.Directory}\n");
+        StringBuilder text = new($"run: {tracked.Run.Directory}\nthe engine ended: {closing.Ending}\n");
         foreach (RunFailure failure in closing.Failures)
         {
             others.Add($"{failure.Code}: {failure.What} ({failure.Where}): {failure.Why}");
@@ -69,7 +52,8 @@ internal sealed partial class CliApp
             Text = text.ToString(),
             Result = new JsonObject
             {
-                ["run"] = run.Directory, ["exitCode"] = closing.ExitCode, ["tick"] = closing.Tick, ["failures"] = others,
+                ["run"] = tracked.Run.Directory, ["exitCode"] = closing.ExitCode, ["ending"] = closing.Ending,
+                ["tick"] = closing.Tick, ["failures"] = others,
             },
         };
     }

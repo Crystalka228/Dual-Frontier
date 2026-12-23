@@ -40,20 +40,13 @@ internal sealed partial class EngineHost
 
         if (!running.Tracked.Run.EngineAlive)
         {
-            RunVerdict death = await running.Tracked.DiedAsync($"before `{tool}`").ConfigureAwait(false);
-            return ToolAnswer.Of(death, "game_stop closes the run");
+            return Problem(await running.Tracked.GoneAsync($"before `{tool}`").ConfigureAwait(false));
         }
 
-        (DevBridgeClient? client, RunFailure? failure) =
-            await ConnectedAsync(running, cancellation).ConfigureAwait(false);
-        if (client is null)
-        {
-            return failure is null
-                ? throw new UsageException("another tool is attached to the bridge; try again")
-                : ToolAnswer.Of(running.Tracked.Judge(failure), "game_stop closes the run");
-        }
-
-        return await ask(client).ConfigureAwait(false);
+        BridgeResult<DevBridgeClient> connected = await ConnectedAsync(running, cancellation).ConfigureAwait(false);
+        return connected.IsOk
+            ? await ask(connected.Value!).ConfigureAwait(false)
+            : Problem(running, connected, "attaching again");
     }
 
     private async Task<CallToolResult> StatusAsync(Running running, DevBridgeClient client, CancellationToken cancellation)
@@ -96,7 +89,9 @@ internal sealed partial class EngineHost
             BridgeResult<SimState> answer = paused
                 ? await client.PauseAsync(cancellation).ConfigureAwait(false)
                 : await client.ResumeAsync(cancellation).ConfigureAwait(false);
-            return SimAnswer(running, answer, "sim_pause", paused ? "paused" : "released the pause", before: null);
+            return answer.IsOk
+                ? ToolAnswer.Of(running.Tracked.Paused(paused, answer.Value!))
+                : Problem(running, answer, "sim_pause");
         };
     }
 
@@ -113,36 +108,12 @@ internal sealed partial class EngineHost
 
             running.Tracked.State.Tick = before.Value!.Tick;
             BridgeResult<SimState> answer = await client.StepAsync(ticks, cancellation).ConfigureAwait(false);
-            return SimAnswer(running, answer, "sim_step", "stepped", before.Value.Tick);
+            return answer.IsOk
+                ? ToolAnswer.Of(
+                    running.Tracked.Stepped(ticks, answer.Value!),
+                    $"tick {before.Value.Tick} before, {answer.Value!.Tick} after")
+                : Problem(running, answer, "sim_step");
         };
-    }
-
-    private CallToolResult SimAnswer(
-        Running running, BridgeResult<SimState> answer, string during, string did, long? before)
-    {
-        if (!answer.IsOk)
-        {
-            return Problem(running, answer, during);
-        }
-
-        SimState sim = answer.Value!;
-        running.Tracked.State.Tick = sim.Tick;
-        List<string> owners = new();
-        if ((sim.PauseOwners & DevBridgeContract.PausedByBridge) != 0)
-        {
-            owners.Add("the bridge");
-        }
-
-        if ((sim.PauseOwners & DevBridgeContract.PausedByEngine) != 0)
-        {
-            owners.Add("the engine itself");
-        }
-
-        string pause = owners.Count == 0 ? "running" : "paused by " + string.Join(" and ", owners);
-        string ran = sim.TicksRun == 0 ? "" : $"ran {sim.TicksRun} ticks, ";
-        return ToolAnswer.Of(
-            running.Tracked.AsIntended($"{did}: {ran}tick {sim.Tick}, {pause}", $"tick {sim.Tick}"),
-            before is long from ? $"tick {from} before, {sim.Tick} after" : "");
     }
 
     private Func<DevBridgeClient, Task<CallToolResult>> Camera(Running running, ToolArguments args, CancellationToken cancellation)
@@ -262,24 +233,14 @@ internal sealed partial class EngineHost
         int lines = args.Whole("lines", 1, ToolCatalog.MaxListed) ?? 40;
         string? filter = args.Text("contains");
 
-        // A dead engine, or one that does not answer, still has its log file.
-        if (running.Tracked.Run.EngineAlive
-            && (await ConnectedAsync(running, cancellation).ConfigureAwait(false)).Client is DevBridgeClient client)
+        LogReading log = await running.Tracked
+            .ReadLogAsync(() => ConnectedAsync(running, cancellation), lines, filter, "log_tail", cancellation)
+            .ConfigureAwait(false);
+        if (!log.FromEngine)
         {
-            BridgeResult<IReadOnlyList<string>> tail =
-                await client.LogTailAsync(lines, filter, cancellation).ConfigureAwait(false);
-            if (tail.IsOk)
-            {
-                return ToolAnswer.Of(
-                    running.Tracked.AsIntended($"{tail.Value!.Count} lines from the engine", "log_tail"),
-                    string.Join('\n', tail.Value));
-            }
+            running.NoteEnd();
         }
 
-        IReadOnlyList<string> file = running.Tracked.Run.LogTail(lines, filter);
-        RunVerdict verdict = running.Tracked.Run.EngineAlive
-            ? running.Tracked.AsIntended($"{file.Count} lines from the log file", "log_tail")
-            : await running.Tracked.DiedAsync("before `log_tail`").ConfigureAwait(false);
-        return ToolAnswer.Of(verdict, string.Join('\n', file));
+        return ToolAnswer.Of(log.Verdict, string.Join('\n', log.Lines));
     }
 }

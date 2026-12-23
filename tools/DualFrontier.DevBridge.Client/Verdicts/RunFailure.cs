@@ -5,4 +5,54 @@ namespace DualFrontier.DevBridge.Client.Verdicts;
 /// <param name="What">What happened.</param>
 /// <param name="Where">What the run was doing then.</param>
 /// <param name="Why">The cause as far as the tool can see it.</param>
-public sealed record RunFailure(string Code, string What, string Where, string Why);
+public sealed record RunFailure(string Code, string What, string Where, string Why)
+{
+    /// <summary>
+    /// What was seen of this failure and of nothing else, which an announced text is looked for in. Null
+    /// when <see cref="What"/> and <see cref="Why"/> hold no guess of the tool.
+    /// </summary>
+    public string? Evidence { get; init; }
+
+    /// <summary>For a hang, the thread that did not answer.</summary>
+    public EngineThread? Thread { get; init; }
+
+    /// <summary>A hang or a lost connection that has ended: the engine answered again.</summary>
+    public bool Over { get; init; }
+
+    private bool IsDeath => Code is FailureCodes.EngineCrashed or FailureCodes.EngineExited
+        or FailureCodes.KilledFromOutside or FailureCodes.ExitUnseen;
+
+    /// <summary>
+    /// Whether <paramref name="later"/> is this failure seen again. A process dies once. A hang and a lost
+    /// connection last until the engine answers, whatever each call says of them; a bridge that does not
+    /// answer at all covers a hang of any thread. Everything else must be the same in kind, cause and evidence.
+    /// </summary>
+    public bool IsSeenAgainIn(RunFailure later)
+    {
+        if (IsDeath && later.IsDeath)
+        {
+            return true;
+        }
+
+        if (Code != later.Code)
+        {
+            return false;
+        }
+
+        return Code switch
+        {
+            FailureCodes.EngineHung => !Over
+                && (Thread == later.Thread || Thread is EngineThread.Any || later.Thread is EngineThread.Any),
+            FailureCodes.ConnectionLost => !Over,
+            _ => What == later.What && Why == later.Why && Evidence == later.Evidence,
+        };
+    }
+
+    /// <summary>Whether an answer from <paramref name="thread"/> shows that this failure has ended.</summary>
+    public bool IsEndedByAnswerOf(EngineThread thread) => !Over && Code switch
+    {
+        FailureCodes.EngineHung => Thread == thread,
+        FailureCodes.ConnectionLost => true,
+        _ => false,
+    };
+}

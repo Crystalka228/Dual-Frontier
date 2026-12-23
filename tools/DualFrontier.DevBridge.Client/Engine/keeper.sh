@@ -31,7 +31,8 @@ stat_of $$
 if [[ ${fields[2]} != "$$" ]]; then echo "not the leader of its own process group"; record done; exit 70; fi
 
 # The keeper must survive the signal it sends to its group, to take the display down and to record.
-trap : TERM INT HUP
+interrupted=
+trap 'interrupted=1' TERM INT HUP
 
 (
     trap '' TERM
@@ -70,9 +71,13 @@ DISPLAY=":$number" "$@" >>"$run/engine.log" 2>&1 &
 engine=$!
 record engine "$engine" "$(started "$engine")"
 
-# A trapped signal ends a wait early; the engine is still there then.
-wait "$engine"; code=$?
-while kill -0 "$engine" 2>/dev/null; do wait "$engine"; code=$?; done
+# A trapped signal ends a wait early, and what the wait then returns is that signal and not how the engine
+# ended.
+while
+    interrupted=
+    wait "$engine"; code=$?
+    [[ -n $interrupted ]]
+do :; done
 record exit "$code"
 
 stop_display

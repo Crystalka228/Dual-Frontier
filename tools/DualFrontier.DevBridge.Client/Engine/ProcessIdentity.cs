@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text.Json.Serialization;
 namespace DualFrontier.DevBridge.Client.Engine;
 
 /// <summary>
@@ -15,6 +16,7 @@ public readonly record struct ProcessIdentity(int Pid, ulong StartTime)
         => Read(pid) is (_, ulong startTime) ? new ProcessIdentity(pid, startTime) : null;
 
     /// <summary>This process still runs: the number, the start time, and not a zombie.</summary>
+    [JsonIgnore]
     public bool IsAlive => Read(Pid) is (char state, ulong startTime) && startTime == StartTime && state is not ('Z' or 'X');
 
     /// <summary>Ends it at once; does nothing to any other process.</summary>

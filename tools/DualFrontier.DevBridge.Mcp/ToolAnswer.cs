@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using DualFrontier.DevBridge.Client.Imaging;
 using DualFrontier.DevBridge.Client.Verdicts;
 using ModelContextProtocol.Protocol;
@@ -9,6 +11,23 @@ namespace DualFrontier.DevBridge.Mcp;
 internal static class ToolAnswer
 {
     public static CallToolResult Wrong(string message) => Build($"WRONG USE: {message}", isError: true, null);
+
+    /// <summary>The server itself failed before it had a run.</summary>
+    public static CallToolResult OfTheTool(Exception exception)
+        => Of(RunVerdict.Judge(
+            [RunFailures.OfTheTool(exception, "before any run was known")], null, runEnded: false, "", "", null, []));
+
+    /// <summary>The answer with what could not be written, below everything else.</summary>
+    public static CallToolResult With(CallToolResult answer, IReadOnlyList<string> notes)
+    {
+        if (notes.Count > 0)
+        {
+            answer.Content.OfType<TextContentBlock>().First().Text +=
+                string.Concat(notes.Select(note => $"\nNOT WRITTEN: {note}"));
+        }
+
+        return answer;
+    }
 
     /// <summary>With <c>full</c>, where, why, the last picture and the log are said also when all went well.</summary>
     public static CallToolResult Of(RunVerdict verdict, string text = "", FrameImage? picture = null, bool full = false)

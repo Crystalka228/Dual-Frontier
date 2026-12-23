@@ -59,7 +59,8 @@ public sealed class EdgeTests
 
         (await FakeLaunch.GoneAsync(processes)).Should().BeTrue();
         File.ReadAllText(Path.Combine(mcp.State, "runs", session, "verdict.txt"))
-            .Should().StartWith("BREAKAGE: the engine had to be killed");
+            .Should().StartWith("BREAKAGE: the engine stopped answering")
+            .And.Contain("where: taking the last picture");
     }
 
     [UnixFact]

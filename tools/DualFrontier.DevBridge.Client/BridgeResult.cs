@@ -28,6 +28,9 @@ public sealed record BridgeResult<T>
     /// <summary>A sentence for a person; empty when all went well.</summary>
     public string Message { get; }
 
+    /// <summary>The thread that was asked, for an answer that did not come.</summary>
+    public EngineThread? Thread { get; private init; }
+
     /// <summary>What is known about the engine when <see cref="Outcome"/> is Lost.</summary>
     public EngineLoss? Loss { get; }
 
@@ -39,11 +42,11 @@ public sealed record BridgeResult<T>
     public static BridgeResult<T> Refused(DevBridgeStatus status, string message)
         => new(BridgeOutcome.Refused, default, status, message, null);
 
-    public static BridgeResult<T> NotTaken(string message)
-        => new(BridgeOutcome.NotTaken, default, DevBridgeStatus.CondPending, message, null);
+    public static BridgeResult<T> NotTaken(string message, EngineThread asked = EngineThread.Any)
+        => new(BridgeOutcome.NotTaken, default, DevBridgeStatus.CondPending, message, null) { Thread = asked };
 
-    public static BridgeResult<T> Unresponsive(string message)
-        => new(BridgeOutcome.Unresponsive, default, DevBridgeStatus.Ok, message, null);
+    public static BridgeResult<T> Unresponsive(string message, EngineThread asked = EngineThread.Any)
+        => new(BridgeOutcome.Unresponsive, default, DevBridgeStatus.Ok, message, null) { Thread = asked };
 
     public static BridgeResult<T> Lost(EngineLoss loss)
         => new(BridgeOutcome.Lost, default, DevBridgeStatus.Ok, loss.Detail, loss);
@@ -59,6 +62,6 @@ public sealed record BridgeResult<T>
             throw new InvalidOperationException("A successful answer has a value and cannot change its type.");
         }
 
-        return new BridgeResult<TOther>(Outcome, default, Status, Message, Loss);
+        return new BridgeResult<TOther>(Outcome, default, Status, Message, Loss) { Thread = Thread };
     }
 }

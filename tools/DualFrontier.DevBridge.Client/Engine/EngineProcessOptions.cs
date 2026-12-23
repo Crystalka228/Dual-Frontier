@@ -27,4 +27,7 @@ public sealed record EngineProcessOptions
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
     public DevBridgeClientOptions Client { get; init; } = new();
+
+    /// <summary>What runs the keeper script; a test names a program that is not there.</summary>
+    internal IReadOnlyList<string> KeeperCommand { get; init; } = ["setsid", "bash"];
 }

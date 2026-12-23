@@ -27,14 +27,15 @@ internal static class ToolCatalog
             ("paused", Flag("Start paused at tick 0, so that nothing moves until sim_step or sim_pause. Default true.")),
             ("gpu", Flag("Draw on the real graphics card. Default false: the software driver, which gives equal pictures.")),
             ("expect_failure", Text(
-                "Announce a failure the run is meant to show, as code or code:text (the text must occur in what " +
-                $"went wrong or in the log). Codes: {string.Join(", ", FailureCodes.All)}. The verdict is then " +
-                "EXPECTED FAILURE, and BREAKAGE if it does not happen."))),
+                "Announce the one failure the run is meant to show, as code or code:text (the text must occur in " +
+                "what is seen of it: the mod and its message, the picture's name, for a crash the exit code or the " +
+                $"last word in the log). Codes: {string.Join(", ", FailureCodes.All)}. The verdict is then EXPECTED " +
+                "FAILURE, and BREAKAGE if it does not happen or a second failure comes."))),
         Define(
             "game_stop",
             "Ask the engine to quit and judge the whole run. Use when done, also after a crash. Returns the " +
             "final verdict with where and why, the last picture's path, the end of the log, the exit code and " +
-            "whether the engine had to be killed.",
+            "how the engine ended.",
             [Session.Name],
             Session),
         Define(
@@ -55,7 +56,7 @@ internal static class ToolCatalog
             ("paused", Flag("true to pause, false to release."))),
         Define(
             "sim_step",
-            "Run exactly this many ticks while paused and stop again. Use it to see what changes over time, " +
+            "Run this many ticks while paused and stop again; a step that ran fewer is a BREAKAGE. Use it to see what changes over time, " +
             "with screenshot or component_read before and after. Returns the tick before and after.",
             [Session.Name, "ticks"],
             Session,

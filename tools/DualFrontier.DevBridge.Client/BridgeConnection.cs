@@ -51,6 +51,18 @@ internal sealed class BridgeConnection : IAsyncDisposable
         return new BridgeConnection(socket);
     }
 
+    /// <summary>The engine closed the connection, or it broke.</summary>
+    public bool Ended
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _ended is not null;
+            }
+        }
+    }
+
     /// <summary>Sends one request and waits for its reply.</summary>
     /// <exception cref="ConnectionEndedException">The connection ended first.</exception>
     public async Task<BridgeReply> SendAsync(

@@ -11,7 +11,7 @@ namespace DualFrontier.DevBridge.Client.Tests;
 /// <summary>The table of the verdict: what happened against what was announced.</summary>
 public sealed class VerdictTests
 {
-    private static readonly RunFailure Crash = new(FailureCodes.EngineCrashed, "the engine crashed", "step", "exit 134");
+    private static readonly RunFailure Crash = new(FailureCodes.EngineCrashed, "the engine crashed", "step", "exit 134; the log says: [FATAL] out of luck");
 
     private static readonly RunFailure Differ = new(FailureCodes.ImagesDiffer, "the pictures differ", "compare", "5 pixels");
 
@@ -33,6 +33,7 @@ public sealed class VerdictTests
         { ["crash"], "engine-crashed:out of luck", true, VerdictKind.ExpectedFailure, 3 },
         { ["crash"], "engine-crashed:EXIT 134", true, VerdictKind.ExpectedFailure, 3 },
         { ["crash"], "engine-crashed:another reason", true, VerdictKind.Breakage, 1 },
+        { ["differ", "differ"], "images-differ", true, VerdictKind.Breakage, 1 },
     };
 
     [Theory]
@@ -42,7 +43,7 @@ public sealed class VerdictTests
         List<RunFailure> failures = new();
         foreach (string name in happened)
         {
-            failures.Add(name == "crash" ? Crash : Differ);
+            failures.Add(name == "crash" ? Crash : Differ with { });
         }
 
         FailureExpectation? expected = null;
@@ -85,6 +86,68 @@ public sealed class VerdictTests
         verdict.Where.Should().Be("compare");
     }
 
+    [Fact]
+    public void AnAnnouncement_IsUsedUpByTheFirstFailureItFits()
+    {
+        RunFailure first = Differ with { Why = "5 pixels" }, second = Differ with { Why = "6 pixels" };
+        FailureExpectation expected = new(FailureCodes.ImagesDiffer, null);
+
+        RunVerdict.JudgeShown([first, second], [first], expected, null, []).Kind.Should().Be(VerdictKind.ExpectedFailure);
+        RunVerdict later = RunVerdict.JudgeShown([first, second], [second], expected, null, []);
+
+        later.Kind.Should().Be(VerdictKind.Breakage);
+        later.Why.Should().Be("6 pixels (announced was images-differ, which came too: the pictures differ, compare)");
+    }
+
+    [Fact]
+    public void WhatTheToolGuesses_ConfirmsNoAnnouncement()
+    {
+        RunFailure crash = RunFailures.Ended(134, ["[FATAL] the loop failed: boom", "   at Game.Tick()"], "before `status`");
+
+        crash.Why.Should().Contain("a fail-fast");
+        new FailureExpectation(FailureCodes.EngineCrashed, "fail-fast").Matches(crash).Should().BeFalse();
+        new FailureExpectation(FailureCodes.EngineCrashed, "status").Matches(crash).Should().BeFalse("that is where, not what");
+        new FailureExpectation(FailureCodes.EngineCrashed, "BOOM").Matches(crash).Should().BeTrue();
+        new FailureExpectation(FailureCodes.EngineCrashed, "sigabrt").Matches(crash).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TheCauseOfADeath_IsTheLastWordOfTheProcess_AndNoExceptionItOutlived()
+    {
+        string[] log =
+        [
+            "[Mod:x] InvalidOperationException: handled",
+            "Unhandled exception. System.TypeInitializationException: outer",
+            " ---> System.OutOfMemoryException: inner",
+            "   at Game.Main()",
+        ];
+
+        RunFailures.Ended(134, log, "x").Why.Should().EndWith(
+            "; the log says: Unhandled exception. System.TypeInitializationException: outer ---> System.OutOfMemoryException: inner");
+        RunFailures.Ended(139, log[..1], "x").Why.Should().NotContain("handled");
+        RunFailures.Ended(137, log, "x").Why.Should().NotContain("the log says", "a signal from outside has no cause in the log");
+    }
+
+    [Theory]
+    [InlineData(0, FailureCodes.EngineExited, "before it was asked to")]
+    [InlineData(1, FailureCodes.EngineExited, "with an error")]
+    [InlineData(130, FailureCodes.KilledFromOutside, "killed from outside")]
+    [InlineData(132, FailureCodes.EngineCrashed, "crashed")]
+    [InlineData(134, FailureCodes.EngineCrashed, "crashed")]
+    [InlineData(136, FailureCodes.EngineCrashed, "crashed")]
+    [InlineData(137, FailureCodes.KilledFromOutside, "killed from outside")]
+    [InlineData(139, FailureCodes.EngineCrashed, "crashed")]
+    [InlineData(143, FailureCodes.KilledFromOutside, "killed from outside")]
+    [InlineData(200, FailureCodes.EngineExited, "with an error")]
+    [InlineData(null, FailureCodes.ExitUnseen, "nobody saw")]
+    public void EveryEnd_HasItsOwnCodeAndWords(int? exitCode, string code, string says)
+    {
+        RunFailure failure = RunFailures.Ended(exitCode, [], "x");
+
+        failure.Code.Should().Be(code);
+        failure.What.Should().Contain(says);
+    }
+
     [Theory]
     [InlineData("nonsense")]
     [InlineData("")]
@@ -97,9 +160,10 @@ public sealed class VerdictTests
         RunFailures.Ended(134, ["boot", "[FATAL] bad"], "step").Should().Match<RunFailure>(f =>
             f.Code == FailureCodes.EngineCrashed && f.Why.Contains("134") && f.Why.Contains("[FATAL] bad"));
         RunFailures.Ended(139, [], "step").Why.Should().Contain("segmentation fault");
+        RunFailures.Ended(137, [], "step").Why.Should().StartWith("it was killed from outside (exit code 137, SIGKILL)");
         RunFailures.Ended(0, [], "step").Code.Should().Be(FailureCodes.EngineExited);
         RunFailures.Ended(null, [], "step").Should().Match<RunFailure>(f =>
-            f.Code == FailureCodes.EngineCrashed && f.Why.Contains("nobody saw"));
+            f.Code == FailureCodes.ExitUnseen && f.Why.Contains("nobody saw"));
     }
 
     [Fact]
@@ -116,7 +180,7 @@ public sealed class VerdictTests
         RunFailures.Of(BridgeResult<bool>.Lost(new EngineLoss(true, null, [], "gone")), "x")!.Code
             .Should().Be(FailureCodes.ConnectionLost);
         RunFailures.Of(BridgeResult<bool>.Lost(new EngineLoss(false, 137, [], "gone")), "x")!.Code
-            .Should().Be(FailureCodes.EngineCrashed);
+            .Should().Be(FailureCodes.KilledFromOutside);
     }
 
     [Fact]
@@ -125,6 +189,7 @@ public sealed class VerdictTests
         EngineStatus status = new(
             4, false, "degraded", [new HealthReason("mod", "mod.x", "bang", 3, "unload")], [], []);
 
-        RunFailures.Degraded(status, "stop").Why.Should().Be("mod mod.x faulted at tick 3: bang");
+        RunFailures.Degraded(status, "stop").Should().ContainSingle()
+            .Which.Why.Should().Be("mod mod.x faulted at tick 3: bang");
     }
 }

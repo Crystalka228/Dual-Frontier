@@ -23,18 +23,26 @@ public sealed class DevBridgeClient : IAsyncDisposable
     private static readonly TimeSpan ConnectSettle = TimeSpan.FromSeconds(3);
 
     private readonly BridgeConnection _connection;
-    private readonly DevBridgeClientOptions _options;
     private readonly IEngineObserver? _observer;
 
     private DevBridgeClient(BridgeConnection connection, DevBridgeClientOptions options, IEngineObserver? observer)
     {
         _connection = connection;
-        _options = options;
+        Options = options;
         _observer = observer;
     }
 
     /// <summary>Who answered HELLO.</summary>
     public EngineHello Engine { get; private set; } = null!;
+
+    /// <summary>How long the next calls wait.</summary>
+    public DevBridgeClientOptions Options { get; set; }
+
+    /// <summary>The connection is gone and every further call says so; only a new client helps.</summary>
+    public bool ConnectionEnded => _connection.Ended;
+
+    /// <summary>Told of every operation the engine did, before the caller has the answer.</summary>
+    internal Action<DevBridgeOp>? Answered { get; set; }
 
     /// <summary>
     /// Attaches to the socket of a running engine and asks who it is. The engine serves one tool at a
@@ -240,7 +248,7 @@ public sealed class DevBridgeClient : IAsyncDisposable
 
     private Task<BridgeResult<T>> CallAsync<T>(
         DevBridgeOp op, byte[]? request, Func<byte[], T> read, CancellationToken cancellation)
-        => SendAsync(op, request, read, _options.ReplyTimeout, _options.LossSettle, cancellation);
+        => SendAsync(op, request, read, Options.ReplyTimeout, Options.LossSettle, cancellation);
 
     private async Task<BridgeResult<T>> SendAsync<T>(
         DevBridgeOp op,
@@ -261,7 +269,8 @@ public sealed class DevBridgeClient : IAsyncDisposable
             }
             catch (TimeoutException)
             {
-                return BridgeResult<T>.Unresponsive($"no reply to {op} within {replyTimeout.TotalSeconds:0.###} seconds");
+                return BridgeResult<T>.Unresponsive(
+                    $"no reply to {op} within {replyTimeout.TotalSeconds:0.###} seconds", EngineThreads.Of(op));
             }
             catch (ConnectionEndedException ex) when (ex.ProtocolViolation)
             {
@@ -277,7 +286,9 @@ public sealed class DevBridgeClient : IAsyncDisposable
             {
                 try
                 {
-                    return BridgeResult<T>.Ok(read(reply.Payload));
+                    T value = read(reply.Payload);
+                    Answered?.Invoke(op);
+                    return BridgeResult<T>.Ok(value);
                 }
                 catch (InvalidDataException ex)
                 {
@@ -292,11 +303,12 @@ public sealed class DevBridgeClient : IAsyncDisposable
             }
 
             // The engine dropped the request without doing anything, so sending it again is safe.
-            if (clock.Elapsed >= _options.PendingDeadline)
+            if (clock.Elapsed >= Options.PendingDeadline)
             {
                 return BridgeResult<T>.NotTaken(
-                    $"the engine did not take {op} within {_options.PendingDeadline.TotalSeconds:0.###} seconds" +
-                    (explanation.Length == 0 ? string.Empty : ": " + explanation));
+                    $"the engine did not take {op} within {Options.PendingDeadline.TotalSeconds:0.###} seconds" +
+                    (explanation.Length == 0 ? string.Empty : ": " + explanation),
+                    EngineThreads.Of(op));
             }
 
             await Task.Delay(delay, cancellation).ConfigureAwait(false);

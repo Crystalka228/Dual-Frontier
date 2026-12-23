@@ -180,7 +180,7 @@ public sealed class RunTests
 
         reply.IsError.Should().BeTrue();
         reply.First.Should().Be("BREAKAGE: the engine crashed");
-        reply.Text.Should().Contain("where: during `sim_step`").And.Contain("why: it aborted itself")
+        reply.Text.Should().Contain("where: during `sim_step`").And.Contain("why: it aborted (exit code 134")
             .And.Contain("| [FATAL] the main loop failed: boom");
 
         reply = await mcp.CallAsync("status", new { session });

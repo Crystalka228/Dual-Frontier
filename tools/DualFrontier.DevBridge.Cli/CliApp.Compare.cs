@@ -37,9 +37,9 @@ internal sealed partial class CliApp
 
             RunStore files = Store();
             KeptRun? running = files.Load();
+            _tracked = running is null ? null : TrackedRun.Open(running, files, _notes);
             return Verdict(
-                reference, FrameImage.LoadPng(actualPath), actualPath,
-                running is null ? null : TrackedRun.Open(running, files),
+                reference, FrameImage.LoadPng(actualPath), actualPath, actualPath, _tracked,
                 Path.Combine(running?.RunDirectory ?? files.Directory, "difference.png"));
         }
 
@@ -51,28 +51,23 @@ internal sealed partial class CliApp
                 return Problem(attachment, shot, _commandLine);
             }
 
-            string kept = attachment.Tracked.Keep(shot.Value!);
+            attachment.Tracked.Keep(shot.Value!);
             return Verdict(
-                reference, shot.Value!, kept, attachment.Tracked,
+                reference, shot.Value!, null, attachment.State.LastFrame, attachment.Tracked,
                 Path.Combine(attachment.Run.Directory, "difference.png"));
         }).ConfigureAwait(false);
 
         Outcome Verdict(
-            FrameImage expected, FrameImage actual, string actualName, TrackedRun? tracked, string defaultDiff)
+            FrameImage expected, FrameImage actual, string? actualPath, string? seenAt, TrackedRun? tracked,
+            string defaultDiff)
         {
             ImageComparison result = ImageComparison.Compare(expected, actual, tolerance);
-            string? diffPath = null;
-            if (result.Difference is not null)
-            {
-                diffPath = _args.Value("diff") is string named
-                    ? Path.GetFullPath(named, _context.CurrentDirectory)
-                    : defaultDiff;
-                result.Difference.SavePng(diffPath);
-            }
-
+            string drawAt = _args.Value("diff") is string named
+                ? Path.GetFullPath(named, _context.CurrentDirectory)
+                : defaultDiff;
             PictureVerdict picture = TrackedRun.JudgePictures(
-                tracked, result, maxDifferent, _args.Has("expect-difference"), actualName, referencePath, diffPath,
-                actualName);
+                tracked, result, maxDifferent, _args.Has("expect-difference"),
+                new PicturePair(referencePath, actualPath, actual.Tick), drawAt, seenAt, _notes);
             return new Outcome
             {
                 Verdict = picture.Verdict,
@@ -80,7 +75,7 @@ internal sealed partial class CliApp
                 {
                     ["match"] = picture.Same, ["differentPixels"] = result.DifferentPixels,
                     ["greatestDifference"] = result.GreatestDifference, ["sizesDiffer"] = result.SizesDiffer,
-                    ["difference"] = diffPath, ["actual"] = actualName,
+                    ["difference"] = picture.DifferencePath, ["actual"] = seenAt,
                 },
             };
         }
