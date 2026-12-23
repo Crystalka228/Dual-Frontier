@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: '1.0.1'
+version: '1.1.0'
 first_authored: 2026-12-22
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: 2027-Q2
 title: Development system
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. Section 12 no longer lists the deprecated MIGRATION_PROGRESS as a citer to re-check.'
+last_review_date: 2026-12-23
+last_review_event: 'IMPROVEMENT_1 2026-12-23 -- MINOR 1.0.1 -> 1.1.0. The rules the operator accepted from the first improvement reading.'
 reviewer: Crystalka
 ---
 
@@ -149,6 +149,9 @@ have disjoint file sets.
 - It edits its file set and nothing else. A needed edit outside the set is a halt.
 - **Red proof.** A new guard, gate or regression test is seen failing once, for the reason it exists, before
   it is seen passing. The report holds both readings.
+- **The source, not the text before.** A statement that is rewritten, in a document or in a comment, is checked
+  against the code or the law it speaks about. The sentence it replaces is no evidence. The same holds for a
+  repair text a lens proposes and for a ruling of the architect.
 - A unit works out its own gates from the per-commit duty (section 3.7) and reports the set it ran. If the
   dispatch names a different set, the unit reports that.
 - A measurement in a fresh worktree waits for the native library:
@@ -208,6 +211,9 @@ difference is a halt.
 - the other takes the record and the form: ledger rows, frontmatter, figures, dates, bytes that should not
   have moved, commit subjects and bodies. In a cascade that changes code it also takes the law: every
   citation the cascade wrote or moved, and contradictions between documents.
+
+**What the old one held.** When a document is split, replaced or retired, one of the two lenses reads the old text
+section by section against what replaces it and asks of each: what did it hold that nothing holds now?
 
 **A finding** carries an id, a priority, its place, the evidence and a proposed repair. A lens marks what it
 reproduced and what it did not. The priorities:
@@ -401,6 +407,10 @@ holds:
 puts at most seven proposals to the operator, each with its measured reason. A proposal the operator
 ratifies lands as a small act or a cascade. The others change nothing.
 
+**The ledger is measured, not read.** At the same time every live ledger row is checked against the code: is the
+defect still there, and is the premise true? A closing text is checked the same way, by a lens that did not write
+it, for every name, date and limit in it.
+
 ## 11. What no instrument holds
 
 - No gate, test or CI job checks a rule this document owns. Every one of them is held by the agents that
@@ -422,5 +432,6 @@ A rule that finds a better home moves there whole, and a pointer replaces it her
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.0 | 2026-12-23 | **MINOR.** Four proposals of the first improvement reading, accepted by the operator on 2026-12-23: section 3.5, a rewritten statement is checked at its source; section 3.8, what the old document held; section 10, the live ledger rows are measured against the code. (The fourth is CODING_STANDARDS 8.2.) |
 | 1.0.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 12 drops MIGRATION_PROGRESS from the citers that an amendment re-checks: the file is DEPRECATED. No rule changes. |
 | 1.0.0 | 2026-12-22 | REV_4 (CORPUS_REVISION_1). First version. The closure protocols and the brief-integration rules come from METHODOLOGY sections 12.7, 12.8 and 12.9; the dispatch, the review rounds, the stopping rule, the small act, the verdicts, the pause and the friction loop are written for the first time. |

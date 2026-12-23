@@ -160,7 +160,7 @@ documents:
   category: A
   tier: 2
   lifecycle: Live
-  version: 1.6.1
+  version: 1.7.0
 - register_id: DOC-A-VULKAN_SUBSTRATE_V2
   path: docs/architecture/VULKAN_SUBSTRATE.md
   category: A
@@ -178,7 +178,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.2.3
+  version: 4.3.0
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
@@ -190,7 +190,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.1
+  version: 1.1.0
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
   category: B
@@ -250,7 +250,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 2.0.1
+  version: 2.1.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C

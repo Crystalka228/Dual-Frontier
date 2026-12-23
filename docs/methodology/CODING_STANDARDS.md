@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.2.3
+version: 4.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 4.2.2 -> 4.2.3 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 4.2.3 -> 4.3.0 2026-12-23 (IMPROVEMENT_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -740,6 +740,9 @@ Every non-trivial commit carries a structured body:
 6. **Verification** — the exact gates run (§9) and their results.
 7. **References** — documents cited, with versions/sections.
 
+A body holds no figure that Git shows by itself: lines, files, sites touched. Such a figure goes wrong with the next
+amendment, and history is not rewritten. The readings of a gate and the census deltas stay.
+
 Followed by a `Co-Authored-By:` trailer naming the model that produced the
 commit (e.g. `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>` or the
 `Claude Opus 4.7` form). Other body elements seen in history — `register_version
@@ -890,6 +893,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.3.0** | 2026-12-23 | IMPROVEMENT_1, accepted by the operator on 2026-12-23. **Section 8.2** a commit body holds no figure that Git shows. **MINOR.** |
 | **4.2.3** | 2026-12-23 | DEVBRIDGE_1. Section 4.1 lists the assembly of the development bridge; section 4.3 the package of its server. Section 9: the suite workflow tests the bridge too. **PATCH.** |
 | **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **Section 5.1** pin 34/13 -> 32/13. **Section 5.2** live pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. **Section 5.2** live pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. **Section 5.2** live pins: `deferred` 77/47 -> 74/44. **Section 5.2** live pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. **Section 5.2** live pins: `deferred` 65/43 -> 64/42. **Section 5.2** live pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 5.2 and 6.2 name the test that holds the measurable part of the marker form and of the comment law. **PATCH.** |
 | **4.2.1** | 2026-12-22 | REV_6 (CORPUS_REVISION_1). **Section 5.2** cites `docs/reports/ROADMAP_HISTORY_REPORT.md` for the dissolved Phase 6, in place of the status overview that left `docs/ROADMAP.md`. Pointer correction; no rule changes. **PATCH.** |

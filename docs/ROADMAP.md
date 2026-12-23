@@ -5,7 +5,7 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.0.1
+version: 2.1.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The lines of the rows LEDGER_1 closed are gone; those of F-42, F-97 and F-98 say what is left.'
+last_review_event: 'IMPROVEMENT_1 2026-12-23 -- MINOR 2.0.1 -> 2.1.0. The answers of the operator on the order, on W5 and on the Mod API lock.'
 reviewer: Crystalka
 ---
 
@@ -35,10 +35,10 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | First reading of the improvement loop ([DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 10) | nothing |
-| 2 | DIST_1 | step 1, and the operator's answer to its opening question |
+| 1 | The link gate: a dead link and a line anchor beyond its file fail `validate --armed` (first improvement reading, proposal 2) | nothing; it can run beside step 2 |
+| 2 | DIST_1 | nothing; begun on 2026-12-23 |
 | 3 | UI_1 | DIST_1, and the operator's answer to its opening question; it brings the input bridge with it |
-| 4 | W5 | UI_1, and the operator's answers to its three questions |
+| 4 | W5 | UI_1, and the answer to its open question |
 | 5 | W6 | W5, and the K-L17 layer framework |
 | 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
 | 7 | W8 | W6 and W7 |
@@ -49,14 +49,14 @@ Dynamic map expansion was named part of the scope to ship; no wave holds it and 
 
 ## DIST_1
 
-A distribution that is assembled on purpose, not as a side effect of a solution build. It opens with
-a question to the operator: the brief, re-anchored on the current main.
+A distribution that is assembled on purpose, not as a side effect of a solution build.
 
 - A `distribution/` project outside `src/` that assembles and publishes the game, with a gate that
   runs the result (F-81).
 - Readable startup failures and a settled order of manifest, window and assets.
 - The Weather mod pair's own deployment targets, brought under that project.
-- Cut the `InternalsVisibleTo` grant from Core to Systems, the last engine-to-game edge.
+- A clean checkout builds any one project at the first try.
+- The gate starts what was assembled and compares a picture, on the hosted runner too: F-106.
 
 ## UI_1
 
@@ -81,12 +81,16 @@ B-6 analyzer replaces it.
 
 Each slice is written clean in its mod and the `src/` original is deleted (BD-5, BD-6). The old M8,
 M9 and M10 content is in the plan, section 8. Combat and Magic need each other, so their order is
-open. Three questions open the wave:
+open.
 
-1. The SDK has no map or set primitive for `StorageComponent` (F-77).
-2. The faction systems have no target mod.
-3. Whether W5 rewrites only the systems that run today, or every system under `src/`, stubs
-   included.
+Decided by the operator on 2026-12-23: the wave rewrites the systems that run today and deletes the stubs, the
+faction systems among them, so no faction mod is made now. The Mod API lock (K-L21) comes after the wave,
+which is the first real use of that API.
+
+Open: the SDK has no map or set primitive for `StorageComponent` (F-77).
+
+The `InternalsVisibleTo` grant from Core to Systems, the last engine-to-game edge, goes with the SDK member of
+F-42: `MovementSystem` draws through it.
 
 Rows the wave owns or must check: F-42 (the SDK member), F-91, F-100, F-102, F-103, F-104.
 
@@ -136,8 +140,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - One code owner for the five identity registries: EXECUTION_AUTHORITY_MATRIX row R11, after the
   section 1 amendments of
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
-- The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
-  step here holds it, so whether it precedes W5 is a question for the operator.
+- The Mod API lock (K-L21), after W5 (operator, 2026-12-23).
 - The SDK member and the analyzer ban of the RNG law: F-42. Thread affinity, the status space and the ABI analyzer rules:
   F-43.
 - An exit code and the teardown checks of the shutdown: F-98.

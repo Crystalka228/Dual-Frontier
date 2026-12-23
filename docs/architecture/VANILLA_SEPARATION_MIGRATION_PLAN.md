@@ -5,15 +5,15 @@ category: A
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 1.6.1
+version: 1.7.0
 first_authored: 2026-07-18
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: en
 next_review_due: 2027-Q2
 title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
 review_cadence: on-change
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.6.0 -> 1.6.1: the remaining getters, the render commands that exist, and no batching helper.'
+last_review_date: 2026-12-23
+last_review_event: 'IMPROVEMENT_1 2026-12-23 -- MINOR 1.6.1 -> 1.7.0: the operator sized W5: the systems that run are rewritten, the stubs are deleted, and no faction mod is made.'
 reviewer: Crystalka
 ---
 
@@ -196,10 +196,10 @@ then DELETE the src/ originals (sources/ProjectReferences/capabilities) in the s
 equivalence proof against harness gameplay behavior (section 1.1). Never two type identities of one
 component across ALCs. Gate per slice: single mod owner; the ratchet's project-reference
 baseline is zero and stays zero.
-Three questions are open at the start of the wave: (1) the SDK has no map or set primitive for
-`StorageComponent`; (2) the faction systems have no target mod; (3) whether the wave rewrites only the
-systems that run today, or every system under `src/`, stubs included. The content the older plan
-assigned to these slices is in section 8.
+The wave rewrites the systems that run today and deletes the stubs, the faction systems among them; no
+faction mod is made in this wave (operator, 2026-12-23). One question is open at its start: the SDK has no map
+or set primitive for `StorageComponent`. The content the older plan assigned to these slices is in section 8;
+what of it belongs to a stub is design for later and not scope of the wave.
 **W6 -- Presentation, input, assets (BD-9).** Game render commands + HUD to vanilla
 presentation mods; namespaced asset handles, input actions, layer registration,
 deterministic cleanup. Gate: headless engine and a foreign pack load zero Dual Frontier
@@ -312,5 +312,5 @@ no such file is in the repository, so the figures below are the whole record.
 - The map system. Biomes affect resources, weather and passability.
 - Ether nodes form coverage radii; where they overlap, the radii are summed. One `TileComponent` for
   each grid position (both from the retired module documents).
-- Relations between factions, raids scaled by colony level, trade caravans by season. Which mod owns
-  the faction systems is open question 2.
+- Relations between factions, raids scaled by colony level, trade caravans by season: design for later. The faction
+  systems are stubs and go with the wave (operator, 2026-12-23), so no mod owns them yet.
