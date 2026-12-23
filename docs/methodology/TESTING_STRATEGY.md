@@ -70,7 +70,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 
 | Project | Role | Layer (section 3) |
 |---|---|---|
-| `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the F-30/F-31 quarantines (section 2.6) | section 3.1, section 3.7 |
+| `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the opt-in load probes (section 2.6) | section 3.1, section 3.7 |
 | `DualFrontier.Core.Interop.Tests` | P/Invoke boundary suite | section 3.2 |
 | `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates | section 3.3, section 3.4 |
 | `DualFrontier.Runtime.Tests` | Runtime and presentation substrate; carries the host-capability-gated tests (section 2.6 item 3) | section 3.1, section 3.3 |
@@ -111,27 +111,20 @@ The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.
 
 ### §2.6 -- Honesty register: known-failing and quarantined tests
 
-As of the F-29 native-scheduler cascade (2026-07-04) the F-29 defects are resolved and this register
-states the current honest state. No test fails deterministically in per-project isolation, and the full
-Core.Tests run is green + stable. Two quarantine categories and one host-capability class remain,
-declared here so no cascade silently absorbs them (F-ledger: docs/LEDGER.md).
+As of 2026-12-22 no test fails deterministically in per-project isolation. Two groups of opt-in load probes
+and one host-capability class are declared here, so no cascade silently absorbs them.
 
-1. Quarantined -- do not run (managed marathon, F-30). One SchedulerExtremeTests scenario: S2
-   (S2_ParallelSystemScheduler_..., 200,000-tick TPL steady-state over a pre-built 80-system phase
-   list). It is a managed ParallelSystemScheduler marathon, NOT a native-scale scenario -- the native
-   graph is trivial and built once; its non-completion is the 200k-tick wall-clock, unrelated to the
-   native scheduler. Carries [Fact(Skip = "F-30: ...")]; disposition (tick-trim vs opt-in marathon
-   excluded from the default sweep) is architect-owned. Recorded, not absorbed.
+1. Opt-in, managed marathon. `SchedulerExtremeTests` S2 (a long `ParallelSystemScheduler` steady state over a
+   phase list built once). Its run time is minutes, so it does not belong in a default run.
 
-2. Quarantined -- do not run (extreme-bus-load runtime-stress artifact, F-31). Four SchedulerExtremeTests
-   bus ceiling-probes: S3 (5M events / 3 tiers), S4 (12.8M events x 64 producer threads), S5a/S5b
-   (~1.6M latency samples). Co-resident with SchedulerStressTests in one testhost they cumulatively
-   over-stress the .NET runtime (thread-pool / GC) into a managed-heap corruption that crashes the test
-   host -- root-caused at the F-29 cascade as NOT a project memory-safety bug (native bus/scheduler paths
-   and the managed-output-buffer interops audit clean; an AddressSanitizer-instrumented native DLL finds
-   no per-op overrun; it is a cumulative-load threshold, each probe passing in isolation and alongside
-   the lighter bus tests). Carry [Fact(Skip = "F-31: ...")]; re-tuning (down-scale, or a process-isolated
-   harness) is architect-owned. Recorded, not absorbed.
+2. Opt-in, bus ceiling probes. `SchedulerExtremeTests` S3, S4, S5a and S5b. Sharing a testhost with
+   `SchedulerStressTests` they have crashed it in managed code; each passes with its class run alone.
+
+Both groups carry `[ExtremeLoadFact]`, which skips them unless `DF_EXTREME_LOAD=1`. Opt in with a filter on
+the class alone, so no other heavy class shares the testhost, and allow at least 15 minutes:
+
+    DF_EXTREME_LOAD=1 timeout --kill-after=30s 15m dotnet test tests/DualFrontier.Core.Tests -c Release \
+        --no-build --filter "FullyQualifiedName~SchedulerExtremeTests" > <log outside the tree> 2>&1
 
 3. Host-capability skips -- skipped by design where the host lacks the capability, never failed. Tests
    carrying the capability-probing attributes of
@@ -145,10 +138,8 @@ declared here so no cascade silently absorbs them (F-ledger: docs/LEDGER.md).
    the display-gated tests also skip, so the baseline of section 2.7 is only comparable from a session that
    has one.
 
-The `Skip = "F-<n>: ..."` reasons of items 1 and 2 are a legacy form: an F-# id appears in code only in the
-forms `CODING_STANDARDS.md` section 5.2 admits, and a Skip reason is not one of them. A new quarantine names
-its ledger row in a `TODO(F-<n>): <what remains>` marker on the skipped test and states the cause in its
-Skip reason without the id.
+A quarantine names its ledger row in a `TODO(F-<n>): <what remains>` marker on the skipped test and states
+the cause in its Skip reason without the id (`CODING_STANDARDS.md` section 5.2).
 
 RESOLVED at the F-29 cascade (both were recorded here at 2.1.0). (a) The F-29(b) scale non-completers S1
 (50k x 3k) and S7 (250k) now complete and are un-quarantined -- the O(N^2) graph rebuild is O(N+E)
@@ -168,7 +159,7 @@ hazard, not a test hang -- and is codified in §8.
 
 ### §2.7 — Grand total at survey
 
-Suite baseline 1441 passed / 0 failed / 6 skipped. Measured across the section 2.1 projects (Release, `dotnet test DualFrontier.sln`, at the REV_0 closure on `032c587`; `src/`, `tests/` and `native/` are identical at the later `54a9577`). The six skips are the five section 2.6 quarantines (items 1-2) and the one host-gated validation-layer test (item 3). This number is a survey snapshot, not a pin: test counts move with every cascade and are tracked per-brief via the section 6.1 count delta.
+Suite baseline 1441 passed / 0 failed / 6 skipped. Measured across the section 2.1 projects (Release, `dotnet test DualFrontier.sln`, at the REV_0 closure on `032c587`; `src/`, `tests/` and `native/` are identical at the later `54a9577`). The six skips are the five section 2.6 probes (items 1-2) and the one host-gated validation-layer test (item 3). This number is a survey snapshot, not a pin: test counts move with every cascade and are tracked per-brief via the section 6.1 count delta.
 
 ### §2.8 — Shared-native-singleton test isolation
 
@@ -485,8 +476,9 @@ Which commits run the full suite is the per-commit duty by tier of `DEVELOPMENT_
 Under load a testhost can linger in shutdown holding the write end of an inherited stdout pipe; a
 `dotnet test ... | <consumer>` pipeline then blocks forever on an EOF that never arrives (observed as
 a ~50-minute shell wedge on an all-passing suite -- no crash or hang required, F-10 recon 2026-07-02).
-Persistent MSBuild node-reuse nodes inherit redirected pipes the same way and hang tests that spawn
-child builds (`M74BuildPipelineTests`, F-48); `MSBUILDDISABLENODEREUSE=1` prevents that. The durable
+Persistent MSBuild node-reuse nodes inherit redirected pipes the same way; set
+`MSBUILDDISABLENODEREUSE=1`. A test that spawns a child build turns node reuse and the shared compiler off
+for it and bounds the wait for its output (`M74BuildPipelineTests`). The durable
 result is the TRX, written per test assembly and independently of stdout: a lost console loses no
 verdict that a TRX holds, but an assembly that never finished has no TRX (completeness, below).
 
@@ -535,10 +527,9 @@ Heavy-test exclusion (fast default sweep) and inclusion -- append to the shape a
     --filter "Category=Stress"
     --filter "Category=Extreme"
 
-The fast default sweep excludes both Stress and Extreme (both are heavy). Five Extreme scenarios are
-additionally Skip-guarded (§2.6) -- S2 under F-30 (managed marathon) and the S3/S4/S5 bus ceiling-probes
-under F-31 (runtime-stress artifact) -- so even an explicit Category=Extreme run completes (6 pass /
-5 skipped) rather than hanging or crashing the host. Trait values available for filtering are those
+The fast default sweep excludes both Stress and Extreme (both are heavy). The S2,
+S3, S4, S5a and S5b probes of `SchedulerExtremeTests` also skip unless `DF_EXTREME_LOAD=1` (section 2.6),
+so a `Category=Extreme` run without it reports them as skipped. Trait values available for filtering are those
 of section 3.7: `Stress`, `Extreme` and `Integration` are carried by real tests; `ReservedStub`, the
 fourth value there, is carried by no real test (it occurs only inside a verifier-test source string).
 
@@ -569,7 +560,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7.
+**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

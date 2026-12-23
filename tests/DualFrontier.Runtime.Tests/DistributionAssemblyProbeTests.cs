@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.Loader;
 using AwesomeAssertions;
 using DualFrontier.Launcher;
 using Xunit;
@@ -8,22 +10,9 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests;
 
 /// <summary>
-/// W4 — the host's half of assembly resolution after the boundary cut.
-///
-/// <para>
-/// Removing the engine's references to the game's assemblies also removed them from the host's
-/// dependency file, and the default load context resolves from that file rather than by scanning
-/// its own directory. The files still ship beside the executable; nothing could load them. The
-/// live symptom was total: the mod that owns the colony failed to validate and the product would
-/// not start.
-/// </para>
-///
-/// <para>
-/// The lookup is pure and is tested here. The one line that registers it on the default context
-/// is not — installing a process-wide resolver inside a test process would leak into every other
-/// test in the assembly — and is covered instead by the live Launcher smoke, which is the only
-/// place the whole path exists.
-/// </para>
+/// The host's resolver for distribution assemblies: the file lookup, and the
+/// registration on a load context. A private context stands in for the default one,
+/// so no resolver outlives its test.
 /// </summary>
 public sealed class DistributionAssemblyProbeTests : IDisposable
 {
@@ -35,6 +24,30 @@ public sealed class DistributionAssemblyProbeTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_root, recursive: true); } catch { /* best effort */ }
+    }
+
+    [Fact]
+    public void TheInstalledProbeResolvesARequestOnItsContext()
+    {
+        // A name no other assembly has, so only the probe can satisfy the request.
+        string name = $"df-probe-target-{Guid.NewGuid():N}";
+        var builder = new PersistedAssemblyBuilder(new AssemblyName(name), typeof(object).Assembly);
+        builder.DefineDynamicModule(name).DefineType("Target", TypeAttributes.Public).CreateType();
+        builder.Save(Path.Combine(_root, name + ".dll"));
+        var context = new AssemblyLoadContext(name, isCollectible: true);
+        try
+        {
+            DistributionAssemblyProbe.Install(_root, context);
+
+            Assembly loaded = context.LoadFromAssemblyName(new AssemblyName(name));
+
+            loaded.GetType("Target").Should().NotBeNull();
+            AssemblyLoadContext.GetLoadContext(loaded).Should().BeSameAs(context);
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     [Fact]
@@ -52,8 +65,7 @@ public sealed class DistributionAssemblyProbeTests : IDisposable
     [Fact]
     public void AnAssemblyTheDistributionDoesNotCarryIsNotFound()
     {
-        // Returning null hands the request back to the runtime, whose own error names the
-        // assembly. Throwing here would replace a precise message with a vaguer one.
+        // Null hands the request back to the runtime, whose error names the assembly.
         string? found = DistributionAssemblyProbe.PathFor(
             _root, new AssemblyName("Some.Other.Package"));
 
@@ -65,8 +77,7 @@ public sealed class DistributionAssemblyProbeTests : IDisposable
     [InlineData("nested/DualFrontier.Components")]
     public void AnAssemblyNameCarryingAPathSeparatorIsRefused(string hostile)
     {
-        // A simple assembly name never contains a separator, so one that does is either malformed
-        // or an attempt to reach outside the distribution root. Refuse before touching the disk.
+        // The file exists, so only the separator check can refuse the name.
         string outside = Path.Combine(_root, "DualFrontier.Components.dll");
         File.WriteAllBytes(outside, Array.Empty<byte>());
 
@@ -78,9 +89,7 @@ public sealed class DistributionAssemblyProbeTests : IDisposable
     [Fact]
     public void VersionIsNotMatched()
     {
-        // Deliberate: everything in a distribution root was built together from one repository,
-        // so a version mismatch cannot arise, and checking for one would be theatre that only
-        // fires when the check itself is wrong.
+        // The distribution root is built as one, so the simple name decides.
         string expected = Path.Combine(_root, "DualFrontier.Systems.dll");
         File.WriteAllBytes(expected, Array.Empty<byte>());
 

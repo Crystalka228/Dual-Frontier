@@ -44,7 +44,7 @@ internal static class Program
         // its dependency file, because the engine no longer references them -- which is the whole
         // point of the boundary cut. Teach the default context to find them before anything tries
         // to load a mod.
-        DistributionAssemblyProbe.Install(distributionRoot);
+        DistributionAssemblyProbe.Install(distributionRoot, System.Runtime.Loader.AssemblyLoadContext.Default);
 
         // === Composition ===
         // The manifest is the product's definition, so the product's NAME and its asset root come

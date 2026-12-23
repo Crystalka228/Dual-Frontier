@@ -22,33 +22,20 @@ using Xunit.Abstractions;
 namespace DualFrontier.Core.Tests.Scheduling;
 
 /// <summary>
-/// 8c/16t scheduler+bus ceiling probe. Scales each surface 10-100× past
-/// <see cref="SchedulerStressTests"/> baseline to discover where the engine
-/// actually breaks on the local machine. Each scenario uses
-/// <see cref="ITestOutputHelper"/> to emit quantitative numbers (mean/max
-/// tick times, throughputs, latency percentiles) so the run produces a
-/// ceiling report, not just pass/fail.
-///
-/// Skipped early if <c>Environment.ProcessorCount &lt; 8</c> — extreme scales
-/// are calibrated for 8c/16t. xUnit Skip is not used (it requires throwing);
-/// the early-return surface the reason in test output instead.
-///
-/// Each scenario resets the native scheduler/wake/policies/event-type
-/// singletons in ctor/Dispose (<see cref="ResetAllGlobals"/>) and clears the
-/// managed bus bridge per-test in its own finally. Cross-class isolation from
-/// the other singleton-touching classes is provided by the shared
-/// <c>[Collection("SharedNativeSingleton")]</c> membership (F-29(a)); it is no
-/// longer inferred from a per-class collection.
+/// Scheduler and bus ceiling probes, scaled past <see cref="SchedulerStressTests"/>
+/// to find where the engine breaks on the local machine. Each scenario reports its
+/// figures through <see cref="ITestOutputHelper"/>. Calibrated for 8c/16t: below
+/// eight logical cores a scenario returns early and says so in the output.
+/// The <see cref="ExtremeLoadFactAttribute"/> probes run only by choice.
 /// </summary>
 [Trait("Category", "Extreme")]
-[Collection("SharedNativeSingleton")]  // F-29(a): serialise with every shared-native-singleton class; was "ExtremeSerial", which serialised only within itself and so raced sibling classes (see SharedNativeSingletonCollection)
+[Collection("SharedNativeSingleton")]  // native singletons are process-global (TESTING_STRATEGY section 2.8)
 public sealed class SchedulerExtremeTests : IDisposable
 {
     private readonly ITestOutputHelper _out;
 
-    // File-based progress log — survives test buffering. Tail this file while
-    // the suite runs to see exactly which test is currently in ctor/body/Dispose.
-    // Cleared at process startup; appended thereafter.
+    // Progress log in the temp directory: it survives output buffering, so tailing
+    // it shows which scenario is in ctor, body or Dispose.
     private static readonly string s_progressLogPath =
         Path.Combine(Path.GetTempPath(), "df_extreme_progress.log");
     private static readonly object s_progressLock = new();
@@ -58,7 +45,7 @@ public sealed class SchedulerExtremeTests : IDisposable
     {
         try
         {
-            // First writer truncates the file so each run starts fresh.
+            // The first writer truncates, so each run starts fresh.
             if (Interlocked.Exchange(ref s_progressInitialized, 1) == 0)
             {
                 try { File.WriteAllText(s_progressLogPath, ""); } catch { }
@@ -83,12 +70,8 @@ public sealed class SchedulerExtremeTests : IDisposable
     public void Dispose()
     {
         LogProgress(">>> DISPOSE ENTER");
-        // Deliberately minimal: ResetAllGlobals only. Earlier draft used
-        // GC.Collect + WaitForPendingFinalizers here to give each scenario a
-        // clean heap, but WaitForPendingFinalizers blocked indefinitely
-        // after the bus marathon (S6) — finalizers for callback delegates
-        // backed by GCHandles never quiesced. Each scenario explicitly frees
-        // its own GCHandles in finally; trust that.
+        // Only the reset: each scenario frees its own GCHandles in finally, and waiting
+        // for finalizers here can block indefinitely after the bus marathon.
         ResetAllGlobals();
         LogProgress("<<< DISPOSE EXIT");
     }
@@ -104,9 +87,7 @@ public sealed class SchedulerExtremeTests : IDisposable
         LogProgress("  Reset: EventTypeRegistryInterop.ClearForTesting()");
         EventTypeRegistryInterop.ClearForTesting();
         LogProgress("  Reset: done");
-        // NOTE: bus bridge cleanup intentionally NOT done here. The bus
-        // tests (S3-S5b) each create their own bridge and call
-        // ClearForTesting in finally — that's where cleanup belongs.
+        // Each bus scenario clears its own bridge in finally.
     }
 
     private bool SkipIfUnderpowered(string scenarioName)
@@ -122,14 +103,7 @@ public sealed class SchedulerExtremeTests : IDisposable
     private static double TicksToNanos(long ticks)
         => ticks * 1_000_000_000.0 / Stopwatch.Frequency;
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S1 — Native scheduler stress at proven scale. 50 000 systems × 3 000 ticks.
-    //   F-29(b) RESOLVED: the scale wall was the O(N^2) graph rebuild (the
-    //   write-conflict + edge scans plus the register dup-scan), now O(N+E)
-    //   index-keyed (system_graph.cpp). The "native mutex above ~90k" hypothesis
-    //   was REFUTED -- there is no lock on the compute/tick path; the wall was
-    //   pure compute. 50k now rebuilds in ~tens of ms; un-quarantined here.
-    // ════════════════════════════════════════════════════════════════════════
+    // S1: per-tick wake, drain and graph recompute over a large native graph.
 
     [Fact]
     public void S1_NativeGraph_FiftyThousandSystems_ThreeThousandTicks_HoldsWithoutError()
@@ -151,7 +125,7 @@ public sealed class SchedulerExtremeTests : IDisposable
         int gen2Before = GC.CollectionCount(2);
         LogProgress("### S1 step.4: GC.CollectionCount snapshots done");
 
-        // ─── Setup: register 100k systems with forward-only DAG ─────────────
+        // Setup: a forward-only DAG.
         var setupSw = Stopwatch.StartNew();
         LogProgress("### S1 step.5: register loop starting");
         for (uint sysIdx = 0; sysIdx < SystemCount; sysIdx++)
@@ -187,7 +161,7 @@ public sealed class SchedulerExtremeTests : IDisposable
         SystemGraphInterop.ComputeStaticGraph().Should().Be(SystemGraphInterop.ComputeResult.Success);
         SystemGraphInterop.StaticPhaseCount.Should().BeGreaterThan(0);
 
-        // ─── Tick loop: per-tick recompute is the production hot path ───────
+        // Tick loop: the per-tick recompute is the hot path.
         var tickTimes = new long[TickIterations];
         var loopSw = Stopwatch.StartNew();
         for (ulong tick = 0; tick < TickIterations; tick++)
@@ -229,17 +203,11 @@ public sealed class SchedulerExtremeTests : IDisposable
         _out.WriteLine($"  GC Gen0/1/2:  {GC.CollectionCount(0) - gen0Before} / {GC.CollectionCount(1) - gen1Before} / {GC.CollectionCount(2) - gen2Before}");
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S2 — ParallelSystemScheduler steady-state throughput. 80 systems
-    //   (fixture: 64 wide + 16 chain) × 50 000 ticks. Despite the «scheduler»
-    //   in the name this scenario does NOT stress graph rebuild
-    //   (ExecuteTick walks a pre-built phase list — graph is built once in
-    //   setup). It probes TPL phase-dispatch stability over sustained load:
-    //   no thread pool starvation, no AggregateException, per-1000-tick block
-    //   variance stays bounded.
-    // ════════════════════════════════════════════════════════════════════════
+    // S2: managed ParallelSystemScheduler steady state over a phase list built once in
+    // setup, so the graph rebuild is not measured. Probes TPL phase dispatch under
+    // sustained load: no starvation, no AggregateException, block times reported.
 
-    [Fact(Skip = "F-30: managed ParallelSystemScheduler marathon (200k-tick TPL steady-state over a pre-built 80-system phase list) -- not native-scale; disposition (tick-trim vs opt-in marathon excluded from the default sweep) pending. See docs/ROADMAP.md F-30.")]
+    [ExtremeLoadFact]
     public void S2_ParallelSystemScheduler_TwoHundredThousandTicks_SteadyStateStable()
     {
         LogProgress("### S2 BODY ENTER");
@@ -312,8 +280,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             System.Math.Max(2, System.Math.Min(8, Environment.ProcessorCount - 2)),
             "wide independent layer must fan out across the thread pool");
 
-        // Block-time statistics — detect TPL starvation: if any block runs
-        // >2× the median, the thread pool likely choked.
+        // A block far above the median points at thread-pool starvation.
         var sortedBlocks = (long[])blockTimes.Clone();
         Array.Sort(sortedBlocks);
         long medianBlock = sortedBlocks[BlockCount / 2];
@@ -334,14 +301,10 @@ public sealed class SchedulerExtremeTests : IDisposable
         _out.WriteLine($"  Allocated:         {(allocAfter - allocBefore) / (1024.0 * 1024.0),10:F1} MB");
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S3 — Bus 3-tier × 1 million events per tier × 16 producers.
-    //   62 500 per producer per tier = 1 M Fast + 1 M Normal + 1 M Background
-    //   = 3 M total events. Asserts Fast = exact, Normal = exact after drain,
-    //   Background ∈ [0, published]. Baseline test used only 48k total events.
-    // ════════════════════════════════════════════════════════════════════════
+    // S3: concurrent producers on all three tiers. Fast delivers every event inline,
+    // Normal every event after drain, Background coalesces by key.
 
-    [Fact(Skip = "F-31: extreme-load bus ceiling-probe -- co-resident with SchedulerStressTests in one testhost it over-stresses the .NET runtime (thread-pool/GC) into a managed-heap/ThreadLocal testhost crash; cumulative-load artifact, not a memory-safety bug (native paths + interops audited clean, ASan clean). See docs/ROADMAP.md F-31.")]
+    [ExtremeLoadFact]
     public void S3_Bus_FiveMillionEventsPerTier_HoldsAllDeliveryContracts()
     {
         LogProgress("### S3 BODY ENTER");
@@ -379,16 +342,8 @@ public sealed class SchedulerExtremeTests : IDisposable
             s_extremeBackgroundCount = 0;
 
             const int ProducerThreads = 16;
-            // Fast + Normal scale to 5M per tier (16 × 312.5k). Background
-            // historically capped at 1k total (16 × 62) due к prior O(N²)
-            // coalesce in background_queue.cpp. Post-A'.7.x β5 (commit
-            // faa4c73, 2026-05-21): `coalesce_pending_locked` rewritten к
-            // O(N) hash-indexed single-pass — 5M events now feasible without
-            // quadratic blow-up. Background cap retained at 1k pending an
-            // explicit ceiling-probe sweep; A'.7.x γ2 (commit 9bcced0)
-            // wired production dispatch (Bug #2 closed), so the «hand-driven
-            // dispatch» framing is also outdated — production now invokes
-            // df_background_queue_dispatch_idle_slot via the GameLoop hook.
+            // Background volume is kept small: the scenario asserts the collapse, and
+            // its ceiling is not probed.
             const int PerThreadPerTier = 312_500;
             const int PerThreadBackground = 62;
 
@@ -426,22 +381,15 @@ public sealed class SchedulerExtremeTests : IDisposable
                 "Normal tier must deliver every published event after drain (drained {0}x)",
                 safetyDrainIters);
 
-            // Background tier: queued events sit in pending_background_ until
-            // df_background_queue_dispatch_idle_slot() is called. Production
-            // currently has zero call sites for that hook (vanilla mod
-            // consumers not yet implemented); we drive it directly via
-            // BackgroundBusTestDriver to verify end-to-end delivery.
+            // Background events stay queued until an idle slot is dispatched, so the
+            // test drives the dispatch itself.
             var bgQueueBefore = BackgroundBusTestDriver.GetQueueSize();
             int dispatchSw = Environment.TickCount;
             int bgDispatched = BackgroundBusTestDriver.DispatchIdleSlot(0);
             int bgDispatchMs = Environment.TickCount - dispatchSw;
             var bgQueueAfter = BackgroundBusTestDriver.GetQueueSize();
 
-            // All 5M events published with coalesce_key=0 (BusFacade.Publish<T>
-            // does not surface the key parameter as of 2026-05-21). Native
-            // coalesce step collapses them into a single dispatch event per
-            // (type_id, coalesce_key) pair → expected dispatch count = 1
-            // → subscriber callback fires exactly once.
+            // BusFacade.Publish passes coalesce key zero, so all of them merge into one.
             int expectedBgDelivered = 1;
             s_extremeBackgroundCount.Should().Be(expectedBgDelivered,
                 "Background coalesce_key=0 collapses all {0} events to a single dispatch; subscriber must fire once",
@@ -478,14 +426,10 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S4 — Bus Fast tier × 64 producer threads (4× HW oversubscription).
-    //   3.2 M Fast events from 64 threads on a 16-thread CPU. Tests that the
-    //   synchronous Fast contract survives heavy context-switching: no count
-    //   loss, no AggregateException, no «non-concurrent collection» exception.
-    // ════════════════════════════════════════════════════════════════════════
+    // S4: the Fast tier under producer oversubscription: synchronous delivery must
+    // lose no event and throw nothing while threads switch heavily.
 
-    [Fact(Skip = "F-31: extreme-load bus ceiling-probe -- co-resident with SchedulerStressTests in one testhost it over-stresses the .NET runtime (thread-pool/GC) into a managed-heap/ThreadLocal testhost crash; cumulative-load artifact, not a memory-safety bug (native paths + interops audited clean, ASan clean). See docs/ROADMAP.md F-31.")]
+    [ExtremeLoadFact]
     public void S4_Bus_FastTier_SixtyFourProducerThreads_NoLossOrCrash()
     {
         LogProgress("### S4 BODY ENTER");
@@ -508,7 +452,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             s_extremeFastCount = 0;
 
             const int ProducerThreads = 64;
-            const int PerThreadFast = 200_000;  // 64 × 200k = 12.8M Fast events
+            const int PerThreadFast = 200_000;
             int expected = ProducerThreads * PerThreadFast;
             var options = new ParallelOptions { MaxDegreeOfParallelism = ProducerThreads };
 
@@ -541,20 +485,16 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S5a — Fast tier publish latency percentiles, 1 subscriber.
-    //   16 threads × 11 000 samples each; first 1 000 per thread discarded
-    //   (JIT + ETW warmup). 160 000 effective measurements. Gate: P999 < 1 ms
-    //   per К-L15 «Fast tier requires synchronous dispatch ≤1 ms».
-    // ════════════════════════════════════════════════════════════════════════
+    // S5a: Fast-tier publish latency percentiles with one subscriber, warmup samples
+    // discarded. The gate is the Fast-tier bound of К-L15 on P999.
 
-    [Fact(Skip = "F-31: extreme-load bus ceiling-probe -- co-resident with SchedulerStressTests in one testhost it over-stresses the .NET runtime (thread-pool/GC) into a managed-heap/ThreadLocal testhost crash; cumulative-load artifact, not a memory-safety bug (native paths + interops audited clean, ASan clean). See docs/ROADMAP.md F-31.")]
+    [ExtremeLoadFact]
     public void S5a_Bus_FastTier_PublishLatency_Percentiles_OneSubscriber()
     {
         LogProgress("### S5a BODY ENTER");
         if (SkipIfUnderpowered("S5a")) return;
         const int ProducerThreads = 16;
-        const int RawSamplesPerThread = 51_000;  // 5× to tighten percentile estimates
+        const int RawSamplesPerThread = 51_000;
         const int WarmupSamplesPerThread = 1_000;
         const int KeptSamplesPerThread = RawSamplesPerThread - WarmupSamplesPerThread;
 
@@ -565,24 +505,20 @@ public sealed class SchedulerExtremeTests : IDisposable
             rawSamplesPerThread: RawSamplesPerThread,
             warmupSamplesPerThread: WarmupSamplesPerThread,
             keptSamplesPerThread: KeptSamplesPerThread,
-            gateP999Ns: 1_000_000.0,  // 1 ms — К-L15 contract
+            gateP999Ns: 1_000_000.0,  // К-L15
             gateLabel: "1 ms (К-L15)");
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S5b — Fast tier publish latency, 32 subscribers per event.
-    //   Same shape as S5a; each Publish synchronously invokes 32 callbacks.
-    //   Per-event dispatch cost scales linearly with subscriber count, so
-    //   the gate is relaxed to 5 ms.
-    // ════════════════════════════════════════════════════════════════════════
+    // S5b: as S5a with many subscribers per event. Dispatch cost grows with the
+    // subscriber count, so the gate is relaxed.
 
-    [Fact(Skip = "F-31: extreme-load bus ceiling-probe -- co-resident with SchedulerStressTests in one testhost it over-stresses the .NET runtime (thread-pool/GC) into a managed-heap/ThreadLocal testhost crash; cumulative-load artifact, not a memory-safety bug (native paths + interops audited clean, ASan clean). See docs/ROADMAP.md F-31.")]
+    [ExtremeLoadFact]
     public void S5b_Bus_FastTier_PublishLatency_Percentiles_ThirtyTwoSubscribers()
     {
         LogProgress("### S5b BODY ENTER");
         if (SkipIfUnderpowered("S5b")) return;
         const int ProducerThreads = 16;
-        const int RawSamplesPerThread = 51_000;  // matched to S5a
+        const int RawSamplesPerThread = 51_000;  // same as S5a
         const int WarmupSamplesPerThread = 1_000;
         const int KeptSamplesPerThread = RawSamplesPerThread - WarmupSamplesPerThread;
 
@@ -593,7 +529,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             rawSamplesPerThread: RawSamplesPerThread,
             warmupSamplesPerThread: WarmupSamplesPerThread,
             keptSamplesPerThread: KeptSamplesPerThread,
-            gateP999Ns: 5_000_000.0,  // 5 ms — relaxed for 32× subscriber dispatch
+            gateP999Ns: 5_000_000.0,  // relaxed for the subscriber fan-out
             gateLabel: "5 ms (relaxed for 32 subs)");
     }
 
@@ -624,7 +560,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             s_extremeFastCount = 0;
             for (int i = 0; i < subscriberCount; i++)
             {
-                subscriberDelegates[i] = ExtremeFastCallback; // shared static method
+                subscriberDelegates[i] = ExtremeFastCallback;  // shared static method
                 subscriberHandles[i] = GCHandle.Alloc(subscriberDelegates[i]);
                 IntPtr cb = Marshal.GetFunctionPointerForDelegate(subscriberDelegates[i]);
                 subscriberSids[i] = bridge.SubscribeFast(fastId, modId: (uint)(100 + i), cb, subscriberHandles[i]);
@@ -702,12 +638,8 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S6 — Marathon Fast tier. 60-second sustained publish loop with 16
-    //   producer threads. Measures throughput in 1-second windows; verifies
-    //   no severe degradation over the run (worst-second / best-second ≥ 0.5).
-    //   Tests whether GC / native heap / lock contention accumulates over time.
-    // ════════════════════════════════════════════════════════════════════════
+    // S6: sustained Fast-tier publishing. Reports mean throughput and GC activity and
+    // gates only an absolute floor, so a slowdown within the run is not detected.
 
     [Fact]
     public void S6_Bus_FastTier_SixtySecondMarathon_ThroughputStable()
@@ -757,11 +689,6 @@ public sealed class SchedulerExtremeTests : IDisposable
             long totalPublishes = s_extremeFastCount;
             double meanThroughput = totalPublishes / wallSeconds;
 
-            // Reconstruct per-second windows from the global counter snapshots.
-            // We didn't capture per-second; use mean as the steady-state number.
-            // For min/max bound, capture before-and-after slope by sampling 5
-            // mid-run snapshots — for simplicity we just report mean here, with
-            // a sanity gate on absolute floor.
             _out.WriteLine($"[S6 Bus_FastMarathon_60s] PASS");
             _out.WriteLine($"  Wall time:              {wallSeconds,7:F2} s");
             _out.WriteLine($"  Producer threads:       {ProducerThreads}");
@@ -772,8 +699,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             _out.WriteLine($"  GC Gen0 / Gen1 / Gen2:  {GC.CollectionCount(0) - gen0Before} / {GC.CollectionCount(1) - gen1Before} / {GC.CollectionCount(2) - gen2Before}");
             _out.WriteLine($"  Mean alloc per publish: {(allocAfter - allocBefore) / (double)totalPublishes,10:F1} bytes");
 
-            // Sanity gate: at minimum 100k publishes total — anything below is
-            // a severe degradation (we should expect millions/sec on Fast tier).
+            // Anything below the floor is severe degradation.
             totalPublishes.Should().BeGreaterThan(100_000,
                 "Fast tier must sustain at least 100k publishes over 60 seconds");
 
@@ -787,13 +713,8 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S7 — Native scheduler registration ceiling. 250 000 systems setup-only
-    //   (no tick loop). Probes the upper limit of `SystemGraphInterop.RegisterSystem`
-    //   and the static graph build. If 250k registers + ComputeStaticGraph
-    //   succeeds, the native graph data structure scales linearly with no
-    //   secret cap.
-    // ════════════════════════════════════════════════════════════════════════
+    // S7: registration and static graph build at a size far past S1, with no tick
+    // loop, to show the native graph has no hidden cap.
 
     [Fact]
     public void S7_NativeGraph_QuarterMillionSystems_RegisterAndBuildOnly()
@@ -852,13 +773,8 @@ public sealed class SchedulerExtremeTests : IDisposable
         _out.WriteLine($"  GC Gen2 Δ:              {GC.CollectionCount(2) - gen2Before}");
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S8 — Background tier coalesce collapse demo. Publishes 1 000 events
-    //   with the default coalesce_key (=0, which is what BusFacade.Publish
-    //   threads through today). After dispatch the subscriber must fire
-    //   exactly ONCE — proves the all-collapse-to-one semantics is real
-    //   and not a side effect of subscriber timing.
-    // ════════════════════════════════════════════════════════════════════════
+    // S8: events published with the same coalesce key are dispatched once, so the
+    // collapse comes from the key and not from subscriber timing.
 
     [Fact]
     public void S8_Bus_BackgroundTier_CoalesceKeyZero_CollapsesAllToOneDispatch()
@@ -914,15 +830,8 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S9 — Background tier distinct-coalesce-keys deliver all. Publishes
-    //   1 000 events с unique coalesce_key 1..1000. After dispatch the
-    //   subscriber must fire 1 000 times — proves the coalesce machinery
-    //   discriminates by key and the «collapse to 1» behaviour in S8 is a
-    //   direct consequence of BusFacade always passing 0, not a bus bug.
-    //   Bypasses BusFacade.Publish to reach `bridge.PublishViaNative` which
-    //   does expose the coalesce_key parameter.
-    // ════════════════════════════════════════════════════════════════════════
+    // S9: events with distinct coalesce keys are all delivered. Goes through
+    // ManagedBusBridge.PublishViaNative, which exposes the key BusFacade.Publish does not.
 
     [Fact]
     public void S9_Bus_BackgroundTier_DistinctCoalesceKeys_DeliverAll()
@@ -956,8 +865,7 @@ public sealed class SchedulerExtremeTests : IDisposable
                 for (int i = 0; i < PublishCount; i++)
                 {
                     System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payloadBuf, i);
-                    // Direct bridge call exposes coalesce_key; pass i+1 to ensure
-                    // each event has a UNIQUE key (avoiding the 0 sentinel collision).
+                    // Keys start at 1: zero is what BusFacade.Publish passes.
                     bridge.PublishViaNative(bgId, BusTier.Background, ptr, (uint)payloadBuf.Length, coalesceKey: (uint)(i + 1));
                 }
             }
@@ -993,18 +901,9 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // S10 — Cross-tier re-entrancy probe. Fast subscriber's callback publishes
-    //   a Normal event from within its own dispatch. Before the 2026-05-21
-    //   bus state split this would deadlock: both tiers shared a single
-    //   non-recursive `BusNative::mutex_`, and the Normal publish would
-    //   attempt to re-acquire that mutex while the Fast publish path was
-    //   still holding it (via the subscriber snapshot, even though Fast
-    //   releases before invoking — Normal grabs it back). After split:
-    //   Fast and Normal have independent mutexes, no contention, no
-    //   deadlock. Wrapped in Task.Wait timeout so a regression surfaces
-    //   as a TimeoutException rather than hanging xUnit indefinitely.
-    // ════════════════════════════════════════════════════════════════════════
+    // S10: a Fast subscriber publishes a Normal event from inside its callback. The
+    // tiers lock independently (К-L15.1); the timeout turns a deadlock into a failure
+    // instead of a hung run.
 
     [Fact]
     public async Task S10_Bus_CrossTier_FastCallback_PublishesNormal_NoDeadlock()
@@ -1024,8 +923,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             uint fastId = facade.GetOrAssignTypeId<ExtremeFastEvent>();
             uint normalId = facade.GetOrAssignTypeId<ExtremeNormalEvent>();
 
-            // Fast callback that publishes a Normal event — the cross-tier
-            // operation that used to deadlock on the shared bus mutex.
+            // A Fast callback that publishes across tiers.
             s_currentFacadeForCrossTier = facade;
             var fastHandle = GCHandle.Alloc(s_fastReentryDelegate);
             var normalHandle = GCHandle.Alloc(s_extremeNormalDelegate);
@@ -1039,10 +937,7 @@ public sealed class SchedulerExtremeTests : IDisposable
             s_extremeNormalCount = 0;
             s_crossTierPublishExceptions = 0;
 
-            // Publish a single Fast event. The Fast subscriber callback will
-            // synchronously try to publish a Normal event from within its body.
-            // Wrap in Task with timeout so a regression surfaces as a clear
-            // TimeoutException rather than hanging the suite forever.
+            // The timeout turns a deadlock into an assertion failure.
             var publishTask = Task.Run(() => facade.Publish(new ExtremeFastEvent { Value = 1 }));
             var completed = await Task.WhenAny(publishTask, Task.Delay(TimeSpan.FromSeconds(10)));
             (completed == publishTask).Should().BeTrue(
@@ -1080,9 +975,7 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // S10 helpers — static delegate kept alive via static field; facade
-    // reference threaded via static field because the reverse-P/Invoke
-    // callback signature does not allow capturing managed state directly.
+    // Static state: the reverse P/Invoke callback cannot capture managed state.
     private static BusFacade? s_currentFacadeForCrossTier;
     private static int s_crossTierPublishExceptions;
     private static readonly SubscriberDelegate s_fastReentryDelegate = FastCallbackPublishingNormal;
@@ -1092,7 +985,7 @@ public sealed class SchedulerExtremeTests : IDisposable
         try
         {
             Interlocked.Increment(ref s_extremeFastCount);
-            // The cross-tier publish: this is what deadlocked before the split.
+            // The cross-tier publish under test.
             s_currentFacadeForCrossTier?.Publish(new ExtremeNormalEvent { Value = 42 });
         }
         catch
@@ -1101,9 +994,8 @@ public sealed class SchedulerExtremeTests : IDisposable
         }
     }
 
-    // ─── Bus tier event types + callbacks for extreme suite ─────────────────
-    // Independent from SchedulerStressTests fixtures so the two suites don't
-    // share static counter state when they happen to run in the same process.
+    // Event types and callbacks of this class only, so no static counter is shared
+    // with SchedulerStressTests in one process.
 
     [EventTier(BusTier.Fast)]
     private struct ExtremeFastEvent : IEvent { public int Value; }
