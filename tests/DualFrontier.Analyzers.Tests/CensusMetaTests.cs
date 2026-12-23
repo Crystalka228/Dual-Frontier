@@ -115,7 +115,7 @@ public sealed class CensusMetaTests
     [InlineData("stub", @"\bstub\b", true, 51, 20)]
     [InlineData("deferred", @"\bdeferred\b", true, 86, 53)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
-    [InlineData("not yet", "not yet", true, 10, 9)]
+    [InlineData("not yet", "not yet", true, 9, 8)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)
     {
         // TESTING_STRATEGY section 4.2: one census per doc-tag family registered in

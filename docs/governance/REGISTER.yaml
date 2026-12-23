@@ -504,15 +504,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-18
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-Q3
   title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
   review_cadence: on-change+annual
-  last_review_date: 2026-07-18
-  last_review_event: 'REV_0 2026-11-21 -- PATCH. Section 3 ownership matrix: the Systems family stock is re-counted to 27 (classes deriving SystemBase under src/DualFrontier.Systems/), replacing 30, which counted every class under that folder (the two ManaLease helpers included) and was not decremented when W3 deleted the Weather stub; the migration plan section 5 map carries the same figure and the predicate. Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. B-1 records that the four engine->game ProjectReference edges are CUT (baseline 4 -> 0); the IVT and the test-fixture leak remain. Section 3 ownership row for scenario configuration flips to DONE: the manifest owns it and the orphan DTOs were deleted rather than migrated.'
+  last_review_date: 2026-12-22
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The ownership matrix no longer counts the exports of df_capi.h. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-A-GODOT_INTEGRATION
   path: docs/architecture/historical/GODOT_INTEGRATION.md
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.4
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+  last_review_event: LEDGER_1 2026-12-22 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -1060,7 +1060,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.1
+  version: 1.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1071,7 +1071,7 @@ documents:
   last_modified_commit: 3993dc9
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. The Mod API lock cascade is K-L21 where it was called K-L20, and the TLA+ note names the two workflows that exist.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 - register_id: DOC-A-SYNTHESIS_RATIONALE
@@ -1118,7 +1118,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1129,7 +1129,7 @@ documents:
   last_modified_commit: ff24980
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. The shutdown transaction is described as built, and the native-graph, wake, fault-routing, system-declaration, tick-rate and analyzer statements follow the code.
+  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 - register_id: DOC-A-TIME_AND_CONSISTENCY_MODEL

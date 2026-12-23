@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: ff24980
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. The shutdown transaction is described as built, and the native-graph, wake, fault-routing, system-declaration, tick-rate and analyzer statements follow the code.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 ---
@@ -52,7 +52,7 @@ Edge semantics mirror the managed `DependencyGraph`: `A → B` means "B reads wh
 
 **Current-state note.** In production the native graph holds no systems: the composer registers over an empty core set and the pipeline's rebuild touches only the managed graph (§3; ledger F-70). The native scheduler therefore composes no phase, and phase composition and conflict detection are entirely the managed `DependencyGraph`'s job (§3).
 
-The **wake registry** (`wake_registry.cpp`) holds per-type subscription tables for the five К-L13 wake types — Timer (subsumes `[TickRate]`), Event (bus publication), StateChange (write-through hook), Init (one-shot post-`SignalEngineReady`), Explicit (API-driven) — plus a runqueue of fired ids; `drain_runqueue` feeds `compute_per_tick_graph`. Worker threads come from the kernel **thread pool** (`thread_pool.cpp`): modes `Bootstrap`/`Scheduler`, batched submission (`submit_batch`), a phase barrier (`wait_idle`), a work-stealing flag present but per-thread deques unimplemented; built at `hardware_concurrency()` threads, fallback 4 (`:7-11`).
+The **wake registry** (`wake_registry.cpp`) holds per-type subscription tables for the five К-L13 wake types — Timer (subsumes `[TickRate]`), Event (bus publication), StateChange (write-through hook), Init (one-shot post-`SignalEngineReady`), Explicit (API-driven) — plus a runqueue of fired ids; `drain_runqueue` feeds `compute_per_tick_graph`. The kernel **thread pool** (`thread_pool.cpp`) serves the native bootstrap only: batched submission (`submit_batch`), a phase barrier (`wait_idle`), a work-stealing flag with no per-thread deques behind it; a thread count of 0 means `hardware_concurrency()`, fallback 4. No pool outlives `df_engine_bootstrap`.
 
 Pipeline-slot transitions (`pipeline_slot.cpp`, К-L16) feed the wake machinery as a separate signal, not a sixth wake type: `FenceCompleted → ReadableAsTail` fires a wake hook with an observable fire counter (`df_pipeline_get_wake_fire_count`, `:328`). The `[WakeOnSlotTransition]` consumer attribute exists (`WakeOnSlotTransitionAttribute.cs`).
 
@@ -187,6 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §10 describes the shutdown transaction that `EngineSession.Dispose` runs, in place of the known gap and its fenced target. §2, §3 and §6 state that the native graph and wake registry are empty in production; §4, §5, §6, §8 and §9 follow the code for the system declaration, the tick rates, the analyzer census and mod fault routing. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R1-12/13/14): §1 К-L12 sentence gains the invariant-allocation-vs-production-wiring qualifier; §3 fence corrected to "no ratified deletion trigger" (EAM §3 names an advisory one); §8 waiver-census pointer §4→§1.4 and props anchor qualified to `src/Directory.Build.props` (the root file has unrelated content at those line numbers). |
 | 0.1.0 (unreleased, AUTHORED) | 2026-07-15 | Successor of DOC-A-THREADING v2.0.0: new §7 absorbs the FEEDBACK_LOOPS cycle/snapshot rule (DD-1 resolved false); §8 corrected for reverse-stale analyzer claim; §2/§3 self-inconsistency fixed (native graph has zero edges in production); §10 adds the shutdown-gap pointer to the A1/A2 AUTHORED drafts. |

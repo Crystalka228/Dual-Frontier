@@ -128,8 +128,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - The native bus becomes the authority: F-57, with F-62 before it.
 - EQ-c, the cutover gates GATE-S1 to S4 and GATE-B1 to B4
   ([EXECUTION_AUTHORITY_MATRIX](/docs/architecture/EXECUTION_AUTHORITY_MATRIX.md) section 3).
-  They cover the dispatch switch, access-set marshalling and the wake wire-up (F-37 belongs
-  here).
+  They cover the dispatch switch, access-set marshalling and the wake wire-up.
 - A subscriber registry for `[WakeOnSlotTransition]`
   ([THREADING](/docs/architecture/THREADING.md) section 2).
 - EQ-d, wiring and comments: F-35, F-38; an owner for the bounded-queue law
@@ -142,7 +141,8 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).
 - The Mod API lock (K-L21). K_CLOSURE_REPORT section 9.5 put it before the vanilla content moves; no
   step here holds it, so whether it precedes W5 is a question for the operator.
-- A seeded RNG service: F-42. ABI version negotiation: F-43.
+- A seeded RNG service: F-42. Thread affinity, the status space and the ABI analyzer rules:
+  F-43.
 - Shutdown that can be observed: F-98.
 - K8.5, preparation of the mod ecosystem for migration.
 - Unassigned K10 extensions, with no design: NUMA, hot patching, real-time guarantees, and the

@@ -1,19 +1,7 @@
 // Native self-test: exercises the C ABI end-to-end so the library can be
 // validated on a machine without a .NET SDK. Prints pass/fail per scenario
-// and returns a non-zero exit code on failure.
-//
-// K10.1 test framework decision (per Lesson #22 — read existing code first):
-// The K3-era custom DF_CHECK macro runner established here is the canonical
-// native test pattern. K10.1 scheduler scenarios extend this same selftest
-// rather than introducing catch2/gtest dependencies. Each new scheduler
-// primitive (system_graph, wake_registry, etc.) contributes its scenarios
-// to this file, called from main().
-//
-// K10.2 extension (native bus + mod ALC lifecycle native primitives):
-// Continues the same DF_CHECK runner convention. Each К10.2 item (event type
-// registry, native bus three-tier dispatcher, background queue, native unload
-// primitive, etc.) contributes scenarios to this file in its dedicated commit.
-// Per Lesson #22 «match existing convention» — no new test framework introduced.
+// and returns a non-zero exit code on failure. Scenarios use the DF_CHECK
+// runner below and need no test framework (TESTING_STRATEGY section 3.6).
 
 #include <atomic>
 #include <chrono>
@@ -54,7 +42,14 @@ struct BenchHealth {
 };
 
 constexpr uint32_t kHealthTypeId = 0xC0FFEE01u;
-constexpr uint32_t kBatchTypeId  = 0xBA7CF001u;  // K5 batch scenarios
+constexpr uint32_t kBatchTypeId  = 0xBA7CF001u;
+
+void scenario_abi_version() {
+    std::printf("scenario_abi_version\n");
+    DF_CHECK(df_abi_version() == ((DF_ABI_VERSION_MAJOR << 16) | DF_ABI_VERSION_MINOR),
+             "the library reports the version of its header");
+    DF_CHECK(df_abi_version() == 0x00010000, "the ABI is 1.0");
+}
 
 void scenario_basic_crud() {
     std::printf("scenario_basic_crud\n");
@@ -252,16 +247,14 @@ void scenario_span_lifetime() {
     df_world_destroy(w);
 }
 
-// ── ID-B versions view (К-L22; IAC §2 option 1) ──────────────────────────────
-//
-// The view exists so managed pair-iterators can stop fabricating the Version
-// half of an EntityId. These scenarios pin the three properties the managed
-// side relies on: the table is indexed by ENTITY INDEX and sized by the table
-// (not by entity count); a held view REFUSES the mutations that could
-// reallocate or retitle it; and a recycled index reads its TRUE, bumped
-// generation rather than 0.
+// Versions view (K-L22; IDENTITY_AND_ABI_CONTRACT section 2, the version-0
+// resolution). It lets managed pair-iterators read the Version half of an
+// EntityId instead of inventing it. These scenarios pin what the managed side
+// relies on: the table is indexed by ENTITY INDEX and sized by the table, not
+// by the entity count; a held view refuses the mutations that could move or
+// rewrite it; and a recycled index reads its bumped generation, not 0.
 
-// Entity packing per df_capi.h:20-27 — low 32 = Index, high 32 = Version.
+// Entity packing per df_capi.h: low 32 = Index, high 32 = Version.
 int32_t entity_index_of(uint64_t packed) {
     return static_cast<int32_t>(packed & 0xFFFFFFFFu);
 }
@@ -290,16 +283,16 @@ void scenario_versions_view_round_trip() {
     DF_CHECK(entity_index_of(a) < count && entity_index_of(b) < count,
              "every live entity index is addressable in the view");
 
-    // A never-recycled slot carries version 0 — which is exactly why
-    // fabricating 0 looked correct for so long.
+    // A never-recycled slot carries version 0, so an invented 0 looks correct
+    // until the slot is recycled.
     DF_CHECK(versions[entity_index_of(a)] == 0, "fresh slot reads version 0");
     DF_CHECK(versions[entity_index_of(a)] == entity_version_of(a),
              "view agrees with the version create_entity handed back");
 
     df_world_release_versions(w);
 
-    // Destroy TOMBSTONES the slot for the pending window (PR #51 review R1);
-    // a re-acquired view must observe the sentinel, NOT the successor version.
+    // Destroy tombstones the slot until the flush; a view acquired now sees the
+    // sentinel, not the successor version.
     df_world_destroy_entity(w, a);
 
     const int32_t* versions2 = nullptr;
@@ -336,9 +329,8 @@ void scenario_versions_view_refuses_only_table_growth() {
     DF_CHECK(df_world_acquire_versions(w, &versions, &count) == 1,
              "versions view acquired");
 
-    // PR #51 review R2: the guard is narrowed to the path that can actually
-    // dangle the pointer. Creating while spare capacity remains writes nothing
-    // to versions_ and cannot reallocate it, so it must SUCCEED.
+    // Creating while spare capacity remains writes nothing to the version table
+    // and cannot reallocate it, so it must SUCCEED under a held view.
     const int32_t before = df_world_entity_count(w);
     uint64_t allowed = df_world_create_entity(w);
     DF_CHECK(allowed != 0,
@@ -382,11 +374,10 @@ void scenario_versions_view_tombstones_pending_destroy() {
     std::printf("scenario_versions_view_tombstones_pending_destroy\n");
     df_world_handle w = df_world_create();
 
-    // The component row outlives destroy_entity and is dropped only at flush,
-    // so a span acquired in this window still contains the dead entity. This is
-    // the window PR #51 review R1 caught: before the tombstone the view handed
-    // back (idx, v+1), the exact pair create_entity mints on recycle, and
-    // is_alive ACCEPTED it, so a dead row looked live and the ABA law broke.
+    // The component row outlives destroy_entity until the flush, so a span
+    // acquired now still lists the dead entity. Had the view already shown the
+    // successor version, that row would read as alive and a later create would
+    // mint the same pair.
     uint64_t doomed = df_world_create_entity(w);
     BenchHealth h{7, 100};
     df_world_add_component(w, doomed, kHealthTypeId, &h, sizeof(h));
@@ -404,9 +395,7 @@ void scenario_versions_view_tombstones_pending_destroy() {
 
     DF_CHECK(versions[idx] < 0, "the pending slot reads the negative tombstone");
 
-    // The id a span would reconstruct from this slot must be DEAD. That is the
-    // whole point: fail closed, exactly as the pre-ID-B fabricated id did by
-    // accident, but now by construction.
+    // The id a span would reconstruct from this slot must be DEAD.
     const uint64_t reconstructed =
         (static_cast<uint64_t>(static_cast<uint32_t>(versions[idx])) << 32) |
         static_cast<uint64_t>(static_cast<uint32_t>(idx));
@@ -454,11 +443,9 @@ void scenario_versions_view_release_is_tolerant() {
     DF_CHECK(df_world_create_entity(w) != 0,
              "create still legal after surplus releases (counter clamped at 0)");
 
-    // Drive the table to its growth boundary and prove the guard re-armed, in
-    // one move: with a view held, creates succeed until one would GROW the
-    // table (review R2 narrowed the guard to exactly that path), and that one
-    // is refused. The refusal is the boundary marker, so the test needs no
-    // arithmetic about capacity.
+    // With a view held, creates succeed until one would GROW the table, and
+    // that one is refused: the refusal marks the boundary, so no capacity
+    // arithmetic is needed.
     DF_CHECK(df_world_acquire_versions(w, &versions, &count) == 1,
              "versions view re-acquired after surplus releases");
     int32_t refused = 0;
@@ -508,8 +495,7 @@ void scenario_versions_view_recycled_index_true_generation() {
              "versions view acquired over the recycled table");
 
     const int32_t idx = entity_index_of(live);
-    // THE POINT OF THE CASCADE: reconstructing (idx, 0) here — what every
-    // pair-iterator did before ID-B — names the stale entity, not the live one.
+    // Reconstructing (idx, 0) names the stale entity, not the live one.
     DF_CHECK(versions[idx] == entity_version_of(live),
              "the view reports the LIVE generation for a recycled index");
     DF_CHECK(versions[idx] != entity_version_of(stale),
@@ -534,10 +520,9 @@ void scenario_entity_id_is_valid_is_index_only() {
     std::printf("scenario_entity_id_is_valid_is_index_only\n");
     using namespace dualfrontier;
 
-    // ID-B alignment: is_valid is the syntactic projection of the world's
-    // aliveness rule, which rejects index <= 0 unconditionally.
-    // (Locals rather than inline braced-inits: a brace-comma inside a
-    // function-like macro argument splits it — DF_CHECK is a macro.)
+    // is_valid is the syntactic projection of the world's aliveness rule, which
+    // rejects index <= 0 unconditionally. Locals rather than inline
+    // braced-inits: a brace-comma inside a macro argument splits it.
     const EntityId sentinel{0, 0};
     const EntityId zero_index_versioned{0, 5};
     const EntityId fresh{1, 0};
@@ -551,7 +536,7 @@ void scenario_entity_id_is_valid_is_index_only() {
     DF_CHECK(recycled.is_valid() == true, "(7,3) valid - a recycled slot");
     DF_CHECK(negative.is_valid() == false, "negative index invalid");
 
-    // Pack/unpack stays honest across the corner (entity_id.h:19-30).
+    // Pack/unpack stays honest across the corner (entity_id.h).
     const EntityId round = unpack_entity(pack_entity(recycled));
     DF_CHECK(round.index == 7 && round.version == 3,
              "pack/unpack preserves a recycled-slot pair");
@@ -730,10 +715,6 @@ void scenario_bootstrap_graph_parallel() {
     DF_CHECK(b_saw_c_started.load() || c_saw_b_started.load(),
              "B and C executed concurrently (parallelism evidence)");
 }
-
-// =============================================================================
-// K5 Command Buffer scenarios (added 2026-05-08).
-// =============================================================================
 
 void scenario_batch_basic() {
     std::printf("scenario_batch_basic\n");
@@ -935,8 +916,6 @@ void scenario_bootstrap_rollback_on_failure() {
              "B's cleanup NOT invoked (B never completed)");
     DF_CHECK(!graph.last_failure().empty(), "failure message recorded");
 }
-
-// ---- K8.1 reference primitives selftest -----------------------------------
 
 void scenario_string_pool() {
     std::printf("scenario_string_pool\n");
@@ -1169,8 +1148,6 @@ void scenario_set_primitive() {
     df_world_destroy(w);
 }
 
-// K9 — field storage scenarios.
-
 void scenario_field_register_and_read() {
     std::printf("scenario_field_register_and_read\n");
     df_world_handle w = df_world_create();
@@ -1318,24 +1295,11 @@ void scenario_field_unregister() {
     df_world_destroy(w);
 }
 
-// =============================================================================
-// K10.1 scheduler scenarios. Native scheduler primitives extend the existing
-// K3-era selftest pattern rather than adopting catch2/gtest (per Item 24
-// decision + Lesson #22). Each primitive adds its scenario_* functions here.
-// =============================================================================
-
-void scenario_k10_smoke() {
-    std::printf("scenario_k10_smoke\n");
-    // K10.1 framework smoke: verifies the selftest runner hosts scheduler
-    // scope correctly. Real scheduler scenarios in scenario_system_graph_*
-    // and forward (added per K10.1 commits 3-13).
-    constexpr uint32_t k10_marker = 0x4B313031u;  // ASCII 'K101'
-    DF_CHECK(k10_marker == 0x4B313031u, "K10.1 scheduler scope marker resolves");
+void scenario_runner_smoke() {
+    std::printf("scenario_runner_smoke\n");
+    constexpr uint32_t runner_marker = 0x4B313031u;
+    DF_CHECK(runner_marker == 0x4B313031u, "runner marker resolves");
 }
-
-// =============================================================================
-// K10.1 Item 1 — system graph scenarios.
-// =============================================================================
 
 void scenario_system_graph_basic_register() {
     std::printf("scenario_system_graph_basic_register\n");
@@ -1434,8 +1398,8 @@ void scenario_system_graph_cycle_detection() {
     DF_CHECK(r == -2, "cycle detected (-2)");
 }
 
-// F-29(a) — fail-loud concurrency detector: acquire-or-fail guard + no corruption
-// under a forced compute-vs-clear race (this exact race crashed 3/3 pre-guard).
+// Concurrency detector: a second thread inside the graph is refused, and a
+// compute-vs-clear race leaves the shared state intact.
 void scenario_system_graph_concurrency_detector() {
     std::printf("scenario_system_graph_concurrency_detector\n");
 
@@ -1458,10 +1422,9 @@ void scenario_system_graph_concurrency_detector() {
     }
 
     // Part B -- integration: a reader thread loops compute_static_graph while a
-    // writer thread loops clear + re-register on the process-global graph. With
-    // the guard the loser of each overlap is rejected (kConcurrencyViolation on
-    // compute; a rejected clear leaves duplicates so re-register returns 0) and
-    // no shared state is corrupted -- pre-guard this raced the heap 3/3.
+    // writer thread loops clear and re-register on the process-global graph.
+    // The loser of each overlap is refused (kConcurrencyViolation on compute; a
+    // refused clear leaves duplicates, so re-register returns 0).
     df_scheduler_clear();
     constexpr uint32_t N = 3000;
     for (uint32_t i = 0; i < N; ++i) {
@@ -1492,8 +1455,7 @@ void scenario_system_graph_concurrency_detector() {
     std::printf("  reader concurrency-violations=%d, writer rejections=%d\n",
                 reader_violations, writer_rejections.load());
     // Continuous hammering forces overlap, so the detector fires in at least one
-    // direction; reaching this line proves no access violation occurred (the
-    // pre-guard race terminated the process here).
+    // direction; reaching this line means nothing crashed on the way.
     DF_CHECK(reader_violations + writer_rejections.load() > 0,
              "concurrency detector fired under forced overlap (loser rejected, not corrupted)");
     // Shared state intact: a fresh single-threaded compute succeeds.
@@ -1504,9 +1466,8 @@ void scenario_system_graph_concurrency_detector() {
     df_scheduler_clear();
 }
 
-// F-29(b) — scale: a 50k-system forward DAG must rebuild in O(N+E). The legacy
-// O(N^2) build took ~39 s at 50k; a generous 10 s budget fails on a quadratic
-// regression while tolerating machine noise.
+// Scale: a 50k-system forward DAG must rebuild in O(N+E). The time budget is
+// generous enough for machine noise and too small for a quadratic rebuild.
 void scenario_system_graph_scale_fifty_thousand() {
     std::printf("scenario_system_graph_scale_fifty_thousand\n");
     df_scheduler_clear();
@@ -1545,14 +1506,6 @@ void scenario_system_graph_scale_fifty_thousand() {
     DF_CHECK(pr == 1, "per-tick recompute over a 5000-system subset succeeds");
     df_scheduler_clear();
 }
-
-// =============================================================================
-// K10.1 Item 2 — thread pool extension scenarios.
-// =============================================================================
-
-// =============================================================================
-// K10.1 Item 3 — wake registry scenarios.
-// =============================================================================
 
 void scenario_wake_registry_subscription_lifecycle() {
     std::printf("scenario_wake_registry_subscription_lifecycle\n");
@@ -1635,10 +1588,6 @@ void scenario_wake_registry_fire_init_one_shot() {
     DF_CHECK(df_wake_registry_fire_init() == 0, "second init fires zero (one-shot)");
 }
 
-// =============================================================================
-// K10.1 Items 6+7+8 — scheduling policies scenarios.
-// =============================================================================
-
 void scenario_scheduler_affinity_workstealing_barriers() {
     std::printf("scenario_scheduler_affinity_workstealing_barriers\n");
     df_scheduler_policies_clear();
@@ -1665,10 +1614,6 @@ void scenario_scheduler_affinity_workstealing_barriers() {
     DF_CHECK(df_scheduler_set_phase_barrier(0, 99) == 0, "invalid barrier type rejected");
 }
 
-// =============================================================================
-// K10.1 Item 15 — batched callback ABI scenarios.
-// =============================================================================
-
 struct BatchCaptureState {
     int call_count = 0;
     uint32_t last_count = 0;
@@ -1683,10 +1628,6 @@ void batch_capture_cb(const df_managed_system_batch* batch) {
     state->last_delta = batch->delta;
     state->last_ids.assign(batch->system_ids, batch->system_ids + batch->count);
 }
-
-// =============================================================================
-// K10.1 Item 17 — write-through hook (state change filter) scenarios.
-// =============================================================================
 
 void scenario_scheduler_trace() {
     std::printf("scenario_scheduler_trace\n");
@@ -1758,7 +1699,7 @@ void scenario_state_filter_subscribe_and_hook() {
     df_wake_registry_clear();
     // Subscribe SystemA type-wide on component 42.
     DF_CHECK(df_state_filter_subscribe_type(42, /*systemA*/1) == 1, "subscribe type");
-    // Also subscribe к state-change для wake routing.
+    // Also subscribe to state-change for wake routing.
     df_wake_registry_subscribe_state(1, 42);
 
     DF_CHECK(df_state_filter_may_have_subscribers(42) == 1, "filter Level 1 hit");
@@ -1995,23 +1936,6 @@ void scenario_wake_registry_fire_explicit() {
     DF_CHECK(df_wake_registry_fire_explicit(99, 0xE0) == 0, "fire on unknown target");
 }
 
-void scenario_thread_pool_mode_transition() {
-    std::printf("scenario_thread_pool_mode_transition\n");
-    using namespace dualfrontier;
-    ThreadPool pool(2);
-    DF_CHECK(pool.current_mode() == ThreadPool::Mode::Bootstrap,
-             "default mode is Bootstrap");
-
-    pool.transition_to_scheduler_mode();
-    DF_CHECK(pool.current_mode() == ThreadPool::Mode::Scheduler,
-             "transition к Scheduler mode");
-
-    pool.transition_to_bootstrap_mode();
-    DF_CHECK(pool.current_mode() == ThreadPool::Mode::Bootstrap,
-             "revert к Bootstrap mode");
-    pool.shutdown();
-}
-
 void scenario_thread_pool_submit_batch() {
     std::printf("scenario_thread_pool_submit_batch\n");
     using namespace dualfrontier;
@@ -2085,8 +2009,6 @@ void scenario_system_graph_per_tick_subset() {
     DF_CHECK(br == 0, "unknown runnable id rejected");
 }
 
-// ===== K10.2 Item 28 — event type registry (tier-annotated) =====
-
 void coalesce_sum_int32(void* existing, const void* new_event) {
     int32_t* dst = static_cast<int32_t*>(existing);
     const int32_t* src = static_cast<const int32_t*>(new_event);
@@ -2109,13 +2031,13 @@ void scenario_event_type_registry_register_and_lookup() {
         0x2000u, /*Normal*/1, sizeof(int32_t) * 2, normal_fqn, nullptr);
     DF_CHECK(rc == 1, "normal tier register succeeds without coalesce");
 
-    // Register Background tier event с coalesce
+    // Register a Background tier event with its coalesce function
     const char* bg_fqn = "DualFrontier.Test.BackgroundEvent";
     rc = df_event_type_registry_register(
         0x3000u, /*Background*/2, sizeof(int32_t), bg_fqn, coalesce_sum_int32);
     DF_CHECK(rc == 1, "background tier register succeeds with coalesce");
 
-    // Background tier без coalesce fails
+    // Background tier without a coalesce function fails
     rc = df_event_type_registry_register(
         0x3001u, /*Background*/2, sizeof(int32_t), "Test.Other", nullptr);
     DF_CHECK(rc == 0, "background tier register without coalesce fails");
@@ -2140,7 +2062,7 @@ void scenario_event_type_registry_get_tier_default_normal() {
     std::printf("scenario_event_type_registry_get_tier_default_normal\n");
     df_event_type_registry_clear();
 
-    // Per S-LOCK-4 backward compatibility: unregistered events return Normal
+    // An unregistered id reads as Normal tier
     int32_t tier = -1;
     int32_t rc = df_event_type_registry_get_tier(0xDEAD0001u, &tier);
     DF_CHECK(rc == 1 && tier == 1, "unregistered event defaults к Normal tier");
@@ -2162,12 +2084,12 @@ void scenario_event_type_registry_reregister_idempotent_or_conflict() {
         0x5000u, /*Normal*/1, 8, "Test.Reg.A", nullptr);
     DF_CHECK(rc == 1, "first register succeeds");
 
-    // Idempotent re-registration с identical metadata
+    // Idempotent re-registration with identical metadata
     rc = df_event_type_registry_register(
         0x5000u, /*Normal*/1, 8, "Test.Reg.A", nullptr);
     DF_CHECK(rc == 1, "idempotent re-register с identical metadata succeeds");
 
-    // Conflict re-registration с different tier fails
+    // Conflict re-registration with a different tier fails
     rc = df_event_type_registry_register(
         0x5000u, /*Fast*/0, 8, "Test.Reg.A", nullptr);
     DF_CHECK(rc == 0, "conflict re-register с different tier fails");
@@ -2177,7 +2099,35 @@ void scenario_event_type_registry_reregister_idempotent_or_conflict() {
     df_event_type_registry_clear();
 }
 
-// ===== K10.2 Item 26 — native bus three-tier dispatcher =====
+void scenario_event_type_registry_id_collision() {
+    std::printf("scenario_event_type_registry_id_collision\n");
+    df_event_type_registry_clear();
+
+    const char* first_name = "Test.Collide.A";
+    int32_t rc = df_event_type_registry_register(0x7000u, /*Normal*/1, 8, first_name, nullptr);
+    DF_CHECK(rc == 1, "first register succeeds");
+
+    rc = df_event_type_registry_register(0x7000u, 1, 8, first_name, nullptr);
+    DF_CHECK(rc == 1, "the same name again succeeds");
+
+    // A reloaded mod passes the same name in a buffer of its own.
+    char reloaded_name[] = "Test.Collide.A";
+    rc = df_event_type_registry_register(0x7000u, 1, 8, reloaded_name, nullptr);
+    DF_CHECK(rc == 1, "the same name from another buffer succeeds");
+
+    rc = df_event_type_registry_register(0x7000u, 1, 8, "Test.Collide.B", nullptr);
+    DF_CHECK(rc == 0, "another name on the same id is refused");
+
+    int32_t  tier = -1;
+    uint32_t size = 0;
+    const char* fqn = nullptr;
+    void (*coalesce)(void*, const void*) = nullptr;
+    rc = df_event_type_registry_lookup(0x7000u, &tier, &size, &fqn, &coalesce);
+    DF_CHECK(rc == 1 && fqn == first_name, "the first registration stands");
+    DF_CHECK(df_event_type_registry_count() == 1, "one entry for the id");
+
+    df_event_type_registry_clear();
+}
 
 struct BusTestPayload {
     int32_t value;
@@ -2241,7 +2191,7 @@ void scenario_bus_normal_publish_batched_drain() {
         type_id, /*mod_id=*/200u, &test_normal_subscriber, nullptr);
     DF_CHECK(sid != 0, "normal subscribe returns non-zero id");
 
-    // Publish 3 events; no dispatch yet (Normal tier batches к phase boundary)
+    // Publish 3 events; Normal tier batches to the phase boundary
     BusTestPayload payload{1};
     df_bus_publish_normal(type_id, &payload, sizeof(payload));
     df_bus_publish_normal(type_id, &payload, sizeof(payload));
@@ -2269,7 +2219,7 @@ void scenario_bus_background_publish_stores_pending() {
         type_id, /*mod_id=*/300u, &test_normal_subscriber, nullptr);
     DF_CHECK(sid != 0, "background subscribe returns non-zero id");
 
-    // Commit 4 lands the storage path; coalesce + idle-slot dispatch in Commit 5
+    // Publishing stores the event; the idle-slot dispatch delivers it later.
     BusTestPayload payload{99};
     int32_t rc = df_bus_publish_background(type_id, &payload, sizeof(payload), /*coalesce_key=*/7u);
     DF_CHECK(rc == 1, "background publish accepts event");
@@ -2277,8 +2227,6 @@ void scenario_bus_background_publish_stores_pending() {
 
     df_bus_clear();
 }
-
-// ===== K10.2 Item 30 — background queue + idle-slot scheduling =====
 
 std::atomic<int32_t> g_bg_subscriber_invocations{0};
 
@@ -2305,7 +2253,7 @@ void scenario_bg_queue_coalesce_same_key() {
         type_id, /*mod_id=*/700u, &test_background_subscriber, nullptr);
     DF_CHECK(sid != 0, "background subscribe id non-zero");
 
-    // Publish 3 events с same coalesce_key — should coalesce к 1
+    // Publish 3 events with the same coalesce_key: they coalesce to 1
     int32_t v1 = 10;
     int32_t v2 = 20;
     int32_t v3 = 5;
@@ -2369,7 +2317,7 @@ void scenario_bg_queue_idle_slot_budget_partial_dispatch() {
         type_id, /*Background*/2, sizeof(int32_t), "Test.Bg.Partial", coalesce_sum_int32_bg);
     df_bus_subscribe_background(type_id, /*mod_id=*/702u, &test_background_subscriber, nullptr);
 
-    // Publish 5 events с unique coalesce keys
+    // Publish 5 events with unique coalesce keys
     for (int32_t i = 0; i < 5; ++i) {
         int32_t v = i + 1;
         df_bus_publish_background(type_id, &v, sizeof(v), static_cast<uint32_t>(i + 100));
@@ -2389,8 +2337,6 @@ void scenario_bg_queue_idle_slot_budget_partial_dispatch() {
     df_event_type_registry_clear();
 }
 
-// ===== K10.2 Item 31 — background queue save-integrated storage =====
-
 void scenario_bg_queue_serialize_deserialize_roundtrip() {
     std::printf("scenario_bg_queue_serialize_deserialize_roundtrip\n");
     df_bus_clear();
@@ -2401,7 +2347,7 @@ void scenario_bg_queue_serialize_deserialize_roundtrip() {
         type_id, /*Background*/2, sizeof(int32_t), "Test.Bg.Save", coalesce_sum_int32_bg);
     df_bus_subscribe_background(type_id, /*mod_id=*/800u, &test_background_subscriber, nullptr);
 
-    // Publish 3 events с unique coalesce keys
+    // Publish 3 events with unique coalesce keys
     int32_t v1 = 11, v2 = 22, v3 = 33;
     df_bus_publish_background(type_id, &v1, sizeof(v1), 10u);
     df_bus_publish_background(type_id, &v2, sizeof(v2), 20u);
@@ -2445,7 +2391,7 @@ void scenario_bg_queue_deserialize_schema_mismatch_rejected() {
     std::printf("scenario_bg_queue_deserialize_schema_mismatch_rejected\n");
     df_bus_clear();
 
-    // Header с schema version 999 (unsupported) + zero events
+    // Header with schema version 999 (unsupported) and zero events
     uint8_t buffer[12] = {0};
     buffer[0] = 0xE7;  // 999 little-endian = 0x03E7
     buffer[1] = 0x03;
@@ -2462,7 +2408,7 @@ void scenario_bg_queue_deserialize_malformed_returns_zero() {
     std::printf("scenario_bg_queue_deserialize_malformed_returns_zero\n");
     df_bus_clear();
 
-    // Buffer too short для header
+    // Buffer too short for the header
     uint8_t short_buf[4] = {0};
     uint32_t loaded = 999;
     int32_t rc = df_background_queue_deserialize(short_buf, sizeof(short_buf), &loaded);
@@ -2500,13 +2446,11 @@ void scenario_bg_queue_saturation_drop_oldest() {
     df_background_queue_size(&remaining, nullptr);
     DF_CHECK(remaining == 5, "5 events remain after saturation policy");
 
-    // Restore defaults для other tests
+    // Restore defaults for the other scenarios
     df_background_queue_configure(10u * 1024u * 1024u, 8u * 1024u * 1024u, DF_BG_QUEUE_DROP_OLDEST);
     df_bus_clear();
     df_event_type_registry_clear();
 }
-
-// ===== K10.2 Item 32 — native unload primitive + ModUnloadResult =====
 
 void scenario_mod_unload_native_state_t0_t7_sequence() {
     std::printf("scenario_mod_unload_native_state_t0_t7_sequence\n");
@@ -2531,7 +2475,7 @@ void scenario_mod_unload_native_state_t0_t7_sequence() {
     int32_t v = 42;
     df_bus_publish_normal(type_id_normal, &v, sizeof(v));
 
-    // Publish a background event (preserved during T3 per S3-Q3/Q4)
+    // Publish a background event, which the unload keeps queued
     df_bus_publish_background(type_id_bg, &v, sizeof(v), 1u);
 
     ModUnloadResult result{};
@@ -2588,8 +2532,6 @@ void scenario_mod_unload_no_subscriptions_succeeds_vacuously() {
     df_bus_clear();
 }
 
-// ===== K10.3 v2 Item 41 — К-L18 quiescent state enforcement (pipeline slot) =====
-
 void scenario_mod_unload_fails_when_pipeline_has_dispatched_slot() {
     std::printf("scenario_mod_unload_fails_when_pipeline_has_dispatched_slot\n");
     df_bus_clear();
@@ -2597,7 +2539,7 @@ void scenario_mod_unload_fails_when_pipeline_has_dispatched_slot() {
     df_pipeline_reset();
     df_pipeline_init(2);
 
-    // Allocate slot → Dispatched state. Pipeline is не quiescent.
+    // An allocated slot is Dispatched: the pipeline is not quiescent
     PipelineSlot* slot = nullptr;
     df_pipeline_allocate_slot(500, &slot);
 
@@ -2671,7 +2613,7 @@ void scenario_mod_unload_succeeds_when_pipeline_uninitialized() {
     df_bus_clear();
     df_scheduler_set_sim_paused(1);
     df_pipeline_reset();
-    // Не init the pipeline.
+    // The pipeline is left uninitialised
 
     int32_t quiescent = -1;
     // df_pipeline_is_quiescent returns -1 when depth==0 — mod_unload treats as quiescent.
@@ -2686,30 +2628,25 @@ void scenario_mod_unload_succeeds_when_pipeline_uninitialized() {
     df_bus_clear();
 }
 
-void scenario_v0b_compute_pipeline_registration_roundtrip() {
-    std::printf("scenario_v0b_compute_pipeline_registration_roundtrip\n");
+void scenario_compute_pipeline_registration_roundtrip() {
+    std::printf("scenario_compute_pipeline_registration_roundtrip\n");
     df_world_handle world = df_world_create();
     DF_CHECK(world != nullptr, "world created");
 
-    // V1+: with а real VkDevice attached, register_pipeline calls
-    // vkCreateShaderModule / vkCreateComputePipelines on the SPIR-V. The
-    // selftest does не bring up а live Vulkan instance, so only the negative
-    // "rejected without attach" path is exercised here. The positive path is
-    // covered by C# FieldStorageBindingTests which constructs а real Vulkan
-    // instance + device per К-L19 hardware tier.
+    // No Vulkan instance is brought up here, so only the refusals are exercised;
+    // the accepting path is covered by FieldStorageBindingTests (K-L19).
 
     // Without Vulkan attached, registration is rejected.
     const uint8_t fake_spirv[] = {0x03, 0x02, 0x23, 0x07, 0x00, 0x00, 0x01, 0x00};
     uint32_t pid = df_world_register_compute_pipeline(world, "noop", fake_spirv, sizeof(fake_spirv), 0, 0);
     DF_CHECK(pid == 0, "register without attach rejected");
 
-    // Misaligned SPIR-V rejected без needing attach (size check is unconditional).
+    // Misaligned SPIR-V is rejected without an attach
     const uint8_t bad_spirv[] = {0x01, 0x02, 0x03};
     uint32_t pid3 = df_world_register_compute_pipeline(world, "other", bad_spirv, sizeof(bad_spirv), 0, 0);
     DF_CHECK(pid3 == 0, "misaligned SPIR-V rejected");
 
-    // Dispatch against unknown pipeline_id returns 0 (does не require attach
-    // since the world rejects all dispatches when not attached).
+    // Dispatch against an unknown pipeline_id returns 0 without an attach too
     int32_t disp = df_world_field_dispatch_compute(world, "test_field", 0xDEADBEEF, nullptr, 0, 1, 1, 1);
     DF_CHECK(disp == 0, "dispatch against unknown pipeline_id fails (no attach)");
 
@@ -2764,12 +2701,6 @@ void scenario_event_type_registry_invalid_args() {
     df_event_type_registry_clear();
 }
 
-// ===== K10.3 v2 Item 33 scenarios — pipeline_slot state machine =====
-//
-// Pipeline depth (К-L16 D=2 default), К-L7.1 sub-invariant binding (slot tail
-// reads), К-L18 forward dependency (df_pipeline_is_quiescent). Per Lesson #22
-// DF_CHECK runner convention preserved.
-
 void scenario_pipeline_slot_init_and_depth() {
     std::printf("scenario_pipeline_slot_init_and_depth\n");
     df_pipeline_reset();
@@ -2782,12 +2713,12 @@ void scenario_pipeline_slot_init_and_depth() {
     DF_CHECK(df_pipeline_init(0) == 0, "init depth=0 rejected");
     DF_CHECK(df_pipeline_init(4) == 0, "init depth=4 rejected (max=3)");
 
-    // Default D=2 per S-LOCK-4.
+    // Default D=2 (K-L16).
     DF_CHECK(df_pipeline_init(DF_PIPELINE_DEFAULT_DEPTH) == 1, "init D=2 succeeds");
     DF_CHECK(df_pipeline_get_depth(&depth_out) == 1, "get_depth after init");
     DF_CHECK(depth_out == 2, "depth=2 after init D=2");
 
-    // Re-init без reset fails (idempotency through error per К10.2 pattern).
+    // Re-init without reset fails.
     DF_CHECK(df_pipeline_init(3) == 0, "re-init без reset rejected");
 
     df_pipeline_reset();
@@ -2811,8 +2742,7 @@ void scenario_pipeline_slot_state_machine_cycle() {
     DF_CHECK(df_pipeline_set_fence(slot, fake_fence) == 1, "set_fence ok");
     DF_CHECK(slot->compute_fence_handle == fake_fence, "fence handle stored");
 
-    // Transition Dispatched → FenceCompleted (test path via force_fence_completed
-    // until Commit 4 wires real vkGetFenceStatus в df_pipeline_check_fences).
+    // Dispatched to FenceCompleted by hand: df_pipeline_check_fences is a stub.
     DF_CHECK(df_pipeline_force_fence_completed(slot) == 1,
              "force_fence_completed transitions к FenceCompleted");
     DF_CHECK(slot->state == SlotState_FenceCompleted, "state=FenceCompleted");
@@ -2849,7 +2779,7 @@ void scenario_pipeline_slot_d2_default_cycling() {
     DF_CHECK(s0->state == SlotState_ReadableAsTail, "s0 ReadableAsTail");
     DF_CHECK(s1->state == SlotState_ReadableAsTail, "s1 ReadableAsTail");
 
-    // Third allocation cycles back к slot 0 (recycle).
+    // Third allocation cycles back to slot 0
     PipelineSlot* s2 = nullptr;
     DF_CHECK(df_pipeline_allocate_slot(202, &s2) == 1, "tick=202 allocate (recycle)");
     DF_CHECK(s2 == s0, "recycles slot 0");
@@ -2914,15 +2844,13 @@ void scenario_pipeline_slot_is_quiescent() {
     DF_CHECK(df_pipeline_is_quiescent(&quiescent) == 1 && quiescent == 0,
              "not quiescent с FenceCompleted slot");
 
-    // Transition к tail → quiescent (ReadableAsTail = work done, slot drained).
+    // At the tail the slot is drained: quiescent
     df_pipeline_transition_to_tail(s);
     DF_CHECK(df_pipeline_is_quiescent(&quiescent) == 1 && quiescent == 1,
              "quiescent после ReadableAsTail");
 
     df_pipeline_reset();
 }
-
-// ===== K10.3 v2 Item 36 scenarios — pipeline slot read API (К-L7.1 opt-in) =====
 
 void scenario_pipeline_read_slot_tail_K_L7_1() {
     std::printf("scenario_pipeline_read_slot_tail_K_L7_1\n");
@@ -2936,14 +2864,14 @@ void scenario_pipeline_read_slot_tail_K_L7_1() {
     void* fake_fields = reinterpret_cast<void*>(static_cast<uintptr_t>(0xCAFE0001u));
     slot->fields_snapshot_ptr = fake_fields;
 
-    // Dispatched state → read_slot_tail returns 0 (fence не signaled).
+    // Dispatched: read_slot_tail returns 0 (fence not signaled)
     void* snapshot_out = nullptr;
     uint64_t tick_out = 0;
     DF_CHECK(df_pipeline_read_slot_tail(0, &snapshot_out, &tick_out) == 0,
              "Dispatched slot rejects read (fence не signaled)");
     DF_CHECK(snapshot_out == nullptr, "snapshot null after reject");
 
-    // Transition к ReadableAsTail.
+    // Transition to ReadableAsTail.
     df_pipeline_force_fence_completed(slot);
     df_pipeline_transition_to_tail(slot);
 
@@ -2966,8 +2894,6 @@ void scenario_pipeline_read_slot_tail_K_L7_1() {
     df_pipeline_reset();
 }
 
-// ===== K10.3 v2 Item 37 scenarios — slot transition wake (К-L13 extension) =====
-
 void scenario_pipeline_transition_fires_wake() {
     std::printf("scenario_pipeline_transition_fires_wake\n");
     df_pipeline_reset();
@@ -2978,7 +2904,7 @@ void scenario_pipeline_transition_fires_wake() {
     DF_CHECK(df_pipeline_get_wake_fire_count(&count) == 1 && count == 0,
              "wake fire count = 0 initially");
 
-    // Allocate + dispatch 2 slots, transition both к ReadableAsTail.
+    // Allocate and dispatch 2 slots, transition both to ReadableAsTail.
     PipelineSlot* s0 = nullptr;
     PipelineSlot* s1 = nullptr;
     df_pipeline_allocate_slot(1400, &s0);
@@ -2996,17 +2922,15 @@ void scenario_pipeline_transition_fires_wake() {
     df_pipeline_get_wake_fire_count(&count);
     DF_CHECK(count == 2, "wake fire count = 2 after second transition");
 
-    // Failed transition (slot не в FenceCompleted) → wake не fires.
+    // A refused transition (slot not FenceCompleted) fires no wake
     PipelineSlot* s2 = nullptr;
-    df_pipeline_allocate_slot(1402, &s2);  // Dispatched, не FenceCompleted
+    df_pipeline_allocate_slot(1402, &s2);  // Dispatched, not FenceCompleted
     DF_CHECK(df_pipeline_transition_to_tail(s2) == 0, "transition rejected от Dispatched");
     df_pipeline_get_wake_fire_count(&count);
     DF_CHECK(count == 2, "wake count unchanged on failed transition");
 
     df_pipeline_reset();
 }
-
-// ===== K10.3 v2 Item 34 scenarios — pipeline drain/refill protocols =====
 
 void scenario_pipeline_drain_pause_resume() {
     std::printf("scenario_pipeline_drain_pause_resume\n");
@@ -3044,7 +2968,7 @@ void scenario_pipeline_serialize_deserialize_roundtrip() {
     df_pipeline_reset();
     df_pipeline_init(2);
 
-    // Populate slots с distinct states.
+    // Populate slots with distinct states
     PipelineSlot* s0 = nullptr;
     PipelineSlot* s1 = nullptr;
     df_pipeline_allocate_slot(1200, &s0);
@@ -3062,15 +2986,15 @@ void scenario_pipeline_serialize_deserialize_roundtrip() {
              2 * DF_PIPELINE_SNAPSHOT_PER_SLOT_SIZE,
              "expected snapshot size для D=2");
 
-    // Reset + re-init с matching depth + deserialize.
+    // Reset, re-init with the same depth, deserialize.
     df_pipeline_reset();
     df_pipeline_init(2);
     DF_CHECK(df_pipeline_deserialize_display_state(buffer, bytes_written) == 1,
              "deserialize ok");
 
-    // After deserialize, cursor points к (max_sim_tick % depth) + 1 = (1201 % 2) + 1 = 2.
-    // Most recent slot index = (cursor-1) % depth = 1 % 2 = 1, so s1 (sim_tick=1201) at
-    // offset 0, s0 (sim_tick=1200) at offset -1.
+    // After deserialize the cursor is (max_sim_tick % depth) + 1 = 2, so the
+    // most recent slot index is 1: s1 (sim_tick=1201) at offset 0, s0
+    // (sim_tick=1200) at offset -1.
     PipelineSlot* out = nullptr;
     DF_CHECK(df_pipeline_get_slot(0, &out) == 1, "offset 0 ok after restore");
     DF_CHECK(out->sim_tick == 1201, "current slot sim_tick=1201 restored");
@@ -3094,7 +3018,7 @@ void scenario_pipeline_deserialize_depth_mismatch_rejected() {
     int32_t bytes_written = 0;
     df_pipeline_serialize_display_state(buffer, sizeof(buffer), &bytes_written);
 
-    // Reset + init с DIFFERENT depth = 2; deserialize rejected.
+    // Reset and init with another depth: deserialize is rejected.
     df_pipeline_reset();
     df_pipeline_init(2);
     DF_CHECK(df_pipeline_deserialize_display_state(buffer, bytes_written) == 0,
@@ -3102,11 +3026,6 @@ void scenario_pipeline_deserialize_depth_mismatch_rejected() {
 
     df_pipeline_reset();
 }
-
-// ===== K10.3 v2 Item 35 scenarios — Phase.Compute scheduler integration =====
-//
-// Phase enum (Update/Compute/Display); VkQueueSubmit batching coalesces
-// dispatches per slot per tick. S-LOCK-13 coexistence: V1 sync path orthogonal.
 
 void scenario_phase_compute_registration_and_count() {
     std::printf("scenario_phase_compute_registration_and_count\n");
@@ -3143,8 +3062,8 @@ void scenario_phase_compute_dispatch_empty_slot() {
     PipelineSlot* slot = nullptr;
     df_pipeline_allocate_slot(700, &slot);
 
-    // No dispatches registered против slot — dispatch_phase_compute returns ok
-    // (vacuous submit, slot still Dispatched).
+    // No dispatches registered for the slot: dispatch_phase_compute succeeds
+    // with an empty submit and the slot stays Dispatched.
     DF_CHECK(df_scheduler_dispatch_phase_compute(slot) == 1, "dispatch ok с 0 records");
     DF_CHECK(slot->state == SlotState_Dispatched, "slot still Dispatched after empty dispatch");
 
@@ -3163,7 +3082,7 @@ void scenario_phase_compute_batch_coalesce_per_slot() {
     df_pipeline_allocate_slot(800, &s0);
     df_pipeline_allocate_slot(801, &s1);
 
-    // 2 dispatches на s0, 3 dispatches на s1.
+    // 2 dispatches on s0, 3 on s1
     void* fake_pipeline = reinterpret_cast<void*>(static_cast<uintptr_t>(0x3000u));
     void* fake_descriptor = reinterpret_cast<void*>(static_cast<uintptr_t>(0x4000u));
     df_scheduler_register_compute_dispatch(s0, fake_pipeline, fake_descriptor, 8, 8, 1);
@@ -3209,7 +3128,7 @@ void scenario_pipeline_slot_backpressure_on_inflight() {
     df_pipeline_reset();
     df_pipeline_init(2);
 
-    // Fill both slots без draining.
+    // Fill both slots without draining.
     PipelineSlot* s0 = nullptr;
     PipelineSlot* s1 = nullptr;
     DF_CHECK(df_pipeline_allocate_slot(500, &s0) == 1, "alloc s0 ok");
@@ -3223,7 +3142,7 @@ void scenario_pipeline_slot_backpressure_on_inflight() {
              "allocate rejected when slot still in-flight");
     DF_CHECK(s2 == nullptr, "out_slot null on backpressure");
 
-    // Drain slot 0 through к ReadableAsTail — allocation can now recycle slot 0.
+    // Drain slot 0 to ReadableAsTail; allocation can then recycle it.
     df_pipeline_force_fence_completed(s0);
     df_pipeline_transition_to_tail(s0);
 
@@ -3234,10 +3153,8 @@ void scenario_pipeline_slot_backpressure_on_inflight() {
     df_pipeline_reset();
 }
 
-// =============================================================================
-// EQ_A3 — checked-destroy ABI pair (M5): df_world_active_span_count +
-// df_world_destroy_checked (REFUSE-NOT-FORCE on live spans OR write-batches).
-// =============================================================================
+// Checked destroy: refused while a component span or a write batch is live
+// (RESOURCE_OWNERSHIP_AND_LIFETIME section 6.2, refuse then fail fast).
 
 void scenario_active_span_count_accuracy() {
     std::printf("scenario_active_span_count_accuracy\n");
@@ -3314,7 +3231,7 @@ void scenario_destroy_checked_refuses_live_batch() {
 void scenario_destroy_checked_and_unchecked_at_zero() {
     std::printf("scenario_destroy_checked_and_unchecked_at_zero\n");
 
-    // (c) Checked destroy at zero succeeds and reports zero.
+    // Checked destroy at zero succeeds and reports zero.
     df_world_handle w1 = df_world_create();
     int32_t spans = -1, batches = -1;
     DF_CHECK(df_world_destroy_checked(w1, &spans, &batches) == DF_OK,
@@ -3330,19 +3247,15 @@ void scenario_destroy_checked_and_unchecked_at_zero() {
     DF_CHECK(df_world_destroy_checked(nullptr, &spans, &batches) == DF_ERR_INVALID_HANDLE,
              "null world -> DF_ERR_INVALID_HANDLE");
 
-    // (d) Unchecked backstop still frees, no span/batch check (regression pin).
+    // The unchecked destroy frees without a span or batch check.
     df_world_handle w3 = df_world_create();
     df_world_destroy(w3);  // must not crash; behaviour unchanged
     DF_CHECK(true, "unchecked df_world_destroy backstop unchanged");
 }
 
-// =============================================================================
-// EQ_A3 F-50 — fail-loud concurrency guard on df_scheduler_unload_mod_native_state.
-// The acquire-or-fail SingletonGuard mechanism itself is unit-proven in
-// scenario_system_graph_concurrency_detector (Part A); this is the integration
-// proof that the unload path rejects concurrent entry without corrupting the
-// process-global bus registries.
-// =============================================================================
+// The unload entry point refuses a concurrent caller and leaves the process-
+// global bus registries intact. The guard itself is covered by
+// scenario_system_graph_concurrency_detector.
 
 void scenario_mod_unload_concurrency_guard() {
     std::printf("scenario_mod_unload_concurrency_guard\n");
@@ -3387,6 +3300,7 @@ void scenario_mod_unload_concurrency_guard() {
 
 int main() {
     std::printf("DualFrontier.Core.Native self-test\n");
+    scenario_abi_version();
     scenario_basic_crud();
     scenario_deferred_destroy();
     scenario_sparse_set_swap_remove();
@@ -3422,7 +3336,7 @@ int main() {
     scenario_field_swap_buffers();
     scenario_field_register_idempotent_and_conflict();
     scenario_field_unregister();
-    scenario_k10_smoke();
+    scenario_runner_smoke();
     scenario_system_graph_basic_register();
     scenario_system_graph_linear_chain();
     scenario_system_graph_parallel_layer();
@@ -3431,7 +3345,6 @@ int main() {
     scenario_system_graph_per_tick_subset();
     scenario_system_graph_concurrency_detector();
     scenario_system_graph_scale_fifty_thousand();
-    scenario_thread_pool_mode_transition();
     scenario_thread_pool_submit_batch();
     scenario_thread_pool_phase_barrier();
     scenario_wake_registry_subscription_lifecycle();
@@ -3454,12 +3367,10 @@ int main() {
     scenario_state_filter_out_of_range();
     scenario_scheduler_trace();
     scenario_scheduler_intrinsics();
-    // ===== K10.2 scenarios (added per-item commits below) =====
-    // Event type registry, native bus three-tier dispatcher, background queue,
-    // native unload primitive — each lands its scenarios in the dedicated commit.
     scenario_event_type_registry_register_and_lookup();
     scenario_event_type_registry_get_tier_default_normal();
     scenario_event_type_registry_reregister_idempotent_or_conflict();
+    scenario_event_type_registry_id_collision();
     scenario_event_type_registry_invalid_args();
     scenario_bus_fast_publish_subscribe_roundtrip();
     scenario_bus_normal_publish_batched_drain();
@@ -3475,14 +3386,7 @@ int main() {
     scenario_mod_unload_native_state_t0_t7_sequence();
     scenario_mod_unload_quiescent_precondition_violation();
     scenario_mod_unload_no_subscriptions_succeeds_vacuously();
-    scenario_v0b_compute_pipeline_registration_roundtrip();
-    // ===== K10.3 v2 scenarios (added per-item commits below) =====
-    // Pipeline depth (Items 33-37 — pipeline_slot state machine, Phase.Compute,
-    // slot read API, drain/refill protocols, filter primitive integration);
-    // К-L18 quiescent state enforcement (Item 41 — extends mod_unload primitive
-    // с pipeline quiescence check). Each item lands its scenarios в dedicated
-    // commit. Per Lesson #22 «match existing convention» — no new test framework
-    // introduced; DF_CHECK runner pattern preserved per K3/K10.1/K10.2 lineage.
+    scenario_compute_pipeline_registration_roundtrip();
     scenario_pipeline_slot_init_and_depth();
     scenario_pipeline_slot_state_machine_cycle();
     scenario_pipeline_slot_d2_default_cycling();
@@ -3498,17 +3402,14 @@ int main() {
     scenario_phase_compute_dispatch_empty_slot();
     scenario_phase_compute_batch_coalesce_per_slot();
     scenario_phase_compute_reset_clears_registry();
-    // К-L18 quiescent state enforcement integration (Item 41)
     scenario_mod_unload_fails_when_pipeline_has_dispatched_slot();
     scenario_mod_unload_fails_when_pipeline_has_fence_completed_slot();
     scenario_mod_unload_succeeds_when_pipeline_quiescent_after_tail_transition();
     scenario_mod_unload_succeeds_when_pipeline_uninitialized();
-    // ===== EQ_A3 checked-destroy scenarios (M5) =====
     scenario_active_span_count_accuracy();
     scenario_destroy_checked_refuses_live_span();
     scenario_destroy_checked_refuses_live_batch();
     scenario_destroy_checked_and_unchecked_at_zero();
-    // ===== EQ_A3 F-50: mod-unload concurrency guard =====
     scenario_mod_unload_concurrency_guard();
     if (g_failures == 0) {
         std::printf("ALL PASSED\n");

@@ -29,6 +29,9 @@ compute side. Managed code reaches it only through `DualFrontier.Core.Interop`.
   semantics: [KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md) section 5 and
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 4;
   ownership and layout across it: section 3 of the latter.
+- The ABI has a version, `df_abi_version` (IDENTITY_AND_ABI_CONTRACT section 3.1). A change to
+  the surface moves `DF_ABI_VERSION_MAJOR` or `DF_ABI_VERSION_MINOR` in `df_capi.h`; nothing
+  checks that it did.
 - Native code calls managed code only through the registered batched trampoline
   (KERNEL_ARCHITECTURE section 4, Rule 5). The bus subscribe functions take a callback as well;
   no production code uses them.

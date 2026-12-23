@@ -2,39 +2,26 @@
 
 #include <cstdint>
 
-// K10.2 Item 28 — Event type registry (tier-annotated).
-//
-// Per-event-type metadata for native bus dispatch (К-L15):
-//   - tier (Fast / Normal / Background) declared at registration time
-//   - payload size constraint (uint32_t)
-//   - FQN (for capability token construction per S-LOCK-4)
-//   - coalesce function pointer (Background tier only; NULL elsewhere)
-//
-// Stored separately from system graph + wake registry: bus dispatch logic
-// (Item 26) reads tier from this registry to choose Fast / Normal / Background
-// dispatch path. Capability registry (Item 27 + Item 29) reads tier to build
-// per-FQN per-tier capability tokens.
+// Per-event-type metadata of the native bus (K-L15): tier, payload size, the
+// fully qualified name and, for the Background tier, the coalesce function.
 
 namespace dualfrontier {
 
-// Three-tier dispatch enum per К-L15 / S-LOCK-3:
-//   Fast       — synchronous bypass, preemption-aware, ≤1ms latency target
-//   Normal     — batched callback per-phase, standard subscriber contract
-//   Background — coalesce + idle-slot dispatch, multi-tick acceptable
+// Dispatch tier (K-L15):
+//   Fast       -- the subscriber runs during the publish call
+//   Normal     -- batched, delivered at the phase boundary
+//   Background -- coalesced, dispatched in idle time
 enum class BusTier : int32_t {
     Fast       = 0,
     Normal     = 1,
     Background = 2,
 };
 
-// Coalesce function pointer signature for Background tier events.
-// Invoked at publish time when an event with the same (type_id, coalesce_key)
-// already exists in the queue: `existing` is the queued event payload pointer,
-// `new_event` is the newly published event payload. Implementation merges the
-// two into `existing` in-place (e.g., accumulate counters, take max, last-write).
+// Merges new_event into existing, in place, when the Background queue already
+// holds an event with the same (type_id, coalesce_key).
 typedef void (*CoalesceFn)(void* existing, const void* new_event);
 
-// Per-event-type metadata. POD layout for C ABI marshalling.
+// Per-event-type metadata. POD layout.
 struct EventTypeMetadata {
     uint32_t   type_id;
     BusTier    tier;
@@ -59,16 +46,16 @@ extern "C" {
     #define DF_API __attribute__((visibility("default")))
 #endif
 
-// C ABI surface — single global registry instance per process.
+// C ABI of the one process-wide registry.
 //
-// Return codes (consistent with df_capi.h convention):
-//   1 — success
-//   0 — failure (already registered, not found, invalid args)
+// Return codes:
+//   1 -- success
+//   0 -- failure (refused, not found, invalid args)
 //
-// Default tier semantics (per S-LOCK-4 backward compatibility):
-// Events that never call df_event_type_registry_register default к Normal
-// tier when looked up. The C# binding (EventTypeRegistry.GetOrAssignId<T>)
-// registers с Normal tier when the type has no [EventTier] attribute.
+// register stores the fqn POINTER and reads it again on a later registration of
+// the same id, so the buffer must stay readable until clear. It succeeds for a
+// new id, and for a known id only with the same name and metadata. An id that
+// was never registered reads as Normal tier.
 
 DF_API int32_t df_event_type_registry_register(
     uint32_t type_id,

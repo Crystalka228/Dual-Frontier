@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: 3993dc9
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. The Mod API lock cascade is K-L21 where it was called K-L20, and the TLA+ note names the two workflows that exist.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 ---
@@ -128,11 +128,11 @@ The native side keeps a per-system policy table with execution accounting: `reco
 
 ### §2.5 Thread pool
 
-The kernel `ThreadPool` (`native/DualFrontier.Core.Native/src/thread_pool.cpp`) is a task-queue pool with two lifecycle modes (`native/DualFrontier.Core.Native/include/thread_pool.h:45-48`): `Bootstrap` (K3-era one-shot orchestration of the native bootstrap graph) and `Scheduler` (per-tick dispatch after `SignalEngineReady`) — the transition is an atomic flag flip; worker semantics are identical in both modes. Dispatch-relevant surface: `submit_batch` (single queue-lock acquisition per batch, `thread_pool.h:69`) and `wait_phase_barrier` (`thread_pool.h:78`).
+The kernel `ThreadPool` (`native/DualFrontier.Core.Native/src/thread_pool.cpp`) is a task-queue pool with one user, the native bootstrap. `df_engine_bootstrap` runs its startup graph on a short-lived pool capped at 4 threads; one task of that graph builds a second pool at `hardware_concurrency()` threads (fallback 4), and the call shuts it down and destroys it before returning. No pool outlives the bootstrap, and a pool has no modes. Surface: `submit_batch` (one queue-lock acquisition for a batch) and `wait_phase_barrier`.
 
-Sizing: the engine pool is constructed during the native bootstrap graph at **full `hardware_concurrency()`** threads, fallback 4 (`capi.cpp:280-282`); the short-lived bootstrap pool caps at 4 (`capi.cpp:307-310`). The N−2 core-reservation rule is a **managed-side** policy — it lives in `ParallelSystemScheduler` (`src/DualFrontier.Core/Scheduling/ParallelSystemScheduler.cs:90`), not in the native pool.
+The N−2 core-reservation rule is a **managed-side** policy of `ParallelSystemScheduler`, not of the native pool.
 
-Work stealing: a policy **flag** exists and defaults to enabled (`thread_pool.h:94-102`, member default `thread_pool.h:122`), but per-thread deques are **not implemented** — the header itself defers the actual stealing implementation to К11+. Today the flag toggles nothing observable; all workers drain one shared queue.
+Work stealing: the pool holds a flag, and `df_scheduler_work_stealing_enabled` reads a second one in `capi.cpp`; both default to enabled, nothing reads either to schedule, and per-worker deques are **not implemented**. All workers drain one shared queue.
 
 ### §2.6 Intrinsics, tracing, diagnostics
 
@@ -243,7 +243,7 @@ Production call site: unload chain **Step 3.5** (`ModIntegrationPipeline.cs:651-
 
 What can catch this document's claims — and the invariants behind them — being violated:
 
-- **Native selftest.** `df_native_selftest` exercises the graph, wake registry, pool, intrinsics, and filter through `scenario_system_graph_*` and neighbors (`native/DualFrontier.Core.Native/test/selftest.cpp:1034` ff.). Synthetic systems only — it proves the substrate's mechanics, not managed/native equivalence on the production set (that absence is exactly GATE-S2's open condition, §3.3).
+- **Native selftest.** `df_native_selftest` exercises the graph, wake registry, pool, intrinsics, and filter through `scenario_system_graph_*` and neighbors (`native/DualFrontier.Core.Native/test/selftest.cpp`). Synthetic systems only — it proves the substrate's mechanics, not managed/native equivalence on the production set (that absence is exactly GATE-S2's open condition, §3.3).
 - **Managed suites.** `BatchedCallbackTests` (the ABI round-trip, sole `SchedulerAdapter.Register` exerciser — `tests/DualFrontier.Core.Tests/Scheduler/BatchedCallbackTests.cs:30`); `SchedulerStressTests` / `SchedulerExtremeTests` (native-path stress across graph/wake/policy interop); the `ManagedTestScheduler` fixture for managed-plane tests.
 - **S10 cross-tier re-entrancy probe.** `S10_Bus_CrossTier_FastCallback_PublishesNormal_NoDeadlock` (`tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs:1010`) — the standing regression guard for К-L15.1's re-entrancy claim at the scheduler/bus seam.
 - **Analyzer rules** (shipped, per ANALYZER_RULES.md): **DFK013** — К-L13 wake-discipline (flags `SystemBase` subclasses with neither `[WakeOn*]` nor `[TickRate]`, and eager init) — Warning, enforcing; **DFK016** — К-L16 pipeline-depth constant discipline — Warning, enforcing. The К-L12 rule **DFK012 is deferred** to the К-L21 LOCK cascade — today no tooling detects the managed planner deciding, which is the enforcement gap behind §3's split rows (pattern noted in EXECUTION_AUTHORITY_MATRIX.md §5).
@@ -277,6 +277,7 @@ PATCH for anchor refresh and wiring-truth corrections (every `file:line` claim r
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 describes the thread pool as built: one user, the bootstrap; no modes; no pool outlives it. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5: the DFK012 deferral names the К-L21 cascade (the Mod API law) and the TLA+ note names the two workflows under `.github/workflows/`, neither of which hosts such a gate. |
 | 1.1.0 | 2026-08-31 | W4_COMPOSITION_ROOT | MINOR — §3.1 re-measured after the boundary cascade. `GameBootstrap` is deleted; every anchor moves to `EngineComposer.cs`. The substantive change is not the rename: the composer passes an EMPTY core set, mod systems reach only the managed plane, and the native scheduler graph is therefore empty in production where it previously held ten edge-free systems. §3.1 says so, GATE-S1 and GATE-S4 are re-read against that, and the interim coexistence rule on dual registration is marked FAILING rather than quietly restated. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R1-11): three anchor nano-drifts — `NativeManagedBatch.cs:11-19`→`:11-21` (UserData at :20); `SimulationStateController.cs:71,82,95`→`:71,110,82` (WaitForQuiescenceAsync at :110, narrative order); sub-scheduler teardown `:692`→`:690`. |

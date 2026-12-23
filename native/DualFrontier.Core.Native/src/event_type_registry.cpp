@@ -1,5 +1,6 @@
 #include "event_type_registry.h"
 
+#include <cstring>
 #include <mutex>
 #include <unordered_map>
 
@@ -13,14 +14,8 @@ struct RegistryEntry {
     CoalesceFn coalesce_fn;
 };
 
-// Process-global registry. Single shared instance per К-L15 native authority —
-// bus dispatch (Item 26) and capability registry (Item 27) consult the same
-// tier metadata.
-//
-// Concurrency: registration occurs at startup / mod load (single-threaded
-// caller под scheduler critical section per Step 3.5 native primitive surface);
-// lookups happen on hot path (per publish call). Read-write mutex avoids
-// reader contention on the typical case.
+// One registry per process, shared with the background queue. Every access
+// takes the one mutex.
 std::unordered_map<uint32_t, RegistryEntry>& registry() {
     static std::unordered_map<uint32_t, RegistryEntry> g_registry;
     return g_registry;
@@ -48,23 +43,23 @@ DF_API int32_t df_event_type_registry_register(
     if (tier_value < 0 || tier_value > 2) return 0;
     if (fqn == nullptr) return 0;
     BusTier tier = static_cast<BusTier>(tier_value);
-    // Background tier requires coalesce function declaration (per К10.2 default
-    // per Q-N-34 + spec §3.8 Item 28). Brief notes Items 29 surfaces
-    // BackgroundCoalesceMissing diagnostic к ValidationErrorKind; here the
-    // native registry returns failure при missing coalesce_fn for Background
-    // tier, allowing managed-side к surface validation error.
+    // A Background event cannot be queued without a way to coalesce it (K-L15).
     if (tier == BusTier::Background && coalesce_fn == nullptr) return 0;
 
     std::lock_guard<std::mutex> lock(registry_mutex());
     auto& reg = registry();
     auto [it, inserted] = reg.try_emplace(type_id);
     if (!inserted) {
-        // Re-registration с identical metadata is idempotent; differing
-        // metadata returns failure (managed side may surface as conflict).
+        // The same name and metadata again succeeds, from any buffer: a
+        // reloaded mod passes its own copy. Anything else is refused and the
+        // first registration stands. Another name on the same id is a hash
+        // collision, and accepting it would file two events under one channel
+        // (IDENTITY_AND_ABI_CONTRACT section 1, note 3).
         const auto& existing = it->second;
         if (existing.tier != tier ||
             existing.payload_size_bytes != payload_size_bytes ||
-            existing.coalesce_fn != coalesce_fn) {
+            existing.coalesce_fn != coalesce_fn ||
+            std::strcmp(existing.fqn, fqn) != 0) {
             return 0;
         }
         return 1;
@@ -100,8 +95,7 @@ DF_API int32_t df_event_type_registry_get_tier(
     auto& reg = registry();
     auto it = reg.find(type_id);
     if (it == reg.end()) {
-        // Default tier per S-LOCK-4: unregistered events map к Normal tier
-        // (backward compatibility for legacy events без [EventTier] annotation).
+        // An unregistered id is Normal tier (K-L15).
         *out_tier = static_cast<int32_t>(BusTier::Normal);
         return 1;
     }

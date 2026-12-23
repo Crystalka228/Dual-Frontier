@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.4
+version: 1.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
+last_review_event: 'LEDGER_1 2026-12-22 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -70,7 +70,7 @@ One table, every identity the engine mints. Column definitions: **allocation** �
 
 **Note 2 — Component TypeId save implication (proposal).** Sequential ids are "deterministic per mod load order" and "mod load order matters" (KERNEL_ARCHITECTURE §1.10). Consequence: adding, removing, or renaming a mod between save and load silently reassigns every subsequent numeric id, and any persisted raw id decodes as the wrong component type — a corruption class with no error signal. Proposed law: **numeric component ids never cross the save boundary.** The save header carries a `FQN string → uint32` map captured at save time; the loader translates old ids to current ids at load, and a missing FQN is a typed load error, not a guess. Precedent: the string pool's serialize-content-not-ids rule, already LOCKED (`df_capi.h:267-271`). Owner for the save-format half: the A7 draft ([PERSISTENCE_SNAPSHOT_CONTRACT](./PERSISTENCE_SNAPSHOT_CONTRACT.md)).
 
-**Note 3 — Event TypeId / native ModId collision policy (proposal).** FNV-1a-32 collisions over FQN space are improbable but not impossible, and today they are *silent*: `df_event_type_registry_register` returns 0 for "already registered" (`event_type_registry.h:64-66`), so a colliding second type simply fails registration and its events dispatch under the first type's tier, payload size, and subscribers. Proposed law: (a) registration-time collision detection — the registry compares the stored FQN against the incoming FQN whenever the id already exists; same FQN = idempotent success, different FQN = hard contract-violation status (`DF_ERR_ID_COLLISION`, §4) that aborts the registering mod's load; (b) id 0 stays reserved; (c) a reserved range (proposal: `0x00000001–0x000000FF`) is carved out for kernel-synthetic event types so a mod FQN hash can never shadow them. The same FQN-comparison rule applies to the native `mod_id` hash (`ModUnloadInterop.cs:85-101`), where a collision today would merge two mods' bulk-unsubscribe identity — one mod's unload would strip another mod's subscriptions.
+**Note 3 — Event TypeId / native ModId collision policy.** FNV-1a-32 collisions over FQN space are improbable but not impossible. (a) Shipped: `df_event_type_registry_register` compares the stored FQN with the incoming one whenever the id exists. The same FQN with the same tier, payload size and coalesce function succeeds; another FQN returns 0 and the first registration stands, in the shipped 1/0 convention (this entry point has no `DF_ERR_ID_COLLISION`). Nothing yet turns that 0 into a failed mod load. Proposed: (b) id 0 stays reserved; (c) a reserved range (`0x00000001–0x000000FF`) is carved out for kernel-synthetic event types; (d) the same FQN comparison applies to the native `mod_id` hash (`ModUnloadInterop`), where a collision today would merge two mods' bulk-unsubscribe identity.
 
 **Note 4 — Field id (the uint32 drift, killed).** String identity is the *rationale-carrying* choice: "Numeric field ids are not stable across mod reload… string ids are" (FIELDS §4 (identity and namespacing)). The shipped ABI agrees (`const char* field_id` throughout, `df_capi.h:454-523`). The predecessor VULKAN §3.4 `uint32_t field_id` sketch was corrected by the successor (VULKAN §4.3, string-id ABI; §7 item 1, closed). No numeric alias for fields is ever introduced; if profiling someday demands one, it must be a per-run lookup handle acquired from the string, never a persisted identity.
 
@@ -138,11 +138,11 @@ public bool IsValid => Index > 0;
 
 Scope: every `extern "C"` entry point exported by `DualFrontier.Core.Native` (`df_capi.h`, `bus_native.h`, `event_type_registry.h`, `mod_unload.h`, and successors). Shipped conventions cited below stay LOCKED; everything marked *proposed* is normative-target only.
 
-### 3.1 Versioning and negotiation (proposed — absent today)
+### 3.1 Versioning and negotiation (shipped)
 
-- New entry point `int32_t df_abi_version(void)` returning `(MAJOR << 16) | MINOR`. The managed bootstrap MUST call it before any other ABI call (before `df_engine_bootstrap`) and refuse to run on MAJOR mismatch — fail-fast with a user-facing diagnostic, mirroring the K-L19 hardware-gate precedent.
+- `int32_t df_abi_version(void)` returns `(MAJOR << 16) | MINOR`; the shipped version is 1.0 (`DF_ABI_VERSION_MAJOR`, `DF_ABI_VERSION_MINOR` in `df_capi.h`). `Bootstrap.Run` reads it before `df_engine_bootstrap` and throws `BootstrapFailedException` on another MAJOR or on a library without the entry point. MINOR is not compared: at 1.0 there is none to require, and the first managed call of a later entry point adds that check. Only the bootstrap negotiates; `new NativeWorld()`, which tests use, does not.
 - Evolution rules (semver-ish): **adding** an entry point bumps MINOR. **Changing** the signature or observable semantics of a shipped entry point is forbidden — ship a `_v2` sibling and deprecate the old one in the header comment. **Removing** an entry point, changing a struct layout, or renumbering an enum bumps MAJOR.
-- Why negotiation matters here specifically: the native binary is not committed and no CI job builds or tests it against the managed code (CODING_STANDARDS §9), so managed/native skew is a live deployment risk today. The existing P/Invoke marshalling pre-flight check (KERNEL_ARCHITECTURE §(methodology adjustments — P/Invoke pre-flight)) catches skew at review time; `df_abi_version` catches it at run time.
+- Why negotiation matters here: the native binary is not committed, so a checkout can run a library built from older sources. The P/Invoke marshalling pre-flight check catches skew at review time; `df_abi_version` catches at run time a library of another MAJOR, or one older than the entry point. Neither catches a change to the surface that did not move the version.
 
 ### 3.2 Type law (partially shipped, made explicit)
 
@@ -155,7 +155,7 @@ Scope: every `extern "C"` entry point exported by `DualFrontier.Core.Native` (`d
 
 - **Allocation symmetry.** Native never frees managed memory; managed never frees native memory. Handle ownership follows the documented owner per handle class: world handles — caller, via `df_world_destroy`; batch handles — caller, via `df_batch_destroy` (destroy auto-flushes, `df_capi.h:196-198`); K8.1 primitive handles — the World, "Caller never frees" (`df_capi.h:254-258`). Cross-cutting dispose order is [RESOURCE_OWNERSHIP_AND_LIFETIME](./RESOURCE_OWNERSHIP_AND_LIFETIME.md)'s jurisdiction.
 - **Out-buffers are caller-allocated.** The iterate/snapshot family takes caller buffers plus capacity and returns count written, clipped (`df_keyed_map_iterate` `df_capi.h:272-276`; `df_world_resolve_string` `:290-295`; `df_scheduler_trace_dump`, `df_scheduler_snapshot` `:778`). New entry points MUST follow this pattern; a native-allocated return requires a paired `df_*_free` and explicit rationale in the header comment.
-- **String lifetime = call duration unless documented.** Default: `const char*` parameters are valid only for the duration of the call; native copies what it keeps. One grandfathered documented exception exists: `df_event_type_registry_register` stores the FQN pointer without copying — "owned by caller; lifetime ≥ registry" (`event_type_registry.h:42`, "stored by pointer" `:77`) — and the managed side satisfies it with a deliberately never-freed `Marshal.StringToHGlobalAnsi` allocation (`EventTypeRegistryInterop.cs:48-62`). Proposed: migrate this entry point to copy-on-register at the next MAJOR bump; store-by-pointer is a standing footgun for any caller that has not read that one comment.
+- **String lifetime = call duration unless documented.** Default: `const char*` parameters are valid only for the duration of the call; native copies what it keeps. One grandfathered documented exception exists: `df_event_type_registry_register` stores the FQN pointer without copying — "owned by caller; lifetime ≥ registry" (`event_type_registry.h`, "stored by pointer"; the registry reads it again on a later registration of the same id) — and the managed side satisfies it with a deliberately never-freed `Marshal.StringToHGlobalAnsi` allocation (`EventTypeRegistryInterop.cs:48-62`). Proposed: migrate this entry point to copy-on-register at the next MAJOR bump; store-by-pointer is a standing footgun for any caller that has not read that one comment.
 
 ### 3.4 No-exception law, both directions (shipped — cited)
 
@@ -232,7 +232,7 @@ typedef int32_t df_status;
 #define DF_FAIL_PROCESS_BASE       200
 ```
 
-**Realized (EQ_A3_CHECKED_DESTROY, 2026-07-18).** The checked-destroy pair `df_world_active_span_count` / `df_world_destroy_checked` (`native/DualFrontier.Core.Native/src/capi.cpp`, `include/df_capi.h`) are the first `df_status` entry points on disk. EQ_A3 materialized exactly three constants of the sketch above — `DF_OK`, `DF_ERR_INVALID_HANDLE`, and the new `DF_COND_WORLD_BUSY` (6) — as a conforming subset; the remaining constants stay proposed (F-43 owns the full space + `df_last_error` + affinity/version negotiation). The pair follows the section 3.3 count-via-out-param rule and the section 3.4 no-exception law (the boundary `catch(...)` returns a NEGATIVE status, never 0 = DF_OK). Two new entry points = MINOR (section 5). Commits: C2 `7bc4e07`, C5 `31dfb26`.
+**Realized (EQ_A3_CHECKED_DESTROY, 2026-07-18).** The checked-destroy pair `df_world_active_span_count` / `df_world_destroy_checked` (`native/DualFrontier.Core.Native/src/capi.cpp`, `include/df_capi.h`) are the first `df_status` entry points on disk. EQ_A3 materialized exactly three constants of the sketch above — `DF_OK`, `DF_ERR_INVALID_HANDLE`, and the new `DF_COND_WORLD_BUSY` (6) — as a conforming subset; the remaining constants stay proposed (F-43 owns the full space + `df_last_error` + the affinity declarations). The pair follows the section 3.3 count-via-out-param rule and the section 3.4 no-exception law (the boundary `catch(...)` returns a NEGATIVE status, never 0 = DF_OK). Two new entry points = MINOR (section 5). Commits: C2 `7bc4e07`, C5 `31dfb26`.
 
 **Diagnostic retrieval (proposed).** `int32_t df_last_error(char* out_buffer, int32_t capacity)` — thread-local storage, records the human-readable message of the calling thread's most recent non-OK status, caller-allocated buffer per §3.3, never load-bearing for control flow. This supersedes the fixed `error_messages[8][256]` pattern for new surfaces (which silently drops messages beyond 8, `mod_unload.h:43-47`); the shipped unload structs keep their shape — they are frozen ABI.
 
@@ -274,8 +274,8 @@ typedef int32_t df_status;
 - **Tests.**
   - ABA regression: create → destroy → flush → recycle the slot → the stale id MUST miss on `TryGetComponent` and MUST be rejected at batch flush. This is §1 note 1. **LANDED at ID_B**: `SpanWriteRoundTripTests.RecycledIndex_StaleKeyIsDropped_WhileTheSpanKeyLands` records two updates in one batch — one keyed on the id the span handed back, one on the stale id sharing its index — and asserts `Flush()` returns exactly 1, with the span-keyed value persisted. Expressible only once managed code supplies real versions, which is why it could not be written before.
   - Round-trip: entity pack/unpack symmetry; save/load of the component-id map (§1 note 2, jointly with A7).
-  - Collision: a harness registry forcing two FQNs onto one id asserts the hard failure of §1 note 3.
-  - Negotiation: managed refusal on manufactured MAJOR mismatch.
+  - Collision (landed at the native layer, `scenario_event_type_registry_id_collision`): a harness registry forcing two FQNs onto one id asserts the hard failure of §1 note 3.
+  - Negotiation (landed, `AbiVersionTests`): managed refusal on manufactured MAJOR mismatch.
 - **Selftest.** `df_native_selftest` (the custom `DF_CHECK` harness, verdict N13) gains an identity section: version monotonicity under recycle stress, span-window enforcement, status-space conformance of every new entry point. **PARTIALLY LANDED at ID_B**: five scenarios cover the versions view (`scenario_versions_view_round_trip`, `_refuses_mutation`, `_release_is_tolerant`, `_recycled_index_true_generation`) and the `is_valid` corner (`scenario_entity_id_is_valid_is_index_only`); 104 → 109 scenarios. Recycle STRESS and status-space conformance for the rest of the ABI remain owed. Selftest remains the only native-side gate, and no CI job runs it; closing that gap belongs to the session report's tooling track, not to this contract.
 
 ## 7. Open questions and LOCKED-doc conflicts
@@ -292,7 +292,7 @@ typedef int32_t df_status;
 **Open — no current owner:**
 
 7. Device-lost / `VkResult` mapping (§4) — **RESOLVED by D1 (EQ_A4, 2026-07-18): `VK_ERROR_DEVICE_LOST` → fail-fast v1 (managed `DeviceLossBoundary` → `Environment.FailFast`, no recovery), owned by ELT §4 class 6 / OQ-3 (CLOSED) and VULKAN §6.3 / OQ-V1.**
-8. Event-id reserved-range boundaries, and whether the event registry stores FQN *copies* (prerequisite for both collision detection, §1 note 3, and retiring the store-by-pointer exception, §3.3).
+8. Event-id reserved-range boundaries, and whether the event registry stores FQN *copies* (prerequisite for retiring the store-by-pointer exception, §3.3).
 9. Wake-id namespace owner for Explicit wakes (§1 row 11) — allocation registry vs capability-token gating.
 10. ~~Whether `SpanLease.Pairs` keeps its synthetic-version escape hatch during the §2 migration window~~ — **CLOSED at ID_B (2026-08-22)**: the recommendation was taken. No escape hatch shipped; the mechanism (C3/C4), the site migration (C5), the analyzer (C6) and the teaching-doc amendments (C7) landed in one cascade, and DFK022 was enforcing at Error from the moment it appeared rather than after a grace period.
 11. System-id renumbering (§1 note 6) interacts with the scheduler cutover (A0 matrix): renumbering while two schedulers reference the ids is riskier than after cutover. Sequencing call belongs to the ratification milestone.
@@ -311,5 +311,6 @@ typedef int32_t df_status;
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.0** | 2026-12-22 | **MINOR -- LEDGER_1.** §3.1 ships: `df_abi_version` at 1.0, read by the bootstrap before any other native call. §1 note 3 (a) ships at the native registry: another name on a registered event id is refused. |
 | **1.2.4** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.2.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The section 0 examples are stated in the past tense; the system-id allocation names `EngineComposer.CreateSession`; the CI sentences say what no CI job does. |

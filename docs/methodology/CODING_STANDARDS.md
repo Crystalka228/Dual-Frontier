@@ -438,7 +438,7 @@ registered with its census expression and its meaning; the pins are owned by
 | `Phase 6` | `rg --count-matches 'Phase 6' src/ --type cs` | **legacy** -- a deferral target naming a phase that no longer exists (the original Phase 6 was dissolved into the Mod-OS Migration: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md)) |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | a deferral note |
 
-**Live pins** (CensusMetaTests at 54a9577): ReservedStub 34/13, stub 51/20, deferred 86/53, TODO 132/51, not yet 10/9, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
+**Live pins** (`CensusMetaTests`): ReservedStub 34/13, stub 51/20, deferred 86/53, TODO 132/51, not yet 9/8, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
 
 Each pair is matches / files. `CensusMetaTests` is the carrier of these values;
 where this line and the meta-test disagree, the meta-test is right and this line
@@ -884,7 +884,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **PATCH.** |
+| **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **PATCH.** |
 | **4.2.1** | 2026-12-22 | REV_6 (CORPUS_REVISION_1). **Section 5.2** cites `docs/reports/ROADMAP_HISTORY_REPORT.md` for the dissolved Phase 6, in place of the status overview that left `docs/ROADMAP.md`. Pointer correction; no rule changes. **PATCH.** |
 | **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED cascade, small act or series, and the closure event quotes the word; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. The architect does the integrator's part in a small act and where no agent can work in the cascade worktree (section 8.4). **Section 8.1** gives the subject of a merge of `main` into a work branch. **Section 9** points at `DEVELOPMENT_HYGIENE.md` section 3 for what a change owes. **MINOR** per section 10.1 rule 3 (a new rule, additive). |
 | **4.1.0** | 2026-12-22 | CI_GOVERNANCE, operator ruling 2026-12-22. **Section 9** states the CI truth with the governance workflow in it: `validate --armed`, the derived-register check and the governance tests run on every pull request; the build and the full suite stay local (F-92). **Section 4.2** SDK floor 10.0.204 -> 10.0.405. **Section 4.3** pins refreshed, the missing YamlDotNet row added, the package count dropped from the prose, and one new rule: the Roslyn pins never exceed the Roslyn of the SDK floor. **MINOR** per section 10.1 rule 3 (a new rule, additive). |

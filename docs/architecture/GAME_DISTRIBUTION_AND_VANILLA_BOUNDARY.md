@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.1
+version: 1.1.2
 first_authored: 2026-07-18
-last_modified: 2026-11-21
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
 title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
 review_cadence: on-change+annual
-last_review_date: 2026-07-18
-last_review_event: 'REV_0 2026-11-21 -- PATCH. Section 3 ownership matrix: the Systems family stock is re-counted to 27 (classes deriving SystemBase under src/DualFrontier.Systems/), replacing 30, which counted every class under that folder (the two ManaLease helpers included) and was not decremented when W3 deleted the Weather stub; the migration plan section 5 map carries the same figure and the predicate. Prior context: W4_COMPOSITION_ROOT 2026-08-31 -- MINOR. B-1 records that the four engine->game ProjectReference edges are CUT (baseline 4 -> 0); the IVT and the test-fixture leak remain. Section 3 ownership row for scenario configuration flips to DONE: the manifest owns it and the orphan DTOs were deleted rather than migrated.'
+last_review_date: 2026-12-22
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The ownership matrix no longer counts the exports of df_capi.h. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -87,7 +87,7 @@ L3 libraries, not L1 syscalls.
 
 | Family (measured) | Target owner | Note |
 |---|---|---|
-| Native kernel + df_capi.h (154 exports) | L1 | ALREADY CLEAN -- 0 game-semantic exports (audit R6) |
+| Native kernel + df_capi.h | L1 | ALREADY CLEAN -- 0 game-semantic exports (audit R6) |
 | Core, Core.Interop, Runtime | L1 | Interop/Runtime already clean (3/9 word-bounded hits, doc examples); Core sheds the domain-bus taxonomy at Wave 2 |
 | Contracts minus game types | L2 | sheds: 5 genre bus interfaces, IGameServices, LayerType game members, OwnershipMode |
 | DualFrontier.AI: Pathfinding | L3 candidate | only consumed member today; BD-5 decides |

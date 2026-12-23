@@ -49,6 +49,10 @@ World* as_world(df_world_handle handle) noexcept {
 
 extern "C" {
 
+DF_API int32_t df_abi_version(void) {
+    return (DF_ABI_VERSION_MAJOR << 16) | DF_ABI_VERSION_MINOR;
+}
+
 DF_API df_world_handle df_world_create(void) {
     try {
         return new World();
@@ -85,9 +89,9 @@ DF_API df_status df_world_destroy_checked(df_world_handle world,
         if (out_active_spans) *out_active_spans = spans;
         if (out_active_batches) *out_active_batches = batches;
         if (spans > 0 || batches > 0) {
-            // REFUSE-NOT-FORCE (D7): live borrows outstanding -> do not delete.
-            // A WORLD_BUSY after a passed shutdown fence is a K-L20 violation the
-            // managed EngineSession routes to fail-fast; the ABI just reports it.
+            // Refuse, then fail fast (RESOURCE_OWNERSHIP_AND_LIFETIME
+            // section 6.2): the world with live borrows stays intact and the
+            // shutdown caller treats the answer as fatal (K-L20).
             return DF_COND_WORLD_BUSY;
         }
         delete w;
@@ -111,8 +115,8 @@ DF_API void df_world_destroy_entity(df_world_handle world, uint64_t entity) {
     try {
         as_world(world)->destroy_entity(unpack_entity(entity));
     } catch (...) {
-        // K1: destroy_entity now throws if spans are active. Swallow to keep
-        // the C ABI noexcept-equivalent — the caller saw the request rejected.
+        // destroy_entity throws while a span, batch or versions view is live.
+        // Swallowed: nothing may cross the C ABI, and this returns void.
     }
 }
 
@@ -131,7 +135,7 @@ DF_API void df_world_flush_destroyed(df_world_handle world) {
     try {
         as_world(world)->flush_destroyed();
     } catch (...) {
-        // K1: flush_destroyed throws if spans are active. Swallow.
+        // Throws while a span, batch or versions view is live; swallowed.
     }
 }
 
@@ -145,7 +149,7 @@ DF_API void df_world_add_component(df_world_handle world,
         as_world(world)->add_component(unpack_entity(entity), type_id, data,
                                        size);
     } catch (...) {
-        // Swallow — the C# side treats Add as void. Diagnostics live in docs.
+        // This returns void, so a refusal is silent.
     }
 }
 
@@ -176,7 +180,7 @@ DF_API void df_world_remove_component(df_world_handle world,
     try {
         as_world(world)->remove_component(unpack_entity(entity), type_id);
     } catch (...) {
-        // K1: remove_component throws if spans are active. Swallow.
+        // Throws while a span or batch is live; swallowed.
     }
 }
 
@@ -194,9 +198,6 @@ DF_API void df_world_add_components_bulk(df_world_handle world,
                                          int32_t count) {
     if (!world || !entities || !component_data || count <= 0) return;
     try {
-        // Unpack ulong array to EntityId array. For typical batch sizes
-        // (10-1000) heap allocation is acceptable; the K5 WriteCommandBuffer
-        // will eliminate this for hot-path tick loops.
         std::vector<EntityId> ids(static_cast<std::size_t>(count));
         for (int32_t i = 0; i < count; ++i) {
             ids[i] = unpack_entity(entities[i]);
@@ -205,7 +206,7 @@ DF_API void df_world_add_components_bulk(df_world_handle world,
                                              component_data, component_size,
                                              count);
     } catch (...) {
-        // Swallow — bulk add is void on the C# side.
+        // This returns void, so a refusal is silent.
     }
 }
 
@@ -268,9 +269,8 @@ DF_API void df_world_release_versions(df_world_handle world) {
     try {
         as_world(world)->release_versions();
     } catch (...) {
-        // release_versions takes mutation_mutex_ and is therefore no longer
-        // noexcept (PR #51 review R3). Swallow per the no-exception law
-        // (IAC §3.4) — release is tolerant by contract.
+        // release_versions takes the mutation mutex and so can throw; release
+        // is tolerant by contract, and nothing may cross the C ABI.
     }
 }
 
@@ -283,14 +283,13 @@ DF_API int32_t df_world_register_component_type(df_world_handle world,
                    ? 1
                    : 0;
     } catch (...) {
-        // K2: register_component_type throws on type_id 0, non-positive size,
-        // or size mismatch with existing registration. Swallow per ABI convention.
+        // Throws on type_id 0, a non-positive size or a size that differs from
+        // the existing registration.
         return 0;
     }
 }
 
 DF_API df_world_handle df_engine_bootstrap(void) {
-    // RAII slots — automatic cleanup on early return.
     std::unique_ptr<World> world;
     std::unique_ptr<ThreadPool> persistent_pool;
 
@@ -309,18 +308,14 @@ DF_API df_world_handle df_engine_bootstrap(void) {
         auto* world_ptr = &world;
         auto* pool_ptr = &persistent_pool;
 
-        // Task 1: AllocateMemoryPools (no deps).
-        // Reserved for explicit pool allocation if future K7 measurements
-        // show value (e.g. preallocate dense_bytes buffers per type).
-        // Kept as a graph node now so the diamond shape (parallelism between
-        // InitWorldStructure and InitThreadPool) is exercised.
+        // AllocateMemoryPools does nothing; it is the root of the graph, so the
+        // two initialisations below run in parallel.
         graph.add_task(
             "AllocateMemoryPools",
             {},
             []() {},
             []() {});
 
-        // Task 2: InitWorldStructure (deps: AllocateMemoryPools).
         graph.add_task(
             "InitWorldStructure",
             {"AllocateMemoryPools"},
@@ -331,8 +326,6 @@ DF_API df_world_handle df_engine_bootstrap(void) {
                 world_ptr->reset();
             });
 
-        // Task 3: InitThreadPool (deps: AllocateMemoryPools, parallel with
-        // InitWorldStructure).
         graph.add_task(
             "InitThreadPool",
             {"AllocateMemoryPools"},
@@ -348,7 +341,6 @@ DF_API df_world_handle df_engine_bootstrap(void) {
                 pool_ptr->reset();
             });
 
-        // Task 4: SignalEngineReady (deps: InitWorldStructure, InitThreadPool).
         graph.add_task(
             "SignalEngineReady",
             {"InitWorldStructure", "InitThreadPool"},
@@ -361,9 +353,8 @@ DF_API df_world_handle df_engine_bootstrap(void) {
             },
             []() {});
 
-        // Bootstrap pool is separate from the engine pool — it orchestrates
-        // graph execution including the construction of the engine pool.
-        // Kept small (cap 4) since bootstrap is short-lived.
+        // A second, small pool runs the graph, since one of its tasks builds
+        // the other pool.
         std::size_t bootstrap_threads = std::thread::hardware_concurrency();
         if (bootstrap_threads == 0) bootstrap_threads = 4;
         if (bootstrap_threads > 4) bootstrap_threads = 4;
@@ -371,19 +362,14 @@ DF_API df_world_handle df_engine_bootstrap(void) {
 
         bool success = graph.run(bootstrap_pool);
         bootstrap_pool.shutdown();
-        // bootstrap_pool destructor joins its workers.
 
         if (!success) {
-            // Rollback already executed inside graph.run() — both unique_ptrs
-            // are nullptr. Returning here drops to the catch-all below the
-            // try block, but that's not the path used; we just return.
+            // graph.run() has rolled every finished task back.
             return nullptr;
         }
 
-        // Per Q1 (Minimal scope): the persistent pool is released after
-        // bootstrap. K-L6 keeps game tick managed; native side has no
-        // post-bootstrap consumer for this pool. Future native artifacts
-        // that need a pool create their own (D3 Lvl 1 pattern).
+        // Nothing uses the pool the graph built once bootstrap is over: the
+        // tick is dispatched by the managed scheduler.
         if (persistent_pool) {
             persistent_pool->shutdown();
             persistent_pool.reset();
@@ -396,10 +382,6 @@ DF_API df_world_handle df_engine_bootstrap(void) {
     }
 }
 
-// =============================================================================
-// K5 Command Buffer C ABI (added 2026-05-08).
-// =============================================================================
-
 DF_API df_batch_handle df_world_begin_batch(df_world_handle world,
                                             uint32_t type_id,
                                             int32_t component_size) {
@@ -407,8 +389,7 @@ DF_API df_batch_handle df_world_begin_batch(df_world_handle world,
     try {
         return new WriteBatch(as_world(world), type_id, component_size);
     } catch (...) {
-        // K5: ctor throws on null world (already guarded), type_id 0, or
-        // non-positive component_size. Boundary returns null sentinel.
+        // The constructor throws on type_id 0 or a non-positive component_size.
         return nullptr;
     }
 }
@@ -474,8 +455,6 @@ DF_API void df_batch_destroy(df_batch_handle batch) {
         // Suppress — destructor must not throw.
     }
 }
-
-// ---- K8.1 reference primitives --------------------------------------------
 
 DF_API uint32_t df_world_intern_string(df_world_handle world,
                                         const char* utf8_data,
@@ -792,8 +771,6 @@ DF_API int32_t df_set_iterate(df_set_handle set,
     }
 }
 
-// K9 field storage C ABI implementations.
-
 DF_API int32_t df_world_register_field(
     df_world_handle world, const char* field_id,
     int32_t width, int32_t height, int32_t cell_size)
@@ -964,10 +941,6 @@ DF_API int32_t df_world_field_count(df_world_handle world)
     }
 }
 
-// =============================================================================
-// V0.B — Compute pipeline registration + field dispatch C ABI.
-// =============================================================================
-
 DF_API int32_t df_world_attach_vulkan(
     df_world_handle world,
     void* vk_instance,
@@ -1040,10 +1013,6 @@ DF_API int32_t df_world_compute_pipeline_count(df_world_handle world)
         return 0;
     }
 }
-
-// =============================================================================
-// K10.1 Item 1 — scheduler graph C ABI.
-// =============================================================================
 
 DF_API int32_t df_scheduler_register_system(
     uint32_t system_id,
@@ -1166,10 +1135,6 @@ DF_API int32_t df_scheduler_per_tick_phase_systems(
         phase_index, out_system_ids, out_capacity);
 }
 
-// =============================================================================
-// K10.1 Item 3 — wake registry C ABI.
-// =============================================================================
-
 DF_API int32_t df_wake_registry_subscribe_timer(uint32_t system_id, uint32_t ticks_per_update) {
     return dualfrontier::default_wake_registry().subscribe_timer(system_id, ticks_per_update) ? 1 : 0;
 }
@@ -1234,10 +1199,6 @@ DF_API void df_wake_registry_clear(void) {
     dualfrontier::default_wake_registry().clear();
 }
 
-// =============================================================================
-// K10.1 Item 4 — wake registry diagnostic API.
-// =============================================================================
-
 DF_API int32_t df_scheduler_query_runnable(uint32_t* out_system_ids, int32_t out_capacity) {
     return dualfrontier::default_wake_registry().peek_runqueue(out_system_ids, out_capacity);
 }
@@ -1245,10 +1206,6 @@ DF_API int32_t df_scheduler_query_runnable(uint32_t* out_system_ids, int32_t out
 DF_API int32_t df_scheduler_query_wake_subscriptions(uint32_t system_id) {
     return dualfrontier::default_wake_registry().wake_subscriptions_for(system_id);
 }
-
-// =============================================================================
-// K10.1 Items 19+20 — observability + scheduler intrinsics.
-// =============================================================================
 
 DF_API void df_scheduler_trace_set_enabled(int32_t enabled) {
     dualfrontier::default_scheduler_trace().set_enabled(enabled != 0);
@@ -1312,10 +1269,6 @@ DF_API void df_scheduler_intrinsics_reset(void) {
     dualfrontier::default_scheduler_intrinsics().reset();
 }
 
-// =============================================================================
-// K10.1 Item 17 — write-through hook (state change filter).
-// =============================================================================
-
 DF_API int32_t df_state_filter_may_have_subscribers(uint32_t component_type_id) {
     return dualfrontier::default_state_change_filter()
         .may_have_subscribers(component_type_id) ? 1 : 0;
@@ -1373,13 +1326,9 @@ DF_API void df_native_world_commit_hook(uint32_t component_type_id, uint32_t ent
     try {
         dualfrontier::df_native_world_commit_hook_impl(component_type_id, entity_id);
     } catch (...) {
-        // swallow — commit hook must not throw к caller
+        // Nothing may cross the C ABI.
     }
 }
-
-// =============================================================================
-// K10.1 Item 15 — batched callback ABI.
-// =============================================================================
 
 DF_API void df_scheduler_register_managed_callback(df_managed_batch_fn cb, void* user_data) {
     dualfrontier::default_managed_callback_registry().register_callback(cb, user_data);
@@ -1398,10 +1347,6 @@ DF_API int32_t df_scheduler_managed_callback_registered(void) {
 DF_API void df_scheduler_clear_managed_callback(void) {
     dualfrontier::default_managed_callback_registry().clear();
 }
-
-// =============================================================================
-// K10.1 Item 9 — shared memory regions C ABI.
-// =============================================================================
 
 DF_API int32_t df_shm_create(uint32_t region_id, int32_t size_bytes) {
     try {
@@ -1442,10 +1387,6 @@ DF_API int32_t df_shm_region_count(void) {
 DF_API void df_shm_clear(void) {
     dualfrontier::default_shm_registry().clear();
 }
-
-// =============================================================================
-// K10.1 Items 6+7+8 — scheduling policies C ABI.
-// =============================================================================
 
 DF_API int32_t df_scheduler_policies_set(
     uint32_t system_id,
@@ -1509,7 +1450,6 @@ DF_API void df_scheduler_policies_clear(void) {
     dualfrontier::default_scheduling_policies().clear();
 }
 
-// K10.1 Item 11 — CPU affinity.
 DF_API int32_t df_scheduler_policies_set_affinity(uint32_t system_id, int32_t affinity_core_id) {
     using namespace dualfrontier;
     auto& policies = default_scheduling_policies();
@@ -1522,11 +1462,7 @@ DF_API int32_t df_scheduler_policies_get_affinity(uint32_t system_id) {
     return dualfrontier::default_scheduling_policies().get_policy(system_id).cpu_affinity_core_id;
 }
 
-// K10.1 Item 12 — work stealing toggle. Single global thread pool for
-// scheduler use is the К10.1 model; per-pool toggles arise in К11+. К10.1
-// stores the policy on the system_graph scope (process-global) via a static
-// flag external к the thread pool instance — this is the metadata layer the
-// future pool reads. For К10.1 we maintain it as a module-local atomic.
+// A stored flag, separate from any pool's own; nothing reads it to schedule.
 namespace {
 std::atomic<bool> g_work_stealing_enabled{true};
 }
@@ -1539,7 +1475,6 @@ DF_API void df_scheduler_set_work_stealing_enabled(int32_t enabled) {
     g_work_stealing_enabled.store(enabled != 0, std::memory_order_release);
 }
 
-// K10.1 Item 13 — phase barrier semantics.
 DF_API int32_t df_scheduler_set_phase_barrier(int32_t phase_index, int32_t barrier_type) {
     return dualfrontier::default_scheduler_graph().set_phase_barrier(phase_index, barrier_type);
 }
@@ -1548,10 +1483,6 @@ DF_API int32_t df_scheduler_get_phase_barrier(int32_t phase_index) {
     return dualfrontier::default_scheduler_graph().get_phase_barrier(phase_index);
 }
 
-// =============================================================================
-// K10.1 Item 5 — per-tick scheduler orchestration.
-// =============================================================================
-
 DF_API int32_t df_scheduler_tick_begin(uint64_t current_tick) {
     try {
         auto& registry = dualfrontier::default_wake_registry();
@@ -1559,7 +1490,6 @@ DF_API int32_t df_scheduler_tick_begin(uint64_t current_tick) {
 
         registry.fire_timer(current_tick);
 
-        // Drain runqueue into a local buffer.
         int32_t runqueue_size = registry.runqueue_size();
         if (runqueue_size <= 0) {
             return graph.compute_per_tick_graph(nullptr, 0);

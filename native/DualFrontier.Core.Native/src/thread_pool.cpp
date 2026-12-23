@@ -60,14 +60,6 @@ void ThreadPool::submit_batch(std::vector<Task> tasks) {
     queue_cv_.notify_all();
 }
 
-void ThreadPool::transition_to_scheduler_mode() noexcept {
-    mode_.store(Mode::Scheduler, std::memory_order_release);
-}
-
-void ThreadPool::transition_to_bootstrap_mode() noexcept {
-    mode_.store(Mode::Bootstrap, std::memory_order_release);
-}
-
 void ThreadPool::wait_idle() {
     std::unique_lock<std::mutex> lock(queue_mutex_);
     idle_cv_.wait(lock, [this] {
