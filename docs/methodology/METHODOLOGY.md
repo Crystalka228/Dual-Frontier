@@ -87,7 +87,7 @@ Author profile and prior work history: linked from the
 
 The pipeline configures three role categories operating across rigid contract boundaries:
 
-**Direction owner** (human). Selects contracts, makes architectural decisions, frames phase goals. Per unit of time, types noticeably fewer keystrokes than a classical developer and makes noticeably more architectural decisions. In v1.x and v1.6 the direction owner also routed work between sessions; in v2 the architect dispatches it, and the direction owner ratifies and merges.
+**Direction owner** (human). Selects contracts, makes architectural decisions, frames phase goals. Per unit of time, types noticeably fewer keystrokes than a classical developer and makes noticeably more architectural decisions. In v1.x and v1.6 the direction owner also routed work between sessions; in v2 the architect dispatches it, and the direction owner ratifies and merges or delegates the merge.
 
 **Architect** (LLM). Architectural deliberation, brief authoring, QA review at phase closure. Operates on the corpus as a whole rather than individual files. Used for hard architectural tasks (the scheduler, the dependency graph, non-trivial algorithms, K-Lxx invariant deliberation) and for full reviews at phase closure. Brief authoring is itself a deliberation product — the architect formalizes decisions before any execution begins (see the lesson «Brief authoring as prerequisite step» after section 12.9).
 
@@ -203,7 +203,7 @@ From this they drew a claim: **splitting architecture and implementation between
 
 v2 splits them: one agent decides, others implement, others review. The claim is thereby no longer a rule of the method. It is the **hypothesis the present practice tests**.
 
-**Falsifiable form.** The instrument is the friction table that a cascade's closure carries ([DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 10). The hypothesis is supported if the tables show that returns to the architect, caused by the split, cost more than the split saves. It is refuted if they do not. The closures of the four cascades before this version carry one each; they have not been read together, so there is no result in either direction.
+**Falsifiable form.** The instrument is the friction table that a cascade's closure carries ([DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 10). The hypothesis is supported if returns to the architect, caused by the split, are measured to cost more than the split saves, and refuted if they are measured to cost less. Where either side is not measured there is no result. The closures of the four cascades before this version carry one table each. Only the first has a cost column, none records a saving, and they have not been read together, so there is no result in either direction.
 
 ---
 
@@ -384,7 +384,7 @@ v1.6 verified these claims by inspecting the pipeline architecture, not by relyi
 
 What stands in their place is the list in section 5.2, with the limit stated there.
 
-v1.6 also predicted (Q-A07-4=γ) that its claims would survive any change of boundary type by being reformulated for the new boundary. The move to v2 is the first test of that prediction, and the prediction did not hold: the principle of minimal permissions per role was kept as an aim, the five impossibilities were lost. This is recorded as a result.
+v1.6 also predicted, in its own words: "Per Q-A07-4=γ, they survive any boundary-type change: if the pipeline restructures to a mixed boundary type or multi-model architecture, the structural defense reformulates per the new boundary type; the **principle** of minimal-permissions-per-role-via-structural-mechanism is invariant." The move to v2 is the first test of that prediction, and the prediction did not hold: the principle of minimal permissions per role was kept as an aim, the five impossibilities were lost. This is recorded as a result.
 
 v1.x era equivalent claims (model-tier boundary, 4-agent) — see [PIPELINE_METRICS §1](./PIPELINE_METRICS.md#1-pipeline-configuration) historical record.
 
@@ -596,7 +596,7 @@ The protocol is [FRAMEWORK](../governance/FRAMEWORK.md) section 6, with the clos
 
 ### 12.6 Falsifiable claims
 
-[FRAMEWORK](../governance/FRAMEWORK.md) section 10 holds the claims that would falsify the register, with the instrument of each.
+[FRAMEWORK](../governance/FRAMEWORK.md) section 10 holds the claims that would falsify the register.
 
 ### 12.7 Closure protocol — canonical post-A'.4.5
 
@@ -610,6 +610,8 @@ The protocol is [FRAMEWORK](../governance/FRAMEWORK.md) section 6, with the clos
 
 Documentation and governance cascades close by the same protocol as code, [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md) section 5.
 
+*Scope of the lessons.* Everything from here to the end of the document is the lesson record, the provisional pool included. Each lesson is recorded in the terms of its own era: its tools, its paths, its session shapes and its language. The principle of a lesson stands; where a procedure in it differs from [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md), DEVELOPMENT_SYSTEM governs.
+
 Kernel и runtime native layers introduce specific methodology adjustments documented в:
 - `KERNEL_ARCHITECTURE.md` Part 7 (kernel-specific adjustments)
 - `VULKAN_SUBSTRATE.md` Part 7 (runtime-specific adjustments)
@@ -619,8 +621,6 @@ Common adjustments (apply к both, plus any subsequent native artifact per `MIGR
 - P/Invoke marshalling check на every new `[DllImport]` declaration
 - Cross-language commits acceptable when C++ + C# changes coupled
 - Single ownership boundary preserved across managed/native communication
-
-*Scope of the lessons.* Everything from here to the end of the document is the lesson record, the provisional pool included. Each lesson is recorded in the terms of its own era: its tools, its paths, its session shapes and its language. The principle of a lesson stands; where a procedure in it differs from [DEVELOPMENT_SYSTEM](./DEVELOPMENT_SYSTEM.md), DEVELOPMENT_SYSTEM governs.
 
 ### Pre-flight checks: descriptive over prescriptive
 

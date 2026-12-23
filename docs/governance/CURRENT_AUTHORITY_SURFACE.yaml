@@ -214,7 +214,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 0.2.3
+  version: 0.2.4
 - register_id: DOC-B-RECON_KICKOFF_TEMPLATE
   path: docs/methodology/RECON_KICKOFF_TEMPLATE.md
   category: B

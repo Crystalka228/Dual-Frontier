@@ -1369,15 +1369,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 0.2.3
+  version: 0.2.4
   first_authored: 2026-07-02
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2027-05-10
   title: Pipeline metrics — empirical record
   review_cadence: on-change+annual
-  last_review_date: 2026-11-21
-  last_review_event: 'REV_1 (CORPUS_REVISION_1) -- v0.2.2 -> v0.2.3 PATCH: annotation and form edits only -- the stale "survive" claims at the section 1.3, 1.4 and 6 annotations get dated supersession notes, an orchestrated-era paragraph joins the era annotation, the section 6 plan gets a status note, and the status line and see-also links are corrected, every fragment link reduced to a plain section citation; the stray second YAML block after the frontmatter is deleted (a form fix outside the frozen bodies); frozen v1.x metrics bodies byte-identical per the era charter. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-22
+  last_review_event: 'PATCH 0.2.3 -> 0.2.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the orchestrated-era paragraph names the delegated merge and the METHODOLOGY cross-reference no longer carries an era label. Frozen bodies untouched. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-014
@@ -1492,11 +1492,10 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-07-02
-  last_modified: 2026-07-02
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 2026-Q3
   title: Native Migration — Progress Tracker
-  last_modified_commit: c4119b0
   review_cadence: on-closure+quarterly
   last_review_date: 2026-05-12
   last_review_event: A'.4.5 closure entry + canonical closure protocol cross-ref to METHODOLOGY §12.7
@@ -6984,8 +6983,8 @@ requirements:
   - file: tools/DualFrontier.Governance/RegisterSync.cs
     test_method: validate --armed invocation in closure protocol
     verification_type: tooling_evidence
-  - file: docs/methodology/METHODOLOGY.md
-    test_method: §12.7 closure protocol integration
+  - file: docs/methodology/DEVELOPMENT_SYSTEM.md
+    test_method: section 5.1 closure steps
     verification_type: spec_inspection
   verification_status: PENDING
   verification_date: 

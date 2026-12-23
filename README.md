@@ -47,11 +47,13 @@ restate the numbers.
 
 ## Pipeline
 
-The pipeline configures N agents in an architect-executor split with rigid contracts at boundaries: a human as direction owner; one or more LLM instances operating as architect (deliberation, brief authoring, QA review) and executor (mechanical application against authored briefs). The architect-executor split with contracts at boundaries is invariant across configurations; specific N, the boundary type between architect and executor (model-tier boundary, session-mode boundary, or mixed), and tier mix vary by pipeline configuration.
+The pipeline configures N agents in an architect-executor split with rigid contracts at boundaries: a human as direction owner; one or more LLM instances operating as architect (deliberation, brief authoring, QA review) and executor (mechanical application against authored briefs). The architect-executor split with contracts at boundaries is invariant across configurations; specific N, the boundary type between architect and executor (model-tier boundary, session-mode boundary, agent boundary, or mixed), and tier mix vary by pipeline configuration.
 
-The agents do not communicate directly; coordination happens through LOCKED documents in the repository and through the human as session router.
+In v1.x and v1.6 the agents did not communicate directly: LOCKED documents in the repository and the human as session router tied them together. In v2 the architect dispatches the agents and reads their patches and reports.
 
-**Current configuration (v1.6, 2026-05-10).** N=2: Crystalka (direction owner) plus a unified Claude Desktop session that switches between deliberation mode (chat interface, architectural decision recording per K8.0 / K-L3.1 / A'.0.7 precedent) and execution mode (Claude Code agent, autonomous tool-loop per A'.0.5 precedent). Boundary type: session-mode.
+**Current configuration (v2, from 2026-11-21).** The operator gives direction and ratifies; one orchestrating architect session writes the brief and dispatches recon, unit, integrator and lens agents. Boundary type: agent. The rules are [docs/methodology/DEVELOPMENT_SYSTEM.md](/docs/methodology/DEVELOPMENT_SYSTEM.md).
+
+The configuration before it (v1.6, from 2026-05-10) had N=2: Crystalka (direction owner) plus a unified Claude Desktop session that switched between deliberation mode (chat interface, architectural decision recording per K8.0 / K-L3.1 / A'.0.7 precedent) and execution mode (Claude Code agent, autonomous tool-loop per A'.0.5 precedent). Boundary type: session-mode.
 
 v1.x era (Phase 0–8, ending 2026-05-09) used model-tier boundary с N=4 (local quantized Gemma executor + cloud Sonnet prompt-generator + cloud Opus architect + human direction owner). Empirical record preserved in [docs/methodology/PIPELINE_METRICS.md](/docs/methodology/PIPELINE_METRICS.md) с per-metric transferability annotations.
 

@@ -248,8 +248,8 @@ requirements:
   - file: tools/DualFrontier.Governance/RegisterSync.cs
     test_method: validate --armed invocation in closure protocol
     verification_type: tooling_evidence
-  - file: docs/methodology/METHODOLOGY.md
-    test_method: §12.7 closure protocol integration
+  - file: docs/methodology/DEVELOPMENT_SYSTEM.md
+    test_method: section 5.1 closure steps
     verification_type: spec_inspection
   verification_status: PENDING
   verification_date: 
