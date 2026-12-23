@@ -3,23 +3,27 @@ register_id: DOC-A-PHASE_A_PRIME_SEQUENCING
 project: Dual Frontier
 category: A
 tier: 2
-lifecycle: Live
+lifecycle: DEPRECATED
+deprecated_by: DOC-C-ROADMAP
 owner: Crystalka
 version: Live
 first_authored: 2026-06-12
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Phase A' sequencing — K-L3.1 to M-series begins
 last_modified_commit: f2e6df2
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the forward phase after A-prime.9 names the Mod API law K-L21 and its analyzer family DFK021.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: Live to DEPRECATED; the phase it sequences is finished.'
 reviewer: Crystalka
-provenance_note: 'Category A + Tier 2 + Live override: document is mutable per phase closure, subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA — not LOCKED architecture per Pass 2 §1.3'
+provenance_note: 'Category A + Tier 2: a planning record subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA, never LOCKED architecture (Pass 2 §1.3)'
 ---
 
 # Phase A' sequencing — K-L3.1 to M-series begins
+
+> **DEPRECATED 2026-12-22.** Phase A' is finished. This is the record of how it was sequenced; its
+> checklists and its "next" are not current. What is next: [docs/ROADMAP.md](../ROADMAP.md).
 
 > **Document class: planning-record.** Forward state authority: [docs/ROADMAP.md](../ROADMAP.md). This document is not a roadmap.
 

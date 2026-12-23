@@ -704,12 +704,12 @@ documents:
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: К-extensions Cascade Ledger — Dual Frontier
   last_modified_commit: 59c1802
   review_cadence: on-change+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the two forward items name the Mod API law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the forward list gives way to a pointer at ROADMAP, finished records are named as finished, and a retired-tool footer is removed.'
   reviewer: Crystalka
   provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensions cascade narratives post-А'.8 closure event boundary. Created К-extensions cascade #2 ε4 per Q-G-11 LOCKED (d) — separate companion document over inline expansion of closure report. Sister к K_L14_EVIDENCE_DASHBOARD.md (metrics) + PHASE_A_PRIME_SEQUENCING.md (chronology)."
 - register_id: DOC-A-K_L14_EVIDENCE_DASHBOARD
@@ -723,12 +723,12 @@ documents:
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: К-L14 Evidence Dashboard
   last_modified_commit: 5c34946
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the Mod API candidate row names the law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the log states that it stops at verification #14, and the forecast table gives way to a pointer at ROADMAP.'
   reviewer: Crystalka
   provenance_note: "Category A + Tier 2 Live: forward-evolving dashboard appended per cascade closure. The original AUTHORED-SKELETON override (populated к Tier 2 Live при 3+ post-closure verifications) resolved at A'.9.1 Phase δ (2026-07-02) — §6 gate satisfied at verification #14 (four post-closure entries #11/#12/#13/#14; schema stable since #11); promoted to Live. Tier 2 Live → Tier 1 LOCKED remains gated on К-L14 thesis credibility maturity (post-Phase B+; criterion 5 deferred status resolved)."
 - register_id: DOC-A-K_L3_1_AMENDMENT_PLAN
@@ -984,20 +984,21 @@ documents:
   project: Dual Frontier
   category: A
   tier: 2
-  lifecycle: Live
+  lifecycle: DEPRECATED
+  deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
   version: Live
   first_authored: 2026-06-12
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Phase A' sequencing — K-L3.1 to M-series begins
   last_modified_commit: f2e6df2
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the forward phase after A-prime.9 names the Mod API law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: Live to DEPRECATED; the phase it sequences is finished.'
   reviewer: Crystalka
-  provenance_note: 'Category A + Tier 2 + Live override: document is mutable per phase closure, subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA — not LOCKED architecture per Pass 2 §1.3'
+  provenance_note: 'Category A + Tier 2: a planning record subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA, never LOCKED architecture (Pass 2 §1.3)'
 - register_id: DOC-A-PROJECT_AXIOMS
   path: docs/governance/PROJECT_AXIOMS.md
   project: Dual Frontier
@@ -1404,16 +1405,16 @@ documents:
   tier: 2
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.4
+  version: 1.0.5
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Reserved-surface mutability license
   last_modified_commit: 0411bb0
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.0.4 -> 1.0.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 4 read against KERNEL_ARCHITECTURE Part 0; the script warning and the lesson note corrected. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 - register_id: DOC-B-TESTING_STRATEGY
@@ -1462,9 +1463,11 @@ documents:
   first_authored: 2026-11-22
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; the legend names the home of the phase history, F-4 is brought up to date.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
   path: docs/LEDGER_ARCHIVE.md
@@ -1477,9 +1480,11 @@ documents:
   first_authored: 2026-11-22
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; no row changed.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
   path: docs/MIGRATION_PROGRESS.md
@@ -1528,11 +1533,11 @@ documents:
   first_authored: 2026-10-12
   last_modified: 2026-11-21
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Secret scanning
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-11-21
-  last_review_event: 'REV_0 C1 enrollment (2026-11-21): frontmatter prepended so the document joins the register; body unchanged since PR #56'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the Gitleaks workflow and the ignore file; nothing false found.'
   reviewer: Crystalka
 - register_id: DOC-D-ARCHITECTURE_RECON_BRIEF
   path: tools/briefs/ARCHITECTURE_RECON_BRIEF.md
@@ -5616,13 +5621,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5634,13 +5639,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime / Compute — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-RUNTIME-NATIVE
   path: src/DualFrontier.Runtime/Native/MODULE.md
   project: Dual Frontier
@@ -5652,13 +5657,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime.Native — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   project: Dual Frontier
@@ -5787,12 +5792,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-12
-  last_modified: 2026-05-12
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: docs/ideas — Ideas Bank index
   last_modified_commit: 8ee27fe
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the folder holds no idea file, and the tier section, the tool and the register are named correctly.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-MECHANICS_README
   path: docs/mechanics/README.md
@@ -5803,12 +5810,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-12
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: docs/mechanics — Game Mechanics index
   last_modified_commit: 0145f1b
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the register is derived, and the mana lease is not claimed as built (F-103).'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-README
   path: README.md
@@ -5821,9 +5830,11 @@ documents:
   first_authored: 2026-05-10
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Dual Frontier — root README
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; status and build sections added; isolation, hardware, OS and defect statements corrected.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-REGISTER
   path: docs/governance/REGISTER.yaml
@@ -5848,12 +5859,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-04-26
-  last_modified: 2026-04-26
+  last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Translation Glossary — Dual Frontier
   last_modified_commit: b655d4b
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; notes mark the finished campaign, the two settled terms, the removed names and the strings no longer emitted.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
   provenance_note: Content LOCKED v1.0 (lexical commitments final); lifecycle Live because H category allows Live/EXECUTED only — content-stability tracked via version pinning rather than LOCKED lifecycle
 - register_id: DOC-H-TRANSLATION_PLAN

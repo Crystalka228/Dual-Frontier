@@ -119,12 +119,6 @@ documents:
   tier: 1
   lifecycle: LOCKED
   version: 1.0.2
-- register_id: DOC-A-PHASE_A_PRIME_SEQUENCING
-  path: docs/architecture/PHASE_A_PRIME_SEQUENCING.md
-  category: A
-  tier: 2
-  lifecycle: Live
-  version: Live
 - register_id: DOC-A-PROJECT_AXIOMS
   path: docs/governance/PROJECT_AXIOMS.md
   category: A
@@ -226,7 +220,7 @@ documents:
   category: B
   tier: 2
   lifecycle: LOCKED
-  version: 1.0.4
+  version: 1.0.5
 - register_id: DOC-B-TESTING_STRATEGY
   path: docs/methodology/TESTING_STRATEGY.md
   category: B

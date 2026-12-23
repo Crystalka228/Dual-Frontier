@@ -9,12 +9,12 @@ version: Live
 first_authored: 2026-07-02
 last_modified: 2026-12-22
 content_language: mixed
-next_review_due: 2026-Q3
+next_review_due: 2027-Q2
 title: К-extensions Cascade Ledger — Dual Frontier
 last_modified_commit: 59c1802
 review_cadence: on-change+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the two forward items name the Mod API law K-L21 and its analyzer family DFK021.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the forward list gives way to a pointer at ROADMAP, finished records are named as finished, and a retired-tool footer is removed.'
 reviewer: Crystalka
 provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensions cascade narratives post-А'.8 closure event boundary. Created К-extensions cascade #2 ε4 per Q-G-11 LOCKED (d) — separate companion document over inline expansion of closure report. Sister к K_L14_EVIDENCE_DASHBOARD.md (metrics) + PHASE_A_PRIME_SEQUENCING.md (chronology)."
 ---
@@ -23,9 +23,9 @@ provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensio
 
 **Document role**: Thematic narrative tracking of К-extensions cascades executed
 post-А'.8 К-closure event boundary (2026-05-23). Sister artifact к:
-- `K_CLOSURE_REPORT.md` (canonical К-series closure artifact, AUTHORED 2026-05-23)
+- `K_CLOSURE_REPORT.md` (canonical К-series closure record, authored 2026-05-23)
 - `K_L14_EVIDENCE_DASHBOARD.md` (К-L14 verification metrics + pass/fail evidence)
-- `PHASE_A_PRIME_SEQUENCING.md` (chronological master timeline)
+- `PHASE_A_PRIME_SEQUENCING.md` (timeline of Phase A', which is finished)
 
 This ledger captures cascade-level decisions, scope, К-L impact, lessons surfaced —
 narrative complement к metrics dashboard + chronological timeline.
@@ -50,13 +50,16 @@ lessons, К-L14 verification number + status, and brief cross-reference.
 
 - **K_CLOSURE_REPORT.md** §1-12 — К-series canonical closure narrative
 - **K_L14_EVIDENCE_DASHBOARD.md** — К-L14 verification metrics
-- **PHASE_A_PRIME_SEQUENCING.md** — chronological master timeline
+- **PHASE_A_PRIME_SEQUENCING.md** — timeline of the finished Phase A'
 - **METHODOLOGY.md** — Lessons FORMALIZE/DEFER/SUNSET batches с cascade attribution
 - **KERNEL_ARCHITECTURE.md** Part 0 К-L table — К-L count + status
 
 ---
 
 ## §3 — Cascade entries (chronological)
+
+No cascade after #5 has been designated a К-extensions cascade. Each entry states what was true
+when it closed.
 
 ### §3.1 — К-extensions cascade #0 — А'.7.x BUS_ARCHITECTURE_AMENDMENT
 
@@ -256,9 +259,9 @@ A'.9.1 shipped the in-repo Roslyn analyzer infrastructure (К-extensions cascade
 
 - **К-L21 LOCK cascade** (deferred, Mod-API-coupled per Q-L-11): DFK009 / DFK012 / DFK015 / DFK018 + DFK021 family (~20 sub-rules) + DFC001.A/.B; the reserved DFC### namespace + DualFrontier.ModSurface category activate there ([ROADMAP «Analyzer track»](../ROADMAP.md)).
 - **Hardware tier expansion cascade** (deferred, audience-driven per Lesson #N17 FORMALIZED): DFK019_B runtime tier check + DFK016 threshold customization API.
-- **PublicApiAnalyzers** re-activation conditions per Q-L-13 live in [ROADMAP «Analyzer track»](../ROADMAP.md).
+- **PublicApiAnalyzers** re-activation conditions per Q-L-13 are kept under [ROADMAP «Analyzer track»](../ROADMAP.md); their wording at the time is in [the roadmap history](../reports/ROADMAP_HISTORY_REPORT.md).
 - **PERMANENTLY ABSENT** (PA-001/PA-002 anchors): code-fix providers (Q-L-15), BannedApiAnalyzer (Q-L-12), DFK010 (Q-L-9).
-- **ANALYZER_RULES lifecycle**: stays AUTHORED-SKELETON — Tier 1 LOCKED promotion re-gated on the §10 per-rule-template population pass (a future dedicated cascade; honest deferral recorded at the ROADMAP δ row).
+- **ANALYZER_RULES lifecycle**: stays AUTHORED-SKELETON — Tier 1 LOCKED promotion re-gated on the §10 per-rule-template population pass (a future dedicated cascade; honest deferral recorded at the δ row, now in [the roadmap history](../reports/ROADMAP_HISTORY_REPORT.md)). Since then [ANALYZER_RULES](./ANALYZER_RULES.md) has become LOCKED.
 
 #### §3.6.4 — К-L14 thesis preservation
 
@@ -273,23 +276,9 @@ Lesson outcomes landed at METHODOLOGY 1.14.0 (Phase δ) — the pointer of recor
 
 ---
 
-## §4 — Forward roadmap
+## §4 — Forward work
 
-Anticipated К-extensions cascades:
-- **Pre-existing pollution cleanup cascade** — flaky test stabilization
-  (`CreateLoop_RunningLoop_PawnStateCommandCarriesRealName` + 9 other known
-  flaky tests per cascade #2 closure annotation; future cascade authoring TBD)
-- **Substrate palette decoder extension cascade** — when Vanilla mods materialize
-  consumer need для kenney-format PNG asset loading либо HUD font sprite atlas;
-  first К-L14 substrate-extension-evidence opportunity (Lesson #N15 reserved
-  для first-application). Path γ-A Option C copy of ProceduralAtlas + future
-  consolidation point.
-- **К-extensions cascade #5 = A'.9.1 Analyzer Infrastructure** — **REALIZED 2026-07-02, see §3.6** (17 rules shipped at Release 1.0 severities; cleanup + severity promotion executed within the cascade as Phases β/γ).
-- **К-extensions cascade #6+** — A'.9.2/A'.9.3 (severity promotion + DC###/DL### rule cascades) per report §10 prerequisite 7 decomposition recommendation
-- **Post-A'.9 cascade**: V-extension (per Crystalka «расширять V» direction)
-- **К-L21 LOCK cascade**: Mod API lock milestone + DFK021 family activation (20 sub-rules per report §6.2)
+This ledger records cascades that ran. What comes next is in [ROADMAP](../ROADMAP.md), among it
+the analyzer track, the V substrate and the К-L21 Mod API law with its DFK021 family.
 
 ---
-<!-- Auto-generated from docs/governance/REGISTER.yaml — DO NOT EDIT MANUALLY -->
-<!-- register_id: DOC-A-K_EXTENSIONS_LEDGER -->
-<!-- category: A | tier: 2 | lifecycle: Live | owner: Crystalka -->

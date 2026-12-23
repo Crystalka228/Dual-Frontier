@@ -9,13 +9,13 @@ version: Live
 first_authored: 2026-05-18
 last_modified: '2026-12-22'
 content_language: en
-next_review_due: 2026-Q4
+next_review_due: 2027-Q2
 title: DualFrontier.Runtime — module doc
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
 last_review_date: '2026-12-22'
-last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 ---
 
 # DualFrontier.Runtime

@@ -172,7 +172,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.2 Tier 2 — Operational live (state of the project)
 
-- **Documents**: LIVE trackers (ROADMAP, LEDGER, LEDGER_ARCHIVE, IDEAS_RESERVOIR-as-index, PHASE_A_PRIME_SEQUENCING) + governance meta (REGISTER, CURRENT_AUTHORITY_SURFACE, BYPASS_LOG) + G-category indices (README.md, docs/README.md, folder indices) + J-category tunable mechanics
+- **Documents**: LIVE trackers (ROADMAP, LEDGER, LEDGER_ARCHIVE, IDEAS_RESERVOIR-as-index) + governance meta (REGISTER, CURRENT_AUTHORITY_SURFACE, BYPASS_LOG) + G-category indices (README.md, docs/README.md, folder indices) + J-category tunable mechanics
 - **Change authority**: executor session per milestone closure protocol (auto-update); Crystalka for strategic adjustments
 - **Review cadence**: `on-closure+quarterly` — review on every closure write + quarterly drift review
 - **Approval gate**: part of closure verification (`DEVELOPMENT_SYSTEM.md` section 5)
@@ -240,7 +240,7 @@ Draft → AUTHORED-SKELETON          (skeleton authored from forward planning)
 Draft → EXECUTED                   (Tier 3 closure report authored; a cascade brief at its closing landing)
 
 Live → STALE                       (audit flags review overdue)
-Live → DEPRECATED                  (live tracker retired; example: PHASE_A_PRIME_SEQUENCING absorbed by MIGRATION_PLAN v1.1)
+Live → DEPRECATED                  (live tracker retired; example: PHASE_A_PRIME_SEQUENCING, whose phase is finished)
 Live → SUPERSEDED                  (rare; live tracker replaced by new structure)
 Live → EXECUTED                    (a dated record filed as live: a report of a finished measurement, the plan of a finished campaign)
 
@@ -311,7 +311,7 @@ G-CATLIFE rejects each of these combinations unless `special_case_rationale` is 
 
 Examples:
 - `PERSISTENCE_SNAPSHOT_CONTRACT.md` -- Category A + Tier 1 + AUTHORED: a forbidden pair (Tier 1 + AUTHORED), so the rationale is required
-- `PHASE_A_PRIME_SEQUENCING.md` -- Category A + Tier 2 + Live: outside the matrix, not forbidden; the provenance note says "mutable per phase closure, subordinate to MIGRATION_PLAN -- not LOCKED architecture"
+- `K_EXTENSIONS_LEDGER.md` -- Category A + Tier 2 + Live: outside the matrix, not forbidden; the provenance note says which record it accompanies
 - `K_L3_1_AMENDMENT_PLAN.md`, `A_PRIME_0_7_AMENDMENT_PLAN.md` -- Category A + Tier 3 + EXECUTED: outside the matrix, not forbidden; the provenance note says "amendment plans behave like briefs"
 - `IDEAS_RESERVOIR.md` -- Category C + Tier 2 + Live: inside the matrix, no override; it functions as the index for the Category I folder `docs/ideas/`
 
@@ -610,7 +610,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
 | 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
 | 2.2.0 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) | MINOR -- section 3.2.4 gives the module document its form: which directories have one, what it holds, and that it never lists files, types, examples or tasks. No schema or gate change. |
-| 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; the example of 3.4.2 names a document that still holds the pair; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables. No gate change. |
+| 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; two examples of 3.4.2 name documents that still hold their combination; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables. No gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 

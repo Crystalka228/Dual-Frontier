@@ -15,10 +15,10 @@ Would another game engine implementing the same mechanic produce a different J d
 
 Category J is per-document tiered:
 
-- **Tier 1 J — Foundational mechanics**: mechanics that constrain architecture (race biology determining tech branches, combat resolution model determining ECS Combat domain, mana lease model in code). Change protocol: deliberation milestone + amendment. Review cadence: on-change + annual.
+- **Tier 1 J — Foundational mechanics**: mechanics that constrain architecture (race biology determining tech branches, combat resolution model determining ECS Combat domain, the mana lease model). Change protocol: deliberation milestone + amendment. Review cadence: on-change + annual.
 - **Tier 2 J — Tunable mechanics**: mechanics that don't constrain architecture (HP/damage numbers, recipe trees, faction relation matrices, balance values). Change protocol: Live mutation per playtesting. Review cadence: on-closure + quarterly drift.
 
-Per-document `tier` field in REGISTER.yaml entry. `constrains: [DOC-A-XXX]` cross-references architecture surfaces for Tier 1 J.
+Per-document `tier` field in the frontmatter. `constrains: [DOC-A-XXX]` cross-references architecture surfaces for Tier 1 J.
 
 ## Authoring
 
@@ -38,7 +38,7 @@ Naming note: the migrated five keep their established SCREAMING_SNAKE names for 
 ## See also
 
 - [docs/governance/FRAMEWORK.md](../governance/FRAMEWORK.md) §3 classification model
-- [docs/governance/REGISTER.yaml](../governance/REGISTER.yaml) operational SoT
+- [docs/governance/REGISTER.yaml](../governance/REGISTER.yaml) the register, derived from frontmatter
 
 ---
 register_id: DOC-G-MECHANICS_README
@@ -49,11 +49,13 @@ lifecycle: Live
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-12
-last_modified: 2026-07-15
+last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q3
 title: docs/mechanics — Game Mechanics index
 last_modified_commit: 0145f1b
 review_cadence: on-closure+quarterly
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the register is derived, and the mana lease is not claimed as built (F-103).'
+last_review_date: 2026-12-22
 reviewer: Crystalka
 ---

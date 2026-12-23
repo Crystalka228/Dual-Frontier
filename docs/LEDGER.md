@@ -9,9 +9,11 @@ version: Live
 first_authored: 2026-11-22
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q4
+next_review_due: 2027-Q2
 title: Findings ledger -- live rows
 review_cadence: on-closure+quarterly
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; the legend names the home of the phase history, F-4 is brought up to date.'
+last_review_date: 2026-12-22
 reviewer: Crystalka
 ---
 
@@ -24,7 +26,8 @@ register's two-plane law ([FRAMEWORK](/docs/governance/FRAMEWORK.md) section 14)
 and not a version number. The ledger was seeded on 2026-06-11 and lived in
 [ROADMAP](/docs/ROADMAP.md) until 2026-11-22, when its rows moved here and to
 [LEDGER_ARCHIVE](/docs/LEDGER_ARCHIVE.md) byte-identically; the roadmap and its
-phase history stayed in ROADMAP.
+phase history stands in
+[ROADMAP_HISTORY_REPORT](/docs/reports/ROADMAP_HISTORY_REPORT.md).
 
 A ROW IS READ WHOLE. Every dated append inside a row is evidence, and a cell
 quoted without the appends beneath it is a partial reading of the row.
@@ -61,7 +64,7 @@ State: OPEN / CLOSED / ACCEPTED-NO-ACTION. THE STATE CELL IS READ BY ITS LEADING
 
 | F-# | Finding | Severity | State | Resolution / owner |
 |---|---|---|---|---|
-| F-4 | KERNEL Part 0 invariant-ID script inconsistency: table rows Latin "K-L", prose Cyrillic «К-L» — any census/grep must match BOTH scripts (code shows the same duality: 140 Cyrillic / 38 Latin citation sites in src/) | S3 | OPEN | KERNEL amendment (architect); interim mitigation: bi-script rule pinned in RESERVED_SURFACE_MUTABILITY §4 + CODING_STANDARDS §6 |
+| F-4 | KERNEL Part 0 invariant-ID script inconsistency: table rows Latin "K-L", prose Cyrillic «К-L» — any census/grep must match BOTH scripts (code shows the same duality: 140 Cyrillic / 38 Latin citation sites in src/) | S3 | OPEN | KERNEL amendment (architect); interim mitigation: bi-script rule pinned in RESERVED_SURFACE_MUTABILITY §4 + CODING_STANDARDS §6 **REV_6 (2026-12-22):** Part 0 writes the ids in Cyrillic now; Latin remains in code comments, requirement ids and other documents, so the bi-script rule stands. |
 | F-11 | 41 of 44 local branches besides `main` are fully merged — pruning candidates (3 unmerged keepers: `claude/cpp-core-experiment-cEsyH` К-L source-of-truth, `claude/godot-removal-deliberation-Vfg2R`, `feat/m0-m3-mod-os-migration`) | N | OPEN | Crystalka — prune at leisure; no pruning performed this cascade (DEVELOPMENT_HYGIENE §5) |
 | F-20 | Stale text inside string literals (out of comment-pass grant): RestrictedModApi.cs:233-236 grace-period console message (v1 manifests cannot reach that code); ModIntegrationPipeline.cs:864 "v1.4 §9.5.1" pin inside a ValidationWarning message | S3 | OPEN | Next code cascade — string changes are code-token changes; pair with a test sweep |
 | F-22 | Dead managed surface flagged during CF audit: `SystemBase.Context` property never assigned anywhere (incl. tests); `SystemRegistry` class unreferenced in src | N | OPEN | Architect review — delete or annotate `[ReservedStub]` per Lesson #N12 |

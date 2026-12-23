@@ -5,16 +5,16 @@ category: B
 tier: 2
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.4
+version: 1.0.5
 first_authored: 2026-07-02
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q3
 title: Reserved-surface mutability license
 last_modified_commit: 0411bb0
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 1.0.4 -> 1.0.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 4 read against KERNEL_ARCHITECTURE Part 0; the script warning and the lesson note corrected. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 ---
@@ -28,7 +28,7 @@ At least three were surface-naming/surface-count class, yet each consumed halt-o
 
 Without a governing principle, every subsequent brief must choose between two bad options:
 
-- **(a) defensive literal transcription** — the brief copies Phase-state literals (names, counts, paths) verbatim so the executor cannot diverge. This is the brief-bloat root flagged as Lesson #N18-class. Honesty note: Lesson #N18 («pre-flight empirical scope verification») is referenced by cascade brief artifacts — `tools/briefs/DOCUMENTATION_DUAL_LOAD_DRIFT_RECONNAISSANCE_BRIEF.md` — but is **not yet codified** in `METHODOLOGY.md`, whose lessons top out at #N17. The numbering gap is tracked in the [findings ledger archive](../LEDGER_ARCHIVE.md) as F-7, architect-owned.
+- **(a) defensive literal transcription** — the brief copies Phase-state literals (names, counts, paths) verbatim so the executor cannot diverge. This is the brief-bloat root flagged as Lesson #N18-class. Honesty note: Lesson #N18 («pre-flight empirical scope verification») is referenced by cascade brief artifacts — `tools/briefs/DOCUMENTATION_DUAL_LOAD_DRIFT_RECONNAISSANCE_BRIEF.md` — and was not yet codified in `METHODOLOGY.md` when this law was written; it has been since. The numbering gap of that time is F-7 in the [findings ledger archive](../LEDGER_ARCHIVE.md).
 - **(b) refactor reality to match the brief** — the executor renames on-disk artifacts back to the brief's stale forms, producing rippling diffs that obscure the actual work.
 
 This document declares the third path, adapting a proven external skeleton-mutability governance mechanism onto Dual Frontier's substrate.
@@ -93,7 +93,7 @@ Anything **not** analogous falls under §7's immutable-or-adjudicate rule.
 The following are NOT mutable. A cascade commit altering any of them is a governance violation regardless of sign-off:
 
 - **The К-L invariants.** Their list, count and status are `KERNEL_ARCHITECTURE.md` Part 0; cited, not restated here.
-  Script warning (F-4): Part 0 table rows carry Latin `K-L` identifiers while prose uses Cyrillic «К-L» — **any census or grep over invariant IDs must match BOTH scripts** or it silently undercounts.
+  Script warning (F-4): Part 0 writes invariant IDs in Cyrillic «К-L», while code comments, requirement ids and other places also write Latin `K-L` — **any census or grep over invariant IDs must match BOTH scripts** or it silently undercounts.
 - **PA-001..PA-004** (`PROJECT_AXIOMS.md`). Amendment only per its §5 protocol; PA-001's «PERMANENT» qualifier carries the highest bar.
 - **All locked Q-series decisions.** A locked ratification is answered; surface moves may not re-answer it.
 - **Declared S-LOCKs.** A cascade commit can satisfy or fail an S-LOCK; it can never weaken or remove one.
@@ -169,6 +169,7 @@ Principle changes (§2) additionally require Crystalka ratification.
 
 ## Change history
 
+- **v1.0.5 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1) PATCH: the section 1 (a) note no longer says that Lesson #N18 is uncodified; the section 4 script warning says which script Part 0 uses. No principle change.
 - **v1.0.4 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1) PATCH: section 4 points at `KERNEL_ARCHITECTURE.md` Part 0 for the К-L set instead of a stale composition and count, and names the reserved Mod API law К-L21; section 7 follows; the lifecycle bullet points at `FRAMEWORK.md` section 3.3.1 instead of a chain that skipped the brief path; the citations of the register and closure protocols and the authority list of section 2 point at `FRAMEWORK.md` section 14 and `DEVELOPMENT_SYSTEM.md`. No principle change.
 - **v1.0.3 (2026-11-22)** -- REV_3 (CORPUS_REVISION_1) PATCH: the section 1 (a) honesty note links the findings ledger at its new file (F-7 is a CLOSED row, so `docs/LEDGER_ARCHIVE.md`) where it linked the ROADMAP Findings ledger; the F-ledger left ROADMAP. Pointer correction; no rule changes.
 - **v1.0.2 (2026-07-17)** — STACK_UPDATE Phase H doc census PATCH (EVT-2026-07-17-STACK_UPDATE): §6 delta-1 row's framework-compatibility clause updated to the landed solution TFM — «netstandard2.0 cannot reference net8.0» → «…net10.0» (the clause tracks the live Contracts target, matching the analyzer csproj's own updated comment); the delta narrative, classification, and every other §6 row unchanged. Catalog clarification per the amendment protocol's PATCH class.

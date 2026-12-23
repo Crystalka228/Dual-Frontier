@@ -9,11 +9,11 @@ version: Live
 first_authored: 2026-10-12
 last_modified: 2026-11-21
 content_language: en
-next_review_due: 2026-Q4
+next_review_due: 2027-Q2
 title: 'Secret scanning'
 review_cadence: on-closure+quarterly
-last_review_date: 2026-11-21
-last_review_event: 'REV_0 C1 enrollment (2026-11-21): frontmatter prepended so the document joins the register; body unchanged since PR #56'
+last_review_date: 2026-12-22
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the Gitleaks workflow and the ignore file; nothing false found.'
 reviewer: Crystalka
 ---
 

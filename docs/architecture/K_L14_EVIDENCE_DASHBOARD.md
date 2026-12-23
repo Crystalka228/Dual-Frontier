@@ -9,12 +9,12 @@ version: 0.2.0
 first_authored: 2026-07-02
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q2
 title: К-L14 Evidence Dashboard
 last_modified_commit: 5c34946
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the Mod API candidate row names the law K-L21 and its analyzer family DFK021.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the log states that it stops at verification #14, and the forecast table gives way to a pointer at ROADMAP.'
 reviewer: Crystalka
 provenance_note: "Category A + Tier 2 Live: forward-evolving dashboard appended per cascade closure. The original AUTHORED-SKELETON override (populated к Tier 2 Live при 3+ post-closure verifications) resolved at A'.9.1 Phase δ (2026-07-02) — §6 gate satisfied at verification #14 (four post-closure entries #11/#12/#13/#14; schema stable since #11); promoted to Live. Tier 2 Live → Tier 1 LOCKED remains gated on К-L14 thesis credibility maturity (post-Phase B+; criterion 5 deferred status resolved)."
 ---
@@ -43,6 +43,10 @@ provenance_note: "Category A + Tier 2 Live: forward-evolving dashboard appended 
 > - **Falsifiability**: К-extensions future evidence continues empirical gathering; records both confirming AND disconfirming evidence.
 > - **Default-inclusion bias**: Architectural items default-include unless specific architectural reason против.
 > - **Burden of proof**: On exclusion, not inclusion.
+
+---
+
+**Coverage (2026-12-22)**: the last entry is verification #14 (2026-07-02). Cascades closed since then appended none, so this log says nothing about them.
 
 ---
 
@@ -310,7 +314,7 @@ Direct К-L14 evidence: first-run detection over the 394-file src/ surface measu
 
 ---
 
-## §5 — Forward expected verifications (cascade pipeline)
+## §5 — Realized verifications
 
 **Realized verifications** (entries appended to active log §2.5):
 - Verification #10: VACATED (original Godot branch discarded — see §2.5)
@@ -319,14 +323,7 @@ Direct К-L14 evidence: first-run detection over the 394-file src/ surface measu
 - Verification #13: A'.9.0 Reconnaissance / К-extensions cascade #4 (Roslyn Analyzer Architecture Discovery) — CLEAN, first observational reconnaissance evidence (5th evidence type NEW category)
 - Verification #14: A'.9.1 Analyzer Infrastructure / К-extensions cascade #5 — CLEAN, first analyzer-implementation evidence (Type 6 tooling addition, NEW category)
 
-**Forward expected verifications** (post-A'.9.1):
-
-| Verification # | Cascade | Expected date | К-L14 evidence type |
-|---|---|---|---|
-| 15+ (candidates) | A'.9.2/A'.9.3 (cleanup phase + severity promotion + DC###/DL### rule cascades) | A'.9 milestone duration | Codebase cleanliness; rule-driven debt resolution |
-| 16+ (candidate) | V-extension milestone (post-A'.9) | Per Crystalka «расширять V» direction | V substrate evolution с V1 lessons applied |
-| 17+ (candidate) | К-L21 Mod API lock cascade | Post-V-extension | API surface stability + К-L21 codification + DFK021 family activation |
-| 18+ (candidates) | Phase B M-cycle milestones (M-K1, M-K2, M-V1, M-V2, M-V7, etc.) | Phase B duration | Gameplay realization + «vanilla = mods» К-L9 purity verification |
+**Forward verifications**: none is scheduled here. What comes next is in [ROADMAP](../ROADMAP.md); a cascade that adds evidence appends an entry by the §3 template.
 
 ---
 

@@ -9,9 +9,11 @@ version: Live
 first_authored: 2026-11-22
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q4
+next_review_due: 2027-Q2
 title: Findings ledger -- archive
 review_cadence: on-closure+quarterly
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row states, row form and ascending order checked over both ledger documents; no row changed.'
+last_review_date: 2026-12-22
 reviewer: Crystalka
 ---
 
