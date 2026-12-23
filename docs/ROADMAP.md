@@ -63,7 +63,6 @@ a question to the operator: the brief, re-anchored on the current main.
 The mod menu as one vertical slice. It opens with a question to the operator: its charter.
 
 - A second sprite renderer, a glyph atlas, the mod menu screen, protection of root mods.
-- The apply boundary as one transactional design: F-82, F-83, F-87.
 - A contained mod fault becomes visible: F-97. The message and a log line need no UI and can land
   earlier.
 - What V0 left open: text and UI primitives, a debug overlay with a frame timer, pause on focus loss, and input
@@ -130,7 +129,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   They cover the dispatch switch, access-set marshalling and the wake wire-up.
 - A subscriber registry for `[WakeOnSlotTransition]`
   ([THREADING](/docs/architecture/THREADING.md) section 2).
-- EQ-d, wiring and comments: F-35, F-38; an owner for the bounded-queue law
+- An owner for the bounded-queue law
   ([CONCURRENCY_AND_MEMORY_MODEL](/docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 9).
 - Input bridge: drained input events reach the simulation
   ([TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 7).

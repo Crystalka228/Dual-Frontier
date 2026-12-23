@@ -144,7 +144,7 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 Two declaration paths, both wired into production (not test-only):
 
-- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), checked by `ContractsVersion.IsCompatible` (`:84-94`).
+- **v1 legacy** — `RequiresContractsVersion` (JSON key `requiresContractsVersion`, not `requiresContracts`; `ManifestParser.cs:66`), read by `ModManifest.EffectiveApiVersion` as a caret constraint.
 - **v2 typed** — optional `ApiVersion` (JSON key `apiVersion`), a `VersionConstraint` (caret or exact; tilde rejected, `VersionConstraint.cs:56-61`), checked by `IsSatisfiedBy` (`:100-110`).
 
 Both run inside `ContractValidator.ValidateContractsVersions`, invoked from `ModIntegrationPipeline`'s production `Apply` — real, wired Phase-A enforcement, unit-tested (`ContractValidatorTests.cs`), though no workflow re-runs those tests: the only tests CI runs are the governance tests (`.github/workflows/governance.yml`).
@@ -182,7 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
-| **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. |
+| **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |
 | **2.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C2/C3.** NEW §4.2 records four additive `Sdk/ISystemContext` members — the entity lifecycle (`CreateEntity`/`DestroyEntity`/`IsEntityAlive`, closing gap G1) and the `SetAmbientTint` presentation primitive (gap G2) — with `ContractsVersion.Current` 2.0.0 → 2.1.0 (`:20`); §5 current version corrected 2.0.0 → 2.1.0. Additive for mods (engine-implemented interface, mods consume only), so `^2.0.0` pins stay satisfied. Zero native change: all four promote primitives the engine already had. `SetAmbientTint` absorption trigger recorded (BD-9/W6). EVT-2026-08-20-W3_WEATHER_SLICE. |

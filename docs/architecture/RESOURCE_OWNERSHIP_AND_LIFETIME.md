@@ -120,15 +120,15 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
-| R12 | load contexts: collectible per regular mod, one shared | `ModLoader` under the pipeline | main thread | unload 6 and 7 at S4; the shared context never (MOD_OS §5.2) | a failed `Apply` unloads the batch; an unknown id is a no-op | `M73Step7Tests`, `M73Phase2DebtTests`, `WeatherWaveGateTests.Unload_AfterTicking_ReleasesTheModAlc_TickPathHoldsNoTypeKey`; none at session exit |
-| R17 | mod system instances, `ModSubScheduler` | `ModRegistry`; `RegisterSystem` | the scheduler | removed at unload 3; `OnDispose` runs at unload 3.5 | a rejected batch keeps them, `OnDispose` never runs (F-83); no-op | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown` |
-| R7 | domain-bus subscriptions made through `IModApi` or `ISystemContext` | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch keeps them (F-83); no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
+| R12 | load contexts: collectible per regular mod, one shared | `ModLoader` under the pipeline | main thread | unload 6 and 7 at S4; the shared context never (MOD_OS §5.2) | a failed `Apply` unloads the batch; an unknown id is a no-op | `M73Step7Tests`, `M73Phase2DebtTests`, `ApplyTransactionTests.ARejectedOnDiskMod_ReleasesItsLoadContextAndItsTokens`, `WeatherWaveGateTests.Unload_AfterTicking_ReleasesTheModAlc_TickPathHoldsNoTypeKey`; none at session exit |
+| R17 | mod system instances, `ModSubScheduler` | `ModRegistry`; `RegisterSystem` | the scheduler | removed at unload 3; `OnDispose` runs at unload 3.5 | a rejected batch disposes them like an unload; no-op | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown` |
+| R7 | domain-bus subscriptions made through `IModApi` or `ISystemContext` | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch drops them; no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
 | R26 | domain-bus subscriptions a `SystemBase` makes itself through `SystemBase.Services`: `NeedsSystem`, `MovementSystem`, `JobSystem`, `InventorySystem` | nobody: `DomainEventBus` holds them and nothing records them | publisher and flush threads | never: unload 1 sees only what `RestrictedModApi` recorded, and no system in `src/DualFrontier.Systems` overrides `OnDispose`. They go with `GameServices` | none; none | none (F-102) |
 | R7 | native-subscription `GCHandle`s | `ManagedBusBridge`; `Subscribe*` | no production subscriber | S5 `Shutdown` | a refused subscription is not tracked; `Shutdown` repeats | none for the handles |
-| R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch keeps them (F-83); no-op | none |
+| R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch drops them; no-op | `ApplyTransactionTests` |
 | R14 | mod contracts | `ModContractStore`; `PublishContract` | mods | unload 2 | revoked by a failed `Apply`; no-op | `UnloadMod_RevokesContracts_Step2` |
 | R18 | capability-ledger owner rows | the pipeline; at load | `Apply`, capability checks | unload 2.5; shared owners never | removed by rollback; no-op | `WeatherWaveGateTests.OwnershipLifecycle_SharedPersistsAcrossRegularUnload`, `.ValidationFailureRollback_LeavesNoPhantomRegularOwnership` |
-| R19 | per-mod API map, pending world seeders | `ModRegistry` | `Apply`, `ISystemContext` | API at unload 3; seeders run once inside `Apply` | a rejected batch keeps the API (F-83) and drops its seeders; no-op | `PendingSeederRollbackTests` |
+| R19 | per-mod API map, pending world seeders | `ModRegistry` | `Apply`, `ISystemContext` | API at unload 3; seeders run once inside `Apply` | a rejected batch drops both; no-op | `ApplyTransactionTests`, `PendingSeederRollbackTests` |
 
 ### §2.4 GPU, window and process
 
@@ -190,7 +190,7 @@ A step that throws inside `Dispose` leaves the later steps unrun, and there is n
 ### §4.2 Paths other than the normal one
 
 - **Composition.** `Runtime.Create` disposes what it built. `EngineComposer.CreateSession` cleans up nothing before its `try`, so the world is left to the finalizer; a root-mod load that fails inside it disposes the whole session and rethrows.
-- **A failed `Apply`.** Before `Initialize`, the loaded batch is unloaded. After it, `Apply` also withdraws component rows, calls `ModRegistry.ResetModSystems` (every mod's systems, not only the batch's) and revokes contracts. It does not unsubscribe, and keeps the rejected mods' API entries and sub-schedulers (F-83). A throw from `Rebuild` or a world seeder, after the mods joined the active set, has no rollback.
+- **A failed `Apply`.** At every stage the graph from before is put back and the batch is taken out by the steps of the unload chain, in reverse load order (MOD_OS_ARCHITECTURE §8.3). Component rows are withdrawn unless a world seeder has started. The mods join the active set only after the seeders.
 - **Device loss.** Inside `RenderFrame`, `DeviceLossBoundary.RunGuarded` fails fast, so no release step runs. `LauncherRenderer.Shutdown` and `Runtime.Dispose` sit outside that boundary: a loss reported by their `WaitIdleForTeardown` propagates, and they release nothing.
 - **An exception out of `Main` after composition.** The `using` order releases the renderer before the sim fence. `Main` has no `catch`, and .NET does not guarantee that the blocks run. This path has no ruled order (F-98).
 
@@ -263,5 +263,5 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. |
+| 2.0.1 | 2026-12-22 | **PATCH -- LEDGER_1.** S6 and the device-loss note name the wait of teardown and what a failed one does. §2.3 and §4.2 follow the transaction of `Apply`: a refused batch leaves nothing registered. |
 | 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. The forward queue that folded rows into ECS, FIELDS, MOD_OS and VULKAN is dropped; this document stands alone. Closes LEDGER F-72. |

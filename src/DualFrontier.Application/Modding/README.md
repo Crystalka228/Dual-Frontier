@@ -19,12 +19,19 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 
 - `Apply` and unload refuse while the pipeline's running flag is set. That flag is not the loop:
   pausing returns before the simulation thread has stopped ticking (see [Loop](../Loop/README.md)).
-- A failed batch leaves things behind. After `Initialize`, rollback removes every mod's systems,
-  not only the batch's, and keeps the rejected mods' subscriptions, managed stores, API entries and
-  sub-schedulers; `OnDispose` never runs (LEDGER F-83).
-- A throw from the scheduler rebuild or a world seeder comes after the mods are active and has no
-  rollback (LEDGER F-82, F-87).
-- World seeders run once, outside the graph, after the commit.
+- `Apply` is one transaction. A batch that fails at any stage, a throwing system `Initialize` or
+  world seeder included, is a failed result: the graph from before runs again and nothing the batch
+  registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
+  section 8.3).
+- What a refused batch does leave: its shared mods, the world data its seeders wrote together with
+  the component ids of that data, events it had already queued, and the bus subscriptions that a
+  `SystemBase` system made without the mod API (LEDGER F-102).
+- The unload of faulted mods at the start of `Apply` is a transition of its own. A refusal of the
+  batch does not bring them back.
+- A batch is validated together with the active mods. A dependency may be active already, and a mod
+  that is active cannot be applied again.
+- World seeders run once, outside the graph, after the systems are initialized and before the mods
+  count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
 - A manifest with no capabilities at all may publish and subscribe, with only a console warning.
 - A faulted mod is unloaded at the next `Apply`, and in the shipped composition no second `Apply`

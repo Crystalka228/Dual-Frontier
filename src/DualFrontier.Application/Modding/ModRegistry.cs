@@ -13,25 +13,19 @@ using DualFrontier.Core.ECS;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Registry of all components and systems contributed by mods. Acts as the
-/// backing storage for <see cref="RestrictedModApi"/>: when a mod calls
-/// <c>RegisterComponent</c> or <c>RegisterSystem</c> through the API, the
-/// call lands here.
+/// Holds what the mods registered through <see cref="RestrictedModApi"/>, by owning mod, next to
+/// the core systems. The dependency graph and the scheduler metadata are built from it, and
+/// <see cref="RemoveMod"/> takes out what one mod put in.
 ///
-/// Core systems live in a separate, immutable list set once at start-up via
-/// <see cref="SetCoreSystems"/>. <see cref="GetAllSystems"/> returns core
-/// first and then mod systems in registration order so the dependency graph
-/// builds deterministically.
+/// <para>
+/// It also resolves a mod id to that mod's API, which is how a system reaches its managed stores
+/// and the capability gate.
+/// </para>
 ///
-/// K8.3+K8.4 combined milestone (2026-05-14) — implements
-/// <see cref="IManagedStorageResolver"/> so <c>SystemBase.ManagedStore&lt;T&gt;()</c>
-/// can resolve a Path β <see cref="ManagedStore{T}"/> from the calling
-/// system's owning mod. <see cref="RegisterRestrictedModApi"/> /
-/// <see cref="UnregisterRestrictedModApi"/> maintain the mod-id → API map
-/// the resolver dispatches against.
-///
-/// Not thread-safe: the registry is only mutated from the menu thread when
-/// the simulation is stopped, never from runtime.
+/// <para>
+/// Not thread-safe: it changes only on the thread that applies or unloads mods, while the
+/// simulation is stopped.
+/// </para>
 /// </summary>
 internal sealed class ModRegistry : IManagedStorageResolver
 {
@@ -39,46 +33,27 @@ internal sealed class ModRegistry : IManagedStorageResolver
     private readonly List<SystemRegistration> _coreSystems = new();
     private readonly List<SystemRegistration> _modSystems = new();
 
-    // K8.3+K8.4 — mod-id → RestrictedModApi mapping for IManagedStorageResolver
-    // dispatch. ModLoader/pipeline registers each mod's API instance after
-    // construction; UnregisterRestrictedModApi clears at unload. Resolver
-    // returns null for unknown ids (e.g. Core-origin systems whose modId is
-    // null — handled in SystemExecutionContext before the call reaches here).
     private readonly Dictionary<string, RestrictedModApi> _restrictedModApis = new();
 
-    // K10.2 Item 21 — per-mod sub-scheduler instance ownership (К-L12 separation).
-    // Each mod ALC owns a ModSubScheduler that tracks its registered systems.
-    // Teardown consumed at Step 3.5 native primitive consumption pattern
-    // (per S3-Q1 L3 layering).
+    // The sub-scheduler of a mod disposes the mod's systems when it leaves.
     private readonly Dictionary<string, ModSubScheduler> _modSubSchedulers = new();
 
-    // W1 BD-2 — the unified factory path resolves construction-time services
-    // (day-one: pathfinding); the SimTick source is stamped onto SDK adapters so
-    // an ISimulationSystem can read ISystemContext.CurrentTick. The tick source
-    // defaults to zero until SetTickSource (tests, core-only builds).
     private ISystemServices? _systemServices;
     private Func<long> _tickSource = static () => 0L;
 
-    // W3/G2 -- the engine-side presentation seam an SDK ISystemContext presentation
-    // call lands on. Installed once by the composition root; null in tests and
-    // headless builds that never render, where a presentation call is a loud error
-    // rather than a silent no-op (see RequirePresentationSink).
     private IPresentationSink? _presentationSink;
 
     /// <summary>
-    /// Installs the presentation sink SDK presentation calls route to. Called once
-    /// by the composition root (<c>EngineComposer.CreateSession</c>) with a sink that
-    /// enqueues render commands onto the <c>PresentationBridge</c>; tests install a
-    /// recording double. Passing a new sink replaces the previous one.
+    /// Installs the sink that receives the presentation calls of mod systems. The composition root
+    /// installs it once; a new sink replaces the old one.
     /// </summary>
     internal void SetPresentationSink(IPresentationSink sink)
         => _presentationSink = sink ?? throw new ArgumentNullException(nameof(sink));
 
     /// <summary>
-    /// Returns the installed presentation sink, or throws when none was installed.
-    /// The loud throw is the point (K-L19 fail-fast): a mod calling a presentation
-    /// member on a host with no renderer must get a diagnostic, never a silent
-    /// no-op that leaves the author hunting for visuals that never had a path.
+    /// The installed presentation sink. A host without a renderer has none, and then a
+    /// presentation call throws: a call that did nothing would leave the author looking for a
+    /// picture that has no way to appear.
     /// </summary>
     internal IPresentationSink RequirePresentationSink()
         => _presentationSink
@@ -88,9 +63,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
                "a test exercising presentation must install a recording sink.");
 
     /// <summary>
-    /// Sets the list of core systems once at start-up. Subsequent calls
-    /// overwrite the core list but leave mod systems untouched — this
-    /// supports test setups that rewire core between pipelines.
+    /// Replaces the list of core systems. Mod systems are not touched.
     /// </summary>
     /// <param name="coreSystems">Core system instances in their desired order.</param>
     public void SetCoreSystems(IReadOnlyList<SystemBase> coreSystems)
@@ -101,15 +74,12 @@ internal sealed class ModRegistry : IManagedStorageResolver
         _coreSystems.Clear();
         foreach (SystemBase system in coreSystems)
         {
-            // Every core system is registered as core-origin; modId is
-            // meaningless for core, hence null.
             _coreSystems.Add(new SystemRegistration(system, SystemOrigin.Core, ModId: null));
         }
     }
 
     /// <summary>
-    /// W1 BD-2 — supplies the construction-time service surface the factory
-    /// registration path passes to system factories. Set once at bootstrap.
+    /// Installs the services that a system factory receives.
     /// </summary>
     internal void SetSystemServices(ISystemServices services)
         => _systemServices = services ?? throw new ArgumentNullException(nameof(services));
@@ -117,9 +87,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     private readonly List<(string ModId, Action<ISystemContext> Seed)> _pendingSeeders = new();
 
     /// <summary>
-    /// Records a one-shot world initializer for <paramref name="modId"/>, to be run once after
-    /// the graph is rebuilt. See <c>ParallelSystemScheduler.RunOutsideGraph</c> for why seeding
-    /// cannot be a system.
+    /// Queues a world seeder, to run once after the graph is rebuilt.
+    /// <c>ParallelSystemScheduler.RunOutsideGraph</c> says why a seeder is not a system.
     /// </summary>
     internal void RegisterWorldSeeder(string modId, Action<ISystemContext> seed)
     {
@@ -129,8 +98,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// Hands over every seeder registered since the last call and clears the list, so a seeder
-    /// runs exactly once no matter how many rebuilds follow.
+    /// Hands over the queued seeders and empties the queue, so that a seeder runs once however
+    /// many rebuilds follow.
     /// </summary>
     internal IReadOnlyList<(string ModId, Action<ISystemContext> Seed)> TakePendingSeeders()
     {
@@ -143,18 +112,15 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// The mod-facing world view for <paramref name="modId"/>. Only valid while an execution
-    /// context is pushed; outside one every world member throws, by design.
+    /// The world as <paramref name="modId"/> sees it. Its world members throw unless an execution
+    /// context is pushed.
     /// </summary>
     internal ISystemContext CreateContextView(string modId)
         => new SystemContextView(this, modId, _tickSource);
 
     /// <summary>
-    /// W4 — supplies the distribution's scenario description, which reaches a mod through
-    /// <c>IModApi.Scenario</c>. Installed here rather than threaded through the pipeline's
-    /// constructor because this is where every other host-provided value already lives
-    /// (services, tick source, presentation sink), and a mod api is built per-mod from this
-    /// registry. Null is legitimate: a harness without a distribution has no scenario.
+    /// Installs the scenario of the distribution, which a mod reads through
+    /// <c>IModApi.Scenario</c>. A host without a distribution has none.
     /// </summary>
     internal void SetScenario(ScenarioConfig? scenario) => Scenario = scenario;
 
@@ -162,17 +128,14 @@ internal sealed class ModRegistry : IManagedStorageResolver
     internal ScenarioConfig? Scenario { get; private set; }
 
     /// <summary>
-    /// W1 BD-1 — supplies the SimTick accessor stamped onto SDK adapters so an
-    /// <c>ISimulationSystem</c> reads <c>ISystemContext.CurrentTick</c>.
+    /// Installs the tick counter behind <c>ISystemContext.CurrentTick</c>. A system keeps the one
+    /// that was installed when it was registered; without one the tick reads as zero.
     /// </summary>
     internal void SetTickSource(Func<long> tickSource)
         => _tickSource = tickSource ?? throw new ArgumentNullException(nameof(tickSource));
 
     /// <summary>
-    /// W1 BD-2 — the unified registration path. Constructs a CORE system through
-    /// <paramref name="factory"/> (resolving construction-time services), so core
-    /// and mod construction share ONE mechanism and the hand-instantiation
-    /// bifurcation dies. The parameterless overload is the convenience form.
+    /// Registers a core system that <paramref name="factory"/> builds from the installed services.
     /// </summary>
     public void RegisterSystem<T>(Func<ISystemServices, T> factory) where T : class
     {
@@ -185,14 +148,12 @@ internal sealed class ModRegistry : IManagedStorageResolver
         _coreSystems.Add(new SystemRegistration(asBase, SystemOrigin.Core, ModId: null));
     }
 
-    /// <summary>Parameterless convenience overload of the factory path.</summary>
+    /// <summary>Registers a core system that needs no service.</summary>
     public void RegisterSystem<T>() where T : class, new()
         => RegisterSystem<T>(static _ => new T());
 
     /// <summary>
-    /// Returns the core system instances in registration order — for the bootstrap
-    /// to feed the dependency graph and native scheduler interop after factory
-    /// registration.
+    /// The core system instances in registration order.
     /// </summary>
     public IReadOnlyList<SystemBase> GetCoreSystemInstances()
     {
@@ -203,11 +164,9 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// What a mod's factory receives when the host installed no services. Every member refuses
-    /// with a sentence rather than handing back a null to dereference. This is fail-closed at the
-    /// point of USE rather than the point of registration: after the boundary cut the engine
-    /// composes no gameplay system and has no game service to give, so requiring one up front
-    /// would block every mod for a dependency most of them do not have.
+    /// What a mod's factory receives when the host installed no services. It refuses when a member
+    /// is used and not when the mod registers, because most mods need no service and must not fail
+    /// for one the host lacks.
     /// </summary>
     private sealed class UnprovidedSystemServices : ISystemServices
     {
@@ -238,7 +197,6 @@ internal sealed class ModRegistry : IManagedStorageResolver
 
         if (_componentOwners.TryGetValue(componentType, out string? existing))
         {
-            // The diagnostic names both mods — the new mod's author can see at a glance who they conflict with.
             throw new InvalidOperationException(
                 $"[MOD REGISTRY ERROR] Component '{componentType.FullName}' " +
                 $"is already registered by mod '{existing}'. Mod '{modId}' cannot claim it.");
@@ -252,16 +210,13 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// <see cref="RegisterComponent"/>, ordered by <see cref="Type.FullName"/>.
     ///
     /// <para>
-    /// The ordering is load-bearing, not cosmetic: the pipeline allocates native
-    /// component ids from this sequence, and К-L4 requires the assignment to be
-    /// deterministic. Dictionary enumeration order carries no such guarantee, so
-    /// the order is imposed here rather than inherited from the storage.
+    /// The pipeline allocates native component ids in this order, and К-L4 wants that assignment
+    /// deterministic. A dictionary promises no order.
     /// </para>
     ///
     /// <para>
-    /// Both registration paths land in the same ownership map, so the result mixes
-    /// Path α (unmanaged struct) and Path β (managed class) component types. Only
-    /// Path α consumes a native id; the caller selects.
+    /// Unmanaged and managed component types come together; only the unmanaged ones take a native
+    /// id, and the caller selects.
     /// </para>
     /// </summary>
     /// <param name="modId">Identifier of the owning mod.</param>
@@ -294,9 +249,6 @@ internal sealed class ModRegistry : IManagedStorageResolver
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (systemType is null) throw new ArgumentNullException(nameof(systemType));
 
-        // W1 BD-1 — accept the SDK contract (ISimulationSystem) alongside the
-        // SystemBase bridge. SystemBase authoring is the transitional path,
-        // retiring at W5; ISimulationSystem is the durable SDK surface.
         bool isSystemBase = RequireSystemShape(systemType);
 
         RequireSystemDeclarations(systemType);
@@ -304,19 +256,22 @@ internal sealed class ModRegistry : IManagedStorageResolver
         SystemBase instance = isSystemBase
             ? CreateSystemInstance(systemType)
             : CreateContractAdapter(modId, WrapNewInstance(systemType), systemType);
+        AddModSystem(modId, instance);
+    }
+
+    /// <summary>
+    /// The registration drives the graph; the sub-scheduler disposes the system when the mod
+    /// leaves. A system in the first alone would never get its <c>OnDispose</c>.
+    /// </summary>
+    private void AddModSystem(string modId, SystemBase instance)
+    {
         _modSystems.Add(new SystemRegistration(instance, SystemOrigin.Mod, modId));
-        // W1-fix (Codex review) — track the (possibly adapter-wrapped) system in the mod's
-        // sub-scheduler so the unload chain's RemoveSubScheduler.Teardown disposes it, firing
-        // SystemBase.Dispose -> OnDispose (and, for an adapter, ISimulationSystem.OnDispose).
-        // Previously the sub-scheduler was populated only in tests, so no mod system's dispose
-        // hook fired on unload.
         GetOrCreateSubScheduler(modId).AddSystem(instance);
     }
 
     /// <summary>
-    /// Returns all registered systems: core systems first, then mod systems
-    /// in registration order. The returned list is a snapshot — mutating the
-    /// registry after the call does not affect it.
+    /// A snapshot of all registered systems: core first, then the mods', each in registration
+    /// order, so that equal registrations give an equal graph.
     /// </summary>
     public IReadOnlyList<SystemRegistration> GetAllSystems()
     {
@@ -329,53 +284,22 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// Clears mod systems, mod-owned components and any queued world seeders, preserving core
-    /// registrations. Its only callers are the pipeline's two rollback blocks, each of which
-    /// undoes a failed apply.
-    ///
-    /// <para>
-    /// <b>The seeder queue is part of the rollback, and was missed when the queue was added.</b>
-    /// A mod registers its seeder during <c>Initialize</c>, which runs BEFORE the graph build and
-    /// the validation that can still reject the batch. Rolling back without clearing the queue
-    /// leaves a rejected mod's delegate sitting in the registry, and the next successful apply
-    /// drains it: the world would then be authored by code the host had already refused, holding
-    /// its unloaded collectible context alive to do it. The list is drained exactly once by
-    /// <see cref="TakePendingSeeders"/> on the success path, and nothing on that path runs
-    /// between registration and the drain, so clearing here cannot suppress a legitimate seed.
-    /// </para>
-    /// </summary>
-    public void ResetModSystems()
-    {
-        _modSystems.Clear();
-        _componentOwners.Clear();
-        _pendingSeeders.Clear();
-    }
-
-    /// <summary>
-    /// Removes mod systems and components that belong to the given mod id.
-    /// Used when a single mod is unloaded while others remain active.
-    /// K8.3+K8.4 — also clears the mod's Path β ManagedStore&lt;T&gt; instances
-    /// (MOD_OS §9.5 chain step 5) and drops the resolver-dispatch entry.
+    /// Takes out everything <paramref name="modId"/> registered: its API and managed stores, its
+    /// systems, its component ownership and a seeder still in the queue. Other mods are not
+    /// touched. The systems are not disposed here; <see cref="RemoveSubScheduler"/> does that.
     /// </summary>
     /// <param name="modId">Identifier of the mod to clear.</param>
     public void RemoveMod(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
 
-        // Path β cleanup before system/component removal so mod systems
-        // can't observe inconsistent state mid-unload.
         if (_restrictedModApis.TryGetValue(modId, out RestrictedModApi? api))
         {
             api.ClearManagedStores();
             _restrictedModApis.Remove(modId);
         }
 
-        // Reverse pass — indices do not shift on removal.
-        for (int i = _modSystems.Count - 1; i >= 0; i--)
-        {
-            if (_modSystems[i].ModId == modId)
-                _modSystems.RemoveAt(i);
-        }
+        _modSystems.RemoveAll(registration => registration.ModId == modId);
 
         var toRemove = new List<Type>();
         foreach (KeyValuePair<Type, string> pair in _componentOwners)
@@ -386,20 +310,13 @@ internal sealed class ModRegistry : IManagedStorageResolver
         foreach (Type t in toRemove)
             _componentOwners.Remove(t);
 
-        // Symmetry with ResetModSystems: a single-mod removal must not leave that mod's queued
-        // seeder behind for someone else's apply to run. Reverse pass -- indices do not shift.
-        for (int i = _pendingSeeders.Count - 1; i >= 0; i--)
-        {
-            if (_pendingSeeders[i].ModId == modId)
-                _pendingSeeders.RemoveAt(i);
-        }
+        // Left in the queue, it would run at the next apply of some other mod.
+        _pendingSeeders.RemoveAll(pending => pending.ModId == modId);
     }
 
     /// <summary>
-    /// Registers a mod's <see cref="RestrictedModApi"/> instance so the
-    /// <see cref="IManagedStorageResolver"/> implementation can dispatch
-    /// <see cref="ManagedStore{T}"/> queries to it. Called by the pipeline
-    /// after constructing the API for a mod (K8.3+K8.4).
+    /// Makes a mod's API reachable by mod id. Without it the managed stores of the mod do not
+    /// resolve and its systems can neither publish nor subscribe.
     /// </summary>
     internal void RegisterRestrictedModApi(string modId, RestrictedModApi api)
     {
@@ -409,10 +326,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// Removes a mod's <see cref="RestrictedModApi"/> from the resolver
-    /// dispatch table. <see cref="RemoveMod"/> calls this internally; the
-    /// method is exposed separately for tests that exercise the resolver in
-    /// isolation.
+    /// Drops a mod's API alone, for tests of the resolver. <see cref="RemoveMod"/> drops it with
+    /// the rest.
     /// </summary>
     internal void UnregisterRestrictedModApi(string modId)
     {
@@ -420,12 +335,9 @@ internal sealed class ModRegistry : IManagedStorageResolver
         _restrictedModApis.Remove(modId);
     }
 
-    // ===== K10.2 Item 21 — per-mod sub-scheduler ownership =====
-
     /// <summary>
-    /// K10.2 Item 21 — Returns the existing <see cref="ModSubScheduler"/> for
-    /// <paramref name="modId"/>, creating one if absent. К-L9 «Vanilla = mods»:
-    /// vanilla mods are treated identically to third-party.
+    /// The sub-scheduler of <paramref name="modId"/>, created on first use. A vanilla mod gets one
+    /// like any other (К-L9).
     /// </summary>
     public ModSubScheduler GetOrCreateSubScheduler(string modId)
     {
@@ -439,8 +351,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// K10.2 Item 21 — Returns the sub-scheduler for <paramref name="modId"/>
-    /// или <see langword="null"/> if none has been created.
+    /// The sub-scheduler of <paramref name="modId"/>, or <see langword="null"/> when it has none.
     /// </summary>
     public ModSubScheduler? TryGetSubScheduler(string modId)
     {
@@ -449,11 +360,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// K10.2 Item 21 — Removes the sub-scheduler for <paramref name="modId"/>
-    /// and invokes <see cref="ModSubScheduler.Teardown"/>. Consumed by
-    /// ModIntegrationPipeline Step 3.5 (Commit 11) after the native unload
-    /// primitive returns (per S3-Q1 L3 layering: native primitive handles
-    /// native state в parallel; this disposes managed-side mod-system instances).
+    /// Removes the sub-scheduler of <paramref name="modId"/> and disposes its systems. False when
+    /// the mod has none.
     /// </summary>
     public bool RemoveSubScheduler(string modId)
     {
@@ -477,9 +385,9 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// W1 — the owning mod's <see cref="RestrictedModApi"/> for a mod id, used by
-    /// <see cref="SystemContextView"/> to route an SDK system's gated
-    /// Publish/Subscribe through the existing capability gate. Null if unknown.
+    /// The API of <paramref name="modId"/>, or null when it is not registered.
+    /// <see cref="SystemContextView"/> publishes and subscribes through it, which puts a system
+    /// under the same capability gate as its mod.
     /// </summary>
     internal RestrictedModApi? GetModApi(string modId)
         => modId is not null && _restrictedModApis.TryGetValue(modId, out RestrictedModApi? api)
@@ -487,30 +395,9 @@ internal sealed class ModRegistry : IManagedStorageResolver
             : null;
 
     /// <summary>
-    /// W1 BD-1 — constructs an SDK <see cref="ISimulationSystem"/> (parameterless)
-    /// and wraps it in a distinct <c>SystemAdapter&lt;systemType&gt;</c> so the
-    /// executor's type-keyed logic stays correct. Reflection is acceptable here —
-    /// registration is cold (menu-thread, simulation stopped).
-    /// </summary>
-    /// <summary>
-    /// W4 — the mod-facing FACTORY registration path. W1 held it back for want of a consumer
-    /// (<c>ISystemServices</c>'s own doc records that); W4 is that consumer.
-    ///
-    /// <para>
-    /// Without it a mod could only register types with a public parameterless constructor,
-    /// because both construction arms end in a bare <c>Activator.CreateInstance</c>. That is not
-    /// a niche limitation: it is what made <c>MovementSystem</c>, which takes an
-    /// <c>IPathfindingService</c>, impossible to register from a mod at all -- and because a
-    /// throw out of <c>IMod.Initialize</c> rolls back the entire batch, one unconstructible
-    /// system took every other system in the mod down with it.
-    /// </para>
-    ///
-    /// <para>
-    /// It also closes the second half of the same gap. <c>_systemServices</c> was previously
-    /// read at exactly one site, inside the CORE overload, so a service provided for mods
-    /// reached nothing no matter when it was provided -- a wiring gap, not a timing one. This
-    /// overload is the first mod-path reader of that field.
-    /// </para>
+    /// Registers a mod system that <paramref name="factory"/> builds. It is the way for a system
+    /// whose constructor takes an argument; the overload that takes a <see cref="Type"/> needs a
+    /// public parameterless constructor.
     /// </summary>
     internal void RegisterSystem<T>(string modId, Func<ISystemServices, T> factory) where T : class
     {
@@ -521,26 +408,20 @@ internal sealed class ModRegistry : IManagedStorageResolver
         bool isSystemBase = RequireSystemShape(systemType);
         RequireSystemDeclarations(systemType);
 
-        // The MOD path does not demand that services were installed. A mod that needs one closes
-        // over what it built itself -- which is the ordinary case now that services like
-        // pathfinding are game content -- and blocking its registration because the ENGINE had
-        // nothing to offer would be the host's misconfiguration surfacing as the mod's failure.
-        // A mod that does read a member gets a named refusal at that point, the same shape
-        // RequirePresentationSink uses.
+        // No services installed is not an error here: a mod usually closes over what it built
+        // itself. UnprovidedSystemServices refuses if the factory does ask the host.
         T built = factory(_systemServices ?? UnprovidedSystemServices.Instance);
         SystemBase instance = isSystemBase
             ? built as SystemBase ?? throw new InvalidOperationException(
                 $"[MOD REGISTRY ERROR] The factory for '{systemType.FullName}' returned null.")
             : CreateContractAdapter(modId, built, systemType);
 
-        _modSystems.Add(new SystemRegistration(instance, SystemOrigin.Mod, modId));
-        GetOrCreateSubScheduler(modId).AddSystem(instance);
+        AddModSystem(modId, instance);
     }
 
     /// <summary>
-    /// The shape gate shared by both mod registration paths. Returns true when the type is a
-    /// <c>SystemBase</c> (the transitional authoring path, retiring at W5) and false when it is
-    /// an <c>ISimulationSystem</c> (the durable SDK surface).
+    /// Refuses a type that is not a system. True for a <c>SystemBase</c>, false for an
+    /// <c>ISimulationSystem</c>, which needs an adapter.
     /// </summary>
     private static bool RequireSystemShape(Type systemType)
     {
@@ -557,9 +438,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// The declaration gate shared by both mod registration paths: the scheduler needs
-    /// <c>[SystemAccess]</c> to build a context and <c>[TickRate]</c> to resolve cadence, and a
-    /// system missing either is rejected at registration rather than at first tick.
+    /// Refuses a system without <c>[SystemAccess]</c>, which the scheduler needs for a context, or
+    /// without <c>[TickRate]</c>, which it needs for the cadence. Here the author sees the cause.
     /// </summary>
     private static void RequireSystemDeclarations(Type systemType)
     {
@@ -580,6 +460,10 @@ internal sealed class ModRegistry : IManagedStorageResolver
         }
     }
 
+    /// <summary>
+    /// Wraps a mod system for the scheduler. The adapter type is generic in the system type, so
+    /// that two systems stay two types for the duplicate check of <c>DependencyGraph</c>.
+    /// </summary>
     private SystemBase CreateContractAdapter(string modId, object? sim, Type systemType)
     {
         if (sim is not ISimulationSystem)
@@ -594,10 +478,8 @@ internal sealed class ModRegistry : IManagedStorageResolver
     }
 
     /// <summary>
-    /// Constructs <paramref name="systemType"/> parameterlessly, translating the reflection
-    /// failure into the diagnostic a mod author can act on. Split out of
-    /// <see cref="CreateContractAdapter"/> at W4 so the adapter wrap is reachable with an
-    /// instance the CALLER built -- which is what the factory registration path needs.
+    /// Constructs a system without arguments and turns the reflection failure into a message the
+    /// author can act on.
     /// </summary>
     private static object? WrapNewInstance(Type systemType)
     {

@@ -16,42 +16,19 @@ using DualFrontier.Core.Scheduling;
 namespace DualFrontier.Application.Loop;
 
 /// <summary>
-/// Builds an <see cref="EngineSession"/> out of ENGINE parts only, then loads the distribution's
-/// root mod set. It names no component, no event, no system and no AI type — the whole game
-/// arrives through the mod pipeline.
+/// Builds an <see cref="EngineSession"/> out of engine parts and loads the root mods of the
+/// distribution into it. It names no component, event or system: the whole game arrives through
+/// the mod pipeline, and the core system set is empty.
 ///
 /// <para>
-/// <b>Why this class is not called *Bootstrap.</b> DFK005 (severity Error) permits exactly one
-/// managed type whose name ends in "Bootstrap" outside <c>DualFrontier.Core.Interop</c>, and that
-/// name is the one this class replaces. Kernel invariant К-L5 forbids managed bootstrap
-/// FRAGMENTS duplicating the native graph; one composer is one entry, so the invariant holds and
-/// the analyzer needs no change.
+/// A root mod that does not load is fatal. The root set defines the product, so a session without
+/// part of it is not a degraded one. The mod menu reports instead, because what it loads is the
+/// player's choice.
 /// </para>
 ///
 /// <para>
-/// <b>The empty core set is the point.</b> The predecessor registered ten gameplay systems, 21
-/// component types, two factories and five bus-to-render subscriptions before handing anything
-/// to the session. This registers none of them: the dependency graph is built empty, the native
-/// graph is computed over an empty set, and the pipeline's own rebuild at <c>Apply</c> is what
-/// installs the real phases. That shape is not new — the Weather wave gate has run exactly this
-/// way since W3, with an empty core set and a rebuild.
-/// </para>
-///
-/// <para>
-/// <b>Boot load, and why it fails fast.</b> Production had never loaded a mod: the pipeline was
-/// fully constructed and never asked to apply anything, because the only call site sat behind a
-/// menu the Launcher never opened. This calls <c>Apply</c> once, at composition, with the root
-/// set the manifest declares. It throws on any refusal. A distribution missing part of its root
-/// set is not a degraded distribution, it is a broken one, and the menu's warn-and-continue
-/// semantics are wrong for it — that path exists for a player toggling optional content, not for
-/// the product's own definition.
-/// </para>
-///
-/// <para>
-/// <b>Exactly one Apply.</b> This is required, not tidiness. A failing <c>Apply</c> rolls back
-/// through <c>ModRegistry.ResetModSystems</c>, which clears EVERY mod system and component owner
-/// rather than only the failing batch's — so a second boot-time apply that failed would strip
-/// the first one's systems while the active set still listed them.
+/// It is not named "Bootstrap": DFK005 keeps that name for the one entry point in
+/// <c>DualFrontier.Core.Interop</c> (К-L5).
 /// </para>
 /// </summary>
 internal static class EngineComposer
@@ -77,8 +54,7 @@ internal static class EngineComposer
         if (manifest is null) throw new ArgumentNullException(nameof(manifest));
         if (distributionRoot is null) throw new ArgumentNullException(nameof(distributionRoot));
 
-        // Registry-bound world: component type ids come from the explicit ComponentTypeRegistry
-        // (K-L4) rather than the legacy implicit path.
+        // К-L4: component ids come from an explicit registry, which the pipeline fills for each mod.
         var nativeWorld = DualFrontier.Core.Interop.Bootstrap.Run(useRegistry: true);
 
         var ticks = new TickScheduler();
@@ -97,11 +73,9 @@ internal static class EngineComposer
             graph.AddSystem(s);
         graph.Build();
 
-        // К-L12 — the native scheduler graph is cleared and recomputed here. With no engine-side
-        // systems the loop body does not execute, which is correct and worth stating: the native
-        // graph does not mirror mod-registered systems, and nothing in production reads it after
-        // boot (ExecuteTick is entirely managed, and the per-tick native entry points have no
-        // production callers). Mirroring it is ledgered, not done here.
+        // The native graph and the wake registry are process-wide, so a second session in one process
+        // would inherit the first one's. The graph covers the core systems only; mod systems are
+        // not mirrored into it, and the managed scheduler runs every tick.
         SystemGraphInterop.Clear();
         WakeRegistryInterop.Clear();
         for (uint i = 0; i < coreSystems.Count; i++)
@@ -136,8 +110,6 @@ internal static class EngineComposer
 
         var modValidator = new ContractValidator();
         var modContractStore = new ModContractStore();
-        // The pipeline receives the world's component registry so a mod's components take
-        // owner-scoped native ids at Apply (ID-A).
         var pipeline = new ModIntegrationPipeline(
             modLoader, modRegistry, modValidator, modContractStore, services, scheduler,
             faultHandler, nativeWorld.Registry);
@@ -146,7 +118,7 @@ internal static class EngineComposer
         var discoverer = new DefaultModDiscoverer(modsRoot);
         var controller = new ModMenuController(pipeline, discoverer);
 
-        // К-L15 §3.8 — the Background tier drains through a live managed bridge each tick.
+        // The loop drains the native Background tier through it on every tick (К-L15).
         var busBridge = new ManagedBusBridge();
 
         var loop = new GameLoop(scheduler, ticks, bridge, busBridge);
@@ -157,7 +129,7 @@ internal static class EngineComposer
         var session = new EngineSession(
             nativeWorld, busBridge, pipeline, services, loop, controller, shutdownHooks);
 
-        // A quarantined mod surfaces as a session Degraded reason (ELT §4.1).
+        // ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1: a quarantined mod degrades the session.
         scheduler.OnModQuarantined = (modId, tickId) =>
             session.ReportDegraded(DegradedReason.ForQuarantinedMod(modId, tickId));
 
@@ -167,9 +139,7 @@ internal static class EngineComposer
         }
         catch
         {
-            // The session owns the world, the bus and the pipeline; if the root set will not
-            // load there is no viable game, and leaking a live native world out of a failed
-            // composition would be worse than the failure itself.
+            // The caller gets no session to dispose, and the session owns the native world.
             session.Dispose();
             throw;
         }
@@ -185,12 +155,8 @@ internal static class EngineComposer
     /// whole set once, in the manifest's order.
     ///
     /// <para>
-    /// Ids are resolved THROUGH the discoverer rather than by building paths from strings,
-    /// because a discovered mod's own record carries the path the pipeline expects. Resolving
-    /// here rather than letting <c>Apply</c> discover the problem also puts the blame in the
-    /// right place: an id that is absent, malformed, or missing its assembly all reach the
-    /// pipeline as the same "failed to load mod from path" error, which names the path and not
-    /// the id the distribution actually declared.
+    /// The ids are resolved here and not left to <c>Apply</c>, because <c>Apply</c> knows paths: an
+    /// id that is absent would be reported without the name the distribution gave it.
     /// </para>
     /// </summary>
     private static void LoadRootMods(
@@ -205,10 +171,8 @@ internal static class EngineComposer
         var byId = new Dictionary<string, DiscoveredModInfo>(StringComparer.Ordinal);
         foreach (DiscoveredModInfo info in discovered)
         {
-            // Two directories may declare the same id -- a stale copy left by a rename is the
-            // ordinary way it happens -- and the discoverer has no opinion about that: it returns
-            // filesystem order, so last-one-wins would let directory ordering silently pick which
-            // build of a mod the product runs. Refuse instead, naming both paths.
+            // Discovery returns file-system order, so taking either one would let that order choose
+            // which build of a mod the product runs.
             if (byId.TryGetValue(info.Manifest.Id, out DiscoveredModInfo? existing))
             {
                 throw new InvalidOperationException(
@@ -255,11 +219,8 @@ internal static class EngineComposer
                 "path exists for optional content, not for the product's own definition.");
         }
 
-        // Completeness is checked per REGULAR id only. LoadedModIds is built from the regular
-        // mod list; shared mods are tracked separately and have no accessor, so asserting that
-        // every requested id appears would fail on every shared root mod -- of which the vanilla
-        // distribution has one. A shared mod that silently failed to load cannot be detected
-        // through PipelineResult at all; that gap is ledgered rather than papered over here.
+        // LoadedModIds lists regular mods only. A shared mod needs no check here: one that did not
+        // load has already made the result a failure.
         foreach (string id in rootModIds)
         {
             if (kinds[id] == ModKind.Shared) continue;

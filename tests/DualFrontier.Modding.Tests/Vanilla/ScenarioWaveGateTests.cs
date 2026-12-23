@@ -219,11 +219,7 @@ public sealed class ScenarioWaveGateTests : IDisposable
     [Trait("Category", "Integration")]
     public void TheReporterSystemDescribesEveryColonistOnItsSlowTick()
     {
-        // Relocated, and moved DOWN a level. Two engine-side tests used to assert this on the
-        // PawnStateCommand the composition root produced by subscribing to this very event; the
-        // command's handler read none of its fields, so the assertion travelled through a
-        // translation that existed only to be asserted on. The event is where the data is, and
-        // the mod is what registers the system that publishes it.
+        // The event is where the data is, and the mod registers the system that publishes it.
         Apply().Success.Should().BeTrue();
 
         var reported = new List<PawnStateChangedEvent>();

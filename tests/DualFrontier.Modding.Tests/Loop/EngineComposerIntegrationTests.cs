@@ -50,12 +50,6 @@ public sealed class GameLoopSerialCollection
 /// </para>
 ///
 /// <para>
-/// The two tests that asserted on PawnStateCommand went with the engine subscription that
-/// produced it. Their subject moved DOWN a level, onto the domain event the reporter system
-/// publishes, which is where the data actually exists; see the scenario wave gate.
-/// </para>
-///
-/// <para>
 /// Heavier mod-loading flows are covered by the controller-level suite (ModMenuControllerTests)
 /// and the pipeline-level suites. The scope here is "the production constructor chain produces a
 /// working session wired to the same scheduler / services / pipeline state, and refuses a

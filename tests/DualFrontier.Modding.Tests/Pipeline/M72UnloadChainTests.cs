@@ -20,40 +20,18 @@ public sealed record M72UnloadTestEvent(int Value) : IEvent;
 public sealed record M72TestContract(string Marker) : IModContract;
 
 /// <summary>
-/// M7.2 — ALC unload chain steps 1–6 + best-effort failure semantics on
-/// <see cref="ModIntegrationPipeline.UnloadMod"/>. Covers the per-mod
-/// unload protocol from MOD_OS_ARCHITECTURE v1.4 §9.5 / §9.5.1:
-/// <list type="bullet">
-///   <item>Run-flag guard parity with M7.1's <see cref="ModIntegrationPipeline.UnloadAll"/>.</item>
-///   <item>Idempotency for non-active mods.</item>
-///   <item>Per-step verification: subscriptions dropped (1), contracts revoked
-///   (2), systems removed from registry (3), scheduler rebuilt without the
-///   mod's systems (4–5), <see cref="ModLoader.UnloadMod"/> invoked (6).</item>
-///   <item>Best-effort failure discipline (§9.5.1): a step throwing emits a
-///   <see cref="ValidationWarning"/> with <c>(modId, stepNumber)</c> and the
-///   chain continues; the mod is removed from the active set regardless.</item>
-///   <item>UnloadAll regression + refactor: bulk-unload semantics preserved,
-///   M7.1 guard preserved, warnings accumulated across per-mod calls.</item>
-/// </list>
-/// Out of scope (M7.3): step 7 — <c>WeakReference</c> spin loop with GC pump
-/// per v1.4 §9.5 step 7 — and the <c>ModUnloadTimeout</c> warning surface.
-/// Those land in M7.3 alongside Phase 2's carried-debt unload tests.
+/// The unload chain of one mod up to the unload of its context, and its best-effort rule: a step
+/// that fails becomes a warning, the later steps run, and the mod leaves the active set
+/// (MOD_OS_ARCHITECTURE section 9.4, the unload chain).
 /// </summary>
-// EQ_A3 F-50: this suite drives real native mod-unload (df_scheduler_unload_mod_native_state,
-// process-global), now fail-loud-guarded; serialize with the other native-unload suites.
 [Collection("GameLoopSerial")]
 public sealed class M72UnloadChainTests
 {
     private const string TestModId = "tests.regular.m72fullsurface";
 
-    // 1
     [Fact]
     public void UnloadMod_WhenRunning_ThrowsInvalidOperationException_WithCanonicalMessage()
     {
-        // §9.3 / §9.5 — calling UnloadMod while the simulation is running
-        // must throw with the same exact message as UnloadAll's M7.1 guard.
-        // Verbatim string locks the spec wording at assertion level so any
-        // accidental paraphrase trips the test.
         var h = Harness.Build();
         h.Pipeline.Resume();
 
@@ -63,14 +41,9 @@ public sealed class M72UnloadChainTests
             .WithMessage("Pause the scheduler before unloading mods");
     }
 
-    // 2
     [Fact]
     public void UnloadMod_OnNonActiveMod_ReturnsEmptyWarnings_NoThrow()
     {
-        // Idempotency: unloading a mod the pipeline has never seen must
-        // be a silent no-op returning an empty warning list, not an
-        // exception. Mirrors the discipline that menu callers can re-issue
-        // unload requests after a partial failure without special casing.
         var h = Harness.Build();
 
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadMod("tests.regular.nonexistent");
@@ -78,14 +51,9 @@ public sealed class M72UnloadChainTests
         warnings.Should().BeEmpty();
     }
 
-    // 3
     [Fact]
     public void UnloadMod_DropsBusSubscriptions_Step1()
     {
-        // §9.5 step 1 — RestrictedModApi.UnsubscribeAll must drop every
-        // subscription the mod registered through IModApi.Subscribe.
-        // Observable: after UnloadMod, publishing on the bus does NOT
-        // invoke the mod's handler.
         var h = Harness.Build();
         var subscribingMod = new SubscribingMod();
         InjectAndApply(h, subscribingMod);
@@ -97,13 +65,9 @@ public sealed class M72UnloadChainTests
             "step 1 must remove the subscription from the bus before the mod is gone");
     }
 
-    // 4
     [Fact]
     public void UnloadMod_RevokesContracts_Step2()
     {
-        // §9.5 step 2 — IModContractStore.RevokeAll must drop every
-        // contract the mod published via IModApi.PublishContract.
-        // Observable: TryGet<TContract> returns false after UnloadMod.
         var h = Harness.Build();
         InjectAndApply(h, new ContractPublishingMod());
 
@@ -117,13 +81,9 @@ public sealed class M72UnloadChainTests
         contract.Should().BeNull();
     }
 
-    // 5
     [Fact]
     public void UnloadMod_RemovesSystemsFromRegistry_Step3()
     {
-        // §9.5 step 3 — ModRegistry.RemoveMod must drop the mod's system
-        // instances. Observable: after UnloadMod, no system in the
-        // registry has Origin=Mod with this modId.
         var h = Harness.Build();
         InjectAndApply(h, new SystemRegisteringMod());
 
@@ -136,13 +96,9 @@ public sealed class M72UnloadChainTests
         }
     }
 
-    // 6
     [Fact]
     public void UnloadMod_RebuildsSchedulerWithoutModSystems_Step4_5()
     {
-        // §9.5 steps 4–5 — graph rebuild + scheduler swap must drop the
-        // mod's systems from the active phase list while preserving
-        // kernel-origin systems.
         var h = Harness.Build(new CoreSurvivorSystem());
         InjectAndApply(h, new SystemRegisteringMod());
 
@@ -158,14 +114,9 @@ public sealed class M72UnloadChainTests
             "kernel-origin systems must survive a per-mod unload");
     }
 
-    // 7
     [Fact]
     public void UnloadMod_CallsAlcUnload_Step6()
     {
-        // §9.5 step 6 — ModLoader.UnloadMod must be invoked. Verified via
-        // ModLoader.GetLoaded losing the modId. The actual ALC release
-        // (WeakReference verification) is M7.3 territory; M7.2 stops at
-        // ensuring the loader's UnloadMod is called.
         var h = Harness.Build();
         InjectAndApply(h, new ContractPublishingMod());
 
@@ -177,16 +128,11 @@ public sealed class M72UnloadChainTests
             "step 6 must call ModLoader.UnloadMod which removes the mod from _loaded");
     }
 
-    // 8
     [Fact]
     public void UnloadMod_Step2Throws_StepsContinueAndWarningCollected()
     {
-        // §9.5.1 best-effort: when a single step throws, the chain
-        // continues and a ValidationWarning is recorded. Step 2 is the
-        // chosen injection point because IModContractStore is the only
-        // pipeline collaborator behind an interface — sealed concrete
-        // collaborators cannot be wrapped without changing production
-        // surface (see M7.2 implementation note in ModIntegrationPipeline).
+        // Step 2 is the one a test can break: the contract store is the only collaborator behind an
+        // interface.
         var h = Harness.Build(throwingContractStore: true);
         InjectAndApply(h, new SystemRegisteringMod());
 
@@ -194,11 +140,8 @@ public sealed class M72UnloadChainTests
 
         warnings.Should().ContainSingle(w => w.ModId == TestModId);
         warnings[0].Message.Should().Contain("Unload step 2 failed");
-        warnings[0].Message.Should().Contain("§9.5.1");
+        warnings[0].Message.Should().Contain("MOD_OS_ARCHITECTURE section 9.4");
 
-        // Step 1 effect — n/a (no subscribe in fixture). Step 3 effect:
-        // registry no longer contains the mod's systems, proving the
-        // chain continued past the step-2 throw.
         foreach (SystemRegistration reg in h.Registry.GetAllSystems())
             reg.ModId.Should().NotBe(TestModId,
                 "step 3 must run even after step 2 throws (best-effort)");
@@ -206,15 +149,10 @@ public sealed class M72UnloadChainTests
             "step 6 must run even after step 2 throws (best-effort)");
     }
 
-    // 9
     [Fact]
     public void UnloadMod_StepThrows_ModRemovedFromActiveSet()
     {
-        // §9.5.1 invariant — "the mod is removed from the active set
-        // regardless of whether the assembly actually unloaded". A second
-        // UnloadMod call on the same id must therefore be a no-op
-        // (idempotency, returning empty warnings) even after step 2 threw
-        // on the first call.
+        // A second unload that does nothing shows that the mod left the active set.
         var h = Harness.Build(throwingContractStore: true);
         InjectAndApply(h, new SystemRegisteringMod());
 
@@ -227,13 +165,9 @@ public sealed class M72UnloadChainTests
             "after the first unload the mod is no longer in _activeMods regardless of step failures");
     }
 
-    // 10
     [Fact]
     public void UnloadMod_ReturnsWarning_WithModIdAndStepNumber()
     {
-        // Locks the warning shape (§9.5.1: "logs with (modId, stepNumber)")
-        // so callers — primarily M7.5 menu UI — can rely on a stable
-        // message format.
         var h = Harness.Build(throwingContractStore: true);
         InjectAndApply(h, new SystemRegisteringMod());
 
@@ -244,17 +178,10 @@ public sealed class M72UnloadChainTests
         w.Message.Should().Contain($"step 2 failed for mod '{TestModId}'");
     }
 
-    // 11
     [Fact]
     public void UnloadAll_DelegatesToUnloadModForEach_AccumulatesWarnings()
     {
-        // M7.2 refactor — UnloadAll iterates _activeMods and calls
-        // UnloadMod for each. Two mods active → both must be removed,
-        // and per-mod warnings must accumulate into the returned list.
-        // Empty mods are used so two simultaneous Apply calls don't trip
-        // DependencyGraph's duplicate-system-type guard — the assertion
-        // here is about UnloadAll's accumulator, not about apply-time
-        // graph mechanics.
+        // Mods without systems: two mods that register one system type cannot be active together.
         var h = Harness.Build(throwingContractStore: true);
         InjectAndApply(h, new EmptyMod(), modId: "tests.regular.m72.alpha");
         InjectAndApply(h, new EmptyMod(), modId: "tests.regular.m72.beta");
@@ -269,13 +196,9 @@ public sealed class M72UnloadChainTests
             "every mod must be removed regardless of step-level failures");
     }
 
-    // 12
     [Fact]
     public void UnloadAll_OnEmptyActiveSet_RebuildsKernelOnlyScheduler()
     {
-        // Regression — the empty-active-set path must still install a
-        // kernel-only graph (preserved from the pre-M7.2 UnloadAll
-        // semantics).
         var h = Harness.Build(new CoreSurvivorSystem());
 
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadAll();
@@ -285,14 +208,9 @@ public sealed class M72UnloadChainTests
             "with no active mods the scheduler must hold the kernel-only graph");
     }
 
-    // 13
     [Fact]
     public void UnloadAll_PreservesM71Guard_ThrowsWhenRunning()
     {
-        // CRITICAL regression guard for M7.1 — UnloadAll's run-flag
-        // guard must continue to fire after the M7.2 refactor. If this
-        // breaks, the M7.1 invariant is gone and the M0–M7.1 baseline is
-        // at risk. STOP and investigate before proceeding.
         var h = Harness.Build();
         h.Pipeline.Resume();
 
@@ -393,12 +311,7 @@ public sealed class M72UnloadChainTests
 
     // --- Test seam: throwing contract store ---------------------------------
 
-    /// <summary>
-    /// Decorator that delegates everything to an inner real
-    /// <see cref="IModContractStore"/> except <see cref="RevokeAll"/>,
-    /// which always throws. Used to inject a step-2 failure into the
-    /// unload chain so §9.5.1 best-effort discipline can be verified.
-    /// </summary>
+    /// <summary>A contract store whose <see cref="RevokeAll"/> always throws.</summary>
     private sealed class ThrowingRevokeAllContractStore : IModContractStore
     {
         private readonly IModContractStore _inner;
@@ -416,8 +329,7 @@ public sealed class M72UnloadChainTests
 
         public void RevokeAll(string modId)
             => throw new InvalidOperationException(
-                "Test seam: ThrowingRevokeAllContractStore.RevokeAll always throws " +
-                "to exercise §9.5.1 best-effort failure semantics.");
+                "Test seam: ThrowingRevokeAllContractStore.RevokeAll always throws.");
     }
 
     // --- Test fixture mods --------------------------------------------------

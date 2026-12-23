@@ -8,8 +8,7 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Manifest;
 
 /// <summary>
-/// Acceptance coverage for the ModManifest v2 schema extension:
-/// <see cref="ModKind"/>, default values, v2 construction,
+/// The manifest object: <see cref="ModKind"/>, the default values, construction with every field,
 /// <see cref="ModManifest.EffectiveApiVersion"/>, and the
 /// <see cref="BridgeImplementationAttribute.Replaceable"/> flag.
 /// </summary>
@@ -70,7 +69,7 @@ public sealed class ModManifestV2Tests
         manifest.Dependencies.Should().BeEmpty();
     }
 
-    // --- v2 construction ----------------------------------------------------
+    // --- Construction -------------------------------------------------------
 
     [Fact]
     public void v2_construction_with_ApiVersion_sets_field()
@@ -142,7 +141,7 @@ public sealed class ModManifestV2Tests
     }
 
     [Fact]
-    public void EffectiveApiVersion_falls_back_to_RequiresContractsVersion_when_ApiVersion_null()
+    public void EffectiveApiVersion_reads_RequiresContractsVersion_as_a_caret_floor()
     {
         ModManifest manifest = new()
         {
@@ -151,14 +150,34 @@ public sealed class ModManifestV2Tests
         };
 
         manifest.EffectiveApiVersion.Floor.Should().Be(new ContractsVersion(2, 3, 4));
-        manifest.EffectiveApiVersion.Kind.Should().Be(VersionConstraintKind.Exact);
+        manifest.EffectiveApiVersion.Kind.Should().Be(VersionConstraintKind.Caret);
+    }
+
+    /// <summary>
+    /// The field has always been read by <see cref="ContractsVersion.IsCompatible"/>. The
+    /// constraint must accept the same versions, or a manifest without <c>apiVersion</c> would
+    /// stop loading at the next minor version of the contracts.
+    /// </summary>
+    [Theory]
+    [InlineData("2.3.4", "2.3.3")]
+    [InlineData("2.3.4", "2.3.4")]
+    [InlineData("2.3.4", "2.3.5")]
+    [InlineData("2.3.4", "2.2.9")]
+    [InlineData("2.3.4", "2.4.0")]
+    [InlineData("2.3.4", "3.3.4")]
+    [InlineData("^2.3.4", "2.4.0")]
+    public void EffectiveApiVersion_agrees_with_IsCompatible(string required, string available)
+    {
+        ModManifest manifest = new() { RequiresContractsVersion = required };
+        ContractsVersion version = ContractsVersion.Parse(available);
+
+        manifest.EffectiveApiVersion.IsSatisfiedBy(version).Should().Be(
+            ContractsVersion.IsCompatible(ContractsVersion.Parse(required), version));
     }
 
     [Fact]
     public void Default_manifest_EffectiveApiVersion_floor_is_2_0_0()
     {
-        // W2/BD-3: the default RequiresContractsVersion tracks the current contract
-        // major, so an omitted-version manifest floors at 2.0.0 (bumped from 1.0.0).
         ModManifest manifest = new();
 
         manifest.EffectiveApiVersion.Floor.Should().Be(new ContractsVersion(2, 0, 0));

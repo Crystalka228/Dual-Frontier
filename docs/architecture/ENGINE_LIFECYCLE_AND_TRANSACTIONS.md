@@ -86,7 +86,7 @@ Corollaries:
 
 ### 2.1 Mod Apply — the conformant transition
 
-`ModIntegrationPipeline.Apply` (`src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs:209`) already implements the vocabulary. Mapping its five steps (MOD_OS_ARCHITECTURE §8.1 (the Apply pipeline); predecessor record at `historical/MOD_PIPELINE.md`):
+`ModIntegrationPipeline.Apply` (`src/DualFrontier.Application/Modding/ModIntegrationPipeline.cs:209`) already implements the vocabulary. Mapping its steps (MOD_OS_ARCHITECTURE §8.1 (the Apply pipeline); predecessor record at `historical/MOD_PIPELINE.md`):
 
 | MOD_PIPELINE step | Stage |
 |---|---|
@@ -94,11 +94,12 @@ Corollaries:
 | [2] `ContractValidator.Validate` (version + write-write) | validate |
 | [3] `IMod.Initialize(RestrictedModApi)` — registration | prepare (see caveat) |
 | [4] `DependencyGraph.Reset()+AddSystems()+Build()` on a **local** graph | prepare + final validate (`Build` proves acyclicity) |
-| [5] `ParallelSystemScheduler.Rebuild(phases)` | **commit** — phases, metadata and context cache swap together (`src/DualFrontier.Core/Scheduling/ParallelSystemScheduler.cs:191-222`) |
+| [5] `ParallelSystemScheduler.Rebuild(phases)`, then the world seeders | prepare (contexts, `Initialize` of the new systems, all before the install), then the install of phases, metadata and contexts as one object; it can still be put back |
+| [6] the batch joins the active set | **commit** |
 
 Quiesce is the `_isRunning` guard — `Apply` throws `InvalidOperationException("Pause the scheduler before applying mods")` (`ModIntegrationPipeline.cs:213-214`, MOD_OS_ARCHITECTURE §9.3 (pause-before-apply)). Reclaim is `ALC.Unload()` on every departing mod (MOD_OS_ARCHITECTURE §9.2) plus the faulted-set drain (`ModIntegrationPipeline.cs:216-229`). Resume is `ModIntegrationPipeline.Resume()`. Per-mod partial success is first-class: `PipelineResult(..., LoadedModIds, FailedModIds)` (MOD_OS_ARCHITECTURE §8.4 (pipeline result)). The commit guarantee is stated (MOD_OS_ARCHITECTURE §8.3: "the graph is always consistent — either the old working one, or the new fully built one") and tested (`Pipeline_build_failure_leaves_old_scheduler_intact`, `historical/MOD_PIPELINE.md` §tests).
 
-Caveat (residual): step [3] mutates the *live* `ModRegistry` before commit; rollback relies on `ResetModSystems`/`RemoveMod` compensation rather than a candidate registry. Acceptable today; a candidate-scoped registry is the eventual clean shape. Quiesce is a flag, not an acknowledged boundary — Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs:71,110,82`).
+Caveat (residual): step [3] mutates the *live* `ModRegistry` before commit, and the seeders write the live world. The registry is compensated for each mod of the batch by the steps of the unload chain (MOD_OS_ARCHITECTURE §8.3 (the commit guarantee)); the world is not (ledger F-58). Acceptable today; a candidate-scoped registry is the eventual clean shape. Quiesce is a flag, not an acknowledged boundary — Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs:71,110,82`).
 
 ### 2.2 Mod unload / disable — commit vs reclamation, separated
 
@@ -119,7 +120,7 @@ The same event — "a mod system throws at runtime" — was specified three inco
 2. **`historical/MOD_PIPELINE.md` §ModFaultHandler** (retired): the chain runs **now**, but "Step [7] (DependencyGraph rebuild) is deferred… the mod's systems are marked `Disabled` in the scheduler, and the graph is rebuilt the next time the mod menu is opened."
 3. **`historical/ISOLATION.md` §"ModFaultHandler — lifecycle on a mod fault"** (retired): an **immediate** "strict sequence" of all six steps — log, unsubscribe, evict from scheduler, `IMod.Unload` with timeout ("the call is aborted when the timeout elapses"), ALC unload, publish `ModDisabledEvent`.
 
-Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is rethrown, which ends the process. A mod-origin fault is reported to `ModFaultHandler.ReportFault`, which keeps the mod id and drops the message; the scheduler adds the mod to `ModQuarantine`, so its systems are skipped for the rest of the session, and the session gains a Degraded reason (§4.1). `DomainEventBus` delivery routes a subscriber fault through the same method and does not quarantine: a mod subscriber with a captured context is reported and delivery continues. A throw from a system's `Initialize` or from a world seeder is not contained.
+Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is rethrown, which ends the process. A mod-origin fault is reported to `ModFaultHandler.ReportFault`, which keeps the mod id and drops the message; the scheduler adds the mod to `ModQuarantine`, so its systems are skipped for the rest of the session, and the session gains a Degraded reason (§4.1). `DomainEventBus` delivery routes a subscriber fault through the same method and does not quarantine: a mod subscriber with a captured context is reported and delivery continues. A throw from a system's `Initialize` or from a world seeder during `Apply` refuses the batch (§2.1).
 
 The reported set is drained by the next `ModIntegrationPipeline.Apply`, which unloads each mod in it. After boot only `ModMenuController.Commit` calls `Apply`, and no production code drives the controller. `ModLoader.HandleModFault` has no caller in `src/`. Nothing shows a fault to the user (ledger F-97).
 
@@ -246,10 +247,10 @@ Coverage today, per transition:
 
 | Transition | (a) commit atomicity | (b) reclaim-failure isolation | (c) quiesce refusal |
 |---|---|---|---|
-| Mod Apply | **exists** (`Pipeline_build_failure_leaves_old_scheduler_intact`) | partial (fault-drain path untested) | **exists** (`M71PauseResumeTests.cs`; throw at `ModIntegrationPipeline.cs:213`) |
+| Mod Apply | **exists** (`ApplyTransactionTests`, at each stage; `Pipeline_build_failure_leaves_old_scheduler_intact`) | partial (fault-drain path untested) | **exists** (`M71PauseResumeTests.cs`; throw at `ModIntegrationPipeline.cs:213`) |
 | Mod unload | **exists** (`Pipeline_unload_removes_mod_systems_from_scheduler`) | **exists** (`M72UnloadChainTests.cs` step-throw seams) | **exists** (throw at `ModIntegrationPipeline.cs:566`) |
 | Mod fault | **exists** (`SchedulerFaultDispatchTests`: quarantine after a system fault) | missing | n/a (fault arrives mid-tick by definition; quarantine takes effect from the next run) |
-| Graph rebuild | **exists** (shared with Apply; `ParallelSystemScheduler.Phases` exposed for it, `ParallelSystemScheduler.cs:224-229`) | n/a | flag-check only |
+| Graph rebuild | **exists** (`SchedulerRebuildTests`; shared with Apply) | n/a | flag-check only |
 | Swapchain recreation | **exists** (device-free — `PrepareBeforeReclaimTests`, EQ_A4) | device-dependent (real-GPU run) | n/a (`WaitIdle` quiesce) |
 | World shutdown | missing (no session state to observe, §3.2) | missing (no test injects a throwing teardown step) | **exists** (`EngineSessionTransactionTests`: an injected fence miss aborts without teardown) |
 | Save snapshot | deferred with A7 | — | — |
@@ -273,7 +274,7 @@ Coverage today, per transition:
 - **OQ-4** Retry policies for class 2: per-subsystem constants or a config surface? (No config layer exists anywhere today.)
 - **OQ-5** Shutdown quiesce timeout -- **CLOSED by К-L20:** a missed fence fails fast in both configurations.
 - **OQ-6** Where do lifecycle events live long-term — managed log only, or the native observability API (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 19)?
-- **OQ-7** Should Apply's step [3] (`IMod.Initialize`, §2.1 caveat) move to a candidate-scoped `ModRegistry` so prepare never touches live state, or is compensation-based rollback (`ResetModSystems`) acceptable permanently?
+- **OQ-7** Should Apply's step [3] (`IMod.Initialize`, §2.1 caveat) move to a candidate-scoped `ModRegistry` so prepare never touches live state, or is compensation-based rollback (the unload steps, for each mod of the batch) acceptable permanently?
 
 **Explicit LOCKED-doc conflicts this contract resolves (or exposes):**
 
@@ -292,6 +293,6 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. |
+| 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 names the per-image semaphores and the failed wait of a swapchain recreation. §2.1, §2.3 and §5 follow `Apply` as one transaction: the graph is installed after every system has initialized, and the commit is the entry into the active set. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |
