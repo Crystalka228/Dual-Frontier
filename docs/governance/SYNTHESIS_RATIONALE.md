@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.3
+version: 1.0.4
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ is_meta_entry: true
 meta_role: register_provenance
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 2.1.2 states the K-L range the requirement entries hold. No schema change.'
+last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7 no longer links the rendered register, which is removed. No schema change.'
 reviewer: Crystalka
 ---
 
@@ -339,7 +339,6 @@ This document is **subordinate to FRAMEWORK**: amendments must follow Tier 1 LOC
 - [FRAMEWORK.md](./FRAMEWORK.md) — governance framework specification (this document is provenance layer for it)
 - [PROJECT_AXIOMS.md](./PROJECT_AXIOMS.md) — foundational project axioms (PA-001..PA-004). SYNTHESIS_RATIONALE traces framework derivation от 5 industry standards; PROJECT_AXIOMS traces framework MOTIVATION (solo-developer + AI-pipeline audience profile justifies the governance complexity per PA-003).
 - [REGISTER.yaml](./REGISTER.yaml) — operational SoT (schema implements selected elements)
-- [REGISTER_RENDER.md](./REGISTER_RENDER.md) — human-readable rendered derivative
 
 Source standards (background reading; not authoritative for project, contextual only):
 - DO-178C — RTCA DO-178C / EUROCAE ED-12C, Software Considerations in Airborne Systems and Equipment Certification (2011)
