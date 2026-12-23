@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.5
+version: 2.3.6
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.3.5 -> 2.3.6 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -47,7 +47,7 @@ When execution encounters a testing question this document does not answer, the 
 
 The managed test stack is **xUnit 2.9.3 + AwesomeAssertions 9.6.0 + Microsoft.NET.Test.Sdk 18.13.0 + xunit.runner.visualstudio 4.0.2** (AwesomeAssertions is the Apache-2.0 community fork that replaced FluentAssertions 6.12.1 at the 2026-07-17 STACK_UPDATE cascade — the FluentAssertions package id is never used again; its 8.x line is paid-commercial), all version-resolved through Central Package Management (`Directory.Packages.props` at repo root). The analyzer-test project additionally references **Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit 1.1.2** plus an explicit **Microsoft.CodeAnalysis.CSharp.Workspaces 5.9.0** override (the override forces the CPM-pinned Workspaces to win over the testing package's transitive 1.0.1 — without it MEF composition fails at first run; recorded in `tests/DualFrontier.Analyzers.Tests/DualFrontier.Analyzers.Tests.csproj`). The native test stack is a standalone C++ selftest executable built by CMake (§2.5).
 
-CI truth: two workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project, on every pull request and every push to `main`; `.github/workflows/gitleaks.yml` is the secret scan. No CI job builds the solution or runs the full suite -- the ledger row F-92 owns that gap. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. Every other build and test gate named in this document is executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
+CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU and no display, where the tests gated on those skip. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the gated tests or the Launcher smoke. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the gated tests and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
 
 ### §1.4 — Authority chain
 
@@ -568,6 +568,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

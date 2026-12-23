@@ -56,7 +56,7 @@ public static class RegisterSync
     public static int Validate(string repoRoot, bool armed, TextWriter output)
     {
         CorpusLoad load = LoadCorpus(repoRoot);
-        List<Finding> findings = CollectFindings(load, repoRoot);
+        List<Finding> findings = CollectFindings(load, repoRoot, LoadSupplement(repoRoot));
         return ReportAndExit(findings, armed, load, output, "validate", wrote: null);
     }
 
@@ -65,14 +65,15 @@ public static class RegisterSync
     {
         CorpusLoad load = LoadCorpus(repoRoot);
         var globals = GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot));
-        List<Finding> findings = CollectFindings(load, repoRoot, globals);
+        IReadOnlyList<Dictionary<string, object?>> supplement = LoadSupplement(repoRoot);
+        List<Finding> findings = CollectFindings(load, repoRoot, supplement, globals);
 
         if (IsBlocking(findings, armed))
         {
             return ReportAndExit(findings, armed, load, output, "sync", wrote: false);
         }
 
-        string archive = Validators.RenderArchive(load.Docs, globals, registerVersion, LoadSupplement(repoRoot));
+        string archive = Validators.RenderArchive(load.Docs, globals, registerVersion, supplement);
         string surface = Validators.RenderAuthoritySurface(load.Docs);
         bool wroteArchive = WriteIfChanged(RepoPaths.RegisterPath(repoRoot), archive);
         bool wroteSurface = WriteIfChanged(RepoPaths.AuthoritySurfacePath(repoRoot), surface);
@@ -99,7 +100,7 @@ public static class RegisterSync
     private static readonly YamlDotNet.Serialization.IDeserializer SupplementDeserializer =
         new YamlDotNet.Serialization.DeserializerBuilder().IgnoreUnmatchedProperties().Build();
 
-    /// <summary>Loads the provisional non-.md supplement's documents, or an empty list when absent.</summary>
+    /// <summary>Loads the non-.md supplement's documents, or an empty list when absent.</summary>
     private static IReadOnlyList<Dictionary<string, object?>> LoadSupplement(string repoRoot)
     {
         string path = Path.Combine(RepoPaths.GovernanceDir(repoRoot), "REGISTER_SUPPLEMENT.yaml");
@@ -117,13 +118,27 @@ public static class RegisterSync
         public List<Dictionary<string, object?>>? documents { get; set; }
     }
 
-    private static List<Finding> CollectFindings(CorpusLoad load, string repoRoot, GlobalsCollections? globals = null)
+    private static List<Finding> CollectFindings(
+        CorpusLoad load,
+        string repoRoot,
+        IReadOnlyList<Dictionary<string, object?>> supplement,
+        GlobalsCollections? globals = null)
     {
         var findings = new List<Finding>(load.WalkFindings);
-        findings.AddRange(Validators.RunAll(load.Docs));
+        findings.AddRange(Validators.RunAll(load.Docs, supplement));
+        findings.AddRange(Validators.SupplementPathFindings(supplement, path => IsFileUnder(repoRoot, path)));
         findings.AddRange((globals ?? GlobalsCollections.Load(RepoPaths.GovernanceDir(repoRoot))).Validate());
         findings.AddRange(LedgerRowForm.Validate(repoRoot));
         return findings;
+    }
+
+    /// <summary>True when the path names a file inside the root; an absolute path or one that climbs out does not.</summary>
+    private static bool IsFileUnder(string repoRoot, string relPath)
+    {
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoRoot)) + Path.DirectorySeparatorChar;
+        return !Path.IsPathRooted(relPath)
+            && Path.GetFullPath(relPath, root).StartsWith(root, StringComparison.Ordinal)
+            && File.Exists(Path.GetFullPath(relPath, root));
     }
 
     private static bool IsBlocking(IEnumerable<Finding> findings, bool armed) =>

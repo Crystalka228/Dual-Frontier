@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using YamlDotNet.Serialization;
 
@@ -28,6 +29,9 @@ public static class Validators
 
     public static readonly IReadOnlySet<string> ValidCategories =
         new HashSet<string> { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J" };
+
+    /// <summary>The fields that hold a date: each is a calendar date in the YYYY-MM-DD form (FRAMEWORK 14.3).</summary>
+    public static readonly IReadOnlyList<string> DateFields = new[] { "first_authored", "last_modified" };
 
     public static readonly IReadOnlySet<int> ValidTiers = new HashSet<int> { 1, 2, 3, 4, 5 };
 
@@ -102,7 +106,7 @@ public static class Validators
 
     // --- G-SCHEMA (always Error) ---
 
-    /// <summary>Required fields, enum membership, id format, and the outlawed PENDING-* commit placeholder.</summary>
+    /// <summary>Required fields, enum membership, id format, date form, and the outlawed PENDING-* commit placeholder.</summary>
     public static IEnumerable<Finding> ValidateSchema(Frontmatter fm)
     {
         foreach (string field in RequiredFields)
@@ -110,6 +114,16 @@ public static class Validators
             if (!fm.ContainsKey(field))
             {
                 yield return Error(GateCatalog.Schema, fm, $"missing required field \"{field}\"");
+            }
+        }
+
+        foreach (string field in DateFields)
+        {
+            if (fm.ContainsKey(field) && !DateOnly.TryParseExact(
+                    fm.Str(field), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                yield return Error(GateCatalog.Schema, fm,
+                    $"{field} '{fm.Str(field) ?? "null"}' is not a YYYY-MM-DD date (FRAMEWORK 14.3)");
             }
         }
 
@@ -225,18 +239,30 @@ public static class Validators
 
     /// <summary>
     /// G-XREF + G-TERMINAL (cross-ref half). Every supersedes / superseded_by /
-    /// deprecated_by names an enrolled id; a supersedes[T] requires T.superseded_by
-    /// to RESOLVE (the authorizing-record semantic -- successor OR enrolled cascade
-    /// brief -- FRAMEWORK 3.3.2), not to equal the asserting id.
+    /// deprecated_by names an enrolled id -- a document's or a supplement
+    /// entry's; a supersedes[T] requires T.superseded_by to RESOLVE (the
+    /// authorizing-record semantic -- successor OR enrolled brief -- FRAMEWORK
+    /// 3.3.2), not to equal the asserting id.
     /// </summary>
-    public static IEnumerable<Finding> CrossReferenceFindings(IReadOnlyList<Frontmatter> docs)
+    public static IEnumerable<Finding> CrossReferenceFindings(
+        IReadOnlyList<Frontmatter> docs,
+        IReadOnlyList<Dictionary<string, object?>>? supplementDocs = null)
     {
-        var byId = new Dictionary<string, Frontmatter>(StringComparer.Ordinal);
+        // Each enrolled id with the superseded_by pointer it carries.
+        var byId = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (Dictionary<string, object?> entry in supplementDocs ?? Array.Empty<Dictionary<string, object?>>())
+        {
+            if (entry.GetValueOrDefault("register_id")?.ToString() is { } id)
+            {
+                byId[id] = entry.GetValueOrDefault("superseded_by")?.ToString();
+            }
+        }
+
         foreach (Frontmatter doc in docs)
         {
             if (doc.RegisterId is { } id)
             {
-                byId[id] = doc;
+                byId[id] = doc.SupersededBy;
             }
         }
 
@@ -244,13 +270,13 @@ public static class Validators
         {
             foreach (string target in doc.Supersedes)
             {
-                if (!byId.TryGetValue(target, out Frontmatter? other))
+                if (!byId.TryGetValue(target, out string? sb))
                 {
                     yield return Report(GateCatalog.Xref, doc, $"supersedes \"{target}\" which is not enrolled");
                     continue;
                 }
 
-                if (other.SupersededBy is not { } sb || !byId.ContainsKey(sb))
+                if (sb is null || !byId.ContainsKey(sb))
                 {
                     yield return Report(GateCatalog.Xref, doc,
                         $"supersedes \"{target}\" but \"{target}\" has no resolving superseded_by pointer (FRAMEWORK 3.3.2)");
@@ -282,6 +308,25 @@ public static class Validators
     }
 
     /// <summary>
+    /// G-PATH (supplement half). Every REGISTER_SUPPLEMENT entry names, in
+    /// <c>path</c>, a file of the repository (FRAMEWORK 14.5).
+    /// </summary>
+    public static IEnumerable<Finding> SupplementPathFindings(
+        IReadOnlyList<Dictionary<string, object?>> supplementDocs, Func<string, bool> isRepositoryFile)
+    {
+        foreach (Dictionary<string, object?> entry in supplementDocs)
+        {
+            string? path = entry.GetValueOrDefault("path")?.ToString();
+            if (string.IsNullOrEmpty(path) || !isRepositoryFile(path))
+            {
+                yield return new Finding(GateCatalog.EnrolledPath, Severity.Report,
+                    entry.GetValueOrDefault("register_id")?.ToString() ?? "REGISTER_SUPPLEMENT.yaml",
+                    $"supplement path '{path}' is not a file of the repository (FRAMEWORK 14.5)");
+            }
+        }
+    }
+
+    /// <summary>
     /// G-RATIO -- the special_case_rationale share of the corpus (FRAMEWORK 10 #5).
     /// Reports (exit-affecting under --armed) when the share reaches
     /// <see cref="RationaleThresholdPercent"/>, otherwise a Monitor line printing
@@ -303,7 +348,9 @@ public static class Validators
     }
 
     /// <summary>Schema + all gates over a whole corpus (does not include the no-frontmatter / parse errors, which the walker emits).</summary>
-    public static IReadOnlyList<Finding> RunAll(IReadOnlyList<Frontmatter> docs)
+    public static IReadOnlyList<Finding> RunAll(
+        IReadOnlyList<Frontmatter> docs,
+        IReadOnlyList<Dictionary<string, object?>>? supplementDocs = null)
     {
         var findings = new List<Finding>();
         foreach (Frontmatter doc in docs)
@@ -313,7 +360,7 @@ public static class Validators
         }
 
         findings.AddRange(DuplicateIdFindings(docs));
-        findings.AddRange(CrossReferenceFindings(docs));
+        findings.AddRange(CrossReferenceFindings(docs, supplementDocs));
         findings.Add(RationaleRatio(docs));
         return findings;
     }

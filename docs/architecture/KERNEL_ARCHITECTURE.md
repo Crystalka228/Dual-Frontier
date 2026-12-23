@@ -23,7 +23,6 @@ requirements_authored:
 - REQ-K-L3
 - REQ-K-L4
 - REQ-K-L5
-- REQ-K-L6
 - REQ-K-L7
 - REQ-K-L7_1
 - REQ-K-L8
@@ -380,6 +379,8 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 >
 > **Layer registration**: Mod-registered layers declare via `[Layer(LayerType.Intent | CombatFeedback)]` attribute (Contracts/Display) + capability tokens `kernel.layer.intent:{FQN}` / `kernel.layer.combat_feedback:{FQN}` (granular per FQN per tier per S3-Q5 + S8-Q3 pattern). Per К-L9 «Vanilla = mods», vanilla layers register through same attribute + capability pattern.
 
+**Current-wiring note (2026-12-22)**: the layer descriptors the registry emits are `<owner>.layer.intent:{FQN}` and `<owner>.layer.combat_feedback:{FQN}`, not the `kernel.layer.*` the canonical text names, and a manifest cannot declare them ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) section 3.2). No production code constructs a `CompositionFramework` or registers a layer, and no production type carries `[Layer]`: the framework is exercised by tests only.
+
 **Falsifiability**: composition order violated; layer latency contracts cross-coupled; vanilla layer privilege at registration; CombatFeedback rendering degrading the К-L15 fast-tier contract.
 
 **Implementation artifacts**: `src/DualFrontier.Application/Display/{CompositionFramework,SimStateLayer,IntentOverlayLayer,CombatFeedbackLayer,Layer,ILayerRenderContext}.cs`; `src/DualFrontier.Contracts/Display/{LayerAttribute,LayerType}.cs`; layer-token scan `src/DualFrontier.Core/Modding/KernelCapabilityRegistry.cs`.
@@ -661,7 +662,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
-| 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. |
+| 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. К-L17 gains a current-wiring note: the emitted layer descriptors carry the owner's name, and no production code composes a layer. The requirement entry of the superseded К-L6 is gone. |
 | 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
 | 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |
 | 1.4.2 | 2026-08-31 | **PATCH — W4_COMPOSITION_ROOT.** К-L5 implementation artifacts: `Loop/GameBootstrap.cs` → `Loop/EngineComposer.cs`. The invariant text is UNCHANGED — it forbids managed bootstrap FRAGMENTS duplicating the native graph, and one composer is still one entry. Recorded alongside it: the successor deliberately carries no `Bootstrap` suffix, because DFK005 permitted exactly one such name outside `DualFrontier.Core.Interop` and W4 retired that permission rather than transferring it. |
