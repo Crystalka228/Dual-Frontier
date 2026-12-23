@@ -3,8 +3,8 @@
 # (dotnet run --project tools/DualFrontier.Governance -- map who-does <word>).
 # A word that no module uses fails validate --armed.
 
-verbs: [access, apply, call, compare, deliver, discover, dispatch, find, hash, judge, parse, record, register, sort,
-  start, store, unload, validate]
+verbs: [access, apply, call, check, compare, compose, deliver, discover, dispatch, explain, find, hash, imitate, judge,
+  pack, parse, record, register, select, sort, start, store, unload, validate, wake]
 
 # is: one line. also: other names somebody may look for. trace: a pattern typical of the code that does it, and the
 # kinds of file it is for; a hit outside the owner and the modules that repeat it fails validate --armed.
@@ -21,10 +21,14 @@ objects:
   directory:
     is: A directory found by what lies in it, from a start upwards
     also: [repository root, program directory, upward search, own files]
-    trace: {pattern: '\b(\w+)\s*=\s*\1\.Parent\b', in: [cs]}
+    trace: {pattern: '(?s)\b(\w+)\s*=\s*\1\.Parent\b(?<=\bDirectoryInfo\b.*)', in: [cs]}
   engine-run:
     is: One run of the game under a tool, from the start to the verdict
     also: [verdict, exit code, launch, breakage]
+  entity-id:
+    is: An entity id as one 64-bit number, the version high and the index low
+    also: [packed entity, entity number]
+    trace: {pattern: '(?si)\b(?:hi|version)\)?\s*<<\s*32\)?\s*\|\s*(?:lo|index|\(uint\)\w+\.index)\b(?<=entity.*)', in: [cs, cpp, h]}
   entity-storage:
     is: The entities and components of a world, in native memory
     also: [world, component store, span, write batch]
@@ -38,15 +42,29 @@ objects:
     is: Nodes put into an order that keeps every edge between them
     also: [topological sort, dependency order, phases, load order]
     trace: {pattern: '(?i)\bin_?degree\b', in: [cs, cpp, h]}
+  library-load:
+    is: A native library that the system loads, or does not
+    also: [missing library, shared library]
+  manifest-json:
+    is: The JSON of a manifest file and what it may look like
+    also: [json options, comments in json]
+    trace: {pattern: '(?si)JsonCommentHandling\.Skip(?:(?<=manifest.*)|(?=.*manifest))', in: [cs]}
   mod:
     is: A mod from its folder to its place in the running session
     also: [plugin, mod pipeline]
+  mod-capability:
+    is: What a mod may do, as a token in its manifest
+    also: [capability token, permission]
   mod-fault:
     is: An exception that code of a mod lets out
-    also: [mod error, mod crash]
+    also: [mod error, mod crash, exception text, error message]
   mod-manifest:
     is: The file mod.manifest.json
-    also: [mod.manifest.json, manifest parser]
+    also: [mod.manifest.json, manifest parser, mod id]
+  mod-owner:
+    is: "The name that owns what a mod registers: mod. and its id"
+    also: [owner string, namespace of a mod]
+    trace: {pattern: '"mod\."\s*\+\s*[\w.]*[mM]odId|\$"mod\.\{[\w.]*[mM]odId', in: [cs]}
   name:
     is: A name turned into a number
     also: [fnv, hash function, id of a name]
@@ -57,9 +75,19 @@ objects:
   picture:
     is: A frame of the game as pixels
     also: [screenshot, frame capture, image, png]
+  system:
+    is: A system of the simulation and when it runs
+    also: [tick rate, runqueue, wake registry]
   text:
     is: A text kept once in a world and named by a handle
     also: [interned string, string pool]
+  tool-argument:
+    is: A number or a time a caller gives to a tool of the bridge
+    also: [limit, page size]
+  write-conflict:
+    is: Two systems that write one component
+    also: [write-write conflict, access conflict]
+    trace: {pattern: '"(?:\[SCHEDULER ERROR\] )?Write(?:-write)? conflict', in: [cs, cpp]}
 
 # The modules that have no block yet. The list only shrinks: write the block and take the line off. A module that
 # repeats a capability says so here until it has a block, in the form of the block:
@@ -77,15 +105,18 @@ without_block:
   - mods/DualFrontier.Mod.Vanilla.World
   - mods/DualFrontier.Mod.Weather
   - mods/DualFrontier.Mod.Weather.Contracts
-  - native/DualFrontier.Core.Native
   - src/DualFrontier.AI
-  - src/DualFrontier.Application
-  - src/DualFrontier.Application/Loop
-  - src/DualFrontier.Application/Modding
+  - src/DualFrontier.Application:
+      manifest-json.parse: The manifest of the game; the same JSON, but an unknown key is refused
+      name.hash: The bus gives an event type its number; one home comes with the cutover of the bus
+  - src/DualFrontier.Application/Loop:
+      mod-owner.compose: The status of the bridge names the owner of a system; one home comes with the capability tokens
   - src/DualFrontier.Components
   - src/DualFrontier.Contracts
-  - src/DualFrontier.Core
-  - src/DualFrontier.Core.Interop
+  - src/DualFrontier.Core:
+      graph.sort: The phases that run today; the graph of the kernel is the planned authority
+      name.hash: 64 bits over both bytes of a letter, the seed of a random stream; the values must not change
+      write-conflict.find: The graph checks its own systems again, those of no mod included
   - src/DualFrontier.Crypto.Future
   - src/DualFrontier.DevBridge
   - src/DualFrontier.Events
@@ -96,8 +127,7 @@ without_block:
   - src/DualFrontier.Runtime/Native
   - src/DualFrontier.Systems
   - tools/DualFrontier.Analyzers
-  - tools/DualFrontier.DevBridge.Cli
-  - tools/DualFrontier.DevBridge.Client
-  - tools/DualFrontier.DevBridge.Mcp
-  - tools/DualFrontier.Governance
+  - tools/DualFrontier.Governance:
+      directory.find: The tool references no project of the engine
+      manifest-json.parse: The map reads the id of a mod and the root mods, and references no project of the engine
   - tools/DualFrontier.Mod.ManifestRewriter

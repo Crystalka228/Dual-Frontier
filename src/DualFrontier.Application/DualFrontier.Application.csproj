@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Application</AssemblyName>
     <RootNamespace>DualFrontier.Application</RootNamespace>
+    <ModuleKind>engine</ModuleKind>
     <!-- The managed dispatcher gives native code a function pointer to an [UnmanagedCallersOnly] method. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

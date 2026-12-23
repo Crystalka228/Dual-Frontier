@@ -5,8 +5,9 @@ namespace DualFrontier.Governance;
 /// <summary>
 /// G-MODULE -- what the module blocks say holds together and fits the tree
 /// (FRAMEWORK 14.5). A block or a vocabulary that cannot be read as written is an
-/// Error, and so is a longer list of modules without a block: a sync that wrote
-/// the map over either would make the next run believe it. Every other finding is
+/// Error, and so are a module that has no block and is not listed as such, and a
+/// new entry of that list: a sync that wrote the map over any of them would make
+/// the next run believe it, and the list could grow. Every other finding is
 /// a Report. The gate is inert in a root without a vocabulary and without a block.
 /// </summary>
 public static class ModuleGate
@@ -103,7 +104,7 @@ public static class ModuleGate
         IReadOnlySet<string>? before = written is null ? null : ModuleMapFile.WithoutBlock(written);
         foreach (Module module in map.Modules.Where(m => m.NeedsBlock && !m.IsDescribed && !vocabulary.WithoutBlock.ContainsKey(m.Path)))
         {
-            yield return Report(module, module.Document is null
+            yield return new Finding(GateCatalog.Module, Severity.Error, module.Document ?? module.Path, module.Document is null
                 ? "no module block speaks for it: write a module document, or name it under covers of another"
                 : "has no module block, so it says nothing of what it can do");
         }

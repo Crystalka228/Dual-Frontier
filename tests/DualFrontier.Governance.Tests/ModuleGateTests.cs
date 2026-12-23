@@ -60,8 +60,6 @@ public sealed class ModuleGateTests
     [InlineData("src/Face/Version.cs", "AbiMajor = 1", "AbiMajor = 2", "src/Face/Version.cs", "has version 2 of kernel-abi, and native/Kernel/include/api.h has 1.4", null)]
     [InlineData("native/Kernel/include/api.h", "API_MAJOR 1", "API_MAJOR 12", "src/Face/Version.cs", "has version 1 of kernel-abi, and native/Kernel/include/api.h has 12.4", null)]
     // The list of modules without a block.
-    [InlineData(Words, "  - mods/Plain\n", "", "mods/Plain", "no module block speaks for it", null)]
-    [InlineData(Words, "  - src/Engine/Part\n", "", "src/Engine/Part/README.md", "has no module block", null)]
     [InlineData(Words, "- mods/Plain", "- mods/Plain\n  - src/Face", Words, "without_block: src/Face has a block now", null)]
     [InlineData(Words, "- mods/Plain", "- mods/Plain\n  - tools/Front", Words, "without_block: tools/Front has a block now", null)]
     [InlineData(Words, "- mods/Plain", "- mods/Plain\n  - src/Gone", Words, "without_block: src/Gone is no module that needs a block", null)]
@@ -141,11 +139,48 @@ public sealed class ModuleGateTests
     {
         using var tree = new ModuleTree();
         tree.Project("tools/New", string.Empty);
-        ShouldFind(tree, "tools/New", "no module block speaks for it");
+        ShouldFind(tree, "tools/New", "no module block speaks for it", Severity.Error);
 
         tree.Replace(Words, "- mods/Plain", "- mods/Plain\n  - tools/New");
         ShouldFind(tree, Words, "without_block: tools/New is new on the list, which may only shrink", Severity.Error);
         RegisterSync.Sync(tree.Path, armed: false, "2.0", TextWriter.Null).Should().Be(1, "a map written now would hide it from the next run");
+    }
+
+    [Theory]
+    [InlineData("mods/Plain", "mods/Plain", "no module block speaks for it")]
+    [InlineData("src/Engine/Part", "src/Engine/Part/README.md", "has no module block")]
+    public void Error_AModuleWithoutABlockThatIsNotListed(string module, string subject, string says)
+    {
+        using var tree = new ModuleTree();
+
+        ShouldFind(tree.Replace(Words, $"  - {module}\n", string.Empty), subject, says, Severity.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Red_TheListGrows_WhenTheMapIsSyncedFirst(bool aBlockIsGivenUp)
+    {
+        using var tree = new ModuleTree();
+        string added = aBlockIsGivenUp ? "tools/Tool\n  - tools/Front" : "tools/New";
+        if (aBlockIsGivenUp)
+        {
+            tree.Write(Tool, ModuleTree.Doc("F-TOOL", string.Empty));
+            tree.Replace(Words, "[judge, ", "[").Replace(Words, "  run: {is: One start of the game under a tool}\n", string.Empty);
+        }
+        else
+        {
+            tree.Project("tools/New", string.Empty);
+        }
+
+        RegisterSync.Sync(tree.Path, armed: false, "2.0", TextWriter.Null).Should().Be(1, "the map must not take in what the list does not know");
+        tree.Replace(Words, "- mods/Plain", $"- mods/Plain\n  - {added}");
+        RegisterSync.Sync(tree.Path, armed: false, "2.0", TextWriter.Null).Should().Be(1);
+        RegisterSync.Validate(tree.Path, armed: true, TextWriter.Null).Should().Be(1);
+        tree.Findings().Should().OnlyContain(f => f.Severity == Severity.Error && f.Message.Contains("is new on the list"));
+
+        tree.Delete(ModuleTree.Map);
+        RegisterSync.Sync(tree.Path, armed: false, "2.0", TextWriter.Null).Should().Be(0, "a deleted map is the one way around, and a monitor line says so");
     }
 
     [Fact]
@@ -283,6 +318,51 @@ public sealed class ModuleGateTests
 
         tree.Findings().Should().Contain(f => f.Subject == Words && f.Severity == Severity.Error && f.Message.Contains(says));
     }
+
+    [Theory]
+    [InlineData("  mirrors:", "  can:\n    world.open: x\n  mirrors:")]
+    [InlineData("    world.open:", "    world.open: x\n    world.open:")]
+    [InlineData("module:\n", "module:\n  can:\n    world.open: x\nmodule:\n")]
+    public void Error_AKeyWrittenTwice(string old, string replacement)
+    {
+        using var tree = new ModuleTree();
+        tree.Replace(Face, old, replacement);
+        var output = new StringWriter();
+
+        RegisterSync.Validate(tree.Path, armed: false, output).Should().Be(1);
+        output.ToString().Should().Contain($"ERROR  [G-SCHEMA] {Face}: YAML parse error").And.Contain("uplicate key");
+    }
+
+    // --- the patterns of the vocabulary in force ---
+
+    [Theory]
+    [InlineData("SyntaxNode node = start; while (node is not null) node = node.Parent;")]
+    [InlineData("/// <summary>Reads settings.</summary> var o = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip };")]
+    [InlineData("ulong seed = (hi << 32) | lo;")]
+    [InlineData("ulong key = ((ulong)layer << 32) | (uint)sprite.Index;")]
+    [InlineData("string text = \"mod.\" + extension; // a file name of a tracker module: mod.title")]
+    public void Green_HonestCodeThatOnlyLooksAlike(string code)
+    {
+        LiveObjects().Where(o => o.Value.Trace?.Pattern.IsMatch(code) == true).Select(o => o.Key).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("directory", "var dir = new DirectoryInfo(start);\nwhile (dir is not null)\n    dir = dir.Parent;")]
+    [InlineData("manifest-json", "// the manifest of a mod\nCommentHandling = JsonCommentHandling.Skip,")]
+    [InlineData("entity-id", "ulong Pack(EntityId id) { ulong lo = 1, hi = 2;\n return (hi << 32) | lo; }")]
+    [InlineData("entity-id", "// an entity\nulong Packed => ((ulong)Version << 32) | Index;")]
+    [InlineData("mod-owner", "string owner = \"mod.\" + modId;")]
+    [InlineData("mod-owner", "if (Owns($\"mod.{_modId}\", name))")]
+    [InlineData("name", "h *= 16777619u;")]
+    [InlineData("graph", "if (--in_degree[target] == 0)")]
+    [InlineData("write-conflict", "oss << \"[SCHEDULER ERROR] Write conflict: \"")]
+    public void Red_ASecondCopyInTheFormItUsuallyTakes(string name, string code)
+    {
+        LiveObjects()[name].Trace!.Pattern.IsMatch(code).Should().BeTrue();
+    }
+
+    private static IReadOnlyDictionary<string, VocabularyObject> LiveObjects() =>
+        CapabilityVocabulary.Load(RepoPaths.CapabilitiesPath(RepoPaths.RepoRoot()), _ => { })!.Objects;
 
     // --- when there is nothing to judge ---
 

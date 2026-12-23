@@ -569,33 +569,21 @@ Load-order-dependent numeric ids **must not cross the save boundary** — the sa
 
 ## §4 — Dependency rules (Rules 1–5)
 
-Verified against csproj truth at HEAD; the table under Rule 3 is the enforceable statement.
+The rules are the enforceable statement. Which project references which is derived from the project files and stands in no document; this prints it:
+
+```bash
+dotnet run --project tools/DualFrontier.Governance -- map references
+```
 
 **Rule 1 — kernel standalone.** `DualFrontier.Core.Native` (C++) contains no project-specific business logic: pure ECS storage, scheduler/bus/field primitives, bootstrap graph, thread pool; C++23 stdlib plus the Vulkan SDK link required by the V1 compute substrate (`CMakeLists.txt:12,99`) — no other third-party dependency. It could compile and ship standalone.
 
 **Rule 2 — federated P/Invoke surface.** All P/Invoke to `DualFrontier.Core.Native.dll` lives in `DualFrontier.Core.Interop`; all P/Invoke to OS/driver DLLs (vulkan-1, user32, kernel32) lives in `DualFrontier.Runtime.Native` (`VkApi.cs`, `Win32Api.cs`). No other project declares `[DllImport]` (verified census). This is the DFK002 federated model (A'.9.1 Phase β §8); the predecessor's single-surface wording predates the Runtime split.
 
-**Rule 3 — strictly-downward references.** The project graph is acyclic and layered; each project references only what the table lists (csproj-verified):
+**Rule 3 — strictly-downward references.** The project graph is acyclic and layered: a reference leads to a lower layer or stays in its own, never up (ARCHITECTURE.md §1, the layer map). `Contracts` is the bottom and the surface mods see, so it references no project. `Crypto.Future` is a reserved surface and references none either. `DevBridge` is built only with `-p:DevBridge=true`, and only then does the Launcher reference it.
 
-| Project | References |
-|---|---|
-| Contracts | — (bottom; the mod-visible surface) |
-| Core.Interop | Contracts |
-| Components | Contracts, Core.Interop |
-| Core | Contracts, Core.Interop |
-| Events | Contracts, Components |
-| Systems | Contracts, Core, Components, Events |
-| AI | Contracts, Components |
-| Persistence | Contracts, Components |
-| Crypto.Future | — (reserved; no references) |
-| Runtime | Core.Interop |
-| Application | Contracts, Core, Core.Interop |
-| DevBridge | Contracts, Core.Interop, Application (built only with `-p:DevBridge=true`) |
-| Launcher | Application, Runtime (+ copies the native DLL); DevBridge only with `-p:DevBridge=true` |
+Domain projects reach the kernel through Core.Interop wrapper types (`NativeWorld`, `SpanLease<T>`, `WriteBatch<T>`), never through raw `NativeMethods` (`internal`). The predecessor's "Domain projects don't know about Native existence — they see only `IGameContext`" is retired: no `IGameContext` type exists, and `Components → Core.Interop` is a legal edge (`InternedString`/`NativeMap` field types). Whether domain data structs *should* reference the interop assembly is an open design question (`Kernel.Abstractions` extraction, session report §8 AD-4), not a rule violation.
 
-Domain projects reach the kernel through Core.Interop wrapper types (`NativeWorld`, `SpanLease<T>`, `WriteBatch<T>`), never through raw `NativeMethods` (`internal`). The predecessor's "Domain projects don't know about Native existence — they see only `IGameContext`" is retired: no `IGameContext` type exists, and `Components → Core.Interop` is a legal, table-recorded edge (`InternedString`/`NativeMap` field types). Whether domain data structs *should* reference the interop assembly is an open design question (`Kernel.Abstractions` extraction, session report §8 AD-4), not a rule violation.
-
-**Rule 4 — mods compile against Contracts only.** One project does not hold it (ledger F-100). As the csproj files stand, every mod references `DualFrontier.Contracts`; the five vanilla domain mods beside Core also reference `Mod.Vanilla.Core`, `Mod.Weather` references `Mod.Weather.Contracts`, and `Mod.Vanilla.Scenario` references Components, Systems and AI, which are game code under the composition law ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)) that still lives in `src/`. Mods reach the kernel exclusively through `IModApi` (implementation: `RestrictedModApi`), and the mod ALC provides per-mod collectible isolation plus shared-ALC type identity — it does **not** police references (`ModLoadContext.cs:29-54`; no refusal list — MODDING.md §5); the Contracts-only surface is compile-time convention (ARCHITECTURE.md §2).
+**Rule 4 — mods compile against Contracts only.** The shared mods a mod depends on may be referenced too. One project does not hold the rule (ledger F-100): `Mod.Vanilla.Scenario` references Components, Systems and AI, which are game code under the composition law ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)) that still lives in `src/`. Mods reach the kernel exclusively through `IModApi` (implementation: `RestrictedModApi`), and the mod ALC provides per-mod collectible isolation plus shared-ALC type identity — it does **not** police references (`ModLoadContext.cs:29-54`; no refusal list — MODDING.md §5); the Contracts-only surface is compile-time convention (ARCHITECTURE.md §2).
 
 **Rule 5 — reverse-invocation discipline.** Native never invokes managed code except through the registered batched C ABI trampoline (`[UnmanagedCallersOnly]` `ManagedSystemDispatcher.OnBatch`, registered via `SchedulerAdapter.Register`) — the single sanctioned reverse path required by К-L12/К-L15 batched-callback dispatch. Ad-hoc reverse P/Invoke, synchronous per-system callbacks, and unregistered function pointers remain forbidden. (Replaces the predecessor's absolute "no callbacks к managed" Rule 5 and its Part 8 "never reverse P/Invoke" restatement, which contradicted Part 0 К-L12 with zero in-document reconciliation — Annex A row A-1. Anchors: `ManagedSystemDispatcher.cs:75`, `SchedulerAdapter.cs:22`.) The development bridge does not touch this rule: a managed host calls the native provider through a function pointer that native code gave it, which is a forward call, and native code never receives a managed one (IDENTITY_AND_ABI_CONTRACT section 3.7, the development bridge).
 
@@ -663,7 +651,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
-| 1.4.8 | 2026-12-23 | **PATCH -- GRAPH_A.** Annex A row A-2 names `GameBootstrap` as removed where it gave lines of it. |
+| 1.4.8 | 2026-12-23 | **PATCH -- GRAPH_A.** Annex A row A-2 names `GameBootstrap` as removed where it gave lines of it. §4: the reference table gives way to the command that prints it; Rules 3 and 4 keep the rule, the reasons and the one departure. Invariant text UNCHANGED. |
 | 1.4.7 | 2026-12-23 | **PATCH -- DIST_1.** Phase N and phase M step 8 say what refuses a start and with which exception; the anchors of K-L19 name members. |
 | 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. §4 lists the assembly of the bridge. |
 | 1.4.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DF rule paragraph of К-L22 says constant where it said literal. Invariant text UNCHANGED. К-L17 gains a current-wiring note: the emitted layer descriptors carry the owner's name, and no production code composes a layer. The requirement entry of the superseded К-L6 is gone. §1 Phase N names the ABI version check; §1, §5 and §6 drop the pool modes and a count of exports. The К-L15 wiring note counts the `IGameServices` getters that remain. Line numbers into source files that moved are gone; files and members are named. |

@@ -157,7 +157,7 @@ State the direction precisely: **not** "refuses newer major only." Both paths re
 
 ## §6 Enforcement reality
 
-The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents the enforced rules, wired into all 12 `src/` projects. None of them is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK021 family) names one either.
+The predecessor pointed to a "future A'.9 Roslyn analyzer" verifying that bus publications match `[SystemAccess]`. A'.9 has since shipped: [ANALYZER_RULES.md](./ANALYZER_RULES.md) documents the enforced rules, wired into every `src/` project. None of them is a bus-publish-scoping check, and none of the deferred IDs (DFK012, DFK015, DFK018, the DFK021 family) names one either.
 
 **W2/BD-3 dissolved this gap rather than filling it.** `[SystemAccess]` no longer declares buses — its `bus:`/`Buses` members were deleted with the genre taxonomy (F-54, W2 C2/C4) — and one generic router replaced the five genre buses (§2). There is no per-genre publish scope left for an analyzer to verify; the capability gate (`kernel.publish:<FQN>`, MOD_OS_ARCHITECTURE.md §3.6) is now the only publish-authorization boundary, and it is enforced at runtime, not by dependency graph.
 
@@ -182,7 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
-| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. §1: the bus does not read `[Immediate]`. |
+| **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. §1: the bus does not read `[Immediate]`. The analyzer note says every `src/` project where it gave a wrong number. |
 | **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |

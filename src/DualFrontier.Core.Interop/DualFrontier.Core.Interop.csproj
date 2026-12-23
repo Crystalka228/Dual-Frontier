@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Core.Interop</AssemblyName>
     <RootNamespace>DualFrontier.Core.Interop</RootNamespace>
+    <ModuleKind>engine</ModuleKind>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Description>
       Experimental P/Invoke wrappers for the native DualFrontier.Core.Native

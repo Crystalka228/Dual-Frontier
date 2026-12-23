@@ -29,8 +29,10 @@ public static class LinkGate
     private static readonly Regex AnchorTail = new(@"\.(?:cs|cpp|h|md|yaml|yml|csproj|props|targets|json|txt|sh)[`*_]{0,2}:\d");
 
     private static readonly Regex AnchorAfterLink = new(@"\G:" + Numbers);
-    private static readonly Regex Definition = new(@"^ {0,3}\[[^\]^]+\]:[ \t]+(?<dest><[^>\n]*>|\S+)");
-    private static readonly Regex Outside = new(@"^(?:(?:https?|mailto|data):|//)", RegexOptions.IgnoreCase);
+    private static readonly Regex Definition = new(@"^ {0,3}\[[^\]^]+\]:[ \t]+(?<dest><[^>\n]*>|\S+)", RegexOptions.Multiline);
+
+    // A scheme with a dot in it would also be the name of a file with a line behind it.
+    private static readonly Regex Outside = new(@"^(?:[A-Za-z][A-Za-z0-9+-]+:|//)");
 
     /// <summary>A link destination, where it stands in its block, and where the link ends.</summary>
     private readonly record struct Link(string Destination, int Start, int End);
@@ -165,7 +167,7 @@ public static class LinkGate
         }
 
         string text = MarkdownProse.MaskCode(block);
-        if (Definition.Match(text) is { Success: true } definition)
+        foreach (Match definition in Definition.Matches(text))
         {
             Group dest = definition.Groups["dest"];
             int skip = dest.Value.StartsWith('<') ? 1 : 0;
@@ -206,9 +208,9 @@ public static class LinkGate
             }
 
             next = SkipSpace(text, next);
-            if (next < text.Length && text[next] is '"' or '\'')
+            if (next < text.Length && text[next] is '"' or '\'' or '(')
             {
-                int quote = text.IndexOf(text[next], next + 1);
+                int quote = text.IndexOf(text[next] == '(' ? ')' : text[next], next + 1);
                 next = quote < 0 ? text.Length : SkipSpace(text, quote + 1);
             }
 

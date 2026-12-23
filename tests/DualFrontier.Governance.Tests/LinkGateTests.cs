@@ -46,6 +46,8 @@ public sealed class LinkGateTests
     [InlineData("[a](https://example.org/gone.md) [b](http://x/y) [c](mailto:a@b.c) ![d](https://example.org/badge.svg)")]
     [InlineData("[![badge](https://example.org/b.svg)](OTHER.md)")]
     [InlineData("[ref]: OTHER.md")]
+    [InlineData("[a](OTHER.md (a title))")]
+    [InlineData("[a](ftp://x/y) [b](tel:5551) [c](vscode:extension/x) [d](git+ssh:x)")]
     [InlineData("A code span holds no link: `[a](gone.md)`, nor does ``a ` [b](gone.md)``.")]
     public void Link_Green(string body)
     {
@@ -60,19 +62,21 @@ public sealed class LinkGateTests
     [InlineData("[![badge](https://example.org/b.svg)](gone.md)", "gone.md")]
     [InlineData("[a](<gone file.md>)", "gone file.md")]
     [InlineData("[ref]: gone.md", "gone.md")]
+    [InlineData("[one]: OTHER.md\n[two]: gone.md", "gone.md", 7)]
+    [InlineData("[a](gone.md (a title))", "gone.md")]
     [InlineData("[a](../../src/Code/Ten.cs:3)", "../../src/Code/Ten.cs:3")]
     [InlineData("| [a](gone.md) | b |", "gone.md")]
     [InlineData("## A heading with [a](gone.md)", "gone.md")]
     [InlineData("An open backtick ` before [a](gone.md)", "gone.md")]
     [InlineData("[a](Gone.cs:1)", "Gone.cs:1")]
     [InlineData("[a](../../../docs/guide/OTHER.md)", "../../../docs/guide/OTHER.md")]
-    public void Link_Red(string body, string target)
+    public void Link_Red(string body, string target, int line = 6)
     {
         Finding finding = Check(body).Should().ContainSingle().Subject;
 
         finding.Gate.Should().Be("G-LINK");
         finding.Severity.Should().Be(Severity.Report);
-        finding.Subject.Should().Be($"{Doc}:6");
+        finding.Subject.Should().Be($"{Doc}:{line}");
         finding.Message.Should().Contain($"'{target}'");
     }
 

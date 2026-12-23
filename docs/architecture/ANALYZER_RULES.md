@@ -84,7 +84,7 @@ Composition: 9 Architecture + 6 NativeBoundary + 3 Discipline = 18, matching the
 
 ### §1.2 — Wiring truth
 
-`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to all 12 managed `src/` projects (verified by directory listing: AI, Application, Components, Contracts, Core, Core.Interop, Crypto.Future, Events, Launcher, Persistence, Runtime, Systems):
+`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to every managed project under `src/`: MSBuild gives this file to each project below its directory, so a new one is analyzed without being named (`dotnet run --project tools/DualFrontier.Governance -- map references` shows which projects it runs in):
 
 ```xml
 <ItemGroup Label="DualFrontier.Analyzers (К-extensions cascade #5)">
@@ -217,7 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.1.7 | 2026-12-23 | **PATCH -- GRAPH_A.** Section 1 names `src/Directory.Build.props` and its `Import` element where it gave lines the file does not have. |
+| 1.1.7 | 2026-12-23 | **PATCH -- GRAPH_A.** Section 1 names `src/Directory.Build.props` and its `Import` element where it gave lines the file does not have. Section 1.2: the analyzer runs over every managed project under `src/`; the list, which lacked one, goes. |
 | 1.1.6 | 2026-12-23 | **PATCH -- DIST_1.** §4 and §5: the completeness of `[SystemAccess]` no longer waits for the lock of the Mod API. |
 | 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 says that ROADMAP lists the per-rule detail pages as a candidate, not as scheduled work. No rule, severity or shipped ID changes. |

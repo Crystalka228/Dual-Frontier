@@ -61,6 +61,20 @@ public sealed class ModuleMapTests
     }
 
     [Fact]
+    public void AnImportWrittenFromTheProject_BringsItsReferences_AndOneThatLeadsNowhereIsSaid()
+    {
+        using var tree = new ModuleTree();
+        tree.Write("tests/Fixture.Mod/Fixture.Mod.csproj",
+            "<Project><PropertyGroup><IsVanilla>true</IsVanilla></PropertyGroup><Import Project=\"..\\..\\mods\\Directory.Build.targets\" /></Project>");
+        tree.Derive().At("tests/Fixture.Mod")!.References.Should().Equal(new ModuleReference("tools/Tool", ReferenceKind.BuildOrder, null));
+        tree.Ask("if-changed", "mods/Directory.Build.targets").Text.Should().Contain("read_by_the_build_of: mods/Core, mods/Plain, tests/Fixture.Mod");
+
+        tree.Replace("tests/Fixture.Mod/Fixture.Mod.csproj", "Directory.Build.targets", "Gone.targets");
+        tree.Derive().At("tests/Fixture.Mod")!.Project!.Unread.Should().ContainSingle()
+            .Which.Should().Be("Import '..\\..\\mods\\Gone.targets' of tests/Fixture.Mod/Fixture.Mod.csproj leads to no file of the tree");
+    }
+
+    [Fact]
     public void AConditionOnAProjectProperty_IsDecided()
     {
         ModuleMap map = Derive();
@@ -146,6 +160,11 @@ public sealed class ModuleMapTests
     [InlineData("static readonly Version QUEUE_FORM = new Version(2, 0);", "2.0")]
     [InlineData("const uint QUEUE_FORM = 12;", "12")]
     [InlineData("#define QUEUE_FORMAT 7u", null)]
+    [InlineData("// QUEUE_FORM 1 was the first\n#define QUEUE_FORM 2", "2")]
+    [InlineData("/*\n * #define QUEUE_FORM 1\n */\n#define QUEUE_FORM 2", "2")]
+    [InlineData("int a; // QUEUE_FORM = 1\nconst int QUEUE_FORM = 2;", "2")]
+    [InlineData("write(QUEUE_FORM, 4); if (x != QUEUE_FORM) return 0;\n#define QUEUE_FORM 2", "2")]
+    [InlineData("// #define QUEUE_FORM 1", null)]
     public void Version_IsReadAtTheNamedConstant(string code, string? version)
     {
         using var tree = new ModuleTree();
@@ -186,7 +205,6 @@ public sealed class ModuleMapTests
         string map = Path.Combine(tree.Path, ModuleTree.Map);
         string expected = File.ReadAllText(map);
         File.WriteAllText(map, "modules: []\n");
-        tree.Replace(ModuleTree.Vocabulary, "- mods/Core\n  - mods/Plain\n  - src/Bridge\n  - src/Engine/Part\n  - tools/Rules", "- mods/Core");
         RegisterSync.Sync(tree.Path, armed: false, "2.0", TextWriter.Null).Should().Be(1, "the list is longer than the written map knows");
 
         File.Delete(map);

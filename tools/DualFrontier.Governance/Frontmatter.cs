@@ -14,7 +14,8 @@ namespace DualFrontier.Governance;
 /// </summary>
 public sealed class Frontmatter
 {
-    private static readonly IDeserializer Deserializer = new DeserializerBuilder().Build();
+    // A key written twice is an error: a merge can leave both, and one of them would win without a word.
+    private static readonly IDeserializer Deserializer = new DeserializerBuilder().WithDuplicateKeyChecking().Build();
 
     private readonly IReadOnlyDictionary<string, object?> _fields;
 

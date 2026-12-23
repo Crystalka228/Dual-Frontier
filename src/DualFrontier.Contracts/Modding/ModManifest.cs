@@ -23,15 +23,18 @@ public enum ModKind
 /// </summary>
 public sealed class ModManifest
 {
+    /// <summary>The schema version a manifest has to state; no other is read.</summary>
+    internal const string SchemaVersion = "3";
+
     /// <summary>The default of <see cref="RequiresContractsVersion"/>, also for a manifest on disk.</summary>
     internal const string DefaultRequiredContractsVersion = "2.0.0";
 
     /// <summary>
-    /// Manifest schema version. <c>ManifestParser</c> accepts <c>"3"</c> and nothing else, and a
+    /// Manifest schema version. <c>ManifestParser</c> accepts the current one and nothing else, and a
     /// manifest on disk must state it (MOD_OS_ARCHITECTURE section 2, Manifest v3). The default
     /// serves code that builds a manifest object itself.
     /// </summary>
-    public string ManifestVersion { get; init; } = "3";
+    public string ManifestVersion { get; init; } = SchemaVersion;
 
     /// <summary>
     /// Unique mod identifier in reverse-domain style (e.g. <c>com.example.voidmagic</c>): small letters,

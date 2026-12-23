@@ -12,6 +12,9 @@ namespace DualFrontier.Governance;
 /// </summary>
 public sealed record MapAnswer(int ExitCode, IReadOnlyDictionary<string, object?> Fields)
 {
+    /// <summary>A field the text leaves out, because it is long and the same in every answer.</summary>
+    public const string SilentModules = "modules_without_a_block";
+
     private const int LineWidth = 110;
 
     private static readonly JsonSerializerOptions Options =
@@ -23,7 +26,7 @@ public sealed record MapAnswer(int ExitCode, IReadOnlyDictionary<string, object?
     public string ToText()
     {
         var text = new StringBuilder();
-        Write(text, Fields, string.Empty);
+        Write(text, Fields.Where(f => f.Key != SilentModules).ToDictionary(f => f.Key, f => f.Value), string.Empty);
         return text.ToString();
     }
 
@@ -67,7 +70,9 @@ public sealed record MapAnswer(int ExitCode, IReadOnlyDictionary<string, object?
         {
             string words => words,
             bool known => known ? "true" : "false",
-            IEnumerable<string> list when list.Sum(w => w.Length + 2) + label.Length < LineWidth => string.Join(", ", list),
+            // Items that hold a comma or a colon themselves could not be told apart on one line.
+            IEnumerable<string> list when list.Sum(w => w.Length + 2) + label.Length < LineWidth
+                && (list.Count() == 1 || !list.Any(w => w.Contains(',') || w.Contains(':'))) => string.Join(", ", list),
             _ => null,
         };
         text.Append(label).Append(':').Append(line is null ? string.Empty : " " + line).Append('\n');

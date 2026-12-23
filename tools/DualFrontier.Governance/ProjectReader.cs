@@ -73,27 +73,28 @@ public sealed class ProjectReader
     {
         var projects = _index.Files.Where(f => f.EndsWith(".csproj", StringComparison.Ordinal))
             .ToDictionary(f => f, Chain, StringComparer.Ordinal);
-        foreach (XElement property in projects.Values.SelectMany(chain => chain)
+        foreach (XElement property in projects.Values.SelectMany(chain => chain.Parts)
                      .SelectMany(part => Groups(part.Root, "PropertyGroup")).SelectMany(group => group.Elements()))
         {
             _setSomewhere.Add(property.Name.LocalName);
         }
 
-        return projects.ToDictionary(p => PathIndex.DirectoryOf(p.Key), p => Read(p.Key, p.Value), StringComparer.Ordinal);
+        return projects.ToDictionary(p => PathIndex.DirectoryOf(p.Key), p => Read(p.Key, p.Value.Parts, p.Value.Unread), StringComparer.Ordinal);
     }
 
     private sealed record Part(string File, XElement Root);
 
     private sealed record Item(string Name, string Include, XElement Element, string? When, string File);
 
-    // The files MSBuild reads for a project, in its order.
-    private List<Part> Chain(string project)
+    // The files MSBuild reads for a project, in its order, and the imports that lead to no file of the tree.
+    private (List<Part> Parts, List<string> Unread) Chain(string project)
     {
         var chain = new List<Part>();
-        AddWithImports(Nearest(project, "Directory.Build.props"), chain);
-        AddWithImports(project, chain);
-        AddWithImports(Nearest(project, "Directory.Build.targets"), chain);
-        return chain;
+        var unread = new List<string>();
+        AddWithImports(Nearest(project, "Directory.Build.props"), chain, unread);
+        AddWithImports(project, chain, unread);
+        AddWithImports(Nearest(project, "Directory.Build.targets"), chain, unread);
+        return (chain, unread);
     }
 
     private string? Nearest(string project, string name)
@@ -111,19 +112,24 @@ public sealed class ProjectReader
         }
     }
 
-    private void AddWithImports(string? file, List<Part> chain)
+    private void AddWithImports(string? file, List<Part> chain, List<string> unread)
     {
         if (file is null || chain.Any(part => part.File == file) || Document(file) is not { } root)
         {
             return;
         }
 
-        foreach (XElement import in root.Elements().Where(e => e.Name.LocalName == "Import"))
+        // A path is written from the file that imports; an import with an Sdk is one of the SDK.
+        foreach (XElement import in root.Elements().Where(e => e.Name.LocalName == "Import" && e.Attribute("Sdk") is null))
         {
-            string path = Expand((string?)import.Attribute("Project") ?? string.Empty, file);
-            if (PathIndex.Normalize(path) is { } imported && _index.ContainsFile(imported))
+            string written = (string?)import.Attribute("Project") ?? string.Empty;
+            if (PathIndex.Normalize(Expand(written, file), PathIndex.DirectoryOf(file)) is { } imported && _index.ContainsFile(imported))
             {
-                AddWithImports(imported, chain);
+                AddWithImports(imported, chain, unread);
+            }
+            else
+            {
+                unread.Add($"Import '{written}' of {file} leads to no file of the tree");
             }
         }
 
@@ -152,7 +158,7 @@ public sealed class ProjectReader
     private static IEnumerable<XElement> Groups(XElement root, string name) =>
         root.Elements().Where(e => e.Name.LocalName == name);
 
-    private ProjectFacts Read(string project, List<Part> chain)
+    private ProjectFacts Read(string project, List<Part> chain, List<string> unread)
     {
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (XElement group in chain.SelectMany(part => Groups(part.Root, "PropertyGroup")))
@@ -166,7 +172,6 @@ public sealed class ProjectReader
             }
         }
 
-        var unread = new List<string>();
         if (chain.All(part => part.File != project))
         {
             unread.Add("the project file is no XML");

@@ -2,12 +2,11 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Components</AssemblyName>
     <RootNamespace>DualFrontier.Components</RootNamespace>
+    <ModuleKind>game</ModuleKind>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />
-    <!-- K8.2 v2 — components carry InternedString / NativeMap / NativeSet /
-         NativeComposite fields per Phase 2.B conversions; the wrappers live
-         in DualFrontier.Core.Interop. -->
+    <!-- Components have fields of types that live there, such as NativeMap. -->
     <ProjectReference Include="..\DualFrontier.Core.Interop\DualFrontier.Core.Interop.csproj" />
   </ItemGroup>
 </Project>

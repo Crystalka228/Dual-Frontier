@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.DevBridge</AssemblyName>
     <RootNamespace>DualFrontier.DevBridge</RootNamespace>
+    <ModuleKind>engine</ModuleKind>
     <!-- The managed provider is reached through the same function pointer as the native one. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

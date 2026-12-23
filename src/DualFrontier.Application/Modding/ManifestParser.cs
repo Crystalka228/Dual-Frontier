@@ -12,7 +12,7 @@ namespace DualFrontier.Application.Modding;
 internal static class ManifestParser
 {
     /// <summary>
-    /// Parses a manifest of schema version 3; any other version is refused (MOD_OS_ARCHITECTURE section 4.4,
+    /// Parses a manifest of <see cref="ModManifest.SchemaVersion"/>; any other version is refused (MOD_OS_ARCHITECTURE section 4.4,
     /// strict v3).
     /// </summary>
     /// <param name="json">Raw JSON content of <c>mod.manifest.json</c>.</param>
@@ -45,12 +45,11 @@ internal static class ManifestParser
                     $"Mod manifest at '{sourcePath}' must be a JSON object.");
 
             string manifestVersion = ReadRequiredString(root, "manifestVersion", sourcePath);
-            if (manifestVersion != "3")
+            if (manifestVersion != ModManifest.SchemaVersion)
                 throw new InvalidOperationException(
                     $"Mod manifest at '{sourcePath}' declares manifestVersion: " +
-                    $"'{manifestVersion}' — only '3' is accepted post-K8.3+K8.4 " +
-                    $"combined milestone. v1/v2 manifests must be updated to v3 " +
-                    $"format (ValidationErrorKind.IncompatibleContractsVersion).");
+                    $"'{manifestVersion}'; only '{ModManifest.SchemaVersion}' is accepted. Bring the manifest " +
+                    "to that version (ValidationErrorKind.IncompatibleContractsVersion).");
 
             string id = ReadRequiredString(root, "id", sourcePath);
             if (!ModIdRule.IsLegal(id))

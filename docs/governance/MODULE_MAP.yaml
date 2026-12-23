@@ -148,7 +148,18 @@ modules:
   name: DualFrontier.Core.Native
   kind: engine
   document: native/DualFrontier.Core.Native/MODULE.md
-  has_block: false
+  has_block: true
+  can:
+    compute.dispatch: Runs a compute shader over a field, on the device the engine hands in
+    entity-storage.store: Holds the entities and components of a world
+    event.deliver: Delivers events in three tiers and drops the subscriptions of a mod; in production DomainEventBus in Core delivers
+    field.store: Holds the tile fields of a world
+    graph.sort: Phases of systems from what they read and write, the planned authority; today DependencyGraph in Core decides
+    system.wake: Says which systems a tick wakes, by its wake type; today TickScheduler in Core decides
+    text.store: Holds each text of a world once
+  repeats:
+    entity-id.pack: The other side of the C ABI, and the one that decides the form
+    write-conflict.find: The graph refuses such a pair by itself; it knows numbers and no mods
   exports_c_abi_in:
   - native/DualFrontier.Core.Native/include/background_queue.h
   - native/DualFrontier.Core.Native/include/bus_native.h
@@ -160,7 +171,7 @@ modules:
   - native/DualFrontier.Core.Native/include/pipeline_slot.h
 - path: src/DualFrontier.AI
   name: DualFrontier.AI
-  kind: undeclared
+  kind: game
   document: src/DualFrontier.AI/README.md
   has_block: false
   references:
@@ -173,7 +184,7 @@ modules:
   - tests/DualFrontier.Modding.Tests
 - path: src/DualFrontier.Application
   name: DualFrontier.Application
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Application/README.md
   has_block: false
   references:
@@ -197,19 +208,33 @@ modules:
   - tests/DualFrontier.Modding.Tests
 - path: src/DualFrontier.Application/Loop
   name: Loop
-  kind: undeclared
+  kind: engine
   part_of: src/DualFrontier.Application
   document: src/DualFrontier.Application/Loop/README.md
   has_block: false
 - path: src/DualFrontier.Application/Modding
   name: Modding
-  kind: undeclared
+  kind: engine
   part_of: src/DualFrontier.Application
   document: src/DualFrontier.Application/Modding/README.md
-  has_block: false
+  has_block: true
+  can:
+    manifest-json.parse: Reads the JSON of a manifest with comments and trailing commas, a field by its name in any case
+    mod-capability.check: Refuses a call the manifest does not ask for; the ledger of who owns a type is in Core
+    mod-fault.record: Keeps the first exception of a mod and counts the rest; ExceptionText in Core writes it as text
+    mod-manifest.parse: Turns mod.manifest.json into a manifest object; what a legal mod id is says ModIdRule in Contracts
+    mod-owner.compose: Writes the name under which a mod owns its types, fields and tokens
+    mod.apply: Loads and registers a batch of mods, all or nothing
+    mod.discover: Finds the mods in a folder by their manifests; an id that occurs twice gives neither
+    mod.select: Collects which mods a player wants and applies them; no host drives it yet
+    mod.unload: Takes a mod out of the running session, with the kernel's part of it
+    mod.validate: Refuses a batch that breaks a rule and names the mod; LoadableTypes in Core says which types count
+    write-conflict.find: Refuses a batch in which two systems write one component, and names their mods
+  repeats:
+    graph.sort: One linear order of mods with an error for each mod in a cycle, not phases of systems
 - path: src/DualFrontier.Components
   name: DualFrontier.Components
-  kind: undeclared
+  kind: game
   document: src/DualFrontier.Components/README.md
   has_block: false
   references:
@@ -224,7 +249,7 @@ modules:
   - tests/DualFrontier.Systems.Tests
 - path: src/DualFrontier.Contracts
   name: DualFrontier.Contracts
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Contracts/README.md
   has_block: false
   analyzers:
@@ -238,7 +263,7 @@ modules:
   - tests/DualFrontier.Systems.Tests
 - path: src/DualFrontier.Core
   name: DualFrontier.Core
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Core/README.md
   has_block: false
   references:
@@ -259,9 +284,21 @@ modules:
   - tests/DualFrontier.Systems.Tests
 - path: src/DualFrontier.Core.Interop
   name: DualFrontier.Core.Interop
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Core.Interop/MODULE.md
-  has_block: false
+  has_block: true
+  can:
+    component-type.register: Gives a component type its number in a world, by the mod that owns it
+    compute.imitate: Runs the diffusion on the processor, the reference for the shader; tests only
+    directory.find: Finds the directory of the game's own files, from the program upwards (ProgramDirectory)
+    entity-id.pack: An entity id as the 64-bit number of the C ABI and back; the form is that of the C header
+    entity-storage.access: Entities, components, spans and write batches, maps and sets of a world, from C#
+    field.access: Registers, reads and writes the tile fields of a world, and says who registered one
+    library-load.explain: Says why the system does not load a native library
+    name.hash: 32 bits of a name, for a component type without a registry and for the id of a mod in the kernel
+    native-kernel.call: The C# declarations of the kernel's entry points, and the wrappers over them
+    native-kernel.start: Checks the ABI of the library and makes a world
+    text.access: Turns a text into a handle of one world and back
   references:
   - src/DualFrontier.Contracts
   analyzers:
@@ -291,14 +328,14 @@ modules:
   - tests/DualFrontier.Systems.Tests
 - path: src/DualFrontier.Crypto.Future
   name: DualFrontier.Crypto.Future
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Crypto.Future/README.md
   has_block: false
   analyzers:
   - tools/DualFrontier.Analyzers
 - path: src/DualFrontier.DevBridge
   name: DualFrontier.DevBridge
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.DevBridge/README.md
   has_block: false
   references:
@@ -314,7 +351,7 @@ modules:
   - tests/DualFrontier.DevBridge.Tests
 - path: src/DualFrontier.Events
   name: DualFrontier.Events
-  kind: undeclared
+  kind: game
   document: src/DualFrontier.Events/README.md
   has_block: false
   references:
@@ -328,7 +365,7 @@ modules:
   - tests/DualFrontier.Systems.Tests
 - path: src/DualFrontier.Launcher
   name: DualFrontier.Launcher
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Launcher/README.md
   has_block: false
   references:
@@ -345,7 +382,7 @@ modules:
   - tests/DualFrontier.Runtime.Tests
 - path: src/DualFrontier.Persistence
   name: DualFrontier.Persistence
-  kind: undeclared
+  kind: game
   document: src/DualFrontier.Persistence/README.md
   has_block: false
   references:
@@ -357,7 +394,7 @@ modules:
   - tests/DualFrontier.Persistence.Tests
 - path: src/DualFrontier.Runtime
   name: DualFrontier.Runtime
-  kind: undeclared
+  kind: engine
   document: src/DualFrontier.Runtime/MODULE.md
   has_block: false
   references:
@@ -371,19 +408,19 @@ modules:
   - tests/DualFrontier.Runtime.Tests
 - path: src/DualFrontier.Runtime/Compute
   name: Compute
-  kind: undeclared
+  kind: engine
   part_of: src/DualFrontier.Runtime
   document: src/DualFrontier.Runtime/Compute/MODULE.md
   has_block: false
 - path: src/DualFrontier.Runtime/Native
   name: Native
-  kind: undeclared
+  kind: engine
   part_of: src/DualFrontier.Runtime
   document: src/DualFrontier.Runtime/Native/MODULE.md
   has_block: false
 - path: src/DualFrontier.Systems
   name: DualFrontier.Systems
-  kind: undeclared
+  kind: game
   document: src/DualFrontier.Systems/README.md
   has_block: false
   references:
@@ -815,6 +852,8 @@ modules:
   kind: fixture
   references:
   - src/DualFrontier.Contracts
+  build_order_only:
+  - tools/DualFrontier.Mod.ManifestRewriter
   mod_id: tests.fixture.vanillamod.hotreloadoverride
 - path: tests/Fixture.WeatherGateNegative
   name: tests.weather.gate.negative
@@ -837,7 +876,7 @@ modules:
 - path: tools/DualFrontier.DevBridge.Cli
   name: DualFrontier.DevBridge.Cli
   kind: tool
-  has_block: false
+  covered_by: tools/DualFrontier.DevBridge.Client
   references:
   - tools/DualFrontier.DevBridge.Client
   friends:
@@ -848,7 +887,20 @@ modules:
   name: DualFrontier.DevBridge.Client
   kind: tool
   document: tools/DualFrontier.DevBridge.Client/MODULE.md
-  has_block: false
+  has_block: true
+  can:
+    dev-bridge.call: Calls every operation of the bridge over its socket
+    engine-run.judge: Says whether a run ended as intended, and what broke
+    engine-run.start: Starts the game on a virtual display and keeps it alive between calls
+    engine-run.store: Keeps the state, the logs and the verdict of a run on disk
+    picture.compare: Compares two frames within a tolerance
+    tool-argument.check: What a caller of the tools may ask for, one limit for the command line and the server
+  repeats:
+    directory.find: Looks for a built Launcher, by a path that depends on the configuration, not for one marker
+    entity-id.pack: The tool sees an entity as two numbers without a sign and names no type of the engine
+  uses:
+    dev-bridge: The operations go over the socket as bytes, and no declaration names the header
+    src/DualFrontier.Launcher: Found on disk and started as a process
   references:
   - src/DualFrontier.Core.Interop
   - src/DualFrontier.Runtime
@@ -861,7 +913,7 @@ modules:
 - path: tools/DualFrontier.DevBridge.Mcp
   name: DualFrontier.DevBridge.Mcp
   kind: tool
-  has_block: false
+  covered_by: tools/DualFrontier.DevBridge.Client
   references:
   - tools/DualFrontier.DevBridge.Client
   packages:
@@ -885,5 +937,118 @@ modules:
   tested_by:
   - tests/DualFrontier.Mod.ManifestRewriter.Tests
   - tests/DualFrontier.Modding.Tests
-contracts: []
-resources: []
+contracts:
+- name: background-queue-form
+  provided_by: native/DualFrontier.Core.Native
+  place: native/DualFrontier.Core.Native/include/background_queue.h
+  version: 1
+  headers:
+  - native/DualFrontier.Core.Native/include/background_queue.h
+  used_by:
+  - src/DualFrontier.Core.Interop
+  - tests/DualFrontier.Core.Tests
+- name: dev-bridge
+  provided_by: native/DualFrontier.Core.Native
+  place: native/DualFrontier.Core.Native/include/df_devbridge.h
+  version: 1.0
+  mirrors:
+  - module: src/DualFrontier.Core.Interop
+    place: src/DualFrontier.Core.Interop/DevBridge/DevBridgeContract.cs
+    version: 1.0
+  headers:
+  - native/DualFrontier.Core.Native/include/df_devbridge.h
+  used_by:
+  - src/DualFrontier.Core.Interop
+  - tools/DualFrontier.DevBridge.Client
+- name: kernel-abi
+  provided_by: native/DualFrontier.Core.Native
+  place: native/DualFrontier.Core.Native/include/df_capi.h
+  version: 1.0
+  mirrors:
+  - module: src/DualFrontier.Core.Interop
+    place: src/DualFrontier.Core.Interop/Bootstrap.cs
+    version: 1
+  headers:
+  - native/DualFrontier.Core.Native/include/background_queue.h
+  - native/DualFrontier.Core.Native/include/bus_native.h
+  - native/DualFrontier.Core.Native/include/df_capi.h
+  - native/DualFrontier.Core.Native/include/df_devbridge.h
+  - native/DualFrontier.Core.Native/include/event_type_registry.h
+  - native/DualFrontier.Core.Native/include/mod_unload.h
+  - native/DualFrontier.Core.Native/include/phase_compute.h
+  - native/DualFrontier.Core.Native/include/pipeline_slot.h
+  used_by:
+  - src/DualFrontier.Core.Interop
+  - tests/DualFrontier.Core.Tests
+- name: mod-manifest
+  provided_by: src/DualFrontier.Application/Modding
+  place: src/DualFrontier.Contracts/Modding/ModManifest.cs
+  version: 3
+- name: run-directory
+  provided_by: tools/DualFrontier.DevBridge.Client
+  version: none
+resources:
+- name: background-queue-policy
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The size of the background tier and what happens when it is full
+- name: event-bus
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The subscribers and waiting events of the three tiers, one lock for each
+- name: event-type-registry
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The tier, size and name of each event type, behind a lock
+- name: managed-callback
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The one managed function that runs a batch of systems
+- name: mod-unload
+  held_by: native/DualFrontier.Core.Native
+  rule: between-ticks
+  state: The unload of one mod; a second caller at the same time is refused too
+- name: phase-compute
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The compute dispatches collected for the running tick
+- name: pipeline-slots
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The ring of slots of the compute pipeline
+- name: scheduler-intrinsics
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The switch that suspends dispatch
+- name: scheduler-trace
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The ring of trace events
+- name: scheduling-policies
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: Priority, quota and core of each system
+- name: shared-memory
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: The shared regions and their writers and readers
+- name: simulation-paused
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: Whether the kernel takes the simulation for paused; it starts as paused
+- name: state-filter
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: Who waits for the change of which component
+- name: system-graph
+  held_by: native/DualFrontier.Core.Native
+  rule: one-caller
+  state: The systems registered with the native scheduler
+- name: wake-registry
+  held_by: native/DualFrontier.Core.Native
+  rule: one-caller
+  state: What wakes each registered system
+- name: work-stealing
+  held_by: native/DualFrontier.Core.Native
+  rule: serial
+  state: A stored switch that nothing reads

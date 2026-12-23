@@ -15,6 +15,23 @@ review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-23
 last_review_event: 'DEVBRIDGE_1: written with the two tools.'
 reviewer: Crystalka
+module:
+  covers: [tools/DualFrontier.DevBridge.Cli, tools/DualFrontier.DevBridge.Mcp]
+  can:
+    dev-bridge.call: Calls every operation of the bridge over its socket
+    engine-run.judge: Says whether a run ended as intended, and what broke
+    engine-run.start: Starts the game on a virtual display and keeps it alive between calls
+    engine-run.store: Keeps the state, the logs and the verdict of a run on disk
+    picture.compare: Compares two frames within a tolerance
+    tool-argument.check: What a caller of the tools may ask for, one limit for the command line and the server
+  provides:
+    run-directory: none
+  uses:
+    dev-bridge: The operations go over the socket as bytes, and no declaration names the header
+    src/DualFrontier.Launcher: Found on disk and started as a process
+  repeats:
+    directory.find: Looks for a built Launcher, by a path that depends on the configuration, not for one marker
+    entity-id.pack: The tool sees an entity as two numbers without a sign and names no type of the engine
 ---
 
 # DualFrontier.DevBridge.Client and DualFrontier.DevBridge.Cli
@@ -31,8 +48,8 @@ the game running between calls.
 - The contract is `native/DualFrontier.Core.Native/include/df_devbridge.h`; its managed mirror is
   in `DualFrontier.Core.Interop`. A number or a layout is changed there, never here.
 - The library knows no agent protocol and prints nothing. A server for agents is built on it.
-- It references `DualFrontier.Core.Interop` and `DualFrontier.Runtime` (the PNG encoder and
-  decoder) and no engine or game assembly.
+- Of the engine it takes the mirror of the contract and, from `DualFrontier.Runtime`, the PNG encoder
+  and decoder: nothing that runs a game.
 - Linux only: the virtual display, `/proc`, `setsid` and `bash`.
 - The engine's end of the socket exists only in a Launcher built with `-p:DevBridge=true`
   ([DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3, build commands).

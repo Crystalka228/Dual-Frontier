@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.5
+version: 1.1.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: f5c5e97
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.5 -> 1.1.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ARCHITECTURE per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; predecessor preserved at docs/architecture/historical/ as historical reference.
 ---
@@ -52,38 +52,27 @@ Thirteen managed `src/` projects (`git ls-files "src/*/*.csproj"`) plus the C++ 
 
 ## §2 Dependency rules
 
-Verified against every `ProjectReference` in `src/*/*.csproj` at HEAD.
+Which project references which is derived from the project files and stands in no document; this prints it, with friend access, build order and the analyzer beside it:
 
-The Application row is the one W4 changed, and it is the wave's headline result: the four
-engine→game edges are CUT, and `BoundaryRatchetTests` now measures an EMPTY set of such edges. The
-previous version of this table listed those four edges under this same stamp after the cut had
-landed, which made the corpus assert the exact opposite of the result — corrected here rather than
-ledgered, because a stale row under a verification stamp is a false certification, not a residue.
+```bash
+dotnet run --project tools/DualFrontier.Governance -- map references
+```
 
-| Assembly | References |
-|---|---|
-| Contracts | nothing (`Contracts.csproj` has no `ProjectReference`) |
-| Core.Interop | Contracts; P/Invokes `DualFrontier.Core.Native.dll` (`BackgroundQueueInterop.cs:22`) |
-| Components | Contracts, Core.Interop |
-| Events | Contracts, Components |
-| AI | Contracts, Components |
-| Persistence | Contracts, Components |
-| Core | Contracts, Core.Interop |
-| Systems | Contracts, Core, Components, Events (Core internals via `InternalsVisibleTo`) |
-| Application | Contracts, Core, Core.Interop (W4: the Components / Events / Systems / AI edges are cut; ratchet baseline 0) |
-| DevBridge | Contracts, Core.Interop, Application (internals via `InternalsVisibleTo`; built only with `-p:DevBridge=true`) |
-| Runtime | Core.Interop |
-| Launcher | Application, Runtime (Application internals via `InternalsVisibleTo`); DevBridge only with `-p:DevBridge=true` |
-| Crypto.Future | nothing (reserved surface) |
-| Mods | Contracts **only**, and the shared mods a mod depends on; `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100; mechanism below) |
+What the project files do not say:
 
-**The mods row is held by a test, not by the compiler or the loader.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; `ExampleModReferenceRatchetTests` reads the project file of every mod and holds each to it, with the references of Scenario as its one listed departure (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
+- No engine project references a game project; the game arrives through the mod pipeline ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md), rule B-1). A project says with the property `ModuleKind` which of the two it is, and `BoundaryRatchetTests` holds the set of such references empty.
+- `Contracts` references no project, because it is the surface mods see. `Crypto.Future` references none, because it is a reserved surface.
+- `Core.Interop` is the one project that imports the entry points of the kernel library (KERNEL_ARCHITECTURE.md §4, Rule 2).
+- `DevBridge` is built only with `-p:DevBridge=true`, and only then does the Launcher reference it.
+- A mod references Contracts **only**, and the shared mods it depends on. `Vanilla.Scenario` departs from this with Components, Systems and AI (F-100).
+
+**The rule for mods is held by a test, not by the compiler or the loader.** *Compile-time:* every shipped mod's `.csproj` references Contracts and at most the shared mod it depends on, except `mods/DualFrontier.Mod.Vanilla.Scenario`, which also references `Components`, `Systems` and `AI`; `ExampleModReferenceRatchetTests` reads the project file of every mod and holds each to it, with the references of Scenario as its one listed departure (an analyzer candidate is deferred — ANALYZER_RULES.md). *Load-time:* the per-mod collectible `ModLoadContext` does **not** filter assembly names — its `Load` override returns a shared-ALC-cached assembly when one exists and otherwise `null`, deferring to the default context (`ModLoadContext.cs:29-54`; no blocklist — the predecessor's "refusal list" never existed in code, see MODDING.md). What the ALC actually provides is per-mod collectible isolation and shared-ALC type identity, not reference policing.
 
 Every edge runs downward or laterally within a layer — never upward, never circular — sharper than "strictly downward." Two shapes beyond simple downward: lateral edges inside one layer (Events/AI/Persistence → Components, Domain; Core → Core.Interop, Infrastructure) and a layer-skip (`Runtime`, Presentation, references `Core.Interop`, Infrastructure, directly). The standing carve-out is Presentation → Domain: never direct; render-relevant domain events cross the `PresentationBridge` queue, dispatched render-side per frame (`RenderCommandDispatcher`).
 
 ### §2.1 InternalsVisibleTo
 
-An `InternalsVisibleTo` grant from an engine assembly to a game assembly falls under boundary law B-1 ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)). The one sanctioned grant is `DualFrontier.Core` → `DualFrontier.Systems`; it is in use (the seeded draws of `MovementSystem`) and goes in W5, and `BoundaryRatchetTests.EngineToGame_InternalsVisibleTo_EqualFrozenBaseline` (`tests/DualFrontier.Governance.Tests/`) fails on any other from the engine assemblies it names. A grant between engine assemblies does not cross that boundary, and the `.csproj` files are the list of them. Grants to `*.Tests` and `*.Benchmarks` are test access.
+An `InternalsVisibleTo` grant from an engine assembly to a game assembly falls under boundary law B-1 ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md](./GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md)). The one sanctioned grant is `DualFrontier.Core` → `DualFrontier.Systems`; it is in use (the seeded draws of `MovementSystem`) and goes in W5, and `BoundaryRatchetTests.EngineToGame_InternalsVisibleTo_EqualFrozenBaseline` (`tests/DualFrontier.Governance.Tests/`) fails on any other from a project whose `ModuleKind` is `engine`. A grant between engine assemblies does not cross that boundary, and the `.csproj` files are the list of them. Grants to `*.Tests` and `*.Benchmarks` are test access.
 
 ## §3 Scheduling and event routing: one story, not two
 
@@ -151,6 +140,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.6** | 2026-12-23 | **PATCH -- GRAPH_A.** §2: the reference table gives way to the command that prints it and to what no project file says; §2.1 follows `ModuleKind`. |
 | **1.1.5** | 2026-12-23 | **PATCH -- DIST_1.** §2: a test holds the references of every mod, not only of the Example mod. |
 | **1.1.4** | 2026-12-23 | **PATCH -- IMPROVEMENT_1.** §2.1: the grant from Core to Systems is in use and goes in W5. |
 | **1.1.3** | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2 lists the assembly of the bridge. §1 gives the bridge its place in the layers. |

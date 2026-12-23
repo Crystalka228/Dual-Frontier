@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.3.2
+version: 4.3.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 4.3.2 -> 4.3.3 2026-12-23 (GRAPH_A). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -281,9 +281,17 @@ lives in `METHODOLOGY.md` — cite it, do not restate it.
 
 ### §4.1 — The managed src projects
 
-The managed substrate is thirteen `src/` projects: **AI, Application, Components,
-Contracts, Core, Core.Interop, Crypto.Future, DevBridge, Events, Launcher,
-Persistence, Runtime, Systems**. Project-to-layer assignment is immutable structure (see
+The managed substrate is the projects under `src/`. Which they are and what each
+references is derived from the project files and stands in no document; this
+prints it:
+
+```bash
+dotnet run --project tools/DualFrontier.Governance -- map references
+```
+
+Each of these project files says with the property `ModuleKind` whether it is
+`engine` or `game` (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY section 2, rule B-1);
+a build does not read the property. Project-to-layer assignment is immutable structure (see
 RESERVED_SURFACE_MUTABILITY.md); symbol names and file layout below the project
 level are mutable surface.
 
@@ -893,6 +901,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.3.3** | 2026-12-23 | GRAPH_A. **Section 4.1** points at the map of the modules instead of listing the projects, and names the property `ModuleKind`. **PATCH.** |
 | **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |
 | **4.3.0** | 2026-12-23 | IMPROVEMENT_1, accepted by the operator on 2026-12-23. **Section 8.2** a commit body holds no figure that Git shows. **MINOR.** |

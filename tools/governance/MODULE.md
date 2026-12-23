@@ -5,15 +5,15 @@ category: F
 tier: 4
 lifecycle: Live
 owner: Crystalka
-version: '2.4'
+version: '2.5'
 first_authored: 2026-05-12
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Tools governance module (register tooling)
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.3 -> 2.4 2026-12-22 (REV_5B): the run section states the help command, the migrate options and exit codes, the default register version and the CI check of the derived register.'
+last_review_date: 2026-12-23
+last_review_event: 'MINOR 2.4 -> 2.5 2026-12-23 (GRAPH_A): the module map, the command `map` and the gate G-LINK.'
 reviewer: Crystalka
 ---
 
@@ -86,7 +86,11 @@ before any write. `migrate` writes into its target; it exits `1` when its sync f
 does not reproduce the first byte for byte, or when the reconciliation finds deltas, and `2` when
 `--target` or the register under it is missing or the live root is refused.
 
-`map` answers from the tree as it stands, not from the written map, and changes nothing. Its exit codes: `0` answered, `1` nothing found, `2` wrong use, a name that fits several modules or files included. An answer says under `searched` what it looked at and under `not_known` what it could not know. Exit `1` means that nobody says it, not that nobody does it. Names can be short: `Core.Interop`, `ManifestParser.cs`.
+`map` answers from the tree as it stands, not from the written map, and changes nothing. Its exit codes: `0` answered, `1` nothing found, `2` wrong use, a name that fits several modules or files included. An answer says under `searched` what it looked at and under `not_known` what it could not know. `who-does`
+takes words in any order; each has to begin a word of a name, of another name or of a sentence. It calls a module the owner
+only when the verb was met; otherwise it says what is known to be done with the thing. It always lists the source files whose
+names hold the words, because most modules have no block yet. `if-changed` tells the test projects that name the module from
+those that reach it through other projects and from those a text search finds. Exit `1` means that nobody says it, not that nobody does it. Names can be short: `Core.Interop`, `ManifestParser.cs`.
 
 The words of the module blocks and the modules that have no block yet stand in `docs/governance/CAPABILITIES.yaml` (FRAMEWORK section 14.3). To give a module its block: write it into the frontmatter of its document, take the module off `without_block`, take over what it repeats, run `sync`. A new project outside `tests/` needs a block, or a `covers` of another module, in the same landing: `without_block` takes no new entry.
 

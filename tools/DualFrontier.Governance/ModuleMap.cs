@@ -354,11 +354,15 @@ public sealed class ModuleMap
         return new VersionPlace(text, named.Files[0], known ? string.Join('.', numbers) : null);
     }
 
-    // `#define NAME 1u`, `NAME = 1`, `NAME = "1"` and `NAME = new(2, 2, 0)`; the last reads as 2.2.0.
+    // `#define NAME 1u`, `NAME = 1`, `NAME = "1"` and `NAME = new(2, 2, 0)`, which reads as 2.2.0. What stands in a
+    // comment is no value: an old number is often told there.
     private static string? ValueOf(string constant, string code)
     {
+        string name = Regex.Escape(constant);
         Match match = Regex.Match(code,
-            $@"\b{Regex.Escape(constant)}\b[ \t]*(?:=\s*)?(?:""(?<value>[^""\n]+)""|(?<value>\d[\d.]*)|new\s*\w*\s*\((?<value>[\d,\s]+)\))");
+            $@"^(?![ \t]*(?:/\*|\*))(?:(?!//).)*?(?:\#[ \t]*define[ \t]+{name}\b[ \t]+|\b{name}\b\s*=\s*)" +
+            @"(?:""(?<value>[^""\n]+)""|(?<value>\d[\d.]*)|new\s*\w*\s*\((?<value>[\d,\s]+)\))",
+            RegexOptions.Multiline);
         return match.Success ? Regex.Replace(match.Groups["value"].Value, @"\s*,\s*", ".").Trim() : null;
     }
 }

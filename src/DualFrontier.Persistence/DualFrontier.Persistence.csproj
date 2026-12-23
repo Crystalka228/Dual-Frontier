@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AssemblyName>DualFrontier.Persistence</AssemblyName>
     <RootNamespace>DualFrontier.Persistence</RootNamespace>
+    <ModuleKind>game</ModuleKind>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DualFrontier.Contracts\DualFrontier.Contracts.csproj" />

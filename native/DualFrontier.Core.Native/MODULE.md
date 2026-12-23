@@ -15,6 +15,39 @@ review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-22
 last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
+module:
+  can:
+    compute.dispatch: Runs a compute shader over a field, on the device the engine hands in
+    entity-storage.store: Holds the entities and components of a world
+    event.deliver: Delivers events in three tiers and drops the subscriptions of a mod; in production DomainEventBus in Core delivers
+    field.store: Holds the tile fields of a world
+    graph.sort: Phases of systems from what they read and write, the planned authority; today DependencyGraph in Core decides
+    system.wake: Says which systems a tick wakes, by its wake type; today TickScheduler in Core decides
+    text.store: Holds each text of a world once
+  provides:
+    background-queue-form: include/background_queue.h DF_BG_QUEUE_SCHEMA_VERSION
+    dev-bridge: include/df_devbridge.h DF_DEVBRIDGE_VERSION_MAJOR DF_DEVBRIDGE_VERSION_MINOR
+    kernel-abi: include/df_capi.h DF_ABI_VERSION_MAJOR DF_ABI_VERSION_MINOR
+  repeats:
+    entity-id.pack: The other side of the C ABI, and the one that decides the form
+    write-conflict.find: The graph refuses such a pair by itself; it knows numbers and no mods
+  holds:
+    background-queue-policy: {rule: serial, state: The size of the background tier and what happens when it is full}
+    event-bus: {rule: serial, state: 'The subscribers and waiting events of the three tiers, one lock for each'}
+    event-type-registry: {rule: serial, state: 'The tier, size and name of each event type, behind a lock'}
+    managed-callback: {rule: serial, state: The one managed function that runs a batch of systems}
+    mod-unload: {rule: between-ticks, state: The unload of one mod; a second caller at the same time is refused too}
+    phase-compute: {rule: serial, state: The compute dispatches collected for the running tick}
+    pipeline-slots: {rule: serial, state: The ring of slots of the compute pipeline}
+    scheduler-intrinsics: {rule: serial, state: The switch that suspends dispatch}
+    scheduler-trace: {rule: serial, state: The ring of trace events}
+    scheduling-policies: {rule: serial, state: 'Priority, quota and core of each system'}
+    shared-memory: {rule: serial, state: The shared regions and their writers and readers}
+    simulation-paused: {rule: serial, state: Whether the kernel takes the simulation for paused; it starts as paused}
+    state-filter: {rule: serial, state: Who waits for the change of which component}
+    system-graph: {rule: one-caller, state: The systems registered with the native scheduler}
+    wake-registry: {rule: one-caller, state: What wakes each registered system}
+    work-stealing: {rule: serial, state: A stored switch that nothing reads}
 ---
 
 # DualFrontier.Core.Native

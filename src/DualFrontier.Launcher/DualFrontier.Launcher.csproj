@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>DualFrontier.Launcher</AssemblyName>
     <RootNamespace>DualFrontier.Launcher</RootNamespace>
+    <ModuleKind>engine</ModuleKind>
     <CarriesNativeLibrary>true</CarriesNativeLibrary>
   </PropertyGroup>
   <ItemGroup>
