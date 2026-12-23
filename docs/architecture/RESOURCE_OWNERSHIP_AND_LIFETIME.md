@@ -69,7 +69,7 @@ flowchart TD
 Four laws define the tree:
 
 1. **Parent owns child.** Exactly one owner per resource. The owner is whoever must call the release primitive; every other holder has a borrowed reference. This is the К-L8 pattern generalized: native owns the storage, the managed side holds a handle it did not create and must not free twice.
-2. **Child never outlives parent.** A child handle surviving its parent is a *law violation*, not a tolerated state: a `FieldHandle<T>` cached past a mod reload (FIELDS §4), a subscription outliving its subscriber (EVENT_BUS §10), a span outliving its world (§6). `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a borrow that must not outlive the world, and nothing checks it.
+2. **Child never outlives parent.** A child handle surviving its parent is a *law violation*, not a tolerated state: a `FieldHandle<T>` cached past a mod reload (FIELDS §4), a subscription outliving its subscriber (EVENT_BUS §10), a span outliving its world (§6). `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a borrow that must not outlive the world, and nothing checks it. The subscriptions of row R26 violate this law: they outlive the unload of the mod whose systems made them (F-102).
 3. **Dispose closes the tree in reverse creation order.** Children first, then the parent, within each subtree and for the session as a whole (§4). `Runtime.Dispose` is the model: it walks `Runtime.Create` backwards. `ModIntegrationPipeline.UnloadAll` does not meet the law: it unloads mods in load order, so a dependency leaves before the mods that depend on it.
 4. **Dispose is an idempotent state machine.** `Created -> Live -> Disposed`. A second Dispose is a no-op; a member of a disposed resource that can touch freed memory throws `ObjectDisposedException`; there is no resurrection.
 
@@ -96,7 +96,7 @@ Four laws define the tree:
 | R16 | `SimulationLoop` thread and its `CancellationTokenSource` | `GameLoop`; `Start` | main thread | thread joined at S2; the source is never disposed, `GameLoop.Dispose` has no caller | never started counts as joined; `TryStop` repeats | `Dispose_OnFenceTimeout_AbortsWithoutTeardown` (fence overridden) |
 | R6 | `DependencyGraph` phases, `ParallelSystemScheduler` | `GameLoop`; composer, rebuilt by `Apply` and unload 4 | sim thread; main thread only while no tick runs | garbage collection; the core system set is empty | nothing held; nothing to release | `UnloadMod_RebuildsSchedulerWithoutModSystems_Step4_5` |
 | R8 | deferred domain events | `GameServices` (`DomainEventBus`) | systems publish; the scheduler flushes after each phase | delivered by the flush, or dropped at S3 | none; a second drop returns 0 | none for `DropDeferred` |
-| R9 | `PresentationBridge` queue | `Program.Main` | sim and main threads enqueue; `RenderFrame` drains | never: leftovers die with the process | none; none | none |
+| R9 | `PresentationBridge` queue | `Program.Main` | the sim thread and its workers enqueue, the main thread too when a mod unloads; `RenderFrame` drains | never: leftovers die with the process | none; none | none |
 
 `DomainEventBus` routes a faulting handler the same way in sync and deferred delivery: a mod-origin fault is contained, a core-origin fault is rethrown.
 
@@ -122,7 +122,8 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 |---|---|---|---|---|---|---|
 | R12 | load contexts: collectible per regular mod, one shared | `ModLoader` under the pipeline | main thread | unload 6 and 7 at S4; the shared context never (MOD_OS §5.2) | a failed `Apply` unloads the batch; an unknown id is a no-op | `M73Step7Tests`, `M73Phase2DebtTests`, `WeatherWaveGateTests.Unload_AfterTicking_ReleasesTheModAlc_TickPathHoldsNoTypeKey`; none at session exit |
 | R17 | mod system instances, `ModSubScheduler` | `ModRegistry`; `RegisterSystem` | the scheduler | removed at unload 3; `OnDispose` runs at unload 3.5 | a rejected batch keeps them, `OnDispose` never runs (F-83); no-op | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown` |
-| R7 | domain-bus subscriptions | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch keeps them (F-83); no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
+| R7 | domain-bus subscriptions made through `IModApi` or `ISystemContext` | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch keeps them (F-83); no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
+| R26 | domain-bus subscriptions a `SystemBase` makes itself through `SystemBase.Services`: `NeedsSystem`, `MovementSystem`, `JobSystem`, `InventorySystem` | nobody: `DomainEventBus` holds them and nothing records them | publisher and flush threads | never: unload 1 sees only what `RestrictedModApi` recorded, and no system in `src/DualFrontier.Systems` overrides `OnDispose`. They go with `GameServices` | none; none | none (F-102) |
 | R7 | native-subscription `GCHandle`s | `ManagedBusBridge`; `Subscribe*` | no production subscriber | S5 `Shutdown` | a refused subscription is not tracked; `Shutdown` repeats | none for the handles |
 | R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch keeps them (F-83); no-op | none |
 | R14 | mod contracts | `ModContractStore`; `PublishContract` | mods | unload 2 | revoked by a failed `Apply`; no-op | `UnloadMod_RevokesContracts_Step2` |
@@ -138,8 +139,8 @@ The world is not thread-safe and no entry point declares thread affinity (LEDGER
 | R24 | window: Win32 class and `GCHandle`, or XCB connection | `Runtime`; `PlatformWindow.Create` | main thread | S8, last in `Runtime.Dispose` | the constructor rolls back; guarded by zeroed handles | `RuntimeCompositionTests` (needs a display) |
 | R25 | atlas texture | `Program.Main` (`using`) | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
 | R11 | pipeline slots | native process singleton | nobody: `PipelineSlotInterop.Init` has no production caller | never | none; none | `PipelineSlotInteropTests.IsQuiescent_K_L18_Precondition` |
-| R5 | native system graph, wake subscriptions, managed callback | process singletons; the composer registers into the first two | the composer | S5, and cleared again at the next composition | left for the next composition; clearing repeats | `Dispose_RunsTeardownStepsInReverseAcquisitionOrder` (step order only) |
-| R23 | other native singletons: scheduling policies, shared memory, trace, intrinsics, state-change filter, event-type registry, pipeline slots | the process | - | never by managed shutdown; unload 3.5 clears one mod's state | none; none | none |
+| R5 | native system graph, wake subscriptions, managed callback | process singletons; the composer registers into the first two | the composer | S5; the graph and the wake registry are cleared again at the next composition | left for the next composition; clearing repeats | `Dispose_RunsTeardownStepsInReverseAcquisitionOrder` (step order only) |
+| R23 | other native singletons: scheduling policies, shared memory, trace, intrinsics, state-change filter, event-type registry, pipeline slots | the process | - | never, neither by managed shutdown nor by a mod unload | none; none | none |
 
 The native system graph holds nothing in production, because the core system set is empty and `Apply` does not mirror into it (LEDGER F-70). Nothing registers the managed callback in production.
 
@@ -176,7 +177,7 @@ The labels are names. The run order is **S1, S2, S3, S4, S5, S7, S6, S8**. `Engi
 - **S1 -- Stop intake.** `GameLoop.TryStop` cancels the loop. The loop reads the token between catch-up batches, so a batch already started (at most five fixed steps) still runs; S2 waits for it. The main loop has ended, so the main thread admits nothing more.
 - **S2 -- The fence: bounded and checked.** Join the sim thread, then poll until the pipeline slots are quiescent (vacuously true while no pipeline is initialised). The deadline, `EngineSession.DefaultFenceDeadline` (5 s), applies to each of the two waits. A missed wait **aborts**: `Environment.FailFast` ends the process with the report as its message and no teardown. **Q1: the simulation is stopped.**
 - **S3 -- Drop deferred events.** `GameServices.DropDeferred`; no handler runs after Q1. К-L20 lists deferred work under quiesce; the code clears it here, behind the fence. The count is discarded. Pending native events are cleared at S5 without a count; the presentation queue is left alone.
-- **S4 -- Unload mods.** `Pause` first: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in load order, through: unsubscribe (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Warnings are discarded. The world is alive during `OnDispose`.
+- **S4 -- Unload mods.** `Pause` first: it clears the pipeline's running flag, which the mod menu sets again on every commit or cancel and which would make `UnloadAll` refuse. `UnloadAll` then takes each active regular mod, in load order, through: unsubscribe what `RestrictedModApi` recorded (1), revoke contracts (2), drop the capability owner (2.5), remove systems and Path β stores (3), native mod state and `OnDispose` (3.5), Vulkan mod resources, a placeholder (3.6), graph rebuild and scheduler swap (4), `IMod.Unload` and context unload (6), removal from the active set, then the reclamation pump (7). The pump blocks the caller for about 10 s per mod at most. Warnings are discarded. The world is alive during `OnDispose`.
 - **S5 -- Clear the native scheduler and bus.** `SystemGraphInterop.Clear`, `WakeRegistryInterop.Clear`, `SchedulerAdapter.ClearCallback`, then `ManagedBusBridge.Shutdown`: `df_bus_clear` takes the tier locks fast, normal, background, and every tracked `GCHandle` is freed. **Q2: no native path calls back into managed code.**
 - **S7 -- Destroy the native world.** `NativeWorld.DisposeChecked`, once, on the thread that observed quiescence (§6.2).
 - **S6 -- Release the GPU.** `LauncherRenderer.Shutdown`: `WaitIdle`, render-finished semaphores, frame fence, image-available semaphore, command buffer. Then the `using` blocks unwind: atlas texture, then `Runtime.Dispose` in reverse construction order.
@@ -208,7 +209,7 @@ Some releases cannot complete synchronously. The law separates two states: a res
 | Resource | Logically released when | Physically reclaimed when | Reported |
 |---|---|---|---|
 | regular-mod load context | unload 1-6 done and the mod is out of the active set, whatever the assembly did | the `WeakReference` dies under the GC pump, 100 x 100 ms | a `ModUnloadTimeout` warning; a per-mod record is a target |
-| native mod state | unload 3.5 is accepted | in the same call; a К-L18 refusal leaves residue | warnings on refusal |
+| the mod's native bus subscriptions | unload 3.5 is accepted | in the same call; a К-L18 refusal leaves residue | warnings on refusal |
 | GPU mod resources | unload 3.6, a placeholder today | target: after the fences complete (VULKAN_SUBSTRATE) | - |
 
 1. **A commit never waits on physical reclamation.** The commit is the removal and the scheduler swap; the pump runs after it, inside its budget. Shutdown may block on the pump, bounded per mod.
@@ -237,7 +238,7 @@ The same rule is owed to field teardown, and is not built: `World::unregister_fi
 
 ## §7 Not built
 
-Targets. None of them is in the code.
+Targets, all owned by LEDGER F-98. None of them is in the code.
 
 - Drop counts that reach a log, an exit log, and the released/reclaimed record of §5 (LEDGER F-98).
 - A ruled release order for the exception path (LEDGER F-98).
@@ -245,6 +246,7 @@ Targets. None of them is in the code.
 - A DEBUG assert of zero spans at each phase boundary; a lease registry naming holder, system and tick; a rejected-mutation counter; an assert on release without acquire.
 - A check that no scheduler still references a world being destroyed; field-span counters in the checked destroy; a lease dump on abort.
 - A span check in field unregistration; a finalizer that reports a leaked world.
+- A thread dump on a missed fence; an assert that the native singletons are clean when the next session is built.
 - A `WeakReference` leak test for the session.
 
 One conflict stays open: ECS and FIELDS do not state what happens to a world destroyed under a lease; §6 is the statement. One question is open for persistence: whether an exit save forces a deferred flush before Q1 ([PERSISTENCE_SNAPSHOT_CONTRACT](./PERSISTENCE_SNAPSHOT_CONTRACT.md)).
@@ -261,4 +263,4 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. Closes LEDGER F-72. |
+| 2.0.0 | 2026-12-22 | REV_5A (CORPUS_REVISION_1), MAJOR: rewritten from the engine that ships. The tree and table are re-measured, resources the table lacked are added, the shutdown order is S7 before S6, and unbuilt work is listed in §7. The forward queue that folded rows into ECS, FIELDS, MOD_OS and VULKAN is dropped: each of them points here. Closes LEDGER F-72. |

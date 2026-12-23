@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.2.1
 first_authored: 2026-07-15
-last_modified: 2026-07-19
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-Q3
-title: Event buses (authored rework; fault-isolation asymmetry and capacity truths pinned)
+title: Event buses (authored rework; capacity truths pinned)
 supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
-last_review_date: 2026-07-19
-last_review_event: 'W2_BUS_CAPABILITY C7 (BD-3b) — v1.1.0 → v1.2.0 MINOR: the five-genre managed split collapsed to one generic router. §1 inverted from "why domain buses, not a global one" to "one router" — the contention rationale never materialized and genre-keyed routing silently dropped cross-genre mod deliveries; the five IGameServices getters survive as cosmetic bridges over one DomainEventBus (relocated to Core.Bus at BD-3a, CONTRACTS.md §2 2.0.0). §4 mod path: ModBusRouter + the [EventBus] attribute deleted — mods route by event type to the one dispatch. Delivery SEMANTICS (§2 sync/[Deferred]/[Immediate]) unchanged; the native FENCE (:92) and §5 untouched. EVT-2026-07-19-W2_BUS_CAPABILITY. Prior review: EQ_A2_SHUTDOWN_TRANSACTION (MINOR 1.0.1 → 1.1.0).'
+last_review_date: 2026-12-22
+last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1: section 5 states the symmetric fault isolation the code has had since 2026-07-18. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
@@ -86,13 +86,11 @@ What actually routes where, verified on disk:
 
 > **FENCED (target / planned — not current truth):** the sovereign-authority switch — native tiers becoming the dispatch path for managed events per К-L15 — is Planned; scheduling in `docs/ROADMAP.md`, cutover gates per EXECUTION_AUTHORITY_MATRIX.md §3. `BusFacade` and the bridge are the cutover scaffolding for that switch, not cruft — they carry their deletion trigger with the gates, not before.
 
-## §5 Fault isolation is asymmetric across delivery modes
+## §5 Fault isolation is symmetric across delivery modes
 
-Sync delivery isolates a faulting subscriber; deferred delivery does not. `DeliverSync` wraps each subscriber invocation in `try { sub.Invoker(evt); } catch (Exception ex) { Console.WriteLine(...); }` and continues to the remaining subscribers (`DomainEventBus.cs:147-167`; try/catch `:158-166`). `InvokeDeferred` (`:169-187`) wraps the same call in `try { ... } finally { PopContext(); }` — **no `catch` at all.** A throwing `[Deferred]` handler unwinds `InvokeDeferred` → the `foreach` in `FlushDeferred` → `GameServices.FlushDeferred` → the scheduler's post-barrier flush (`ParallelSystemScheduler.cs:166-167`) — propagating into the scheduler rather than being contained per-subscriber.
+`DomainEventBus.DeliverSync` and `InvokeDeferred` catch per subscriber and route the exception through `SystemExecutionContext.RouteFault`. A mod-origin fault is reported to the `IModFaultSink` and delivery continues with the next subscriber. A core-origin fault, or one from a subscription that captured no context, is rethrown.
 
-This is not hypothetical: `DeathEvent` and the Inventory trio are all `[Deferred]` (§2) — the exact events chosen for cross-system ordering are the ones with no per-handler fault isolation. Even the "good" sync path under-reports: its catch logs to `Console.WriteLine` (`:164`), not to any fault sink, so a caught fault is invisible to diagnostics too (§7).
-
-The normative fix — symmetric per-subscriber isolation in both modes, mod-origin faults routed to a fault sink — is CONCURRENCY_AND_MEMORY_MODEL.md §7, which independently confirmed the same behavior at overlapping anchors (`:156-166`/`:169-187`). This document states the fact; that document states the law.
+The law is [CONCURRENCY_AND_MEMORY_MODEL](./CONCURRENCY_AND_MEMORY_MODEL.md) §7 (fault crossing); this section states that the code meets it. A fault contained here does not quarantine the mod, and nothing shows it to the user (MOD_OS_ARCHITECTURE §9.5 (fault path); ledger F-97).
 
 ## §6 Capacity truths
 
@@ -160,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5 states that both delivery modes isolate a faulting subscriber; it said that deferred delivery had no catch. The title follows. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-15/16/17): §9 gains the wiring-truth sentence — lease mechanics are the designed contract over an all-stub `ManaLeaseRegistry`, mirroring §8's Intent-model disclosure (truth-law repair); §6 comment anchor `:124-130`→`:125-130` with the quote's trailing truncation closed; §5 CMM corroboration reworded to overlapping-anchors truth. |
 | 0.1.0 (this doc) | 2026-07-15 | Corpus rework, light-touch restyle (predecessor HOLDS against code): added the verified fault-isolation asymmetry (sync try/catch vs. deferred uncaught) with pointer to CONCURRENCY_AND_MEMORY_MODEL.md's law; added capacity truths (unbounded managed queues; 10 MB cap enforced only in `force_coalesce`; BACKPRESSURE/EXPAND accepted-but-unimplemented); reframed Diagnostics as observability inversion; anchors refreshed at HEAD `35364c2`. |
 | 2.0.0 | pre-rework | Last state of predecessor `DOC-A-EVENT_BUS` (see historical/) — Native-truth rewrite; LOCKED; code-truth verified HOLDS at this session's audit. |

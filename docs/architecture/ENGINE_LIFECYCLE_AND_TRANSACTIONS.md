@@ -109,7 +109,7 @@ Under this contract, unload is two machines:
 - **Desired-state commit (atomic):** mod leaves the active set; graph rebuilt without it; scheduler swaps. Mod's desired state: `Active → LogicallyDisabled`. This either happens or it doesn't.
 - **Reclamation (best-effort, monotonic):** the chain steps 1-3.6 (unsubscribe, revoke contracts, remove systems, native T0-T7 primitive, V resource cleanup), then `ALC.Unload()` + the WeakReference GC pump (100 × 100 ms = 10 s, MOD_OS_ARCHITECTURE §9.4 (reclamation pump); `ModIntegrationPipeline.cs:581,931`). Reclamation state: `LogicallyDisabled → Reclaiming → Reclaimed | ReclaimFailed(leaked)`.
 
-`ReclaimFailed(leaked)` is the named terminal for today's "the mod is marked as a leaked reference and the user is advised to restart" (MOD_OS_ARCHITECTURE §9.4). Recover stage today: none (no pump retry, no Degraded); §3.1 adds it. The native side already obeys the commit law: `df_scheduler_unload_mod_native_state` runs T0-T7 inside one critical section (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 32 (T0-T7 single critical section)) and "returns error code if violated (does not perform partial teardown)" (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 41; live restatement at MOD_OS_ARCHITECTURE §9.4 step 3.5).
+`ReclaimFailed(leaked)` is the named terminal for today's "the mod is marked as a leaked reference and the user is advised to restart" (MOD_OS_ARCHITECTURE §9.4). Recover stage today: none (no pump retry, no Degraded); §3.1 adds it. The native step does not yet obey the commit law: `df_scheduler_unload_mod_native_state` refuses before it touches anything when the K-L18 precondition fails, then clears the bus tiers one mutex at a time, and its capability, shared-memory, wake and access-declaration steps are stubs (SCHEDULER_ARCHITECTURE §4.3 (native unload primitive)).
 
 ### 2.3 Mod fault handling — resolving the three-way timing conflict
 
@@ -128,7 +128,7 @@ The reported set is drained by the next `ModIntegrationPipeline.Apply`, which un
 - **Fault → immediate quarantine = commit.** Built for system `Update` faults: the skip-set is consulted before each system run, so the mod's desired state commits `Active → LogicallyDisabled(faulted)` with no graph rebuild mid-tick.
 - **Queued reclamation at the next `Apply` = reclaim.** The MOD_OS_ARCHITECTURE §9.4 chain (including `IMod.Unload` and the ALC pump) runs when `Apply` drains the reported set.
 
-**Targets not built** ([ROADMAP](../ROADMAP.md)): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a user surface for the fault (ledger F-97). .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; the swallowed-`try/catch` discipline (MOD_OS_ARCHITECTURE §9.4) is the behavior.
+**Targets not built** (ledger F-101): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a user surface for the fault (ledger F-97). .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; the swallowed-`try/catch` discipline (MOD_OS_ARCHITECTURE §9.4) is the behavior.
 
 ### 2.4 Scheduler graph rebuild
 
@@ -188,7 +188,7 @@ Rules: the desired axis never waits for the reclamation axis ("removed from the 
 
 ### 3.2 Engine session lifecycle
 
-`EngineSession` represents the running session: `EngineComposer.CreateSession` builds it and `Program.Main` holds it. It carries no state value, and the state machine below is not built ([ROADMAP](../ROADMAP.md)). Proposed:
+`EngineSession` represents the running session: `EngineComposer.CreateSession` builds it and `Program.Main` holds it. It carries no state value, and the state machine below is not built (ledger F-101). Proposed:
 
 ```
   Boot ──ok──► Running ◄──────► Paused ──shutdown request──► ShuttingDown ──► Terminated
@@ -214,7 +214,7 @@ Mod transitions (§2.1-§2.3 reclaim phase) are legal **only** in `Paused` (ackn
 |---|---|---|---|---|---|
 | 1 | Contract violation (a bug) | core system throws; illegal lifecycle transition; teardown under a live thread | origin dispatch (MOD_OS_ARCHITECTURE §10 (fault origin split); predecessor table at `historical/ISOLATION.md`) | core origin → **crash** (fail-fast); mod origin → class 3 | crash report / mod banner |
 | 2 | Transient resource failure | swapchain out-of-date; file lock; allocation hiccup | owning subsystem | declared bounded **retry policy** (count + backoff), then escalate to class 4; out-of-date swapchain retries via §2.5 protocol | none if retry wins; Degraded reason otherwise |
-| 3 | Mod fault | unhandled exception from a mod ALC (MOD_OS_ARCHITECTURE §10); isolation breach report | `ModFaultHandler` | **quarantine (commit) + queued reclaim** per §2.3 | banner (MOD_OS_ARCHITECTURE §10.3; predecessor form at `historical/ISOLATION.md`); disabled on next start |
+| 3 | Mod fault | unhandled exception from a mod ALC (MOD_OS_ARCHITECTURE §10); isolation breach report | `ModFaultHandler` | **quarantine (commit) + queued reclaim** per §2.3 | target: a banner, and disabled on next start (MOD_OS_ARCHITECTURE §9.5, fenced); today nothing (ledger F-97) |
 | 4 | Subsystem degradation | `ReclaimFailed(leaked)` ALC; background drain starved; retry budget exhausted | engine session | enter **Degraded(reason)** — the queryable `EngineHealth` annotation (§4.1); only a mod quarantine produces it today | persistent status indicator; restart advice |
 | 5 | Process-fatal kernel corruption | native invariant breach — cycle despite Kahn check, RT-class quota violation (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` §panic path) | native kernel | **fail-fast** — no best-effort continuation over corrupt state | crash with native diagnostic |
 | 6 | Device-lost / platform | `VK_ERROR_DEVICE_LOST` (defined `src/DualFrontier.Runtime/Native/Vulkan/VkEnums.cs:14`; classified at the 5 wrapper sites by `DeviceLost.ThrowIfLost`, EQ_A4) | **RESOLVED by D1 (EQ_A4; §6 OQ-3 CLOSED)** | fail-fast v1: a detected loss throws `DeviceLostException`, caught at the render-loop boundary (`DeviceLossBoundary`) → `Environment.FailFast` with a structured diagnostic; NO recovery in v1 (device re-creation is a separate epic) | crash with diagnostic (v1) |
@@ -280,7 +280,7 @@ Coverage today, per transition:
 1. **RESOLVED in-corpus.** The predecessor's "atomic / rolls back" vs "no atomic-unload guarantee" contradiction is reconciled at MOD_OS_ARCHITECTURE §9.1 (commit/reclaim split), which adopts this draft's §1.1 law by name: atomic = commit, best-effort = reclaim.
 2. **RESOLVED in-corpus (was session finding N-8).** Mod fault-unload timing is canonicalized at MOD_OS_ARCHITECTURE §9.5 (queue at fault, chain at next `Apply`); the MOD_PIPELINE and ISOLATION variants are retired to `historical/`. The §2.3 quarantine-at-fault commit is built for system `Update` faults; the user surface stays unbuilt (ledger F-97).
 3. `historical/ISOLATION.md` step-4 abort-on-timeout ("the call is aborted when the timeout elapses") vs the swallowed-`try/catch` best-effort discipline (MOD_OS_ARCHITECTURE §9.4) — no safe abort primitive exists; the quarantine amendment rewrites it to bounded-wait-then-`ReclaimFailed`. **(Open — the abort wording survives only in the historical record; the live §9.4 discipline governs.)**
-4. MOD_OS_ARCHITECTURE §9.1 has no fault state and no Degraded — the fault path of §9.5/§10.3 is unrepresentable in the lifecycle diagram of the same document. Resolved by the §3.1 quarantine commit + reclamation axis **(open until that amendment lands)**.
+4. MOD_OS_ARCHITECTURE §9.1 has no mod-state enum; a quarantined mod shows only as a session Degraded reason. Resolved by the §3.1 quarantine commit + reclamation axis **(open until that amendment lands)**.
 5. `historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 41: the native primitive "returns error code if violated (does not perform partial teardown)" vs MOD_OS_ARCHITECTURE §9.4: after step 3.5 rejects for quiescence violation, steps 3.6 onward proceed best-effort — the managed chain keeps reclaiming after the native side refused the transition. Under §1.1 corollary 2, a quiesce rejection aborts the whole transition before any reclaim step runs; §9.4's sentence must change when that corollary lands (MOD_OS §9.6 fences to this draft). **(Open.)**
 6. **RESOLVED in-corpus (was session finding N-9).** MOD_OS_ARCHITECTURE §9.4 canonicalizes one ordered, code-verified chain; `ModDisabledEvent` was proven nonexistent; the MOD_PIPELINE 8-step variant is retired to `historical/`.
 
