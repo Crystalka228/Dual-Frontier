@@ -459,7 +459,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.2
+  version: 1.0.3
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -469,7 +469,7 @@ documents:
   - DOC-A-FIELDS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2: section 9 says that field storage goes with the native world, which the shutdown transaction destroys. No lifecycle transition (LOCKED).'
+  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -5466,57 +5466,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Application module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE
-  path: src/DualFrontier.Application/Bridge/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Bridge submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS
-  path: src/DualFrontier.Application/Bridge/Commands/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-11-21
-  content_language: en
-  next_review_due: 
-  title: Application Bridge Commands submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-INPUT
-  path: src/DualFrontier.Application/Input/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Input submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents without rules of their own are removed.'
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   project: Dual Frontier
@@ -5526,12 +5483,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-11-21
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Application Loop submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5541,42 +5500,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Application Modding submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-RENDERING
-  path: src/DualFrontier.Application/Rendering/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Rendering submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-APPLICATION-SAVE
-  path: src/DualFrontier.Application/Save/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Application Save submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5706,72 +5637,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Contracts module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-ATTRIBUTES
-  path: src/DualFrontier.Contracts/Attributes/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Attributes submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-BUS
-  path: src/DualFrontier.Contracts/Bus/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-08-20
-  content_language: en
-  next_review_due: 
-  title: Contracts Bus submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-CORE
-  path: src/DualFrontier.Contracts/Core/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Core submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CONTRACTS-MODDING
-  path: src/DualFrontier.Contracts/Modding/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Contracts Modding submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 - register_id: DOC-F-SRC-CORE
   path: src/DualFrontier.Core/README.md
   project: Dual Frontier
@@ -5781,42 +5654,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Core module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-BUS
-  path: src/DualFrontier.Core/Bus/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Bus submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-ECS
-  path: src/DualFrontier.Core/ECS/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core ECS submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 - register_id: DOC-F-SRC-CORE-INTEROP
   path: src/DualFrontier.Core.Interop/MODULE.md
   project: Dual Frontier
@@ -5826,58 +5671,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-11
-  last_modified: 2026-05-11
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: DualFrontier.Core.Interop module
-  last_modified_commit: 80c9ba6
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-MATH
-  path: src/DualFrontier.Core/Math/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Math submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-REGISTRY
-  path: src/DualFrontier.Core/Registry/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Registry submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-SRC-CORE-SCHEDULING
-  path: src/DualFrontier.Core/Scheduling/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core Scheduling submodule
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier

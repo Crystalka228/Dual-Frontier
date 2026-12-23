@@ -1,48 +1,39 @@
 # DualFrontier.Contracts
 
 ## Purpose
-Public contracts of the Dual Frontier project — ECS marker interfaces, base
-identifier types, domain event buses, the mod API, and system access-declaration
-attributes. This is the only assembly that mods, external tools, and every
-other assembly in the solution may and should reference. No logic — only types
-and signatures.
 
-## Dependencies
-- `System` (BCL) — no other references allowed.
+The engine SDK: the types through which a mod declares systems, data, events and resources.
+Mods, the engine and the game libraries compile against it. It holds vocabulary and no
+simulation; what it promises is carried out in Application and Core.
 
-## Contents
-- `Core/` — ECS marker interfaces (`IEntity`, `IComponent`, `IEvent`, `IQuery`,
-  `IQueryResult`, `ICommand`) and the `EntityId` identifier.
-- `Bus/` — the base `IEventBus`, the `IGameServices` aggregator, and the domain
-  buses (`ICombatBus`, `IInventoryBus`, `IMagicBus`, `IPawnBus`, `IWorldBus`).
-- `Modding/` — mod API: `IMod`, `IModApi`, `IModContract`, `ModManifest`.
-- `Attributes/` — declarative attributes: `SystemAccessAttribute`,
-  `DeferredAttribute`, `ImmediateAttribute`, `TickRateAttribute`.
+## Boundaries
 
-## Rules
-- This folder contains **only** interfaces, attributes, and simple `record struct` /
-  `sealed class` manifests. No implementation and no private fields.
-- References to Godot, to `DualFrontier.Core`, or to any assembly outside the BCL
-  are forbidden.
-- A signature change is a breaking change for every mod. Make changes deliberately
-  and bump the contracts' major version.
-- An XML `<summary>` is mandatory for every public type and member.
+- It references no project and nothing beyond the .NET base library.
+- No game type and no new gameplay noun: boundary law B-1 and B-2
+  ([GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
+  Some game vocabulary is still here (`OwnershipMode`, the combat feedback display layer);
+  section 3 of that law marks it to leave.
+- A changed signature or a new member on an interface breaks mods. Versioning is
+  [CONTRACTS](../../docs/architecture/CONTRACTS.md) sections 4 and 5.
+- A marker interface gets no members. Contract types shared between mods live in shared mods
+  ([MOD_OS_ARCHITECTURE](../../docs/architecture/MOD_OS_ARCHITECTURE.md) section 5.7).
 
-## Usage examples
-```csharp
-using DualFrontier.Contracts.Attributes;
-using DualFrontier.Contracts.Bus;
-using DualFrontier.Contracts.Core;
+## What the code does not show
 
-[SystemAccess(reads: new[] { typeof(IComponent) }, writes: new Type[0], bus: nameof(IGameServices.Combat))]
-public sealed class ExampleSystem { }
-```
+- The `InternalsVisibleTo` grants to Application and Core.Interop exist so that only the engine can
+  create the SDK handles. A public constructor there would let a mod forge one.
+- `[SystemAccess]` is required on a system and describes component types only. It orders systems;
+  it does not limit which events one publishes, and nothing checks reads or writes at run time.
+- `[Immediate]` delivers exactly as an unmarked event does. Only `[Deferred]` queues.
+- `[EventTier]` steers the native bus, which managed events do not travel on today
+  ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) section 4).
+- Declared and not provided: `IModApi.Fields` and `IModApi.ComputePipelines` are null in
+  production, and `ISystemServices.Pathfinding` throws because the host supplies no service.
+- A declaration can look like a feature and have no consumer. `ShmWriterAttribute` is one.
 
-## TODO
-- [ ] Phase 0 — pin the final set of ECS marker interfaces.
-- [ ] Phase 0 — align `IModApi` signatures with the mod loading subsystem.
-- [ ] Phase 2 — add contract versioning (`[ContractVersion]` attribute).
-- [ ] Phase 2 — document the SemVer policy for breaking changes.
+## Tests
+
+`tests/DualFrontier.Modding.Tests`, under `Api`, `Sdk`, `Capability`, `Parser` and `Manifest`.
 
 ---
 register_id: DOC-F-SRC-CONTRACTS
@@ -53,10 +44,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: DualFrontier.Contracts module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 ---

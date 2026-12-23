@@ -1,62 +1,45 @@
 # DualFrontier.Core
 
 ## Purpose
-The project's core: ECS (World + ComponentStore + SystemBase + isolation guard),
-the parallel scheduler (READ/WRITE dependency graph, phases, tick rates),
-domain-event-bus implementations, grid math, and component/system registries.
-The whole assembly is `internal`-first: only types explicitly marked `public` are
-visible from outside, and even those reach `Systems`, `Application`, and
-`Core.Tests` only through `InternalsVisibleTo`.
 
-## Dependencies
-- `DualFrontier.Contracts` — ECS contracts, bus contracts, attributes.
+The managed half of the running engine: the system scheduler with its dependency graph and tick
+rates, the per-thread execution context, the domain event bus and the capability ledger.
+Application composes it; game systems derive from `SystemBase`. Entity storage is not here, it is
+`NativeWorld` in Core.Interop.
 
-## Contents
-- `ECS/` — `World`, `ComponentStore`, `SystemBase`, `SystemExecutionContext`
-  (the isolation guard), `IsolationViolationException`.
-- `Scheduling/` — `DependencyGraph`, `ParallelSystemScheduler`, `SystemPhase`,
-  `TickScheduler`, `TickRates`.
-- `Bus/` — `DomainEventBus`, `GameServices`, `IntentBatcher`.
-- `Math/` — `SpatialGrid` (infrastructure-level world partitioning; the
-  `GridVector` primitive lives in `DualFrontier.Contracts.Math`).
-- `Registry/` — `ComponentRegistry`, `SystemRegistry`.
+## Boundaries
 
-## Rules
-- No references to Godot.
-- No game logic — that lives in `DualFrontier.Systems`.
-- Every type is `internal` except `SystemBase` and the public contracts (which
-  are actually defined in `Contracts`); Core systems get access through
-  `InternalsVisibleTo`.
-- Parallelism is provided by the scheduler, not by the data structures themselves.
-  If a type is intended to be used directly from many threads, it MUST be
-  thread-safe and document that.
+- It references Contracts and Core.Interop only, and names no game type (boundary law B-1,
+  [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
+  Its `InternalsVisibleTo` grant to the game library Systems is the known exception named there.
+- Most of it is internal. A mod reaches the engine through Contracts, never through this assembly.
 
-## Usage examples
-```csharp
-// From DualFrontier.Application (via InternalsVisibleTo)
-var world    = new World();
-var services = new GameServices();
-var ticks    = new TickScheduler();
+## What the code does not show
 
-var graph = new DependencyGraph();
-graph.AddSystem(new NeedsSystem());
-graph.AddSystem(new JobSystem());
-graph.Build();
+- One bus is live. The five genre properties of `IGameServices` return the same object over one
+  `DomainEventBus` ([EVENT_BUS](../../docs/architecture/EVENT_BUS.md) sections 1 and 4).
+- A synchronous handler runs on the publisher's thread, inside a parallel phase, under the
+  publisher's execution context. A handler subscribed through `SystemBase.Services` therefore sees
+  the publisher's world and identity. Handlers must not block.
+- `[Deferred]` events wait for the end of the current phase; one published during that flush waits
+  for the next.
+- Subscribing an equal delegate twice does nothing. A system that subscribes owes an
+  `Unsubscribe` in `OnDispose`; the gameplay systems do not do it (LEDGER F-102).
+- One component type has one writer across the whole graph, and a second system of the same type
+  is rejected at build.
+- `Services` and `NativeWorld` work only on a thread the scheduler set up. An `await` inside a
+  system loses the context.
+- A fault in a mod system's `Update` quarantines the mod for the rest of the session, a reload
+  included. A mod fault inside event delivery is only reported. A core fault is rethrown (LEDGER F-97;
+  [CONCURRENCY_AND_MEMORY_MODEL](../../docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 7).
+- The capability ledger starts empty: the engine owns no component or event type.
+- `IntentBatcher`, `SpatialGrid`, `ComponentRegistry` and `SystemRegistry` have no user in
+  production. Native component ids are issued in Core.Interop, not by `ComponentRegistry`.
 
-var scheduler = new ParallelSystemScheduler(
-    graph.GetPhases(), ticks, world,
-    new Dictionary<SystemBase, SystemMetadata>(),
-    new NullModFaultSink(),
-    services);
-scheduler.ExecuteTick(delta: 1f / 30f);
-```
+## Tests
 
-## TODO
-- [x] Phase 1 — implement `World` / `ComponentStore` on top of SparseSet.
-- [x] Phase 1 — implement `SystemExecutionContext` (`ThreadLocal` guard).
-- [x] Phase 1 — implement `DependencyGraph` and `ParallelSystemScheduler`.
-- [x] Phase 1 — implement `DomainEventBus` and `GameServices`.
-- [x] Phase 2 — write isolation tests confirming the guard crashes.
+`tests/DualFrontier.Core.Tests`, under `Bus` and `Scheduling`. Mod fault routing and the ledger
+are pinned in `tests/DualFrontier.Modding.Tests`.
 
 ---
 register_id: DOC-F-SRC-CORE
@@ -67,10 +50,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: DualFrontier.Core module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
 ---

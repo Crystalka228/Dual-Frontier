@@ -64,7 +64,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.2
+  version: 1.0.3
 - register_id: DOC-A-FRAMEWORK
   path: docs/governance/FRAMEWORK.md
   category: A
@@ -419,24 +419,6 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE
-  path: src/DualFrontier.Application/Bridge/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-BRIDGE-COMMANDS
-  path: src/DualFrontier.Application/Bridge/Commands/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-INPUT
-  path: src/DualFrontier.Application/Input/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   category: F
@@ -445,18 +427,6 @@ documents:
   version: Live
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-RENDERING
-  path: src/DualFrontier.Application/Rendering/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-APPLICATION-SAVE
-  path: src/DualFrontier.Application/Save/README.md
   category: F
   tier: 4
   lifecycle: Live
@@ -515,68 +485,14 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-CONTRACTS-ATTRIBUTES
-  path: src/DualFrontier.Contracts/Attributes/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-BUS
-  path: src/DualFrontier.Contracts/Bus/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-CORE
-  path: src/DualFrontier.Contracts/Core/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CONTRACTS-MODDING
-  path: src/DualFrontier.Contracts/Modding/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-CORE
   path: src/DualFrontier.Core/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-SRC-CORE-BUS
-  path: src/DualFrontier.Core/Bus/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-ECS
-  path: src/DualFrontier.Core/ECS/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-SRC-CORE-INTEROP
   path: src/DualFrontier.Core.Interop/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-MATH
-  path: src/DualFrontier.Core/Math/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-REGISTRY
-  path: src/DualFrontier.Core/Registry/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-SRC-CORE-SCHEDULING
-  path: src/DualFrontier.Core/Scheduling/README.md
   category: F
   tier: 4
   lifecycle: Live

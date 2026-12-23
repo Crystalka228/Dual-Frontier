@@ -7,44 +7,54 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-11
-last_modified: 2026-05-11
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: DualFrontier.Core.Interop module
-last_modified_commit: 80c9ba6
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
 ---
 
-# DualFrontier.Core.Interop — Module Documentation
+# DualFrontier.Core.Interop
 
-**Purpose**: P/Invoke bridge layer между managed Application и native `DualFrontier.Core.Native.dll`. Translates managed API calls к C ABI invocations с appropriate marshalling.
+## Purpose
 
-**Reference**: `docs/architecture/KERNEL_ARCHITECTURE.md` §1.2
+The managed face of the native kernel `DualFrontier.Core.Native`: the P/Invoke declarations and
+the wrappers over them, `NativeWorld` first. The engine and the game libraries reach native
+storage through it.
 
-**Public API surface** (post-K8):
-- `NativeWorld` — managed handle wrapper (`IDisposable`)
-- `WriteCommandBuffer` — mod mutation accumulator
-- `SpanLease<T>` — span lifetime guard (`IDisposable`)
-- `ComponentTypeRegistry` — explicit type-id registration
+## Boundaries
 
-**Dependencies**:
-- BCL only (`System.Runtime.InteropServices`, `System.Numerics`)
-- Project reference: `DualFrontier.Contracts`
-- Native dependency: `DualFrontier.Core.Native.dll` (loaded at runtime)
+- It references Contracts only, plus the native library loaded at run time. It names no game
+  type (boundary law B-1,
+  [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
+- Calls into the kernel library are declared here, by pure P/Invoke
+  ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md), K-L2 and section 4).
 
-**Layering**: bridge layer — Domain calls Interop, Interop calls Native. Domain не calls Native directly.
+## What the code does not show
 
-**TODO list** (post-K8.2v2 closure 2026-05-09):
-- [x] K0: cherry-pick existing project from experimental branch
-- [x] K1: bulk operations + Span<T> primitives
-- [x] K2: ComponentTypeRegistry replaces FNV-1a hash
-- [x] K5: WriteCommandBuffer + SpanLease<T> production version
-- [x] K8.1: NativeMap<K,V> / NativeComposite / NativeSet wrapper value types
-- [x] K8.1.1: InternedString refactor + mod-scope test isolation
-- [x] K8.2 v2: kernel-side foundation closure (component conversions + ModAccessible pass)
-- [x] K9: RawTileField field-storage abstraction (DONE A'.4 — 2026-05-11)
-- [x] K8.3+K8.4 (combined): 10 production systems on NativeWorld span/batch; managed World retired to ManagedTestWorld; Path β `ManagedStore<T>` plumbing for K-L3.1 bridge; Mod API v3 strict ships (DONE A'.5 — 2026-05-14, commits `24e5f56..fc8ecb6`)
-- [ ] K8.5: mod-ecosystem migration prep (pending — A'.6)
+- `NativeWorld` is not thread safe.
+- `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a
+  borrow that must not outlive the world, and nothing checks it. `NativeMap`, `NativeSet` and
+  `NativeComposite` point into world-owned memory the same way.
+- `Dispose` and the finalizer destroy the world even with spans and batches live.
+  `DisposeChecked` refuses instead; the session shutdown uses it
+  ([RESOURCE_OWNERSHIP_AND_LIFETIME](../../docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md) section 6).
+- While a span or batch is live the world refuses structural changes, mostly without a word.
+  A span lease has no finalizer: a leaked one blocks them for the life of the world.
+- Production builds the world with `Bootstrap.Run`, which binds a type registry. The public
+  `new NativeWorld()` takes the older hash-id path. Implicit registration is allowed only for
+  types of the default load context; a mod must register its components.
+- An `InternedString` compares correctly only against one from the same world.
+- The native system graph, wake registry, bus and pipeline slots are process-wide, not owned by
+  a world. Tests that touch them must not run in parallel.
+- A wrapper here does not mean the facility is in use. No production code calls the scheduling
+  policy, shared memory, background queue, diagnostics or CPU diffusion wrappers, and nothing
+  initialises the pipeline slots.
 
-**Status**: production wrappers operational post-A'.5 K8.3+K8.4 (NativeWorld sole production storage + WriteCommandBuffer + SpanLease<T> + ComponentTypeRegistry + InternedString + NativeMap/NativeComposite/NativeSet + RawTileField + Path β ManagedStore<T> bridge). K8.5 pending per `docs/architecture/MIGRATION_PLAN_KERNEL_TO_VANILLA.md`.
+## Tests
+
+`tests/DualFrontier.Core.Interop.Tests`; the world's checked destroy is in
+`CheckedDestroyTests`.
