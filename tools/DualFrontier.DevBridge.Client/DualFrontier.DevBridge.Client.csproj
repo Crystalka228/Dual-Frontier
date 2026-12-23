@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>DualFrontier.DevBridge.Client</RootNamespace>
+    <AssemblyName>DualFrontier.DevBridge.Client</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Xvfb, /proc and a shell keeper: the tools run where the continuous integration runs. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The mirror of df_devbridge.h, and the PNG encoder and decoder. -->
+    <ProjectReference Include="..\..\src\DualFrontier.Core.Interop\DualFrontier.Core.Interop.csproj" />
+    <ProjectReference Include="..\..\src\DualFrontier.Runtime\DualFrontier.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Engine\keeper.sh" LogicalName="keeper.sh" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DualFrontier.DevBridge.Client.Tests" />
+  </ItemGroup>
+
+</Project>

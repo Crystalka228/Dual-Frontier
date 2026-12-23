@@ -1,0 +1,368 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using AwesomeAssertions;
+using DualFrontier.Core.Interop.DevBridge;
+using DualFrontier.DevBridge.Client.Engine;
+using DualFrontier.DevBridge.Client.Imaging;
+using DualFrontier.DevBridge.Client.Tests.Fakes;
+using Xunit;
+
+namespace DualFrontier.DevBridge.Client.Tests;
+
+/// <summary>The commands and their verdicts, against scripts and a fake engine.</summary>
+public sealed class CliTests
+{
+    private static string First(string output) => output.Split('\n')[0];
+
+    private static ProcessIdentity?[] Processes(CliHarness cli)
+    {
+        using JsonDocument state = JsonDocument.Parse(File.ReadAllText(cli.File("engine.json")));
+        EngineRun run = EngineRun.Open(
+            state.RootElement.GetProperty("RunDirectory").GetString()!,
+            new ProcessIdentity(
+                state.RootElement.GetProperty("KeeperPid").GetInt32(),
+                state.RootElement.GetProperty("KeeperStart").GetUInt64()));
+        return [run.Keeper, run.Engine, run.Display];
+    }
+
+    [UnixFact]
+    public async Task AWholeRun_KeepsTheEngineBetweenCalls_AndEndsAsIntended()
+    {
+        using CliHarness cli = new();
+
+        (int exit, string output) = await cli.RunAsync("start", "--paused");
+        exit.Should().Be(0, output);
+        First(output).Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
+        output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.0");
+        ProcessIdentity?[] processes = Processes(cli);
+        FakeLaunch.Alive(processes).Should().HaveCount(3);
+
+        (exit, output) = await cli.RunAsync("status");
+        exit.Should().Be(0, output);
+        output.Should().Contain("health normal").And.Contain("mod.core 1.0.0 active").And.Contain("phase 0  Needs");
+
+        (exit, output) = await cli.RunAsync("shot", "--out", "before.png");
+        exit.Should().Be(0, output);
+        FrameImage.LoadPng(cli.File("before.png")).Width.Should().Be(2);
+
+        (exit, output) = await cli.RunAsync("step", "30");
+        exit.Should().Be(0, output);
+        First(output).Should().Be("AS INTENDED: stepped: ran 30 ticks, tick 37, paused by the bridge");
+
+        (await cli.RunAsync("resume")).Output.Should().Contain("released the pause: tick 37, running");
+        (await cli.RunAsync("pause")).Output.Should().Contain("paused by the bridge");
+        (await cli.RunAsync("camera")).Output.Should().Contain("zoom 2, window 1280x720");
+        (await cli.RunAsync("camera", "--x", "-3.5")).Output.Should().Contain("x -3.5, y 20, zoom 2");
+        (await cli.RunAsync("components")).Output.Should().Contain("Game.PositionComponent");
+        (await cli.RunAsync("entities", "Position", "--limit", "2")).Output.Should()
+            .Contain("12 entities hold Position").And.Contain("5:3");
+        (await cli.RunAsync("read", "Position", "3:2")).Output.Should().Contain("\"X\": 4");
+        (await cli.RunAsync("log", "--filter", "Mod")).Output.Should().Contain("[Mod:b] loaded");
+
+        (exit, output) = await cli.RunAsync("compare", "before.png");
+        exit.Should().Be(0, output);
+        First(output).Should().StartWith("AS INTENDED: the pictures match");
+
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(0, output);
+        First(output).Should().Be("AS INTENDED: the engine stopped when asked");
+        output.Should().Contain("where: the whole run, 37 ticks").And.Contain("last frame: ")
+            .And.Contain("| [Mod:a] loaded");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+        (await FakeLaunch.GoneAsync(processes)).Should().BeTrue();
+    }
+
+    [UnixFact]
+    public async Task TheVerdictComesFirstInJsonToo()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+
+        JsonElement answer = await cli.JsonAsync(0, "step", "2");
+        JsonElement stop = await cli.JsonAsync(0, "stop");
+
+        answer.EnumerateObject().First().Name.Should().Be("verdict");
+        answer.GetProperty("verdict").GetProperty("kind").GetString().Should().Be("as-intended");
+        answer.GetProperty("result").GetProperty("tick").GetInt64().Should().Be(9);
+        stop.GetProperty("verdict").GetProperty("lastFrame").GetString().Should().EndWith("last-frame.png");
+        stop.GetProperty("result").GetProperty("exitCode").GetInt32().Should().Be(0);
+    }
+
+    [UnixFact]
+    public async Task AnEngineThatDiesBetweenCalls_IsABreakageWithItsCause_AndTheLogStillReads()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        ProcessIdentity?[] processes = Processes(cli);
+        cli.Launch.Exit(134);
+        (await FakeLaunch.GoneAsync(processes)).Should().BeTrue("the keeper takes the display down with the engine");
+
+        (int exit, string output) = await cli.RunAsync("status");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine crashed");
+        output.Should().Contain("where: before `status`").And.Contain("exit code 134").And.Contain("boom");
+
+        (exit, output) = await cli.RunAsync("log", "--lines", "3");
+        exit.Should().Be(1, output);
+        output.Should().Contain("[FATAL] the main loop failed: boom");
+
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine crashed");
+        output.Should().Contain("| [FATAL] the main loop failed: boom");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    [UnixFact]
+    public async Task AnAnnouncedCrashThatComes_IsConfirmed_DuringTheCallAndAtTheStop()
+    {
+        using CliHarness cli = new();
+        cli.Script(engine => engine.On(DevBridgeOp.SimStep, (r, c) =>
+        {
+            cli.Launch.Exit(134);
+            c.Close();
+        }));
+        await cli.StartAsync("--expect-failure", "engine-crashed:boom");
+
+        (int exit, string output) = await cli.RunAsync("step", "3");
+        exit.Should().Be(3, output);
+        First(output).Should().Be("EXPECTED FAILURE: the engine crashed");
+        output.Should().Contain("during `step 3`");
+
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(3, output);
+        First(output).Should().Be("EXPECTED FAILURE: the engine crashed");
+    }
+
+    [UnixFact]
+    public async Task AnAnnouncedFailureThatDoesNotCome_IsABreakageAtTheStop()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync("--expect-failure", "engine-crashed");
+
+        (await cli.RunAsync("status")).Exit.Should().Be(0, "it is not due yet");
+        (int exit, string output) = await cli.RunAsync("stop");
+
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the announced failure did not happen: engine-crashed");
+    }
+
+    [UnixFact]
+    public async Task APictureThatDiffers_StaysInTheVerdictOfTheRun()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        FrameImage.FromRgb(2, 2, new byte[12]).SavePng(cli.File("black.png"));
+
+        (int exit, string output) = await cli.RunAsync("compare", "black.png", "--diff", "d.png");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the picture differs from the reference");
+        output.Should().Contain("4 pixels differ");
+        File.Exists(cli.File("d.png")).Should().BeTrue();
+
+        (exit, output) = await cli.RunAsync("compare", "black.png", "--expect-difference");
+        exit.Should().Be(3, output);
+
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the picture differs from the reference");
+    }
+
+    [Fact]
+    public async Task TwoFiles_AreComparedWithoutAnEngine()
+    {
+        using CliHarness cli = new();
+        FrameImage.FromRgb(1, 1, [1, 2, 3]).SavePng(cli.File("a.png"));
+        FrameImage.FromRgb(1, 1, [1, 2, 9]).SavePng(cli.File("b.png"));
+
+        (await cli.RunAsync("compare", "a.png", "a.png")).Exit.Should().Be(0);
+        (await cli.RunAsync("compare", "a.png", "b.png")).Exit.Should().Be(1);
+        (await cli.RunAsync("compare", "a.png", "b.png", "--tolerance", "6")).Exit.Should().Be(0);
+        (await cli.RunAsync("compare", "a.png", "b.png", "--max-different=1")).Exit.Should().Be(0);
+        (await cli.RunAsync("compare", "a.png", "b.png", "--expect-difference")).Exit.Should().Be(3);
+        (int exit, string output) = await cli.RunAsync("compare", "a.png", "a.png", "--expect-difference");
+        exit.Should().Be(1, output);
+        First(output).Should().Contain("did not happen");
+        (await cli.RunAsync("compare", "a.png", "none.png")).Exit.Should().Be(2);
+    }
+
+    [UnixFact]
+    public async Task ADegradedEngine_IsABreakage()
+    {
+        using CliHarness cli = new();
+        cli.Script(engine => engine.On(DevBridgeOp.Status, (r, c) => c.Reply(r, FakeEngine.Utf8(FakeEngine.StatusJson(
+            3, false, "degraded",
+            "[{\"source\":\"mod\",\"mod\":\"mod.x\",\"fault\":\"bang\",\"tick\":2,\"advice\":\"a\"}]")))));
+        await cli.StartAsync();
+
+        (int exit, string output) = await cli.RunAsync("status");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine runs degraded");
+        output.Should().Contain("mod mod.x faulted at tick 2: bang");
+
+        (await cli.RunAsync("stop")).Exit.Should().Be(1);
+    }
+
+    [UnixFact]
+    public async Task WhatTheEngineRefuses_IsWrongUse_AndDoesNotSpoilTheRun()
+    {
+        using CliHarness cli = new();
+        cli.Script(engine => engine.On(DevBridgeOp.SimStep, (r, c) =>
+            c.Refuse(r, DevBridgeStatus.ErrInvalidState, "the bridge does not hold the pause")));
+        await cli.StartAsync();
+
+        (int exit, string output) = await cli.RunAsync("step");
+
+        exit.Should().Be(2, output);
+        First(output).Should().StartWith("WRONG USE: the engine refused").And.Contain("does not hold the pause");
+        (await cli.RunAsync("stop")).Exit.Should().Be(0);
+    }
+
+    [UnixFact]
+    public async Task ACallWhileAnotherToolHoldsTheBridge_IsToldToTryAgain()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        BridgeResult<DevBridgeClient> other = await DevBridgeClient.ConnectAsync(cli.Engine.SocketPath);
+        await using DevBridgeClient holder = other.Value!;
+
+        (int exit, string output) = await cli.RunAsync("status", "--wait", "1");
+
+        exit.Should().Be(2, output);
+        output.Should().Contain("another tool is attached");
+    }
+
+    [UnixFact]
+    public async Task ASecondStart_AndAnUnclosedRun_AreWrongUse()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        ProcessIdentity?[] processes = Processes(cli);
+
+        (int exit, string output) = await cli.RunAsync("start");
+        exit.Should().Be(2, output);
+        output.Should().Contain("already running");
+
+        cli.Launch.Exit(0);
+        (await FakeLaunch.GoneAsync(processes)).Should().BeTrue();
+        (await cli.RunAsync("start")).Output.Should().Contain("never closed");
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine ended before it was asked to");
+    }
+
+    [UnixFact]
+    public async Task AnEngineThatDoesNotComeUp_GivesItsVerdictAtOnce_AndKeepsNoRun()
+    {
+        using CliHarness cli = new();
+        cli.Launch.Exit(134);
+
+        (int exit, string output) = await cli.RunAsync("start");
+
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine ended before the bridge opened");
+        output.Should().Contain("boom");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    [UnixFact]
+    public async Task AnAnnouncedFailedStart_IsConfirmed()
+    {
+        using CliHarness cli = new();
+        cli.Launch.Exit(134);
+
+        (await cli.RunAsync("start", "--expect-failure", "start-failed:boom")).Exit.Should().Be(3);
+    }
+
+    [UnixFact]
+    public async Task ALauncherWithoutTheBridge_IsAnsweredWithTheBuildCommands()
+    {
+        using CliHarness cli = new();
+        File.WriteAllText(cli.File(LauncherLocator.LauncherDll), "");
+        StringWriter output = new();
+        Cli.CliContext context = new()
+        {
+            Output = output, CurrentDirectory = cli.State, StateDirectory = cli.State,
+        };
+
+        int exit = await Cli.CliApp.RunAsync(["start", "--launcher", cli.State], context);
+
+        exit.Should().Be(2, output.ToString());
+        output.ToString().Should().StartWith("WRONG USE: ").And.Contain("-p:DevBridge=true");
+        Directory.GetDirectories(Path.Combine(cli.State, "runs")).Should().BeEmpty();
+    }
+
+    [UnixFact]
+    public async Task AStartWhileAnotherStarts_IsRefused()
+    {
+        using CliHarness cli = new();
+        using FileStream held = new Cli.StateStore(cli.State).LockStarts();
+
+        (int exit, string output) = await cli.RunAsync("start");
+
+        exit.Should().Be(2, output);
+        output.Should().Contain("another `start`");
+    }
+
+    [UnixFact]
+    public async Task AStateDirectoryThatOthersMayWriteInto_IsRefused_AndNotChanged()
+    {
+        using CliHarness cli = new();
+        const UnixFileMode Open = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+            UnixFileMode.OtherWrite;
+        Directory.CreateDirectory(cli.File("open"));
+        File.SetUnixFileMode(cli.File("open"), Open);
+
+        (int exit, string output) = await cli.RunAsync("start", "--state", "open");
+
+        exit.Should().Be(2, output);
+        File.GetUnixFileMode(cli.File("open")).Should().Be(Open);
+    }
+
+    [Theory]
+    [InlineData("status")]
+    [InlineData("stop")]
+    [InlineData("frobnicate")]
+    [InlineData("step", "0")]
+    [InlineData("step", "ten")]
+    [InlineData("status", "--ticks", "3")]
+    [InlineData("status", "--zoom", "2")]
+    [InlineData("read", "Position")]
+    [InlineData("read", "Position", "a:b")]
+    [InlineData("compare", "a.png", "--tolerance", "300")]
+    [InlineData("start", "--expect-failure", "bogus")]
+    public async Task WrongUse_ChangesNothing(params string[] args)
+    {
+        using CliHarness cli = new();
+
+        (int exit, string output) = await cli.RunAsync(args);
+
+        exit.Should().Be(2, output);
+        First(output).Should().StartWith("WRONG USE: ");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("help")]
+    [InlineData("-h")]
+    public async Task Help_ShowsEveryCommandAndExamples(string how)
+    {
+        using CliHarness cli = new();
+
+        (int exit, string output) = await cli.RunAsync(how);
+
+        exit.Should().Be(0);
+        foreach (string command in (string[])
+                 ["start", "status", "shot", "pause", "resume", "step", "camera", "components", "entities", "read",
+                     "log", "compare", "stop"])
+        {
+            output.Should().Contain(command);
+        }
+
+        output.Should().Contain("EXAMPLES").And.Contain("df-devbridge start --paused");
+    }
+}

@@ -407,6 +407,12 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
+- register_id: DOC-F-TOOLS-DEVBRIDGE
+  path: tools/DualFrontier.DevBridge.Client/MODULE.md
+  category: F
+  tier: 4
+  lifecycle: Live
+  version: Live
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md
   category: F
