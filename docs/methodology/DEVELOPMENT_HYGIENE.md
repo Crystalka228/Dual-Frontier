@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates and counts the configuration of the governance tool as document tier; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011

@@ -164,11 +164,10 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-10
-last_modified: 2026-05-10
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2026-Q3
 title: Dual Frontier — root README
-last_modified_commit: 9d4da64
 review_cadence: on-closure+quarterly
 reviewer: Crystalka
 ---

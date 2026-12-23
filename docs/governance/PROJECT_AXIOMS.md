@@ -15,7 +15,7 @@ is_meta_entry: true
 meta_role: register_framing
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 

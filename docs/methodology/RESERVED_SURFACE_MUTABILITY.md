@@ -14,7 +14,7 @@ title: Reserved-surface mutability license
 last_modified_commit: 0411bb0
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 ---

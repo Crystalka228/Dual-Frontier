@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. Section 8.1 gives the subject of a merge of main; section 9 points at DEVELOPMENT_HYGIENE section 3. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 

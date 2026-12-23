@@ -346,7 +346,7 @@ The principle across configurations is minimal permissions per role, held by str
 
 - each writing agent has an exclusive file set and its own worktree;
 - one agent, the integrator, commits;
-- the merge is the operator's act, or an agent's under the operator's explicit delegation for a named series;
+- the merge is the operator's act, or an agent's under the operator's explicit delegation;
 - the ratified brief sets the scope;
 - CI checks the pull request.
 

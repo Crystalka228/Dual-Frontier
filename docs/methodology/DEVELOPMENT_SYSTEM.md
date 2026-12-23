@@ -132,8 +132,8 @@ doubt: put it in the standing document, then cite it.
 
 The architect runs Phase 0 of the brief before the first dispatch of a writer. A recon dispatch is the
 filled RECON_KICKOFF_TEMPLATE. Any other dispatch carries:
-- the path of the brief, the numbers of the sections that are the agent's work, and the path of the rulings
-  (section 6);
+- the path of the brief, the numbers of the sections that are the agent's work, and the paths of the kickoff
+  and the rulings (sections 9 and 6);
 - the base commit, and the exclusive file set or, for a lens, the axis;
 - the red proofs it must show (section 3.5);
 - the exact path of the patch and of the report;
@@ -191,7 +191,8 @@ Any other conflict is a halt.
 A unit's green result does not stand for the landing. The integrator runs the landing's gates on the cascade
 branch, before the commit.
 
-The **stage gate** is one run of the whole local chain at the end of a stage.
+The **stage gate** is the one gate run that ends a stage. What it holds, the whole local chain or the
+document-tier gates alone, is DEVELOPMENT_HYGIENE section 3.
 
 **The shared-tree check.** An edit made by mistake in the operator's checkout is invisible to every gate. So
 the output of `git status --porcelain` in the checkout is recorded at dispatch, and the command is run again
@@ -205,7 +206,8 @@ difference is a halt.
   In a cascade that changes no code it takes the law itself: every pointer opened, contradictions between
   documents, and whether an agent could follow the text;
 - the other takes the record and the form: ledger rows, frontmatter, figures, dates, bytes that should not
-  have moved, commit subjects and bodies.
+  have moved, commit subjects and bodies. In a cascade that changes code it also takes the law: every
+  citation the cascade wrote or moved, and contradictions between documents.
 
 **A finding** carries an id, a priority, its place, the evidence and a proposed repair. A lens marks what it
 reproduced and what it did not. The priorities:
@@ -253,7 +255,8 @@ removed.
 ## 4. The small act
 
 A small act is a change whose whole specification fits one ledger row or one ruling of the operator in chat.
-It has no brief. The architect writes it directly.
+It has no brief. The architect writes it directly, on a branch and in a worktree of its own, which stands for
+the cascade worktree in sections 2.2 and 3.9.
 
 A small act may not:
 - add or invert a rule the operator's ruling does not state;
@@ -263,7 +266,8 @@ A small act may not:
 A change that meets one of these limits, at the start or on the way, stops and becomes a cascade.
 
 A small act still owes:
-- the gates of its tier (section 3.7), and nothing beyond them;
+- the gates of its tier (section 3.7) and, when any commit of it is code tier, one run of the whole local
+  chain before the push;
 - steps 2, 3, 4 and 7 of section 5.1, and section 5.2;
 - an event in the audit trail that names the row or quotes the ruling (section 5.3);
 - a pull request, to which section 3.9 applies. The architect does the integrator's part.
@@ -375,7 +379,7 @@ To resume:
 Each cascade has one directory outside the repository tree: `/mnt/Work/Temporal/<tag>-run/` on the reference
 host.
 
-It holds the kickoff (the rails every dispatch of the run points at), `RULINGS.md`, the recon reports, the patches, the unit reports, the logs, the lens
+It holds the kickoff (the rails common to the dispatches of the run's writers and lenses), `RULINGS.md`, the recon reports, the patches, the unit reports, the logs, the lens
 reports and the record of their findings, the closure report, the verification at the merge head and any
 pause note.
 
@@ -411,7 +415,8 @@ A rule of this document that gains a check names that check here in the same lan
 
 An amendment follows the protocol of CODING_STANDARDS section 10.1, applied to this document. Its citers are
 re-checked in the same change: METHODOLOGY, CODING_STANDARDS, TESTING_STRATEGY, DEVELOPMENT_HYGIENE,
-RESERVED_SURFACE_MUTABILITY, FRAMEWORK, the two templates and the ledger header.
+RESERVED_SURFACE_MUTABILITY, FRAMEWORK, the two templates, the ledger header, MIGRATION_PROGRESS,
+REQUIREMENTS.yaml and the two README files.
 
 A rule that finds a better home moves there whole, and a pointer replaces it here.
 

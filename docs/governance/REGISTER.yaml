@@ -1017,7 +1017,7 @@ documents:
   meta_role: register_framing
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.0 -> 1.0.1 2026-12-22 (REV_4 (CORPUS_REVISION_1)): the FRAMEWORK bullet of section 0 names the governance tool tools/DualFrontier.Governance in place of the retired script. No axiom text changes. The end marker no longer carries a version. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-RESOURCE_MODELS
   path: docs/architecture/historical/RESOURCE_MODELS.md
@@ -1274,7 +1274,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. Section 8.1 gives the subject of a merge of main; section 9 points at DEVELOPMENT_HYGIENE section 3. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1291,7 +1291,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates and counts the configuration of the governance tool as document tier; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1415,7 +1415,7 @@ documents:
   last_modified_commit: 0411bb0
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 - register_id: DOC-B-TESTING_STRATEGY
@@ -6542,11 +6542,10 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-10
-  last_modified: 2026-05-10
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2026-Q3
   title: Dual Frontier — root README
-  last_modified_commit: 9d4da64
   review_cadence: on-closure+quarterly
   reviewer: Crystalka
 - register_id: DOC-G-REGISTER

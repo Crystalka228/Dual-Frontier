@@ -570,8 +570,9 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 ### §9.2 — Change history
 
 **v2.3.4 -- 2026-12-22 -- REV_4 (CORPUS_REVISION_1) (PATCH).** The closure protocol and the brief-integration
-boundary moved to `DEVELOPMENT_SYSTEM.md`: sections 1.2, 1.4, 3.6, 6.2, 6.4, 7, 8 and 9.1 rule 5 cite it
-(sections 3.3 and 5) and, for which suites run, `DEVELOPMENT_HYGIENE.md` section 3. No pin, taxonomy or contract
+boundary moved to `DEVELOPMENT_SYSTEM.md`: sections 1.2, 1.4, 3.6, 6.2, 6.4, 7 and 9.1 rule 5 cite it
+(sections 3.3 and 5) and, for which suites run, `DEVELOPMENT_HYGIENE.md` section 3. Section 8 cites `DEVELOPMENT_HYGIENE.md` section 3
+for the per-suite route; section 9.1 rule 5 also names the two templates as citers. No pin, taxonomy or contract
 changes. PATCH per section 9.1 rule 3.
 
 **v2.3.3 -- 2026-12-22 -- CI_GOVERNANCE (PATCH).** Section 1.3 states the current versions of the test stack and the CI truth with `.github/workflows/governance.yml` in it: the governance test project runs in CI, every other test project locally. Section 2 names BenchmarkDotNet 0.15.8. No pin, taxonomy or contract changes. PATCH per section 9.1 rule 3.

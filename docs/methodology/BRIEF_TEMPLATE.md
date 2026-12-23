@@ -123,9 +123,9 @@ basis: '<the recon report and the operator rulings the brief rests on, with date
 > Guidance: the architect runs it in the cascade worktree before a writer is dispatched. Keep the steps;
 > fill in the expected values and the reads.
 
-1. **Facts.** Every (RV) fact of section 2 re-verified. A figure the tree has moved
-   is recorded (`DEVELOPMENT_SYSTEM.md` section 3.6, standing cures); any other mismatch
-   is H1.
+1. **Facts.** Every (RV) fact of section 2 re-verified. A difference on mutable
+   surface, a moved figure included, is recorded (`DEVELOPMENT_SYSTEM.md` section 6, adapt
+   and document); any other mismatch is H1.
 2. **Baseline.** The stage gate of `DEVELOPMENT_HYGIENE.md` section 3 (local acceptance
    chain), with the native library present in the worktree (same section). When the base
    differs from a measured commit by documents only, that measurement is cited with its
