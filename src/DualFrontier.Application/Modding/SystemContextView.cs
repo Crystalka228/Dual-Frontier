@@ -33,6 +33,8 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     private readonly string? _systemName;
     private readonly SystemAccessAttribute? _declared;
 
+    private volatile bool _worldClosed;
+
     /// <param name="registry">Finds the API and the presentation of the mod.</param>
     /// <param name="modId">The mod that gets the view.</param>
     /// <param name="currentTick">The tick of the simulation.</param>
@@ -56,11 +58,20 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
         _api = registry.GetModApi(modId);
     }
 
-    private static NativeWorld World
-        => (SystemExecutionContext.Current
-            ?? throw new InvalidOperationException(
-                "ISystemContext world access outside an active scheduler context."))
-            .NativeWorld;
+    private NativeWorld World
+        => _worldClosed
+            ? throw new InvalidOperationException(
+                $"The context a world seeder of mod '{_modId}' was given ends with the seeding. A system uses its own.")
+            : (SystemExecutionContext.Current
+                ?? throw new InvalidOperationException(
+                    "ISystemContext world access outside an active scheduler context."))
+                .NativeWorld;
+
+    /// <summary>
+    /// Ends the world access of a view that is held to no declaration. Kept by the mod, it would take a system
+    /// past the check.
+    /// </summary>
+    internal void CloseWorld() => _worldClosed = true;
 
     public long CurrentTick => _currentTick();
 

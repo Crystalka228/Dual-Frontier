@@ -142,6 +142,25 @@ public sealed class DFK012_AUndeclaredAccessTests
             }
             """);
 
+    /// <summary>No attribute can name a component whose argument is a type parameter, at any depth.</summary>
+    [Fact]
+    public async Task AComponentBuiltOnATypeParameter_IsSkipped_AndAClosedOneIsNot()
+        => await Check("""
+            namespace App
+            {
+                [SystemAccess(reads: new Type[0], writes: new Type[0])]
+                public sealed class Sys
+                {
+                    private static void Look<T>(ISystemContext context, EntityId id) where T : unmanaged
+                    {
+                        context.HasComponent<Slot<T>>(id);
+                        context.HasComponent<Slot<Slot<T>>>(id);
+                        {|DFK012_A:context.HasComponent<Slot<int>>(id)|};
+                    }
+                }
+            }
+            """);
+
     [Fact]
     public async Task AnAliasAndNamedArgumentsInAnyOrder_AreTheSameDeclaration()
         => await Check("""

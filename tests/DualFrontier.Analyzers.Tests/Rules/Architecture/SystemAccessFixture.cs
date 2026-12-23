@@ -89,6 +89,7 @@ internal static class SystemAccessFixture
         {
             public struct Position : IComponent { }
             public struct Needs : IComponent { }
+            public struct Slot<T> : IComponent where T : unmanaged { }
             public class Diary : IComponent { }
             public struct Hit : IEvent { }
             public struct Both : IEvent, IComponent { }

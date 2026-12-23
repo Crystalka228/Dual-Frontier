@@ -76,6 +76,7 @@ public sealed class DFK012_AUndeclaredAccessAnalyzer : DiagnosticAnalyzer
         if (access == SystemAccessAnalysis.Access.None
             || method.TypeArguments[0] is not INamedTypeSymbol component
             || component.TypeKind == TypeKind.Error
+            || SystemAccessAnalysis.HoldsTypeParameter(component, context.CancellationToken)
             || analysis.SystemAround(context.ContainingSymbol, context.CancellationToken) is not { } system
             || analysis.DeclarationOf(system) is not { } declaration)
         {
@@ -94,7 +95,7 @@ public sealed class DFK012_AUndeclaredAccessAnalyzer : DiagnosticAnalyzer
             context.Operation.Syntax.GetLocation(),
             system.Name,
             writes ? "writes" : "reads",
-            component.Name,
+            component.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
             writes ? "writes" : "reads or writes"));
     }
 }

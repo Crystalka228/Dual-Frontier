@@ -133,7 +133,7 @@ The dependency graph forbids cycles over the same components, or neither graph (
 
 - **Law by convention** — [CODING_STANDARDS](../methodology/CODING_STANDARDS.md) §2.7 (no LINQ, no async in system/hot-path code); one named exception, `SimulationStateController.WaitForQuiescenceAsync`, a lifecycle controller, not a per-tick system.
 - **Analyzer infrastructure is real, no longer non-detecting.** `DualFrontier.Analyzers` wires into every managed project under `src/` and `mods/` and ships the rules of [ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1. Since А'.9.1 (Phase β detection + Phase γ promotion, both 2026-07-01) they carry real detection; all but `DFL025_B` (IDE-only) break the build, and the census-pinned waivers are 2 for `DFK001` and 1 for `DFK022` ([ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.4). This corrects the predecessor (2026-06-12, pre-Phase β/γ), which called the rules "non-detecting stubs" reporting zero diagnostics.
-- **None of the 18 is the async-ban rule**, though — they police native-boundary discipline, wake-type/pipeline-depth usage, and test discipline, not `async`/LINQ. CODING_STANDARDS.md §2.7 still says plainly: "no analyzer enforces it."
+- **None of them is the async-ban rule**, though — they police native-boundary discipline, wake-type/pipeline-depth usage, and test discipline, not `async`/LINQ. CODING_STANDARDS.md §2.7 still says plainly: "no analyzer enforces it."
 
 > **FENCED (target / planned):** detection of forbidden `async`/LINQ surfaces — [ROADMAP.md](../ROADMAP.md) §Analyzer track.
 

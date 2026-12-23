@@ -7,7 +7,7 @@ using Xunit;
 namespace DualFrontier.Analyzers.Tests;
 
 /// <summary>
-/// Repo-discipline meta-tests (TESTING_STRATEGY section 3.8): they read the src tree
+/// Repo-discipline meta-tests (TESTING_STRATEGY section 3.8): they read the src tree, for waivers and suppressions mods too,
 /// and assert the section 4 census pins from inside the suite at every run; the
 /// registered rg expressions stay the closure-audit cross-check (section 7). The
 /// census counts tracked files only (<see cref="RepoTree"/>), so an untracked file
@@ -74,7 +74,7 @@ public sealed class CensusMetaTests
 
     [Theory]
     [InlineData("stub", @"\bstub\b", true, 37, 17)]
-    [InlineData("deferred", @"\bdeferred\b", true, 62, 41)]
+    [InlineData("deferred", @"\bdeferred\b", true, 63, 41)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
     [InlineData("not yet", "not yet", true, 8, 7)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)

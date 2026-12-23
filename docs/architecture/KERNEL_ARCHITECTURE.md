@@ -495,7 +495,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 | К-L21 | Mod API forward-compatibility | RESERVED (post-Mod API lock) | DFK021 family RESERVED |
 | К-L22 | Entity identity honesty | AUTHORED (ID_B) | DFK022 Error, enforcing |
 
-Analyzer census (ANALYZER_RULES §1.1): **18 detecting rules** — the 17 at Release 1.0 severities (11 Error + 5 Warning build-breaking under `TreatWarningsAsErrors`; DFL025_B IDE-only) plus DFK022, added enforcing at Error by ID_B_ENTITY_VERSIONS (2026-08-22) and awaiting its release-tracking transition. The deferred families have **no implementation on disk**.
+The analyzer rules in force, with their severities, are in ANALYZER_RULES §1.1. The deferred families have **no implementation on disk**.
 
 ---
 
@@ -663,7 +663,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
-| 1.4.9 | 2026-12-23 | **PATCH -- GRAPH_B.** Part 0, К-L12: the rule line names `DFK012_A` and `DFK012_B`, which hold a system to its declaration. Invariant text UNCHANGED. |
+| 1.4.9 | 2026-12-23 | **PATCH -- GRAPH_B.** Part 0, К-L12: the rule line names `DFK012_A` and `DFK012_B`, which hold a system to its declaration. Invariant text UNCHANGED. Part 0 points at the registry of the analyzer and counts no rules. |
 | 1.4.8 | 2026-12-23 | **PATCH -- GRAPH_A.** Annex A row A-2 names `GameBootstrap` as removed where it gave lines of it. |
 | 1.4.7 | 2026-12-23 | **PATCH -- DIST_1.** Phase N and phase M step 8 say what refuses a start and with which exception; the anchors of K-L19 name members. |
 | 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. §4 lists the assembly of the bridge. |

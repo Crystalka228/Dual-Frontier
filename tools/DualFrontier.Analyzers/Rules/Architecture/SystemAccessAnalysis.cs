@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 
@@ -115,6 +117,19 @@ internal sealed class SystemAccessAnalysis
         return SymbolEqualityComparer.Default.Equals(owner, _systemBase) && method.Name == "ManagedStore"
             ? Access.Read
             : Access.None;
+    }
+
+    /// <summary>
+    /// True for a generic component whose arguments name a type parameter: no attribute can name such a type.
+    /// </summary>
+    public static bool HoldsTypeParameter(ITypeSymbol component, CancellationToken cancellation)
+        => Walk.Graph<ITypeSymbol>(component, PartsOf, SymbolEqualityComparer.Default, cancellation)
+            .Any(static part => part.TypeKind == TypeKind.TypeParameter);
+
+    private static IEnumerable<ITypeSymbol> PartsOf(ITypeSymbol type)
+    {
+        IEnumerable<ITypeSymbol> parts = type is INamedTypeSymbol named ? named.TypeArguments : [];
+        return type.ContainingType is { } around ? parts.Append(around) : parts;
     }
 
     /// <summary>True if the list of <paramref name="parameter"/> holds <paramref name="component"/>.</summary>

@@ -122,7 +122,7 @@ Two rules about the context itself, and they differ:
 | Register a Path α component | Yes | `RegisterComponent<T>()` — `T : unmanaged, IComponent` |
 | Register a Path β component | Yes | `RegisterManagedComponent<T>()` — class + `[ManagedStorage]` |
 | Register a system | Yes | Through `IModApi`; requires `[SystemAccess]` |
-| Touch a component the system did not declare | No | `ISystemContext` throws `CapabilityViolationException`, and the mod is at fault (MOD_OS_ARCHITECTURE.md §10.1). A read needs `reads` or `writes`, a batch needs `writes`; if you change a map, a set or a composite through its handle, declare the component that holds the handle in `writes`. List nothing the system does not use: the entry keeps it from running beside others. In this repository the build says both (`DFK012_A`, `DFK012_B`) |
+| Touch a component the system did not declare | No | `ISystemContext` throws `CapabilityViolationException`, and the mod is at fault (MOD_OS_ARCHITECTURE.md §10.1). A read needs `reads` or `writes`, a batch needs `writes`; if you change a map, a set or a composite through its handle, declare the component that holds the handle in `writes`. Touch components only in `Tick` or in the handler of a `[Deferred]` event: any other event is delivered in the middle of the tick, on the thread of the system that published it. List nothing the system does not use: the entry keeps it from running beside others. In this repository the build says both (`DFK012_A`, `DFK012_B`) |
 | Publish / retrieve an inter-mod contract | Yes | `PublishContract`/`TryGetContract` — the only mod-to-mod channel |
 | Register a field | Depends | `IModApi.Fields` — `null` in production today (§3) |
 | Register a compute pipeline | Depends | `IModApi.ComputePipelines` — always `null` today (§3) |
@@ -292,7 +292,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
-| **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. |
+| **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The examples match the present SDK: the shared-event record carries no bus attribute (none exists), the manifest example declares `apiVersion` `^2.0.0` and an owner-namespaced token with its shared dependency, section 3 lists every `IModApi` member and the owner-namespaced gate, sections 1 and 9 state what the shipped projects reference, and section 10 names the shared assembly by its mod id and loads a mod through `rootMods`. |

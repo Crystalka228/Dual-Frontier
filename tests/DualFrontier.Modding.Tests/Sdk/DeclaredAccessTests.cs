@@ -117,6 +117,41 @@ public sealed class DeclaredAccessTests
             .Contain(nameof(CapabilityViolationException)).And.Contain(typeof(Forgotten).FullName);
     }
 
+    [Fact]
+    public void TheContextOfASeeder_EndsWithTheSeeding()
+    {
+        using var h = new ApplyHarness();
+        ISystemContext? kept = null;
+        s_onNudge = null;
+        s_tick = _ => kept!.HasComponent<Forgotten>(default);
+        h.Apply(h.Add(Mod, api =>
+        {
+            api.RegisterSystem<Declaring>();
+            api.RegisterWorldSeeder(context =>
+            {
+                context.HasComponent<Forgotten>(default);
+                kept = context;
+            });
+        })).Success.Should().BeTrue();
+
+        h.Tick();
+
+        h.Faults.GetFault(Mod)!.ToString().Should().Contain("ends with the seeding");
+    }
+
+    [Fact]
+    public void TheCheck_AllocatesNothing()
+        => InWorld((view, entity) =>
+        {
+            view.HasComponent<Read>(entity);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (int i = 0; i < 1000; i++)
+                view.HasComponent<Read>(entity);
+
+            (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        });
+
     private static void Touch<T>(ISystemContext view, EntityId entity, string form) where T : unmanaged, IComponent
     {
         switch (form)

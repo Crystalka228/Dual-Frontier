@@ -5,7 +5,7 @@ category: F
 tier: 4
 lifecycle: Live
 owner: Crystalka
-version: '2.5'
+version: '2.6'
 first_authored: 2026-05-12
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: null
 title: Tools governance module (register tooling)
 review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'MINOR 2.4 -> 2.5 2026-12-23 (GRAPH_A): what the gate G-LINK reads.'
+last_review_event: 'MINOR 2.5 -> 2.6 2026-12-23 (GRAPH_B): no walk enters a symbolic link to a directory.'
 reviewer: Crystalka
 ---
 

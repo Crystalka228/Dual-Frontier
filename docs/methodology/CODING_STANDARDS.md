@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.3.3
+version: 4.2.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 4.3.2 -> 4.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 4.3.3 -> 4.2.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -438,7 +438,7 @@ registered with its census expression and its meaning; the pins are owned by
 | `Phase 6` | `rg --count-matches 'Phase 6' src/ --type cs` | **legacy** -- a deferral target naming a phase that no longer exists (the original Phase 6 was dissolved into the Mod-OS Migration: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md)) |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | a deferral note |
 
-**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 37/17, deferred 61/40, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
+**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 37/17, deferred 63/41, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
 
 Each pair is matches / files. `CensusMetaTests` is the carrier of these values;
 where this line and the meta-test disagree, the meta-test is right and this line
@@ -846,7 +846,7 @@ DFL025_B) reach no real test, because `tests/` is not analyzed (section 5.1).
 Suppression only per the section 5.3 DFK-WAIVER law (census pin: 3). The rule inventory authority is `ANALYZER_RULES.md` section 1.1 (rule
 registry).
 
-**CI truth:** three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain.
+**CI truth:** three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is a required check for `main`: a pull request merges only when it is green. No CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain.
 
 The Gitleaks workflow scans the full reachable history on push, pull request and
 manual dispatch (`docs/SECRET_SCANNING.md`). The local chain is the gates above.
@@ -891,11 +891,12 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.3.3** | 2026-12-23 | GRAPH_B. Sections 4.2, 5.3 and 9: the analyzer runs over `mods/` too. **PATCH.** |
+| **4.3.3** | 2026-12-23 | GRAPH_B. Sections 4.2, 5.3 and 9: the analyzer runs over `mods/` too. Section 5.2: the pin of `deferred`. Section 9: the suite is a required check (operator, 2026-12-23). **PATCH.** |
 | **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |
 | **4.3.0** | 2026-12-23 | IMPROVEMENT_1, accepted by the operator on 2026-12-23. **Section 8.2** a commit body holds no figure that Git shows. **MINOR.** |
 | **4.2.3** | 2026-12-23 | DEVBRIDGE_1. Section 4.1 lists the assembly of the development bridge; section 4.3 the package of its server. Section 9: the suite workflow tests the bridge too. **PATCH.** |
+| **4.2.3** | 2026-12-23 | GRAPH_B. **Section 5.2** live pins: `deferred` 62/41 -> 63/41. **PATCH.** |
 | **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **Section 5.1** pin 34/13 -> 32/13. **Section 5.2** live pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. **Section 5.2** live pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. **Section 5.2** live pins: `deferred` 77/47 -> 74/44. **Section 5.2** live pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. **Section 5.2** live pins: `deferred` 65/43 -> 64/42. **Section 5.2** live pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 5.2 and 6.2 name the test that holds the measurable part of the marker form and of the comment law. **PATCH.** |
 | **4.2.1** | 2026-12-22 | REV_6 (CORPUS_REVISION_1). **Section 5.2** cites `docs/reports/ROADMAP_HISTORY_REPORT.md` for the dissolved Phase 6, in place of the status overview that left `docs/ROADMAP.md`. Pointer correction; no rule changes. **PATCH.** |
 | **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED cascade, small act or series, and the closure event quotes the word; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. The architect does the integrator's part in a small act and where no agent can work in the cascade worktree (section 8.4). **Section 8.1** gives the subject of a merge of `main` into a work branch. **Section 9** points at `DEVELOPMENT_HYGIENE.md` section 3 for what a change owes. **MINOR** per section 10.1 rule 3 (a new rule, additive). |

@@ -119,7 +119,7 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
                     Rule,
                     entry.Syntax.GetLocation(),
                     system.Name,
-                    entry.TypeOperand.Name,
+                    entry.TypeOperand.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
                     IsOnlyAnEvent(entry.TypeOperand)
                         ? "it is an event and the attribute takes components"
                         : "no call in the class touches it"));
@@ -128,13 +128,13 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
 
         void Collect(IMethodSymbol method, ISymbol place, CancellationToken cancellation)
         {
-            if (method.TypeArguments.IsEmpty || analysis.SystemAround(place, cancellation) is not { } system)
+            if (analysis.SystemAround(place, cancellation) is not { } system)
             {
                 return;
             }
 
-            // A generic method of the class may hand its type argument on to a call that touches
-            // the component.
+            // A generic method of the class, or a generic type nested in it, may hand its type argument on
+            // to a call that touches the component.
             if (analysis.AccessOf(method) == SystemAccessAnalysis.Access.None
                 && !SymbolEqualityComparer.Default.Equals(analysis.SystemAround(method.OriginalDefinition, cancellation), system))
             {
@@ -146,6 +146,14 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
             foreach (ITypeSymbol argument in method.TypeArguments)
             {
                 types.TryAdd(argument, true);
+            }
+
+            foreach (INamedTypeSymbol type in Walk.Chain(method.ContainingType, static type => type.ContainingType, cancellation))
+            {
+                foreach (ITypeSymbol argument in type.TypeArguments)
+                {
+                    types.TryAdd(argument, true);
+                }
             }
         }
     }

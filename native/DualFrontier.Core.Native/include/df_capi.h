@@ -266,7 +266,8 @@ DF_API void            df_batch_destroy(df_batch_handle batch);
  * {id, generation} resolves to "not found".
  *
  * The string pool calls and the df_world_get_keyed_map, _composite and _set calls
- * may run on several threads at once. The calls that take a handle lock nothing:
+ * may run on several threads at once; begin, end and clear of a mod scope belong
+ * where no system runs, or strings get a wrong owner. The calls that take a handle lock nothing:
  * no thread may change an object while another uses it
  * (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage).
  *

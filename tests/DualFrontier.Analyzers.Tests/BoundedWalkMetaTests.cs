@@ -12,8 +12,9 @@ namespace DualFrontier.Analyzers.Tests;
 
 /// <summary>
 /// Holds the rules of the analyzer to <see cref="Walk"/>: outside of it no loop follows links, no work
-/// list is kept and no method calls itself. Such a loop has no limit, and in the compiler that means a build
-/// that hangs or takes all memory.
+/// list is kept and no member calls itself. Such a loop has no limit, and in the compiler that means a build
+/// that hangs or takes all memory. It reads names and shapes and not meaning: it stops the usual forms, and one
+/// hidden on purpose, such as a delegate that calls itself, is for the review.
 /// </summary>
 public sealed class BoundedWalkMetaTests
 {
@@ -38,6 +39,14 @@ public sealed class BoundedWalkMetaTests
     [InlineData("N(t);", "M calls itself", "N calls itself")]
     [InlineData("L(t); void L(T x) => L(x.Base);", "L calls itself")]
     [InlineData("System.Action<T> f = M;", "M calls itself")]
+    [InlineData("this.M(t.Base);", "M calls itself")]
+    [InlineData("C.M(t.Base);", "M calls itself")]
+    [InlineData("G<int>(t.Base); void G<U>(T x) => G<U>(x.Base);", "G calls itself")]
+    [InlineData("for (int i = 0; t != null; i++) t = t.Base;", "for")]
+    [InlineData("var l = new List<T> { t }; for (int i = 0; i < l.Count; i++) l.Add(l[i].Base);", "for")]
+    [InlineData("var l = new List<T> { t }; for (int i = 0; i < l.Count; i++) l.AddRange(l[i].All);", "for")]
+    [InlineData("var q = new ConcurrentQueue<T>();", "ConcurrentQueue")]
+    [InlineData("_ = P; } T P { get => P.Base; } void X() {", "P calls itself")]
     public void TheDetector_SeesAWalk(string body, params string[] walks)
         => Walks(Class(body)).Should().BeEquivalentTo(walks);
 
@@ -46,6 +55,7 @@ public sealed class BoundedWalkMetaTests
     [InlineData("for (int i = 9; i >= 0; i -= 2) { }")]
     [InlineData("foreach (var x in t.All) { }")]
     [InlineData("K(t); other.M(t);")]
+    [InlineData("for (int i = 0; i < a.Length && i < b.Length; i++) { found.Add(a[i]); }")]
     public void TheDetector_PassesALoopWithAnEnd(string body) => Walks(Class(body)).Should().BeEmpty();
 
     private static string Class(string body)
@@ -62,7 +72,8 @@ public sealed class BoundedWalkMetaTests
                 case DoStatementSyntax: yield return "do"; break;
                 case GotoStatementSyntax: yield return "goto"; break;
                 case ForStatementSyntax loop when !Counts(loop): yield return "for"; break;
-                case GenericNameSyntax { Identifier.Text: "Queue" or "Stack" or "LinkedList" or "PriorityQueue" } name:
+                case GenericNameSyntax { Identifier.Text: "Queue" or "Stack" or "LinkedList" or "PriorityQueue"
+                    or "ConcurrentQueue" or "ConcurrentStack" or "BlockingCollection" } name:
                     yield return name.Identifier.Text;
                     break;
             }
@@ -72,33 +83,54 @@ public sealed class BoundedWalkMetaTests
             yield return $"{name} calls itself";
     }
 
-    // A counting loop has a condition and moves a number; anything else may follow links.
+    // A counting loop moves a number, asks for that number in its condition, and does not add to what the
+    // condition measures.
     private static bool Counts(ForStatementSyntax loop)
-        => loop.Condition is not null && loop.Incrementors.Count > 0 && loop.Incrementors.All(step =>
-            step is PostfixUnaryExpressionSyntax or PrefixUnaryExpressionSyntax
-            || step is AssignmentExpressionSyntax assignment && !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression));
+    {
+        if (loop.Condition is null || loop.Incrementors.Count == 0) return false;
+
+        List<string> asked = Names(loop.Condition).ToList();
+        bool moves = loop.Incrementors.All(step => step switch
+        {
+            PostfixUnaryExpressionSyntax up => asked.Contains(up.Operand.ToString()),
+            PrefixUnaryExpressionSyntax up => asked.Contains(up.Operand.ToString()),
+            AssignmentExpressionSyntax by when !by.IsKind(SyntaxKind.SimpleAssignmentExpression) => asked.Contains(by.Left.ToString()),
+            _ => false,
+        });
+        bool grows = loop.Statement.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(call =>
+            call.Expression is MemberAccessExpressionSyntax { Name.Identifier.Text: "Add" or "AddRange" or "Insert" } add
+            && asked.Contains(add.Expression.ToString()));
+        return moves && !grows;
+    }
+
+    private static IEnumerable<string> Names(SyntaxNode node)
+        => node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Select(name => name.Identifier.Text);
 
     /// <summary>
-    /// The methods and local functions of one file that reach themselves, by name and without a receiver.
+    /// The methods, local functions and properties of one file that reach themselves, by name: without a
+    /// receiver, through <c>this</c> or through a type of the file.
     /// Overloads share a name; a rule that needs them to call each other gives them two names.
     /// </summary>
     private static IEnumerable<string> CallingThemselves(SyntaxNode root)
     {
         var uses = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        HashSet<string> types = root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>()
+            .Select(type => type.Identifier.Text).ToHashSet(StringComparer.Ordinal);
         foreach (SyntaxNode node in root.DescendantNodes())
         {
             string? name = node switch
             {
                 MethodDeclarationSyntax method => method.Identifier.Text,
                 LocalFunctionStatementSyntax local => local.Identifier.Text,
+                PropertyDeclarationSyntax property => property.Identifier.Text,
                 _ => null,
             };
             if (name is null) continue;
             if (!uses.TryGetValue(name, out HashSet<string>? used))
                 uses[name] = used = new HashSet<string>(StringComparer.Ordinal);
-            used.UnionWith(node.DescendantNodes().OfType<IdentifierNameSyntax>()
+            used.UnionWith(node.DescendantNodes().OfType<SimpleNameSyntax>()
                 .Where(id => id.Parent is not MemberAccessExpressionSyntax access || access.Expression == id
-                             || access.Expression is ThisExpressionSyntax)
+                             || access.Expression is ThisExpressionSyntax || types.Contains(access.Expression.ToString()))
                 .Select(id => id.Identifier.Text));
         }
 

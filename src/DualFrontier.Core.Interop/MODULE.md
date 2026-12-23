@@ -13,8 +13,8 @@ next_review_due: null
 title: DualFrontier.Core.Interop module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_B 2026-12-23: what of NativeWorld may be used from several threads.'
 ---
 
 # DualFrontier.Core.Interop

@@ -28,7 +28,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.2.3
+  version: 2.2.4
 - register_id: DOC-A-ECS_V2
   path: docs/architecture/ECS.md
   category: A
@@ -178,7 +178,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.3.3
+  version: 4.2.3
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B
@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.5
+  version: 2.4.1
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C
@@ -430,7 +430,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.5
+  version: 2.6
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G

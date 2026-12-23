@@ -19,7 +19,8 @@ namespace dualfrontier {
 // The scope of a mod owns what is interned while it is open; without one the owner
 // is the core, "". Clearing a scope reclaims the ids that no other owner holds and
 // raises their generation, so an old {id, generation} is not found instead of
-// naming a later string. There is one open scope per pool, not one per thread.
+// naming a later string. There is one open scope per pool, not one per thread, so
+// begin, end and clear belong where no system runs (section 3.1, world storage).
 //
 // A save holds content, never ids (IDENTITY_AND_ABI_CONTRACT section 1, identity
 // registry).

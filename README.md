@@ -115,8 +115,9 @@ properties that make the workload non-trivial:
   `DependencyGraph` builds a Kahn-sorted phase order from the declarations and
   rejects write conflicts and cycles; the systems of one phase run in parallel.
   A system that touches a component it does not declare does not build in `src/`
-  and `mods/` ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)), and in a mod
-  built elsewhere it is a contained fault of that mod.
+  and `mods/` ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)), and a
+  system written against the SDK is refused the access when it runs, wherever
+  its mod was built.
 - Capability-based mod isolation: each mod loads into its own
   `AssemblyLoadContext` and is meant to compile against
   `DualFrontier.Contracts` only. The loader does not enforce that, and one mod

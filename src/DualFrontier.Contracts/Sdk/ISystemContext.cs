@@ -24,7 +24,9 @@ namespace DualFrontier.Contracts.Sdk;
 /// <para>
 /// <b>Declared components only.</b> A system reaches the components its <c>[SystemAccess]</c> declares: a read
 /// needs one of the two lists, <see cref="BeginBatch{T}"/> needs <c>writes</c>. Anything else throws
-/// <see cref="Modding.CapabilityViolationException"/> and is a fault of the mod.
+/// <see cref="Modding.CapabilityViolationException"/> and is a fault of the mod. A handler that touches a
+/// component belongs to a <c>[Deferred]</c> event: any other is delivered on the thread of the publisher, while
+/// the other systems of the phase run (MOD_OS_ARCHITECTURE section 10.1, the mechanisms).
 /// </para>
 ///
 /// <para>

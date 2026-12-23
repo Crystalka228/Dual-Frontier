@@ -224,7 +224,7 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 **Tests:** invocation law lives in `TESTING_STRATEGY.md` section 8 -- cited, not restated here.
 
-**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution, runs the fast sweep on the software driver and tests the published game on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
+**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution, runs the fast sweep on the software driver and tests the published game on a pull request; it is a required check for `main` and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
 
 1. native selftest `ALL PASSED` (the built or copied library, above);
 2. `dotnet publish distribution -c Release -p:DevBridge=true`, then `dotnet publish distribution -c Release`: without the
@@ -323,7 +323,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.3.3 (2026-12-23)** -- GRAPH_B. Section 1: `mods/` has a `Directory.Build.props` of its own. **PATCH** per section 8 rule 3.
+- **v3.3.3 (2026-12-23)** -- GRAPH_B. Section 1: `mods/` has a `Directory.Build.props` of its own. Section 3: the suite is a required check. **PATCH** per section 8 rule 3.
 - **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.

@@ -245,7 +245,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.3
+  version: 2.2.4
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -255,7 +255,7 @@ documents:
   - DOC-A-CONTRACTS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 2.2.2 -> 2.2.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: GRAPH_B 2026-12-23 -- PATCH 2.2.3 -> 2.2.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 - register_id: DOC-A-ECS
@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.3.3
+  version: 4.2.3
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 4.3.2 -> 4.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.3 -> 4.2.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.5
+  version: 2.4.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.4 -> 2.4.5 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'GRAPH_A 2026-12-23: F-109 and F-110 enter; F-43, F-57 and F-97 take what the inventory of duplicated rules left to them.'
+  last_review_event: 'GRAPH_B 2026-12-23: F-111 and F-112 enter; F-43 takes a stale native library, F-61 the state of the declarations.'
   last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -5629,8 +5629,8 @@ documents:
   title: DualFrontier.Core.Interop module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+  last_review_date: 2026-12-23
+  last_review_event: 'GRAPH_B 2026-12-23: what of NativeWorld may be used from several threads.'
 - register_id: DOC-F-SRC-CRYPTO-FUTURE
   path: src/DualFrontier.Crypto.Future/README.md
   project: Dual Frontier
@@ -5879,7 +5879,7 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.5
+  version: 2.6
   first_authored: 2026-05-12
   last_modified: 2026-12-23
   content_language: en
@@ -5887,7 +5887,7 @@ documents:
   title: Tools governance module (register tooling)
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'MINOR 2.4 -> 2.5 2026-12-23 (GRAPH_A): what the gate G-LINK reads.'
+  last_review_event: 'MINOR 2.5 -> 2.6 2026-12-23 (GRAPH_B): no walk enters a symbolic link to a directory.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md

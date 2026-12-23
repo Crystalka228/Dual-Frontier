@@ -59,6 +59,24 @@ public sealed class DFK012_BUnusedDeclarationTests
         => await Check(System("", "new Type[0]", "new[] { typeof(Diary) }", "ManagedStore<Diary>();"));
 
     [Fact]
+    public async Task AGenericTypeInsideTheClass_TouchesWhatItIsGiven()
+        => await Check("""
+            namespace App
+            {
+                [SystemAccess(reads: new[] { typeof(Position), {|DFK012_B:typeof(Needs)|} }, writes: new Type[0])]
+                public sealed class Sys
+                {
+                    public void Tick(ISystemContext context, EntityId id) => Reader<Position>.Has(context, id);
+
+                    private static class Reader<T> where T : unmanaged, IComponent
+                    {
+                        public static bool Has(ISystemContext context, EntityId id) => context.HasComponent<T>(id);
+                    }
+                }
+            }
+            """);
+
+    [Fact]
     public async Task AGenericHelperOfTheClass_TouchesWhatItIsGiven()
         => await Check("""
             namespace App

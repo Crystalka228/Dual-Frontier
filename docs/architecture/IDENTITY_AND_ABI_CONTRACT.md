@@ -187,7 +187,7 @@ Every entry point declares exactly one of: **main-thread-only** | **sim-thread-o
 | Surface group | Declaration | Basis |
 |---|---|---|
 | world entity/component mutation, span acquire/release, batches, fields | sim-thread-only | the atomic span and batch counters, and `mutation_mutex_` over create, destroy, flush and the versions view; component stores and fields are unguarded |
-| string pool, `df_world_get_keyed_map`, `_composite`, `_set` | internally-synchronized | one mutex for the pool and one for the tables (CONCURRENCY_AND_MEMORY_MODEL §3.1) |
+| string pool, `df_world_get_keyed_map`, `_composite`, `_set` | internally-synchronized | one mutex for the pool and one for the tables. Begin, end and clear of a mod scope belong where no system runs (CONCURRENCY_AND_MEMORY_MODEL §3.1) |
 | calls that take a map, composite or set handle | any-thread + external-sync | the declaration of the component that holds the id |
 | scheduler graph / wake registry / policies / trace / intrinsics / shm / state filter (process-global singletons) | internally-synchronized | per-singleton mutexes; the unload primitive touches none of them (SCHEDULER_ARCHITECTURE §4.3 (native unload primitive)) |
 | bus publish/subscribe/drain | internally-synchronized | per-tier mutexes with fixed fast→normal→background acquisition order (EVENT_BUS §3 (К-L15.1 lock order)) |
