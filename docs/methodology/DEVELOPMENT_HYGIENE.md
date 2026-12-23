@@ -33,7 +33,8 @@ Top two levels, one phrase each (verified 2026-11-21 at `54a9577`; project count
 ```
 .claude/ .vscode/             tracked session hook and editor settings (.vs/ is git-ignored IDE state)
 .github/workflows/            governance.yml (validate --armed and the governance tests), suite.yml (native
-                              kernel, build, headless tests, the development bridge) and gitleaks.yml
+                              kernel, build, tests on the software driver, the development
+                              bridge, the published game) and gitleaks.yml
                               (secret scan)
 assets/                       shaders/ (committed SPIR-V), sprites/, kenney/ (committed UI sprites and a
                               terrain sheet); the extracted Kenney packs and the Cinzel font are git-ignored
@@ -210,7 +211,8 @@ build, so the Launcher built alone has no mods and says so when it is started.
 
 **The game as a folder:** `dotnet publish distribution -c Release` makes `dist/`, which starts wherever it is copied;
 `-r linux-x64 --self-contained` puts a .NET runtime into it; `-p:DevBridge=true` makes `dist-devbridge/`. Forms,
-refusals and limits: `distribution/MODULE.md`.
+refusals and limits: `distribution/MODULE.md`. After both publishes, one after the other,
+`dotnet test tests/DualFrontier.Distribution.Tests -c Release` proves the folders.
 
 **Launcher dev smoke** (needs a reachable X display, section 6):
 
@@ -222,13 +224,15 @@ PASS = exit code 124 (the timeout killed a live process) AND the log holds no un
 
 **Tests:** invocation law lives in `TESTING_STRATEGY.md` section 8 -- cited, not restated here.
 
-**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution and runs the headless fast sweep on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
+**Local acceptance chain.** CI truth: three workflows exist, stated in `CODING_STANDARDS.md` section 9. The suite workflow builds the solution, runs the fast sweep on the software driver and tests the published game on a pull request; it is not a required check and does not replace this chain. Acceptance is the local chain. In order, over the tree being accepted:
 
 1. native selftest `ALL PASSED` (the built or copied library, above);
-2. `dotnet build DualFrontier.sln -c Release` -- 0 warnings, 0 errors;
-3. the full suite per `TESTING_STRATEGY.md` section 8, its verdict read from the TRX files;
-4. the Launcher dev smoke above -- exit 124 and a clean log;
-5. `dotnet run --project tools/DualFrontier.Governance -- validate --armed` -- exit 0 (section 4).
+2. `dotnet publish distribution -c Release -p:DevBridge=true`, then `dotnet publish distribution -c Release`: without the
+   folders their tests skip in the suite. Before the solution build, which puts the normal kind back into `bin/`;
+3. `dotnet build DualFrontier.sln -c Release` -- 0 warnings, 0 errors;
+4. the full suite per `TESTING_STRATEGY.md` section 8, its verdict read from the TRX files;
+5. the Launcher dev smoke above -- exit 124 and a clean log;
+6. `dotnet run --project tools/DualFrontier.Governance -- validate --armed` -- exit 0 (section 4).
 
 The gates and their pass criteria are `CODING_STANDARDS.md` section 9; this list is their invocation order on the reference host.
 
@@ -319,7 +323,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
-- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. **PATCH** per section 8 rule 3.
+- **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.

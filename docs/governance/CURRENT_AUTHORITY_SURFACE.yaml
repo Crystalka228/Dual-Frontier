@@ -178,7 +178,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 4.3.1
+  version: 4.3.2
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
   category: B

@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.3.1
+  version: 4.3.2
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 4.3.0 -> 4.3.1 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md

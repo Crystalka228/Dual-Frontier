@@ -68,6 +68,39 @@ The game is `DualFrontier.Launcher` in that folder. Both folders are ignored by 
 
 ## Tests
 
-`tests/DualFrontier.Distribution.Tests`: `RootModListTests` holds the two lists of root mods together,
-`DistributionFolderTests` that only the right folder is deleted. They run single targets on a copy of the
-project and need no built game.
+`tests/DualFrontier.Distribution.Tests`:
+
+| Tests | What they hold | Needs |
+| ----- | -------------- | ----- |
+| `RootModListTests` | the two lists of root mods are one | nothing |
+| `DistributionFolderTests`, `GatheredFilesTests`, `RefusedPublishTests` | only the right folder is deleted; what makes no distribution is refused, and before anything is written. They run targets of a copy of the project | nothing |
+| `Published/FolderContentTests` | the exact files (`PublishedFiles.cs` is the list), no part of the bridge in `dist/`, no mod with `hotReload` | the published folders |
+| `Published/PlayerStartTests` | a copy of `dist/` outside the repository runs until its window is closed; six broken copies each say in one line what is missing | `dist/`, Xvfb, the software Vulkan driver |
+| `Published/PictureTests` | a copy of `dist-devbridge/` after 60 ticks looks like the reference picture and ends cleanly | `dist-devbridge/` and the same |
+
+- **They never publish.** A folder that is missing, of another commit, or older than a changed source proves
+  nothing: its tests skip and name the command. The commit is read from the assemblies. A change under `native/`
+  also needs the library built again, and that nobody checks.
+- The suite workflow publishes both folders first, and fails when one of these tests was skipped.
+- The real display and the real card are never used.
+
+### The reference picture
+
+`Published/after-60-ticks.png` in the test project shows the whole map at camera zoom 0.2, drawn by the software
+driver. A picture that differs is left beside the test assembly as `after-60-ticks.seen.png`, with the differing
+pixels in `after-60-ticks.seen.difference.png`. Look at both first. When the change is wanted, draw the
+reference again, from the root of the repository:
+
+```
+dotnet publish distribution -c Release -p:DevBridge=true
+dotnet build tools/DualFrontier.DevBridge.Cli -c Release
+alias df-devbridge='dotnet tools/DualFrontier.DevBridge.Cli/bin/Release/net10.0/DualFrontier.DevBridge.Cli.dll'
+df-devbridge start --paused --launcher dist-devbridge
+df-devbridge step 60
+df-devbridge camera --zoom 0.2
+df-devbridge shot --out tests/DualFrontier.Distribution.Tests/Published/after-60-ticks.png
+df-devbridge stop
+```
+
+The seeds, the map and the number of colonists come from `game.manifest.json`, so a change there changes the
+picture too.

@@ -47,7 +47,7 @@ When execution encounters a testing question this document does not answer, the 
 
 The managed test stack is **xUnit 2.9.3 + AwesomeAssertions 9.6.0 + Microsoft.NET.Test.Sdk 18.13.0 + xunit.runner.visualstudio 4.0.2** (AwesomeAssertions is the Apache-2.0 community fork that replaced FluentAssertions 6.12.1 at the 2026-07-17 STACK_UPDATE cascade — the FluentAssertions package id is never used again; its 8.x line is paid-commercial), all version-resolved through Central Package Management (`Directory.Packages.props` at repo root). The analyzer-test project additionally references **Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit 1.1.2** plus an explicit **Microsoft.CodeAnalysis.CSharp.Workspaces 5.9.0** override (the override forces the CPM-pinned Workspaces to win over the testing package's transitive 1.0.1 — without it MEF composition fails at first run; recorded in `tests/DualFrontier.Analyzers.Tests/DualFrontier.Analyzers.Tests.csproj`). The native test stack is a standalone C++ selftest executable built by CMake (§2.5).
 
-CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU and no display, where the tests gated on those skip; then it builds the kernel with the development bridge and runs the tests that need it. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the gated tests or the Launcher smoke. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the gated tests and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
+CI truth: three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain. The Gitleaks workflow scans the full reachable history for secrets on push, pull request and manual dispatch (`docs/SECRET_SCANNING.md`); it gates neither build nor tests. The Stress and Extreme tests, the tests that need the validation layer and every other gate named in this document are executed locally -- by the agents executing a cascade and at closure per section 7. Any further CI claim for build or tests must name its on-disk workflow artifact before it may appear here.
 
 ### §1.4 — Authority chain
 
@@ -80,7 +80,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 | `DualFrontier.Systems.Tests` | Systems smoke and the native-world fixture; thin | section 3.1 |
 | `DualFrontier.Analyzers.Tests` | Per-rule analyzer verifiers plus the census meta-tests | section 3.5, section 3.8 |
 | `DualFrontier.DevBridge.Tests` | The development bridge over a real session and socket (bridge build only); that a normal build has neither its host nor its native export (every build) | section 3.3 |
-| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; which folder a publish deletes and fills, on a copy of the project | section 3.1 |
+| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, six broken copies, a picture | section 3.1, section 3.3 |
 | `DualFrontier.DevBridge.Client.Tests` | The bridge client, the rule of a verdict and the command line, against a fake engine and scripted processes; needs bash, setsid and `/proc`, no display | section 3.1 |
 | `DualFrontier.DevBridge.Mcp.Tests` | The bridge server for agents as a process, spoken to over its pipes, against a fake engine; needs the same | section 3.1 |
 | `DualFrontier.Governance.Tests` | The governance tool: gate failability fixtures, schema and cross-reference gates, authority surface, boundary ratchet | section 3.8 |
@@ -115,8 +115,8 @@ The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.
 
 ### §2.6 -- Honesty register: known-failing and quarantined tests
 
-As of 2026-12-22 no test fails deterministically in per-project isolation. Two groups of opt-in load probes
-and one host-capability class are declared here, so no cascade silently absorbs them.
+As of 2026-12-22 no test fails deterministically in per-project isolation. Two groups of opt-in load probes,
+one host-capability class and the tests of a published folder are declared here, so no cascade silently absorbs them.
 
 1. Opt-in, managed marathon. `SchedulerExtremeTests` S2 (a long `ParallelSystemScheduler` steady state over a
    phase list built once). Its run time is minutes, so it does not belong in a default run.
@@ -136,11 +136,14 @@ the class alone, so no other heavy class shares the testhost, and allow at least
    `RequiresVulkanTheory`, `RequiresDisplayFact`, `RequiresXcbFact`, `RequiresVulkanValidationFact`)
    probe the host -- a Vulkan loader, a reachable X display (an xcb connection is actually opened), the
    Khronos validation layer -- and skip with a stated reason when it is absent. On the reference host
-   exactly one such test skips, because the validation layer is not installed:
-   `RuntimeCompositionTests.Create_with_validation_enabled_composes_validation_layer`. A skip of this
+   none skips. On the hosted runner those with `RequiresVulkanValidationFact` skip, because the
+   validation layer is not installed there. A skip of this
    class is a host fact, not a defect, and the closure report names it. Without a reachable `DISPLAY`
    the display-gated tests also skip, so the baseline of section 2.7 is only comparable from a session that
    has one.
+4. Tests of a published folder. `[PublishedFact]` (`tests/DualFrontier.Distribution.Tests/Published/`) skips when
+   `dist/` or `dist-devbridge/` is missing, of another commit or older than a source of the game, and names the
+   command that makes it. Publish both, one after the other, before a full run; the hosted run does.
 
 A quarantine names its ledger row in a `TODO(F-<n>): <what remains>` marker on the skipped test and states
 the cause in its Skip reason without the id (`CODING_STANDARDS.md` section 5.2).
@@ -525,7 +528,10 @@ sessions copy the shape.
 
 **Host dependence.** The baseline of section 2.7 needs a reachable X display and a Vulkan loader (`DISPLAY=:0`
 on the reference host). Display-gated tests (section 2.6 item 3) skip, not fail, without one, so a headless
-shell reports a larger skip count; closure reports name the skipped tests, not only the count.
+shell reports a larger skip count; closure reports name the skipped tests, not only the count. Without a
+desktop, or to keep its windows away, set `VK_LOADER_DRIVERS_SELECT='*lvp*'`, unset `WAYLAND_DISPLAY` and put
+`xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24 -nolisten tcp -noreset"` in front of the shape
+above. Without `-noreset` the display starts over when its last window closes, and a test can find none.
 
 **Full solution:**
 
@@ -574,7 +580,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures. Section 2.1 lists the tests of the distribution.
+**v2.4.3 -- 2026-12-23 -- DIST_1 (PATCH).** Section 2.3: the mod tests name the mods they load, not only the fixtures. Section 2.1 lists the tests of the distribution. Sections 1.3, 2.6 and 8: the hosted run draws on the software driver and tests the published game; what still skips.
 
 **v2.4.2 -- 2026-12-23 -- LOST_BATCH (PATCH).** Section 4.2 pins: `deferred` 63/41 -> 61/40.
 

@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.3.1
+version: 4.3.2
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 4.3.0 -> 4.3.1 2026-12-23 (LOST_BATCH). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -848,7 +848,7 @@ DFL025_B) reach no real test, because `tests/` is not analyzed (section 5.1).
 Suppression only per the section 5.3 DFK-WAIVER law (census pin: 3). The rule inventory authority is `ANALYZER_RULES.md` section 1.1 (rule
 registry).
 
-**CI truth:** three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU and no display, where the tests gated on those skip; then it builds the kernel with the development bridge and runs the tests that need it. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the gated tests or the Launcher smoke. Acceptance is the local chain.
+**CI truth:** three workflows exist. `.github/workflows/governance.yml` runs `validate --armed`, the check that the derived register is what `sync` writes, and the governance test project. `.github/workflows/suite.yml` builds the native kernel, runs its selftest, builds the solution and runs the test projects with `Category!=Stress&Category!=Extreme` on a hosted runner with no GPU, on a virtual display and the software Vulkan driver; then it builds the kernel with the development bridge and runs the tests that need it; then it publishes the game (`distribution/MODULE.md`), starts copies of it outside the repository and compares a picture. It fails when a test was executed in none of its runs and is not on the list in its last step. Both run on every pull request and every push to `main`. `.github/workflows/gitleaks.yml` is the secret scan. The suite workflow is not a required check, and no CI job runs the Stress or Extreme tests, the tests that need the Khronos validation layer or anything on a real graphics card. Acceptance is the local chain.
 
 The Gitleaks workflow scans the full reachable history on push, pull request and
 manual dispatch (`docs/SECRET_SCANNING.md`). The local chain is the gates above.
@@ -893,6 +893,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |
 | **4.3.0** | 2026-12-23 | IMPROVEMENT_1, accepted by the operator on 2026-12-23. **Section 8.2** a commit body holds no figure that Git shows. **MINOR.** |
 | **4.2.3** | 2026-12-23 | DEVBRIDGE_1. Section 4.1 lists the assembly of the development bridge; section 4.3 the package of its server. Section 9: the suite workflow tests the bridge too. **PATCH.** |

@@ -10,14 +10,16 @@ permissions:
   contents: read
 
 # The native kernel, its selftest, the solution build and the test projects on a
-# host with no GPU and no display: the tests gated on those skip at discovery.
-# The fast default sweep of TESTING_STRATEGY section 8, so no Stress and no
-# Extreme tests. The Launcher smoke stays local. The last step does the same for the
-# development bridge, which a normal build does not compile.
+# host with no GPU: a virtual display and the software Vulkan driver stand in, so
+# the tests that draw run here too. The fast default sweep of TESTING_STRATEGY
+# section 8, so no Stress and no Extreme tests. Then the same for the development
+# bridge, which a normal build does not compile, and the game as a player gets it:
+# published, started outside the repository and compared with a picture. The last
+# step fails when a test was skipped that is not on its list.
 
 jobs:
   suite:
-    name: Native kernel, solution build, headless tests
+    name: Native kernel, solution build, tests, the published game
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -25,9 +27,8 @@ jobs:
       DOTNET_NOLOGO: "1"
       MSBUILDDISABLENODEREUSE: "1"
       CXX: g++-14
-      # No Vulkan driver: the capability probe finds no device.
-      VK_DRIVER_FILES: /dev/null
-      VK_ICD_FILENAMES: /dev/null
+      # The software driver and no other, by the name of its manifest: the path differs between Mesa packages.
+      VK_LOADER_DRIVERS_SELECT: "*lvp*"
     steps:
       - name: Check out
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -42,7 +43,8 @@ jobs:
       - name: Native toolchain
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq g++-14 cmake ninja-build libvulkan-dev libxcb1 libxkbcommon0 libxkbcommon-x11-0
+          sudo apt-get install -y -qq g++-14 cmake ninja-build libvulkan-dev libxcb1 libxkbcommon0 libxkbcommon-x11-0 \
+            mesa-vulkan-drivers xvfb xauth
 
       - name: Build the native kernel
         run: |
@@ -56,13 +58,15 @@ jobs:
         run: dotnet build DualFrontier.sln -c Release
 
       # Never piped: a lingering testhost holds the pipe open. The verdict is the
-      # exit code and one TRX for each test project.
+      # exit code and one TRX for each test project. Without -noreset the display starts over whenever its last
+      # window closes, and a test that opens one just then finds no display.
       - name: Test
         run: |
           rc=0
-          timeout --kill-after=30s 25m dotnet test DualFrontier.sln -c Release --no-build \
-            --filter "Category!=Stress&Category!=Extreme" \
-            --logger "trx;LogFilePrefix=ci" --results-directory "$RUNNER_TEMP/trx" \
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24 -nolisten tcp -noreset" \
+            timeout --kill-after=30s 25m dotnet test DualFrontier.sln -c Release --no-build \
+              --filter "Category!=Stress&Category!=Extreme" \
+              --logger "trx;LogFilePrefix=ci" --results-directory "$RUNNER_TEMP/trx" \
             > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
           cat "$RUNNER_TEMP/test.log"
           expected=$(git ls-files 'tests/*.csproj' | xargs grep -l 'Microsoft.NET.Test.Sdk' | wc -l)
@@ -71,7 +75,8 @@ jobs:
           test "$rc" -eq 0
           test "$actual" -eq "$expected"
 
-      # A normal build does not compile the development bridge. Last, because it writes to the same bin/.
+      # A normal build does not compile the development bridge. After the tests of the normal one, because it
+      # writes to the same bin/.
       - name: Test the development bridge
         run: |
           cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build-devbridge -G Ninja -DCMAKE_BUILD_TYPE=Release -DDF_DEVBRIDGE=ON
@@ -80,7 +85,45 @@ jobs:
           rc=0
           for project in DevBridge Core.Interop; do
             timeout --kill-after=30s 10m dotnet test "tests/DualFrontier.$project.Tests" -c Release -p:DevBridge=true \
+              --logger "trx;LogFilePrefix=bridge" --results-directory "$RUNNER_TEMP/trx-bridge" \
               > "$RUNNER_TEMP/bridge-$project.log" 2>&1 || rc=$?
             cat "$RUNNER_TEMP/bridge-$project.log"
           done
           test "$rc" -eq 0
+
+      # The folder for a player second: a publish has to keep the bridge out of it also right after a build that
+      # has it. The tests start the game on a display of their own.
+      - name: Publish the game and test the folders
+        run: |
+          dotnet publish distribution -c Release -p:DevBridge=true
+          dotnet publish distribution -c Release
+          rc=0
+          timeout --kill-after=30s 10m dotnet test tests/DualFrontier.Distribution.Tests -c Release \
+            --logger "trx;LogFilePrefix=game" --results-directory "$RUNNER_TEMP/trx-game" \
+            > "$RUNNER_TEMP/game.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/game.log"
+          test "$rc" -eq 0
+
+      # A test that lacks something skips and leaves the run green. So what no run above has executed is compared
+      # with this list, both ways. An entry stands below its reason; a theory has one entry for all its rows.
+      - name: No test was skipped unseen
+        run: |
+          export LC_ALL=C
+          tests_that() {
+            find "$RUNNER_TEMP"/trx* -name '*.trx' -exec grep -ho '<UnitTestResult [^>]*' {} + \
+              | sed -n "s/.* testName=\"\([^\"(]*\).* outcome=\"$1\".*/\1/p" | sort -u
+          }
+          tests_that Passed > "$RUNNER_TEMP/passed"
+          tests_that NotExecuted > "$RUNNER_TEMP/skipped"
+          echo "$(wc -l < "$RUNNER_TEMP/passed") tests ran"
+          test -s "$RUNNER_TEMP/passed"
+          sed '/^#/d' <<'LIST' | sort > "$RUNNER_TEMP/expected"
+          # They need the Khronos validation layer, which is no part of a driver and is not installed here.
+          DualFrontier.Runtime.Tests.Graphics.ValidationLayerTests.Each_layer_logs_the_messages_of_its_own_instance
+          DualFrontier.Runtime.Tests.LauncherCaptureTests.The_validation_layer_has_nothing_to_say_about_a_capture
+          DualFrontier.Runtime.Tests.RuntimeCompositionTests.Create_with_validation_enabled_composes_validation_layer
+          DualFrontier.Runtime.Tests.Sprite.SpriteRendererConstructionTests.A_buffer_and_an_image_that_are_refused_memory_destroy_themselves
+          DualFrontier.Runtime.Tests.Sprite.SpriteRendererConstructionTests.A_renderer_that_fails_after_its_vertex_ring_releases_the_ring
+          LIST
+          comm -13 "$RUNNER_TEMP/passed" "$RUNNER_TEMP/skipped" \
+            | diff --unified=0 --label "expected to be skipped" --label "skipped" "$RUNNER_TEMP/expected" -
