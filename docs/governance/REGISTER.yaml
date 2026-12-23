@@ -2095,6 +2095,21 @@ documents:
   title: 'DEVBRIDGE_1 -- a development bridge: one C ABI contract with two providers, a client, a command line and an MCP server, so that an agent can start the engine, see a frame, step the simulation and read its state without a person at the screen'
   authored_by: Claude Opus (architect session)
   basis: operator request of 2026-12-22 (rulings H-7 to H-10 and H-14 in /mnt/Work/Temporal/ledger1-run/RULINGS.md); recon B1 and B2 of 2026-12-22 (/mnt/Work/Temporal/devbridge1-run/recon/); architect rulings J-1 to J-8 (/mnt/Work/Temporal/devbridge1-run/RULINGS.md)
+- register_id: DOC-D-DIST_1_BRIEF
+  path: tools/briefs/DIST_1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: Draft
+  owner: Volodymyr (Crystalka)
+  version: 1.2
+  first_authored: 2026-09-01
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'DIST_1 -- the game is assembled on purpose: one command makes a folder that runs outside the repository, a start that fails says why in one sentence, and a gate starts what was assembled and looks at its picture'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23: DIST_1 begins, its merge delegated as for LEDGER_1 (rulings K-1 to K-6, /mnt/Work/Temporal/dist1-run/RULINGS_v12.md); recon D1 and D2 of 2026-12-23 at 27e27f37 (/mnt/Work/Temporal/dist1-run/recon12/); versions 1.0 and 1.1 of 2026-09-01 and 2026-11-21, which this version replaces whole'
 - register_id: DOC-D-DOC_DRIFT_RECONNAISSANCE_BRIEF
   path: tools/briefs/DOCUMENTATION_DUAL_LOAD_DRIFT_RECONNAISSANCE_BRIEF.md
   project: Dual Frontier
@@ -4285,6 +4300,36 @@ documents:
   reviewer: Crystalka
   last_review_date: 2026-12-22
   last_review_event: Record of the C++ kernel branch discovery of 2026-05-07, closed by REV_6.
+- register_id: DOC-E-DIST_1_H0_MARGIN_VERIFICATION
+  path: docs/reports/DIST_1_H0_MARGIN_VERIFICATION.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-09-01
+  last_modified: 2026-09-01
+  content_language: en
+  next_review_due: 
+  review_cadence: none-historical-record
+  title: "DIST_1 H0 MARGIN VERIFICATION — 2026-09-01 — mechanical row-by-row rider-safety ruling at HEAD 4d8ad86 (Haiku subagent, read-only) over the nine disputed quick-win candidates from the two independent ledger triages: RIDER-SAFE = F-63 (IntentBatcher deletion, its OWN inertness-proof commit per the row's recorded discipline), F-76 (inert SystemBase.Context deletion), F-85 (the four stale module-README banners already discharge the obligation), F-89 (EAM R13 doc update only), plus the F-57 severity-column anomaly fix ('native-switch' -> 'S2' at ROADMAP :1117) and the Core->Systems InternalsVisibleTo cut (100% dead — zero of Core's internal symbols referenced from Systems; ratchet InternalsVisibleToBaseline shrinks 1 -> 0 under the ratified shrink protocol); NOT-RIDER, each needing a decision the rider must not improvise = F-68 (Resizable design), F-73 (new API surface), F-74 (shared-mod export rule), F-75 (rebuild re-subscribe semantics), F-84 (38-43 GameBootstrap anchors SURVIVE in LOCKED docs -> doc cascade, not a rider edit)"
+  provenance_note: 'Durable-report recon enrolled DOC-E Tier 3 per the docs/reports/ convention. Companion instrument to DOC-E-DIST_1_PACKAGING_RECON_REPORT: pins the H0 residue-rider payload the DIST_1 brief mandates, resolving the disagreement between the two independent F-ledger triage passes of 2026-09-01. Read-only; UNTRACKED at authoring — enrolls at the charter cascade C1.'
+- register_id: DOC-E-DIST_1_PACKAGING_RECON_REPORT
+  path: docs/reports/DIST_1_PACKAGING_RECON_REPORT.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-09-01
+  last_modified: 2026-09-01
+  content_language: en
+  next_review_due: 
+  review_cadence: none-historical-record
+  title: 'DIST_1 PACKAGING RECON REPORT — 2026-09-01 — F-81 wave foundation at HEAD 4d8ad86 (Sonnet subagent, read-only, failure chains derived by READING build files, never by executing): exit 134 is TWO distinct deaths, both unhandled in Program.Main (zero try/catch -> CLR abort 128+6) — a truly fresh clone dies DllNotFound at Bootstrap.Run (EngineComposer.cs:82, native build outputs gitignored, Exists-guarded csproj items add nothing) BEFORE mods matter, while a native-built tree without a solution build dies at LoadRootMods 0-discovered with the composer already naming the remedy; the deploy graph is mod-side only (mods/Directory.Build.targets:41-115 centralizes the 7 vanilla mods, the Weather pair HAND-DUPLICATES near-identical targets, the Launcher has ZERO build-graph edge to any mod); no publish surface exists repo-wide (zero PublishDir/RuntimeIdentifier/pubxml hits); assets = 19 tracked files, cinzel/kenney bulk gitignored local-only, AssetManager.ResolveAssetsDirectory requires a shaders sibling and survives only because CWD=repo root; the proven in-repo primitive for an L4 orchestrator is ReferenceOutputAssembly=false + Private=false build-order edges (13+ uses in Modding.Tests csproj:68-123); EAM has NO packaging/deploy ownership row at all — genuinely vacant; W8 DoD item 9 expects three integration profiles; the build-script option is house-hostile (DEVELOPMENT_HYGIENE change history records a PHANTOM tools/build-all claim purged at the Standing-Law cascade — verified invocations are dotnet build and cmake only); three shape options measured (MSBuild orchestration project / Launcher publish profile / script) with what exists and what breaks for each'
+  provenance_note: 'Durable-report recon enrolled DOC-E Tier 3 per the docs/reports/ convention (precedents: DOC-E-W4_COMPOSITION_ROOT_RECON_REPORT, DOC-E-LINUX_PRESENT_1_RECON_REPORT). Charter grounding for the DIST_1 wave (program order DIST_1 -> UI_1 -> W5 operator-ratified 2026-09-01), executed by a read-only Sonnet subagent within the operator-mandated model-tiered recon pattern. Read-only: zero repository mutations besides this file, sync never run, zero builds/publishes/runs executed — the failure chains were derived by reading the build files. UNTRACKED at authoring — enrolls at the charter cascade C1.'
 - register_id: DOC-E-DOCUMENTATION_DRIFT_AUDIT_REPORT
   path: docs/audit/DOCUMENTATION_DRIFT_AUDIT_REPORT.md
   project: Dual Frontier
