@@ -23,13 +23,18 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   world seeder included, is a failed result: the graph from before runs again and nothing the batch
   registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 8.3).
-- What a refused batch does leave: its shared mods, the world data its seeders wrote together with
-  the component ids of that data, events it had already queued, and the bus subscriptions that a
+- What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
+  and its seeders wrote together with the component ids of that data, events it had already queued, and the bus subscriptions that a
   `SystemBase` system made without the mod API (LEDGER F-102).
 - The unload of faulted mods at the start of `Apply` is a transition of its own. A refusal of the
   batch does not bring them back.
 - A batch is validated together with the active mods. A dependency may be active already, and a mod
   that is active cannot be applied again.
+- One id names one mod, across regular and shared mods, because the capability ledger and the unload
+  know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
+- A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
+  accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).
+- `FailedModIds` lists the whole refused batch. `Errors` says which mod is at fault.
 - World seeders run once, outside the graph, after the systems are initialized and before the mods
   count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
@@ -41,6 +46,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   happens (LEDGER F-97). The unload ends the skip and the fault, so the same id can run again.
 - Unload is best effort: each step turns a throw into a warning. A context that is not collected
   within ten seconds is reported, not reclaimed.
+- An unload that cannot build the next graph, because a replaced core system throws or conflicts when
+  it comes back, takes the systems of the mod out of the graph in force.
 - `UnloadAll` goes in reverse load order, so a dependent leaves before what it depends on.
 - Nothing throws `ModIsolationException` or calls `HandleModFault`, which reports a fault but does
   not skip the mod. No production code uses `SubscriberContractValidator`.

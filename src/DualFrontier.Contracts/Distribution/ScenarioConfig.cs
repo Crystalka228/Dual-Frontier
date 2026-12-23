@@ -6,25 +6,17 @@ namespace DualFrontier.Contracts.Distribution;
 /// <para>
 /// This lives in Contracts, not in the engine, because the mod that seeds the world is its
 /// consumer: the values travel from <c>game.manifest.json</c> through the host to
-/// <c>IModApi.Scenario</c>. The engine itself reads none of them — it carries them.
+/// <c>IModApi.Scenario</c>. The engine itself reads <paramref name="WorldSeed"/> alone.
 /// </para>
 ///
 /// <para>
-/// Every field here was a hardcoded constant in the composition root before W4, which is what
-/// made the configuration row of the execution-authority matrix ownerless: there was no config
-/// file and no loader anywhere in the repository, so the tunables had no owner to name. They
-/// have one now — the distribution manifest.
-/// </para>
-///
-/// <para>
-/// <b>On seeds.</b> Four fixed seeds are carried rather than derived, which is deliberate and
-/// coordinates with the open finding that the project has no RNG service. The manifest gives the
-/// seeds a home and a name; it does not build the service, and a later cascade that does can
-/// take these fields as its input rather than re-inventing them.
+/// <paramref name="WorldSeed"/> keys the draws of the systems (TIME_AND_CONSISTENCY_MODEL section
+/// 6, RNG law). The other three seeds are used once, when the world is created, each for the part
+/// it names.
 /// </para>
 /// </summary>
-/// <param name="Id">Scenario identifier, for diagnostics and save scoping.</param>
-/// <param name="WorldSeed">Seed for world generation as a whole.</param>
+/// <param name="Id">Names the scenario in messages and in the mark that a seeded world carries.</param>
+/// <param name="WorldSeed">Seed of the random service that the systems draw from.</param>
 /// <param name="MapWidth">Map width in tiles.</param>
 /// <param name="MapHeight">Map height in tiles.</param>
 /// <param name="ObstacleCount">Number of impassable tiles to scatter.</param>

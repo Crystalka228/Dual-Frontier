@@ -10,6 +10,7 @@ using DualFrontier.Contracts.Services;
 using DualFrontier.Core.Bus;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Randomness;
 using DualFrontier.Core.Scheduling;
 using DualFrontier.Systems.Pawn;
 using DualFrontier.Systems.Tests.Fixtures;
@@ -58,6 +59,7 @@ public sealed class MovementSystemWanderTests
         Dictionary<int, GridVector> targets = first.TickAndReadTargets();
 
         targets.Values.Should().OnlyHaveUniqueItems("each pawn draws for itself");
+        targets.Should().BeEquivalentTo(first.DrawTargets(worldSeed: 1, tick: 0));
         same.TickAndReadTargets().Should().BeEquivalentTo(targets);
         other.TickAndReadTargets().Should().NotBeEquivalentTo(targets);
     }
@@ -121,6 +123,25 @@ public sealed class MovementSystemWanderTests
             var targets = new Dictionary<int, GridVector>();
             for (int i = 0; i < _pawns.Length; i++)
                 targets[_pawns[i].Index] = _pathfinding.Targets[Home(i)];
+            return targets;
+        }
+
+        /// <summary>
+        /// The targets as the random service gives them: X and then Y from the one stream that the
+        /// system's type and the pawn name. Two streams would give every pawn an X equal to its Y.
+        /// </summary>
+        public Dictionary<int, GridVector> DrawTargets(int worldSeed, long tick)
+        {
+            const int mapSize = 200;
+            var random = new RandomService(worldSeed, () => tick);
+            var targets = new Dictionary<int, GridVector>();
+            foreach (EntityId pawn in _pawns)
+            {
+                RandomStream stream = random.Stream(typeof(MovementSystem), pawn);
+                int x = stream.NextInt(0, mapSize);
+                int y = stream.NextInt(0, mapSize);
+                targets[pawn.Index] = new GridVector(x, y);
+            }
             return targets;
         }
 

@@ -40,7 +40,7 @@ A practical guide for mod authors: what `IMod`/`IModApi` let you do, what the ma
 
 ## 1. Why contracts, not references
 
-A mod project references one engine project: `DualFrontier.Contracts`. It does not reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — so `using DualFrontier.Core;` does not compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`; `ModLoader.cs:11-13`) and holds in practice: nine of the ten mod projects under `mods/` reference no other engine project; the exception is `dualfrontier.vanilla.scenario`, the product's own composition mod, which also references `Components`, `Systems` and `AI` (MOD_OS_ARCHITECTURE.md §1.4). A mod also references the shared mods it depends on (§9).
+A mod project references one engine project: `DualFrontier.Contracts`. It does not reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — so `using DualFrontier.Core;` does not compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`) and holds in practice: nine of the ten mod projects under `mods/` reference no other engine project; the exception is `dualfrontier.vanilla.scenario`, the product's own composition mod, which also references `Components`, `Systems` and `AI` (MOD_OS_ARCHITECTURE.md §1.4). A mod also references the shared mods it depends on (§9).
 
 A mod interacts with the running game exclusively through `IModApi`, handed to it in `IMod.Initialize`. Slower to write than RimWorld-style Harmony patching, but a mod that only calls declared, versioned surface keeps working across core and other-mod updates.
 
@@ -85,6 +85,8 @@ public interface IModApi
     IModComputePipelineApi? ComputePipelines { get; }
 }
 ```
+
+**Register in `Initialize`, or not at all.** Components, systems and world seeders are accepted while `IMod.Initialize` runs. `Subscribe`, `Publish` and `PublishContract` work until your mod is unloaded, but no longer in `Unload` itself. A call outside its time throws `InvalidOperationException`, which names your mod and the member (MOD_OS_ARCHITECTURE.md §4.1).
 
 Two members need a current-truth correction against the old guide:
 
@@ -160,13 +162,13 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
-- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`).
+- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`). An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
 - **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — consumed by the legacy Phase-A path, which strips any `^`/`~` prefix (`ContractsVersion.Parse`) and is read as a caret constraint (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current` (`2.2.0`), so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs:687-776`).
 - `hotReload` — opt-in boolean, defaults `false` (`ManifestParser.cs:72`).
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.cs:274-285`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read at `ManifestParser.cs:345-356`). A missing required dependency blocks loading; a missing optional one does not.
-- `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN in one batch (`ContractValidator.cs:566-667`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
+- `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN, both in the batch or one of them already active; your replacement may write what the bridge writes (`ContractValidator.cs:566-667`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
 - `capabilities.required` / `.provided` — validated by `ManifestCapabilities.Parse`; grammar in §7.
 
 No `description` field exists in the parsed schema — `ManifestParser` never reads one. `mods/DualFrontier.Mod.Example/mod.manifest.json` includes it anyway; it is silently ignored.
@@ -289,7 +291,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
-| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. |
+| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The examples match the present SDK: the shared-event record carries no bus attribute (none exists), the manifest example declares `apiVersion` `^2.0.0` and an owner-namespaced token with its shared dependency, section 3 lists every `IModApi` member and the owner-namespaced gate, sections 1 and 9 state what the shipped projects reference, and section 10 names the shared assembly by its mod id and loads a mod through `rootMods`. |
 | **1.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C8.** NEW §3.1 documents `ISystemContext` for mod AUTHORS (the per-tick surface, the W3 entity lifecycle and `SetAmbientTint`, and the hold-the-id / do-not-hold-the-context split). §7 gains the two capability rules W3 made real: declaring ANY token opts a mod into strict enforcement of all of them, and cross-owner tokens name the OWNING shared mod rather than `kernel`, with dependency and capability doing different jobs. §9 records the shipped Weather pair as the copyable reference and the three shape mistakes that break a first attempt (assembly name, `Private=false`, shared-mod session lifetime). EVT-2026-08-20-W3_WEATHER_SLICE. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R2-9..R2-14): apiVersion census corrected 7→6-of-7 (Example omits it); v1-field characterization corrected to code truth (parser strips `^`/`~`, gate is floor-within-major — no exact pin); `*Event*` census gains `IEventBus.cs`; fixture anchor `:9`→`:11`; TechArch 11.8 naming anchor `:16-20`→`:10`; §7 regex restored verbatim (both `?:` non-capturing markers). |

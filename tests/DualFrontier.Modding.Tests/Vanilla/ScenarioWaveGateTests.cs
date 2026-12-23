@@ -15,22 +15,10 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Vanilla;
 
 /// <summary>
-/// W4 wave gate — the vanilla colony exists because a MOD put it there.
-///
-/// <para>
-/// Everything asserted here used to be done by the engine's composition root before it handed
-/// anything to the session: 21 component registrations, two spawn factories, a walkability grid,
-/// a pathfinding service and ten system registrations. The engine referenced the game's four
-/// assemblies for exactly that. These facts prove the same colony now arrives through the
-/// ordinary mod pipeline instead, which is what made cutting those references possible rather
-/// than merely desirable.
-/// </para>
-///
-/// <para>
-/// The placement RULES the seeding obeys are pinned next door, in ScenarioSeedingTests. This
-/// class is about the colony existing at all, and about the ten gameplay systems the mod
-/// registered actually running.
-/// </para>
+/// The vanilla colony comes from a mod: the scenario mod, loaded from its deployed files through the
+/// ordinary pipeline, registers the components and the gameplay systems, seeds the world and draws
+/// it, and the engine names none of them (К-L9). The rules of the placement are covered in
+/// <c>ScenarioSeedingTests</c>.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class ScenarioWaveGateTests : IDisposable
@@ -74,19 +62,12 @@ public sealed class ScenarioWaveGateTests : IDisposable
     [Fact]
     public void TheModRegistersTheWholeVanillaComponentSet()
     {
-        // Relocated from the engine's own round-trip suite, which asserted this against a
-        // registration helper the engine owned. The set is content, so the claim belongs to the
-        // mod that ships it, registered through IModApi during the mod's initialisation, into a
-        // registry the world hands over EMPTY.
         _h.World.Registry!.Count.Should().Be(0, "the engine registers no component type of its own");
 
         Apply().Success.Should().BeTrue();
 
-        // 22 = the 21 vanilla content types + ScenarioSeededComponent. The mark is registered
-        // apart from VanillaComponents and counted apart from it here, because it is not content:
-        // it is how the seeder recognises a world it has already written. Rolling it into the
-        // vanilla figure would make "the vanilla component set" a number that no longer means
-        // what it says.
+        // The mark is not content: it is how the seeder knows a world it has already written. So
+        // it is registered apart from the vanilla set, and named apart from it here.
         _h.World.Registry!.Count.Should().Be(22,
             "the vanilla component set is 21 types -- FactionComponent and WorkbenchComponent are " +
             "deliberately absent because nothing constructs or reads either -- plus the scenario " +
@@ -136,9 +117,7 @@ public sealed class ScenarioWaveGateTests : IDisposable
         Apply().Success.Should().BeTrue();
         int afterFirst = ScenarioHarness.Ids<IdentityComponent>(_h.World).Count;
 
-        // Unload and re-apply: the seeder is registered again and must find the colony already
-        // there. Without the read-then-mint check this doubles the population rather than
-        // resuming it, which is the failure mode a lazily-seeding system exists to avoid.
+        // The world outlives the mod, and the seeder is registered again.
         _h.Pipeline.UnloadMod("dualfrontier.vanilla.scenario");
         Apply().Success.Should().BeTrue();
 
@@ -156,19 +135,14 @@ public sealed class ScenarioWaveGateTests : IDisposable
 
         _h.Sink.Shown.Should().HaveCount(Scenario.Counts.Pawns,
             "the presentation system reports every colonist on its first tick. It reads the " +
-            "identity span rather than subscribing to spawn events, so items are deliberately " +
-            "not drawn — which is exactly what shipped before this wave, where the renderer's " +
-            "item handler was empty");
+            "identity span, and an item has no identity, so items are not drawn");
     }
 
     [Fact]
     public void UnloadingTheScenarioRetractsEverySpriteItDrew()
     {
-        // The renderer holds its own registration per entity, so forgetting the ids mod-side
-        // retracts nothing. Unloading the scenario used to leave the whole colony drawn on a scene
-        // the simulation had stopped maintaining, with nothing left running that could ever notice
-        // those entities gone -- "unload removes the mechanic" has to include what the mechanic
-        // drew. The entities themselves deliberately survive an unload; the SPRITES must not.
+        // The renderer keeps a sprite until it is told to hide it, and after the unload nothing
+        // runs that could tell it. The entities themselves survive an unload.
         Apply().Success.Should().BeTrue();
         _h.Scheduler.ExecuteTick(1f / 30f);
 
@@ -208,7 +182,7 @@ public sealed class ScenarioWaveGateTests : IDisposable
         IReadOnlyList<SystemRegistration> all = _h.Registry.GetAllSystems();
 
         all.Should().OnlyContain(r => r.Origin == SystemOrigin.Mod,
-            "the engine registers nothing — the core set is empty by construction");
+            "the engine registers no gameplay system");
         all.Select(r => r.Instance.GetType().Name).Should().Contain("MovementSystem",
             "movement takes a pathfinding service at construction, so it is the one system the " +
             "parameterless registration path could never have expressed");

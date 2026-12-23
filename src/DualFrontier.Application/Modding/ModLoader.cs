@@ -8,13 +8,10 @@ using DualFrontier.Core.ECS;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Loads and unloads mods. Regular mods (with an <see cref="IMod"/> entry
-/// point) are loaded through <see cref="LoadRegularMod"/>; each lives in its
-/// own collectible <see cref="ModLoadContext"/> per TechArch 11.8 — the
-/// context is created with <c>isCollectible: true</c> so the mod can be
-/// unloaded without restarting the game. Shared mods (pure type vendors per
-/// MOD_OS_ARCHITECTURE §1.2/§5) are loaded through <see cref="LoadSharedMod"/>
-/// into a single non-collectible <see cref="SharedModLoadContext"/>.
+/// Loads mod assemblies and holds what it loaded, by mod id. A regular mod gets a collectible
+/// <see cref="ModLoadContext"/> of its own, so it can be unloaded without a restart. The shared mods
+/// live together in one <see cref="SharedModLoadContext"/> that never unloads
+/// (MOD_OS_ARCHITECTURE section 1.2, load graph invariants).
 /// </summary>
 public sealed class ModLoader
 {
@@ -23,43 +20,24 @@ public sealed class ModLoader
     private ModFaultHandler? _faultHandler;
 
     /// <summary>
-    /// Installs the Application-side fault handler. Called once during
-    /// <see cref="ModIntegrationPipeline"/> startup; subsequent calls
-    /// overwrite the reference so test fixtures can swap a stub handler
-    /// in. Null is allowed and disables fault routing —
-    /// <see cref="HandleModFault"/> becomes a no-op except for the
-    /// argument null-checks.
+    /// Installs the receiver of <see cref="HandleModFault"/>. Without one, or with null, reports are
+    /// dropped.
     /// </summary>
-    /// <param name="handler">Handler to receive fault reports, or null to disable routing.</param>
     internal void SetFaultHandler(ModFaultHandler? handler)
     {
         _faultHandler = handler;
     }
 
-    /// <summary>
-    /// Backward-compatible alias for <see cref="LoadRegularMod"/>. Equivalent
-    /// to calling <c>LoadRegularMod(path, sharedAlc: null)</c>: no shared ALC
-    /// is wired in, so the resulting <see cref="ModLoadContext"/> resolves
-    /// only its own assemblies and the default ALC. Retained because tests
-    /// and ad-hoc callers still target the original signature.
-    /// </summary>
-    /// <param name="path">Mod directory containing manifest and assembly.</param>
+    /// <summary><see cref="LoadRegularMod"/> for a mod that uses no shared mod.</summary>
     internal LoadedMod LoadMod(string path) => LoadRegularMod(path, sharedAlc: null);
 
     /// <summary>
-    /// Loads a regular mod from the given directory. Reads
-    /// <c>mod.manifest.json</c>, creates a <see cref="ModLoadContext"/>,
-    /// loads the entry assembly, resolves the <see cref="IMod"/> type via
-    /// reflection and returns the resulting <see cref="LoadedMod"/>. The
-    /// mod's <c>Initialize</c> is NOT called here — the pipeline runs it
-    /// after validation.
+    /// Loads the assembly of a regular mod and constructs its <see cref="IMod"/>. It does not call
+    /// <c>Initialize</c>: the pipeline does, once the whole batch has been validated.
     /// </summary>
-    /// <param name="path">Mod directory containing manifest and assembly.</param>
+    /// <param name="path">Mod directory with the manifest and the assembly.</param>
     /// <param name="sharedAlc">
-    /// Singleton shared ALC the regular mod's <see cref="ModLoadContext"/>
-    /// should delegate to for cross-mod type references. Pass
-    /// <see langword="null"/> when no shared mods participate (single-mod
-    /// tests, ad-hoc usage).
+    /// Resolves the types of shared mods; null when the mod uses none.
     /// </param>
     internal LoadedMod LoadRegularMod(string path, SharedModLoadContext? sharedAlc)
     {
@@ -102,22 +80,13 @@ public sealed class ModLoader
     }
 
     /// <summary>
-    /// Loads a shared mod from the given directory into the shared ALC.
-    /// Per MOD_OS_ARCHITECTURE §5.2: defensively asserts <c>kind=shared</c>
-    /// and loads the assembly through
-    /// <see cref="SharedModLoadContext.LoadSharedAssembly"/>. Architectural
-    /// compliance — that the assembly does not contain an <see cref="IMod"/>
-    /// implementation and that the manifest's <c>entryAssembly</c>,
-    /// <c>entryType</c> and <c>replaces</c> fields are empty — is enforced
-    /// post-load by <c>ContractValidator</c> Phase F, which surfaces typed
-    /// <see cref="ValidationErrorKind.SharedModWithEntryPoint"/> errors. The
-    /// loader's kind check remains because a mismatched kind reflects a
-    /// pipeline programming error, not a mod-author mistake.
+    /// Loads the assembly of a shared mod into the shared context. Whether the mod is allowed to be
+    /// a shared one is judged after the load, by <see cref="ContractValidator"/>
+    /// (MOD_OS_ARCHITECTURE section 5.3, loader rules).
     /// </summary>
-    /// <param name="path">Shared mod directory containing manifest and assembly.</param>
+    /// <param name="path">Mod directory with the manifest and the assembly.</param>
     /// <param name="sharedAlc">
-    /// Singleton shared ALC owned by the pipeline. Same instance is reused
-    /// across every <c>LoadSharedMod</c> call in the session (§5.1).
+    /// The one shared context of the pipeline. A second one would give each type a second identity.
     /// </param>
     internal LoadedSharedMod LoadSharedMod(string path, SharedModLoadContext sharedAlc)
     {
@@ -131,12 +100,8 @@ public sealed class ModLoader
             throw new InvalidOperationException(
                 $"Mod manifest at '{path}' has empty id.");
 
-        // Caller (the pipeline) is expected to branch by ModKind; the
-        // loader still rejects regular manifests defensively because a
-        // mismatched kind here means the pipeline routed the wrong mod
-        // path to LoadSharedMod — a programming error, not a mod-author
-        // mistake. ValidationError surfacing of architectural rules lives
-        // in ContractValidator Phase F (M4.3).
+        // A fault of the caller and not of the mod's author: the pipeline chooses the method by
+        // the kind.
         if (manifest.Kind != ModKind.Shared)
             throw new InvalidOperationException(
                 $"Mod '{manifest.Id}' at '{path}' is not declared as 'shared' " +
@@ -163,8 +128,7 @@ public sealed class ModLoader
         }
         catch (ReflectionTypeLoadException ex)
         {
-            // Any unloadable type prevents reasoning about the assembly's
-            // public surface; surface as a load failure (§5.2 step 4).
+            // Other mods compile against these types, so a part of them is of no use.
             throw new InvalidOperationException(
                 $"Shared mod '{manifest.Id}' assembly '{assemblyName}' " +
                 $"failed to enumerate exported types: {ex.Message}", ex);
@@ -184,8 +148,7 @@ public sealed class ModLoader
         }
         catch (ReflectionTypeLoadException ex)
         {
-            // Only the types that managed to load are returned —
-            // a mod with broken classes cannot register them.
+            // The mod cannot register a type that did not load, so the rest is enough.
             types = ex.Types as Type[] ?? Array.Empty<Type>();
         }
 
@@ -194,8 +157,7 @@ public sealed class ModLoader
         {
             if (t is null) continue;
             if (t.IsAbstract) continue;
-            // W1-fix (Codex review) — discover SDK ISimulationSystem types alongside SystemBase
-            // so they reach the same load-time validation gates (write-conflict, manifest honesty).
+            // Both kinds of system have to reach the validator.
             if (!typeof(SystemBase).IsAssignableFrom(t)
                 && !typeof(DualFrontier.Contracts.Sdk.ISimulationSystem).IsAssignableFrom(t)) continue;
             result.Add(t);
@@ -204,12 +166,9 @@ public sealed class ModLoader
     }
 
     /// <summary>
-    /// Unloads the mod with the given id. Chain per MOD_PIPELINE: mod
-    /// <c>Unload</c> is invoked, the assembly load context is released and
-    /// the registry entry is dropped. The caller (pipeline) is responsible
-    /// for cleaning the <see cref="ModRegistry"/> and contract store before
-    /// invoking this method so the mod cannot resurrect its state after
-    /// <c>Unload</c> returns.
+    /// Step 6 of the unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain): calls
+    /// <c>IMod.Unload</c> and starts the unload of the context. What the mod registered with the host
+    /// is the caller's to remove, before this call. An unknown id does nothing.
     /// </summary>
     /// <param name="id">Identifier from <see cref="ModManifest.Id"/>.</param>
     public void UnloadMod(string id)
@@ -225,17 +184,16 @@ public sealed class ModLoader
         }
         catch
         {
-            // Mod errors during Unload must not break the whole pipeline —
-            // the context still needs to be released below.
+            // A mod that fails to clean up after itself still has to go.
         }
 
-        mod.Context.Unload();
+        // Before the context: a handler of its Unloading event can throw, and a mod that stayed in
+        // the table would keep its id taken for the rest of the session.
         _loaded.Remove(id);
+        mod.Context.Unload();
     }
 
-    /// <summary>
-    /// Returns the identifiers of mods currently held by the loader.
-    /// </summary>
+    /// <summary>The ids of the regular mods the loader holds, active or not.</summary>
     public IReadOnlyList<string> GetLoaded()
     {
         var ids = new List<string>(_loaded.Count);
@@ -244,11 +202,7 @@ public sealed class ModLoader
         return ids;
     }
 
-    /// <summary>
-    /// Returns the <see cref="LoadedMod"/> entry for the given id or null if
-    /// the mod is not currently loaded. Used by the pipeline on the unload
-    /// path.
-    /// </summary>
+    /// <summary>The regular mod with this id, or null when the loader holds none.</summary>
     internal LoadedMod? TryGetLoaded(string id)
     {
         _loaded.TryGetValue(id, out LoadedMod? mod);
@@ -256,8 +210,8 @@ public sealed class ModLoader
     }
 
     /// <summary>
-    /// Returns the <see cref="LoadedSharedMod"/> entry for the given id or
-    /// null if no shared mod with this id is currently loaded.
+    /// The shared mod with this id, or null. It is here from its load to the end of the session,
+    /// even when the batch that loaded it was refused.
     /// </summary>
     internal LoadedSharedMod? TryGetLoadedShared(string id)
     {
@@ -265,11 +219,7 @@ public sealed class ModLoader
         return mod;
     }
 
-    /// <summary>
-    /// Registers an already-built <see cref="LoadedMod"/> with the loader —
-    /// used by tests that construct fixtures in-memory without going through
-    /// the on-disk load path.
-    /// </summary>
+    /// <summary>Test seam: takes in a mod that was built in memory.</summary>
     internal void RegisterLoaded(LoadedMod mod)
     {
         if (mod is null) throw new ArgumentNullException(nameof(mod));
@@ -280,28 +230,9 @@ public sealed class ModLoader
     }
 
     /// <summary>
-    /// Handles a fault surfaced by mod-side code (currently the public
-    /// surface for callers that wrap a mod-system invocation in try/catch
-    /// and route the failure here). Per MOD_OS_ARCHITECTURE §10.3 +
-    /// TechArch 11.8: the core does not crash on a mod fault. The fault is
-    /// reported through <see cref="ModFaultHandler"/> (an
-    /// <see cref="IModFaultSink"/> implementation owned by
-    /// <see cref="ModIntegrationPipeline"/>); the offending mod is queued
-    /// for deferred unload at the next menu open per the design comment
-    /// retained from the original Phase 2 (part 2) plan.
-    ///
-    /// Post-K8.3+K8.4 cutover: the prior runtime isolation-guard route
-    /// (which called <see cref="IModFaultSink.ReportFault"/> from inside
-    /// <see cref="DualFrontier.Core.ECS.SystemExecutionContext"/>) is gone;
-    /// isolation is now enforced at compile time by <c>[SystemAccess]</c>
-    /// + the future A'.9 analyzer. This method is the surviving fault
-    /// entry point. See <see cref="ModIsolationException"/> and
-    /// <c>docs/architecture/MOD_PIPELINE.md</c>.
-    ///
-    /// Idempotent: handling the same fault twice is harmless; the handler
-    /// deduplicates internally. When no handler is installed
-    /// (<see cref="SetFaultHandler"/> was not called or was called with
-    /// null), the routing is a silent no-op after the argument checks.
+    /// Reports a fault of a mod to the installed handler, so that the next <c>Apply</c> unloads the
+    /// mod. Unlike a fault that the scheduler contains, it does not stop the mod's systems until
+    /// then (MOD_OS_ARCHITECTURE section 9.5, the fault path).
     /// </summary>
     public void HandleModFault(string modId, ModIsolationException exception)
     {
@@ -312,11 +243,9 @@ public sealed class ModLoader
     }
 
     /// <summary>
-    /// Reads <c>mod.manifest.json</c> from the given mod directory and parses
-    /// it. No assembly is loaded — used by the pipeline to classify mods by
-    /// <see cref="ModManifest.Kind"/> before deciding which load path to take.
+    /// Parses the <c>mod.manifest.json</c> of a mod directory. It loads no assembly, so the pipeline
+    /// can judge a batch by its manifests first.
     /// </summary>
-    /// <param name="path">Mod directory containing <c>mod.manifest.json</c>.</param>
     internal static ModManifest ReadManifestFromDirectory(string path)
     {
         string manifestPath = Path.Combine(path, "mod.manifest.json");
@@ -338,8 +267,6 @@ public sealed class ModLoader
         {
             if (t.IsAbstract) continue;
             if (!typeof(IMod).IsAssignableFrom(t)) continue;
-            // Multiple IMod implementations in a single assembly are a manifest
-            // error; an explicit EntryType is required to avoid guessing.
             if (found is not null)
                 throw new InvalidOperationException(
                     $"Mod assembly '{asm.FullName}' contains multiple IMod implementations. " +

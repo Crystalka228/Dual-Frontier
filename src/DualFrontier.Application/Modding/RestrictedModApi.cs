@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
@@ -36,6 +37,17 @@ internal sealed class RestrictedModApi : IModApi
 
     private readonly Dictionary<Type, IManagedStore> _managedStores = new();
 
+    /// <summary>What the mod may still do, in the order a mod goes through it.</summary>
+    private enum Stage
+    {
+        Registering,
+        Running,
+        Released,
+    }
+
+    // Written on the thread of the pipeline, read by any thread that runs code of the mod.
+    private volatile Stage _stage = Stage.Registering;
+
     /// <summary>Creates the API of the mod <paramref name="modId"/>.</summary>
     /// <param name="modId">Owner of everything registered through this instance.</param>
     /// <param name="manifest">Its declared capabilities drive the publish and subscribe gate.</param>
@@ -70,13 +82,53 @@ internal sealed class RestrictedModApi : IModApi
     /// </summary>
     internal int SubscriptionCount => _subscriptions.Count;
 
+    /// <summary>
+    /// Ends the time in which the mod may register components, systems and world seeders. A later
+    /// registration would take effect in the next <c>Apply</c>, which belongs to other mods and
+    /// would be refused for it.
+    /// </summary>
+    internal void EndRegistration() => _stage = Stage.Running;
+
+    /// <summary>
+    /// Ends every use of this API that would leave something of the mod in the host. The unload
+    /// steps take each kind of registration out once, so what came after them would stay.
+    /// </summary>
+    internal void Close() => _stage = Stage.Released;
+
+    private void RequireRegistering([CallerMemberName] string member = "")
+    {
+        RequireNotReleased(member);
+        if (_stage != Stage.Registering)
+        {
+            throw new InvalidOperationException(
+                $"Mod '{_modId}' called {member} after its Initialize had ended. A mod registers " +
+                "components, systems and world seeders while Initialize runs (MOD_OS_ARCHITECTURE " +
+                "section 4.1, registration semantics).");
+        }
+    }
+
+    private void RequireNotReleased([CallerMemberName] string member = "")
+    {
+        if (_stage == Stage.Released)
+        {
+            throw new InvalidOperationException(
+                $"Mod '{_modId}' called {member} after the host had released it. Its unload has " +
+                "begun, and nothing it adds would be taken out again (MOD_OS_ARCHITECTURE " +
+                "section 4.1, registration semantics).");
+        }
+    }
+
     /// <inheritdoc />
     public void RegisterComponent<T>() where T : unmanaged, IComponent
-        => _registry.RegisterComponent(_modId, typeof(T));
+    {
+        RequireRegistering();
+        _registry.RegisterComponent(_modId, typeof(T));
+    }
 
     /// <inheritdoc />
     public void RegisterManagedComponent<T>() where T : class, IComponent
     {
+        RequireRegistering();
         if (!typeof(T).IsDefined(typeof(ManagedStorageAttribute), inherit: false))
         {
             throw new InvalidOperationException(
@@ -121,15 +173,24 @@ internal sealed class RestrictedModApi : IModApi
 
     /// <inheritdoc />
     public void RegisterSystem<T>() where T : class
-        => _registry.RegisterSystem(_modId, typeof(T));
+    {
+        RequireRegistering();
+        _registry.RegisterSystem(_modId, typeof(T));
+    }
 
     /// <inheritdoc />
     public void RegisterSystem<T>(Func<ISystemServices, T> factory) where T : class
-        => _registry.RegisterSystem(_modId, factory);
+    {
+        RequireRegistering();
+        _registry.RegisterSystem(_modId, factory);
+    }
 
     /// <inheritdoc />
     public void RegisterWorldSeeder(Action<ISystemContext> seed)
-        => _registry.RegisterWorldSeeder(_modId, seed);
+    {
+        RequireRegistering();
+        _registry.RegisterWorldSeeder(_modId, seed);
+    }
 
     /// <summary>
     /// The managed event bus. Every getter of <see cref="IGameServices"/> returns the same bus, so
@@ -141,6 +202,7 @@ internal sealed class RestrictedModApi : IModApi
     public void Publish<T>(T evt) where T : IEvent
     {
         if (evt is null) throw new ArgumentNullException(nameof(evt));
+        RequireNotReleased();
 
         EnforceCapability("publish", typeof(T));
 
@@ -151,6 +213,7 @@ internal sealed class RestrictedModApi : IModApi
     public void Subscribe<T>(Action<T> handler) where T : IEvent
     {
         if (handler is null) throw new ArgumentNullException(nameof(handler));
+        RequireNotReleased();
 
         EnforceCapability("subscribe", typeof(T));
 
@@ -190,6 +253,7 @@ internal sealed class RestrictedModApi : IModApi
     public void PublishContract<T>(T contract) where T : IModContract
     {
         if (contract is null) throw new ArgumentNullException(nameof(contract));
+        RequireNotReleased();
         _contractStore.Publish<T>(_modId, contract);
     }
 
