@@ -1,8 +1,7 @@
 namespace DualFrontier.Runtime.Input;
 
 /// <summary>
-/// Window focus change event. <see cref="Focused"/> = true on WM_SETFOCUS, false on WM_KILLFOCUS.
-/// V0.C.2/V0.D will couple WindowFocusEvent(Focused: false) к simulation loop pause per
-/// VULKAN_SUBSTRATE §2.3 threading model — V0.C.1 lands только event types.
+/// The window got the keyboard or lost it. A window that opens without it publishes nothing, so a loss always
+/// follows a gain.
 /// </summary>
 public sealed record WindowFocusEvent(bool Focused) : IInputEvent;

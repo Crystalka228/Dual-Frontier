@@ -44,6 +44,7 @@
     <InternalsVisibleTo Include="DualFrontier.DevBridge.Tests" />
   </ItemGroup>
   <ItemGroup Condition="'$(DevBridge)' != 'true'">
+    <Compile Remove="BridgeInput.cs" />
     <Compile Remove="LauncherDevBridge.cs" />
   </ItemGroup>
 </Project>

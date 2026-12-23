@@ -25,7 +25,7 @@ section 8. Read section 8 before the first run: piping `dotnet test` can hang th
 - `Shared/` is no project. It holds the helpers that several test projects need, as sources that a
   project links: the root of the repository and git (`Repository`, `Git`), a child process with a
   limit on its time and its output (`BoundedChildProcess`), the `dotnet` program (`DotnetHost`), a
-  temporary directory (`TempDirectory`) and the attributes for tests that need Unix. A project
+  temporary directory (`TempDirectory`), a virtual display (`VirtualDisplay`) and the attributes for tests that need Unix. A project
   names each file it uses, `<Compile Include="..\Shared\Git.cs" LinkBase="Shared" />`, and the
   namespace once, `<Using Include="DualFrontier.Tests.Shared" />`. `Git` needs `Repository` and
   `BoundedChildProcess`. `DualFrontier.Governance.Tests` has its own way to the root, the one of the
@@ -47,7 +47,7 @@ content_language: en
 next_review_due: null
 title: Tests module index
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: the shared virtual display.'
 reviewer: Crystalka
 ---

@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.3
+  version: 1.5.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.4.2 -> 1.4.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.4.3 -> 1.5.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -1139,7 +1139,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1148,7 +1148,7 @@ documents:
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -5536,14 +5536,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: DualFrontier.Application module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents without rules of their own are removed.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the unused seam for input is gone.'
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   project: Dual Frontier
@@ -5560,7 +5560,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found.'
+  last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found; the focus holds the pause.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5679,7 +5679,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1 2026-12-23: written with the module.'
+  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5713,7 +5713,7 @@ documents:
   review_cadence: phase-led
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the engine log.'
+  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier
@@ -5782,7 +5782,7 @@ documents:
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
   last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the log of the host.'
+  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5810,15 +5810,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: DualFrontier.Runtime.Native — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the keyboard extension of xcb.'
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   project: Dual Frontier
@@ -5850,8 +5850,8 @@ documents:
   next_review_due: 
   title: Tests module index
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the shared virtual display.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md
@@ -5885,7 +5885,7 @@ documents:
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1: written with the two tools.'
+  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md
@@ -7536,7 +7536,7 @@ requirements:
   verification_date: 2026-05-19
   verification_milestone: V0.C.1 closure
 - id: REQ-V0-C-1-INPUT_EVENTS
-  title: Input event types complete (Key/MouseButton enums + 6 event records + VirtualKeyMapper)
+  title: Input event types complete (Key/MouseButton enums + event records + the mappers of a key)
   source_document: DOC-D-V0_C_1
   source_section: S-LOCK-10; V0.C.1 brief Commit 13
   requirement_text: >
@@ -7546,12 +7546,12 @@ requirements:
         Backspace/Delete/Home/End/PageUp/PageDown + F1-F12 + A-Z + Digit0-Digit9.
     (b) MouseButton enum: Left, Right, Middle.
 
-    (c) 6 event records implementing IInputEvent:
-         KeyPressedEvent(Key), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
-         MouseButtonEvent(MouseButton, bool Pressed), MouseWheelEvent(int Delta),
-         WindowFocusEvent(bool Focused).
-    (d) VirtualKeyMapper.Map(int vkCode) → Key: maps Win32 virtual key codes к Key enum via
-         switch с range patterns for letters (0x41-0x5A) + digits (0x30-0x39); unmapped → Key.Unknown.
+    (c) Event records implementing IInputEvent:
+         KeyPressedEvent(Key, KeyModifiers, bool Repeat), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
+         MouseButtonEvent(MouseButton, bool Pressed, int X, int Y), MouseWheelEvent(int Delta, int X, int Y),
+         PointerLeftEvent, WindowFocusEvent(bool Focused).
+    (d) A key is named by its place and not by the layout: ScanCodeMapper.Map(int scanCode, bool extended) → Key
+         for Windows, XkbKeyNameMapper.Map(string name) → Key for X11; unmapped → Key.Unknown.
   verified_by:
   - file: src/DualFrontier.Runtime/Input/Key.cs
     verification_type: code_inspection
@@ -7569,13 +7569,15 @@ requirements:
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Input/WindowFocusEvent.cs
     verification_type: code_inspection
-  - file: src/DualFrontier.Runtime/Input/VirtualKeyMapper.cs
+  - file: src/DualFrontier.Runtime/Input/ScanCodeMapper.cs
     verification_type: code_inspection
-  - file: tests/DualFrontier.Runtime.Tests/Input/VirtualKeyMapperTests.cs
+  - file: src/DualFrontier.Runtime/Input/XkbKeyNameMapper.cs
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Runtime.Tests/Input/KeyPlaceTests.cs
     verification_type: managed_test
   verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_date: 2026-12-23
+  verification_milestone: UI_1
 - id: REQ-V0-C-1-WIN32_INPUT_DISPATCH
   title: Win32 message dispatch (WM_KEYDOWN/UP/MOUSEMOVE/L|R|MBUTTONDOWN/UP/MOUSEWHEEL/SETFOCUS/KILLFOCUS → InputEventQueue)
   source_document: DOC-D-V0_C_1
@@ -7583,7 +7585,7 @@ requirements:
   requirement_text: >
     Win32Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
 
-    (a) WM_KEYDOWN/WM_SYSKEYDOWN → VirtualKeyMapper.Map(vk) → KeyPressedEvent (if not Unknown).
+    (a) WM_KEYDOWN/WM_SYSKEYDOWN → ScanCodeMapper.Map(scan code, prefix) → KeyPressedEvent (if not Unknown).
 
     (b) WM_KEYUP/WM_SYSKEYUP → KeyReleasedEvent.
 
@@ -7591,15 +7593,11 @@ requirements:
         short к preserve sign).
     (d) WM_L|R|MBUTTONDOWN/UP → MouseButtonEvent с (MouseButton, Pressed=true|false).
 
-    (e) WM_MOUSEWHEEL → MouseWheelEvent с normalized delta (rawDelta / WHEEL_DELTA=120).
+    (e) WM_MOUSEWHEEL → MouseWheelEvent in whole notches; parts of a notch (WHEEL_DELTA=120) add up.
 
     (f) WM_SETFOCUS → WindowFocusEvent(true); WM_KILLFOCUS → WindowFocusEvent(false).
 
-    Win32Constants.cs extended с WM_SYSKEYDOWN/UP, WM_RBUTTONDOWN/UP, WM_MBUTTONDOWN/UP,
-
-    WM_MOUSEWHEEL, VK_BACK/TAB/RETURN/SHIFT/CONTROL/MENU/ESCAPE/SPACE/PRIOR/NEXT/END/HOME/
-
-    LEFT/UP/RIGHT/DOWN/DELETE/F1-F12, WHEEL_DELTA.
+    (g) WM_MOUSELEAVE → PointerLeftEvent.
   verified_by:
   - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     verification_type: code_inspection
@@ -7607,9 +7605,9 @@ requirements:
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.SmokeTest/Program.cs
     verification_type: smoke_test
-  verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_status: PARTIAL
+  verification_date: 2026-12-23
+  verification_milestone: UI_1 (the changed dispatch compiles and has not run on Windows)
 risks:
 - id: RISK-001
   title: Component struct refactor scope underestimated

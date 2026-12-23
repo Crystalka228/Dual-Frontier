@@ -39,6 +39,12 @@ public sealed unsafe class ProviderTableTests
         DevBridgeCamera camera = engine.Screen.Camera;
         Expect(table, DevBridgeOp.CameraSet, new byte[8].Join(ToolClient.Bytes(1f)), 19, DevBridgeStatus.CondBufferTooSmall, 20);
         engine.Screen.Camera.Should().Be(camera);
+        Expect(table, DevBridgeOp.InputKey,
+            ToolClient.Bytes(new DevBridgeInputKeyRequest { Action = 3, Count = 1, NameLength = 1 }).Join([(byte)'A']),
+            7, DevBridgeStatus.CondBufferTooSmall, 8);
+        Expect(table, DevBridgeOp.InputMouse, ToolClient.Bytes(new DevBridgeInputMouseRequest { Action = 1 }),
+            7, DevBridgeStatus.CondBufferTooSmall, 8);
+        engine.Screen.Input.Seen.Should().BeEmpty();
         engine.HoldFrames(false);
     }
 

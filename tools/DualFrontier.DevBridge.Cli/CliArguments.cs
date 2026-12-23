@@ -16,7 +16,7 @@ internal sealed class CliArguments
     private static readonly HashSet<string> Valued = new(StringComparer.Ordinal)
     {
         "state", "wait", "launcher", "expect-failure", "start-timeout", "quit-timeout", "out", "x", "y", "zoom",
-        "offset", "limit", "lines", "filter", "tolerance", "max-different", "diff",
+        "action", "with", "button", "count", "offset", "limit", "lines", "filter", "tolerance", "max-different", "diff",
     };
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);

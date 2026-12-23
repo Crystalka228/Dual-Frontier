@@ -45,6 +45,10 @@ public static class ReplyText
         CultureInfo.InvariantCulture,
         $"x {view.X}, y {view.Y}, zoom {view.Zoom}, window {view.ViewportWidth}x{view.ViewportHeight}");
 
+    public static string Of(InputSent sent)
+        => $"{sent.Events} events, {sent.Taken} taken" +
+           (sent.Taken == 0 ? "; nothing that takes input is open in the game" : "");
+
     /// <summary>Without the numbers of the types: a request names a component, and a number holds for one run only.</summary>
     public static string Of(IEnumerable<ComponentInfo> components) => string.Join(
         '\n', components.Select(c => $"{c.Name}  ({c.Owner}, {c.Size} bytes, {c.Rows} rows)"));

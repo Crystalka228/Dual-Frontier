@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.3
+version: 1.5.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.4.2 -> 1.4.3. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.4.3 -> 1.5.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -198,8 +198,8 @@ The declaration lands as a tag line in each `df_capi.h` block comment and a mirr
 
 ### 3.7 The development bridge (shipped, off by default)
 
-`df_devbridge.h` is a second contract beside the ABI, with a version of its own (1.0). It describes how a development
-tool asks a running engine for its state, steps it and takes a picture. The header is the authority for the
+`df_devbridge.h` is a second contract beside the ABI, with a version of its own (1.1). It describes how a development
+tool asks a running engine for its state, steps it, takes a picture and sends it keys and the mouse. The header is the authority for the
 operations, their numbers, structs, status codes, threads and the messages on the socket; this section states
 only the rules.
 
@@ -216,6 +216,10 @@ only the rules.
 - **Threads.** The group in an operation's number names its thread. The caller is on it already; the provider does not
   check. The host (`src/DualFrontier.DevBridge`) brings each request there: simulation groups as work posted to
   `GameLoop`, the main group once before every frame.
+- **Input.** A key is named by its place in words (`F10`, `A`), a place of the mouse is in pixels of the window. The host puts
+  the events into the queue that the window fills and lets the game take them before it replies, so the next frame shows
+  them. The reply says how many events there were and how many an open screen took. Each request is one line in the log.
+  The pause of the focus has no number in the contract: a game with an open bridge does not follow the focus.
 - **The managed provider** is `ManagedProvider`: a table whose context is a `GCHandle` and whose function is
   `[UnmanagedCallersOnly]` and absorbs every exception (section 3.4). Only the managed host calls it.
 - **Late, not twice.** A request that its thread has not begun in time, or a picture whose frame has not come in time, is dropped for good and
@@ -348,6 +352,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.5.0** | 2026-12-23 | **MINOR -- UI_1.** §3.7: contract 1.1, the bridge sends keys and the mouse. |
 | **1.4.3** | 2026-12-23 | **PATCH -- GRAPH_B.** §3.6: the rows for the string pool and for maps, sets and composites; the basis of the first row. |
 | **1.4.2** | 2026-12-23 | **PATCH -- GRAPH_A.** The defect account names `GameBootstrap` as removed where it gave a line of it. §1: which mod ids are rejected at parse. |
 | **1.4.1** | 2026-12-23 | **PATCH -- DIST_1.** §3.1: a library that cannot be loaded is refused like one that does not fit. |

@@ -4,7 +4,8 @@ namespace DualFrontier.Application.Loop;
 
 /// <summary>
 /// Who holds the pause. The simulation runs only while nobody does, and each owner releases its own
-/// hold alone. The values are those of <c>DF_DEVBRIDGE_PAUSED_BY_</c> in <c>df_devbridge.h</c>.
+/// hold alone. The bridge and the engine have the values of <c>DF_DEVBRIDGE_PAUSED_BY_</c> in
+/// <c>df_devbridge.h</c>.
 /// </summary>
 [Flags]
 internal enum PauseOwners
@@ -16,4 +17,11 @@ internal enum PauseOwners
 
     /// <summary>The engine itself: the mod menu while mods are edited.</summary>
     Engine = 2,
+
+    /// <summary>
+    /// The window that has lost the focus. It hinders nobody: a step of the bridge and an edit of the mods
+    /// go on under it. The contract of the bridge does not name it, because a game with an open bridge does not
+    /// follow the focus.
+    /// </summary>
+    Focus = 4,
 }

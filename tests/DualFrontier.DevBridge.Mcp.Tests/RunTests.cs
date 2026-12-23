@@ -30,7 +30,7 @@ public sealed class RunTests
         (string session, ToolReply reply) = await mcp.StartGameAsync();
         reply.IsError.Should().BeFalse(reply.Text);
         reply.First.Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
-        reply.Text.Should().Contain("display: :7, the software driver").And.Contain("contract 1.0");
+        reply.Text.Should().Contain("display: :7, the software driver").And.Contain("contract 1.1");
         mcp.Engine.Requests.Should().Contain(r => r.Op == DevBridgeOp.SimState);
         File.ReadAllText(mcp.At("args")).Should().Contain("--dev-bridge-paused");
         ProcessIdentity?[] processes = mcp.Processes(session);
@@ -54,6 +54,17 @@ public sealed class RunTests
         reply = await mcp.CallAsync("camera", new { session, x = -3.5 });
         reply.First.Should().Be("AS INTENDED: the camera was moved");
         reply.Text.Should().Contain("x -3.5, y 20, zoom 2");
+
+        reply = await mcp.CallAsync("key_send", new { session, key = "F10", modifiers = "control", count = 2 });
+        reply.First.Should().Be("AS INTENDED: the key F10 was sent");
+        reply.Text.Should().Contain("2 events, 0 taken; nothing that takes input is open");
+        reply = await mcp.CallAsync("mouse_send", new { session, action = "click", x = 1100, y = 640, button = "right" });
+        reply.First.Should().Be("AS INTENDED: the mouse was clicked");
+        reply.Text.Should().Contain("3 events, 3 taken");
+        (await mcp.CallAsync("mouse_send", new { session, action = "move", x = 1, y = 2 })).First
+            .Should().Be("AS INTENDED: the mouse was moved");
+        (await mcp.CallAsync("mouse_send", new { session, action = "wheel", x = 1, y = 2, notches = -3 })).First
+            .Should().Be("AS INTENDED: the wheel was turned");
 
         (await mcp.CallAsync("entities_query", new { session })).Text.Should()
             .Contain("51 entities").And.Contain("Game.PositionComponent").And.Contain("50 rows");

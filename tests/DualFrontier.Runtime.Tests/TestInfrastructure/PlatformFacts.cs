@@ -85,6 +85,12 @@ internal static class HostCapability
         }
     });
 
+    /// <summary>What a test with a display of its own lacks here; null when nothing.</summary>
+    internal static string? WhyNoVirtualDisplay()
+        => OperatingSystem.IsLinux() && VirtualDisplay.IsInstalled && NativeLibrary.TryLoad(LinuxXcb, out _)
+            ? null
+            : "Requires Linux with Xvfb and libxcb.so.1; skipped on this host.";
+
     internal const string NoVulkanReason =
         "Requires a working platform Vulkan loader (vulkan-1.dll / libvulkan.so.1); skipped on this host.";
 
@@ -205,4 +211,19 @@ public sealed class RequiresXcbFactAttribute : FactAttribute
             Skip = HostCapability.NoXcbReason;
         }
     }
+}
+
+/// <summary>
+/// A <see cref="FactAttribute"/> skipped unless this is Linux with Xvfb and libxcb, so that the test can have a
+/// display of its own.
+/// </summary>
+public sealed class RequiresVirtualDisplayFactAttribute : FactAttribute
+{
+    public RequiresVirtualDisplayFactAttribute() => Skip = HostCapability.WhyNoVirtualDisplay();
+}
+
+/// <summary>The <see cref="RequiresVirtualDisplayFactAttribute"/> of a theory.</summary>
+public sealed class RequiresVirtualDisplayTheoryAttribute : TheoryAttribute
+{
+    public RequiresVirtualDisplayTheoryAttribute() => Skip = HostCapability.WhyNoVirtualDisplay();
 }

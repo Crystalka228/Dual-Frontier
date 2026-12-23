@@ -36,8 +36,9 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   disposal is not detected: `Controller` still reaches the pipeline of a destroyed world.
 - Cancelling the loop ends it after the tick or the work item in progress, also inside a catch-up
   batch. Work that waits then is refused, and so is everything posted later.
-- The pause has two owners, the engine (the mod menu) and the development bridge. The simulation
-  runs only while neither holds it. `SetPaused` is the hold of the engine: it returns at once and
+- The pause has three owners: the engine (the mod menu), the development bridge and the lost focus of the
+  window. The simulation runs only while none holds it. The focus hinders neither a step nor the reading of the
+  world. `SetPaused` is the hold of the engine: it returns at once and
   does not wait for the tick in progress. `LoopHold`, through which the mod menu takes it, knows when that
   tick has ended, by work it posts behind the pause. The bridge pauses from posted work, so its answer means
   that no tick is running.
@@ -80,5 +81,5 @@ title: Application Loop submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found.'
+last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found; the focus holds the pause.'
 ---

@@ -114,13 +114,12 @@ namespace DualFrontier.Application.Loop
         /// Takes or releases the hold of the engine on the pause. It returns at once: a tick or a work
         /// item in progress still runs to its end. Any thread may call it.
         /// </summary>
-        public void SetPaused(bool paused)
-        {
-            if (paused)
-                _requests.Hold(PauseOwners.Engine);
-            else
-                _requests.Release(PauseOwners.Engine);
-        }
+        public void SetPaused(bool paused) => SetHold(PauseOwners.Engine, paused);
+
+        /// <summary>
+        /// Takes or releases the hold of a window without the focus, like <see cref="SetPaused"/> in all else.
+        /// </summary>
+        public void SetPausedByFocus(bool paused) => SetHold(PauseOwners.Focus, paused);
 
         /// <summary>Who holds the pause. Any thread may read it.</summary>
         public PauseOwners PauseOwners => _requests.PauseOwners;
@@ -193,7 +192,7 @@ namespace DualFrontier.Application.Loop
 
         /// <summary>
         /// Runs that many ticks back to back and stands still again. It is allowed only while the
-        /// bridge holds the pause and nobody else does. It ends early between two ticks when the loop
+        /// bridge holds the pause and the engine does not. It ends early between two ticks when the loop
         /// is cancelled or the engine takes the pause.
         /// </summary>
         public StepResult Step(int ticks)
@@ -211,7 +210,7 @@ namespace DualFrontier.Application.Loop
             int run = 0;
             while (run < ticks
                    && !_cts.IsCancellationRequested
-                   && _requests.PauseOwners == PauseOwners.Bridge)
+                   && (_requests.PauseOwners & (PauseOwners.Bridge | PauseOwners.Engine)) == PauseOwners.Bridge)
             {
                 RunTickInsideWork();
                 run++;
@@ -238,6 +237,14 @@ namespace DualFrontier.Application.Loop
             if (Volatile.Read(ref _turnThread) != Environment.CurrentManagedThreadId)
                 throw new InvalidOperationException(
                     "Only work posted to the simulation loop may do this, while it runs.");
+        }
+
+        private void SetHold(PauseOwners owner, bool held)
+        {
+            if (held)
+                _requests.Hold(owner);
+            else
+                _requests.Release(owner);
         }
 
         private void RunLoop()

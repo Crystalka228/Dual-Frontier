@@ -2,7 +2,7 @@
 
 ## Purpose
 The development bridge inside a running engine: a socket through which a tool asks for the state of the
-engine, steps the simulation and takes a picture of the window. It exists for development and is in
+engine, steps the simulation, takes a picture of the window and sends keys and the mouse. It exists for development and is in
 no normal build.
 
 ## Boundaries
@@ -11,7 +11,8 @@ no normal build.
   [IDENTITY_AND_ABI_CONTRACT](../../docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 3.7.
 - An engine assembly. It references Contracts, Core.Interop and Application, no game assembly and not
   the graphics runtime: the Launcher answers for the window through `IBridgeScreen`.
-- It changes the engine only where an operation says so: the pause, a step, the camera, the end.
+- It changes the engine only where an operation says so: the pause, a step, the camera, keys and
+  the mouse, the end.
 
 ## How to start it
 - Build with `-p:DevBridge=true`
@@ -37,6 +38,9 @@ no normal build.
 - **A picture** gets the next frame, and what is asked behind it is done after that frame. A frame that is lost,
   as while the window changes its size, gives none: the picture then waits for another one, for the same
   10 seconds in all, and everything but a second picture passes it.
+- **Input** goes through the queue of the window and is taken before the reply; an event that no screen takes is
+  dropped and counted. Its line in the log is out before the reply too.
+- The focus of the window is not followed while the bridge is open.
 - A window of more than 16,777,208 pixels has no picture, because it would not fit into one message. The
   request is refused before any memory is taken.
 - **A tick that throws ends the process**, also inside a step. That step gets no reply, so the tool sees the
@@ -78,5 +82,5 @@ title: DualFrontier.DevBridge module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'DEVBRIDGE_1 2026-12-23: written with the module.'
+last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
 ---

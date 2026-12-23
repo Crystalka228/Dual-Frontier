@@ -1,7 +1,8 @@
 namespace DualFrontier.Runtime.Input;
 
-/// <summary>
-/// Mouse button press / release event. <see cref="Pressed"/> = true on WM_*BUTTONDOWN,
-/// false on WM_*BUTTONUP.
-/// </summary>
-public sealed record MouseButtonEvent(MouseButton Button, bool Pressed) : IInputEvent;
+/// <summary>A button of the mouse went down or up.</summary>
+/// <param name="Button">Which one.</param>
+/// <param name="Pressed">True for down.</param>
+/// <param name="X">Where the pointer was, as in <see cref="MouseMovedEvent"/>.</param>
+/// <param name="Y">Where the pointer was, as in <see cref="MouseMovedEvent"/>.</param>
+public sealed record MouseButtonEvent(MouseButton Button, bool Pressed, int X, int Y) : IInputEvent;

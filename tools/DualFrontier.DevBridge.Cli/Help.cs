@@ -19,6 +19,15 @@ internal static class Help
           step [N]                 run exactly N ticks ({Range(Limits.StepTicks)}, default 1) while paused
           camera [--x X] [--y Y] [--zoom Z]
                                    read the camera, or change the values given
+          key NAME [--action tap|press|release] [--with control+shift+alt] [--count N]
+                                   send a key: A to Z, Digit0 to Digit9, F1 to F12, Left, Right, Up, Down,
+                                   Enter, Escape, Space, Tab, Backspace, Delete, Home, End, PageUp, PageDown,
+                                   Shift, Control, Alt; tap, the default, is a press and a release; a press
+                                   with a count is a held key that repeats; N {Range(Limits.InputCount)}, default 1
+          move X Y                 move the mouse, in pixels from the upper left corner of the window
+          click X Y [--button left|right|middle] [--count N]
+                                   move there and click; N {Range(Limits.InputCount)}, default 1
+          wheel X Y N              move there and turn the wheel N notches, {Range(Limits.WheelNotches)}, up is positive
           components               the component types with their names
           entities NAME [--offset N] [--limit N]
                                    the entities that hold a component; N {Range(Limits.Entities)}, default {Limits.DefaultEntities}
@@ -63,6 +72,8 @@ internal static class Help
           df-devbridge entities PositionComponent --limit 5
           df-devbridge read PositionComponent 3:1
           df-devbridge camera --zoom 2
+          df-devbridge key F10
+          df-devbridge click 1100 640
           df-devbridge stop
 
           # a test of a failure: the text must be in what is seen of it, for a crash also in its last log line

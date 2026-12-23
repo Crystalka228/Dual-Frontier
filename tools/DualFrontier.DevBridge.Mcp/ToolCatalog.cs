@@ -72,6 +72,33 @@ internal static class ToolCatalog
             ("y", Number("Vertical position; unchanged when left out.")),
             ("zoom", Number("Zoom above 0; unchanged when left out."))),
         Define(
+            "key_send",
+            "Press a key of the game, as a player would, and take a screenshot to see what it did. Returns how many " +
+            "events the game got and how many something open on its screen took. Works while the simulation is paused.",
+            [Session.Name, "key"],
+            Session,
+            ("key", Text(
+                "The key by its place on an English keyboard: A to Z, Digit0 to Digit9, F1 to F12, Left, Right, Up, " +
+                "Down, Enter, Escape, Space, Tab, Backspace, Delete, Home, End, PageUp, PageDown, Shift, Control, Alt.")),
+            ("action", Text("tap (a press and a release, the default), press or release.")),
+            ("modifiers", Text("Keys held beside it: control, shift, alt, joined by a plus. Default none.")),
+            ("count", Number(
+                $"How often, {Range(Limits.InputCount)}. Default 1. A press with a count is a held key that repeats.",
+                Limits.InputCount))),
+        Define(
+            "mouse_send",
+            "Move the mouse of the game to a place in its window, and click or turn the wheel there. The place is in " +
+            "pixels of a screenshot in full size. Returns what key_send returns.",
+            [Session.Name, "action", "x", "y"],
+            Session,
+            ("action", Text("move, click or wheel. A click and the wheel move to the place first.")),
+            ("x", Number("Pixels from the left edge of the window.", Limits.Pixel)),
+            ("y", Number("Pixels from the upper edge of the window.", Limits.Pixel)),
+            ("button", Text("For a click: left (the default), right or middle.")),
+            ("count", Number($"For a click: how often, {Range(Limits.InputCount)}. Default 1.", Limits.InputCount)),
+            ("notches", Number(
+                $"For the wheel: {Range(Limits.WheelNotches)} and not 0, positive for up.", Limits.WheelNotches))),
+        Define(
             "entities_query",
             "Find entities. With component: the entities that hold it, as index:version, with the total. " +
             "Without: the number of entities and the list of component types with their row counts, which is " +

@@ -5,7 +5,7 @@ namespace DualFrontier.Runtime.Native.Xcb;
 /// <summary>
 /// The part of libxcb that the XCB window needs. <c>libxcb-icccm</c> and <c>libxcb-keysyms</c> are left out
 /// on purpose, because each would be one more library to install: atoms cover the close protocol, and
-/// <see cref="XkbApi"/> translates keys. A connection is used on the thread that made it.
+/// <see cref="XkbApi"/> names the keys. A connection is used on the thread that made it.
 /// </summary>
 internal static partial class XcbApi
 {

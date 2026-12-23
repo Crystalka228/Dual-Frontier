@@ -163,6 +163,37 @@ public sealed class ClientOperationTests
     }
 
     [Fact]
+    public async Task AKeyAndTheMouse_AreSentAsTheyWereRead()
+    {
+        await using Attached a = await Attached.ConnectAsync();
+
+        (await a.Client.SendKeyAsync(KeyInput.Read("Tab", "press", "ctrl+Shift", 4))).Value.Should().Be(new InputSent(2, 0));
+        byte[] key = a.Engine.Last(DevBridgeOp.InputKey).Payload;
+        MemoryMarshal.Read<DevBridgeInputKeyRequest>(key).Should().Be(new DevBridgeInputKeyRequest
+        {
+            Action = DevBridgeContract.KeyPress,
+            Modifiers = DevBridgeContract.ModifierControl | DevBridgeContract.ModifierShift,
+            Count = 4,
+            NameLength = 3,
+        });
+        Tail(key, 16).Should().Be("Tab");
+
+        foreach ((MouseInput input, DevBridgeInputMouseRequest sent) in new (MouseInput, DevBridgeInputMouseRequest)[]
+                 {
+                     (MouseInput.Move(5, 6), new() { X = 5, Y = 6, Action = DevBridgeContract.MouseMove }),
+                     (MouseInput.Click(5, 6, "middle", 2), new()
+                     {
+                         X = 5, Y = 6, Action = DevBridgeContract.MouseClick, Button = DevBridgeContract.ButtonMiddle, Count = 2,
+                     }),
+                     (MouseInput.Wheel(5, 6, -3), new() { X = 5, Y = 6, Action = DevBridgeContract.MouseWheel, Count = -3 }),
+                 })
+        {
+            (await a.Client.SendMouseAsync(input)).Value.Should().Be(new InputSent(3, 3));
+            MemoryMarshal.Read<DevBridgeInputMouseRequest>(a.Engine.Last(DevBridgeOp.InputMouse).Payload).Should().Be(sent);
+        }
+    }
+
+    [Fact]
     public async Task Quit_IsAnswered()
     {
         await using Attached a = await Attached.ConnectAsync();

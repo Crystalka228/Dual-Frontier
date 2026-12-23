@@ -2,10 +2,10 @@ using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using DualFrontier.Application.Loop;
+using DualFrontier.Application.Modding;
 using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Input;
 
 namespace DualFrontier.Launcher;
 
@@ -175,10 +175,16 @@ internal static class Program
     private static void RunMainLoop(
         Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer, LauncherDevBridge? devBridge)
     {
-        devBridge?.Open(runtime, session);
+        // A tool drives a game with an open bridge, also while the player looks at something else.
+        Action<bool>? focusChanged = devBridge is null ? FollowFocus(session.Loop) : null;
 #else
     private static void RunMainLoop(Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer)
     {
+        Action<bool> focusChanged = FollowFocus(session.Loop);
+#endif
+        var input = new InputRouter(runtime.InputQueue, screen: null, focusChanged);
+#if DF_DEVBRIDGE
+        devBridge?.Open(runtime, session, input);
 #endif
         session.Loop.Start();
 
@@ -190,11 +196,7 @@ internal static class Program
             float deltaSeconds = clock.Update();
 
             runtime.Window.PumpMessages();
-
-            // Nothing consumes input yet, and the queue must not grow.
-            while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
-            {
-            }
+            BetweenFrames(input, session.Controller);
 
 #if DF_DEVBRIDGE
             if (devBridge is not null && !devBridge.Serve())
@@ -204,4 +206,23 @@ internal static class Program
             deviceLoss.RunGuarded(frameIndex++, () => renderer.RenderFrame(deltaSeconds));
         }
     }
+
+    /// <summary>
+    /// What a frame does before it is drawn. The input goes where it belongs, and then the mod menu goes on, so
+    /// that what a key has asked for begins in the same frame. The menu changes the mods here because nothing
+    /// else uses them now: this thread owns them, and it is not in the middle of a picture
+    /// (CONCURRENCY_AND_MEMORY_MODEL section 1.1, the menu path). Without the call a menu that is opened
+    /// during a tick never opens, and a commit never ends.
+    /// </summary>
+    internal static void BetweenFrames(InputRouter input, ModMenuController mods)
+    {
+        input.Route();
+        mods.Update();
+    }
+
+    /// <summary>
+    /// The simulation stands still while the window has lost the focus. Only a loss pauses: a window that
+    /// never had the focus, as on a display without a window manager, tells of none, and its game runs.
+    /// </summary>
+    internal static Action<bool> FollowFocus(GameLoop loop) => focused => loop.SetPausedByFocus(!focused);
 }

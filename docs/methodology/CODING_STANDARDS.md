@@ -438,7 +438,7 @@ registered with its census expression and its meaning; the pins are owned by
 | `Phase 6` | `rg --count-matches 'Phase 6' src/ --type cs` | **legacy** -- a deferral target naming a phase that no longer exists (the original Phase 6 was dissolved into the Mod-OS Migration: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md)) |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | a deferral note |
 
-**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 37/17, deferred 62/40, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
+**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 37/17, deferred 61/39, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
 
 Each pair is matches / files. `CensusMetaTests` is the carrier of these values;
 where this line and the meta-test disagree, the meta-test is right and this line
@@ -891,7 +891,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.3.4** | 2026-12-23 | UI_1. **Section 5.2** live pins: `deferred` 63/41 -> 62/40. The number goes on from 4.3.3: the pins landing of GRAPH_B had set it back to 4.2.3, and the second row of that number is its own. **PATCH.** |
+| **4.3.4** | 2026-12-23 | UI_1. **Section 5.2** live pins: `deferred` 63/41 -> 62/40. The number goes on from 4.3.3: the pins landing of GRAPH_B had set it back to 4.2.3, and the second row of that number is its own. **Section 5.2** live pins: `deferred` 62/40 -> 61/39. **PATCH.** |
 | **4.3.3** | 2026-12-23 | GRAPH_B. Sections 4.2, 5.3 and 9: the analyzer runs over `mods/` too. Section 5.2: the pin of `deferred`. Section 9: the suite is a required check (operator, 2026-12-23). **PATCH.** |
 | **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |

@@ -19,7 +19,11 @@ presentation bridge.
   folder for a player is made by [distribution/](../../distribution/MODULE.md).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
   them, by the same rule (`DistributionAssemblies.PathFor`) by which the composer looks for them first.
-- Input is drained every frame and thrown away, focus and resize events included.
+- `InputRouter` gives input to the open screen (`IInputScreen`) and drops the rest; a closed screen sees first
+  presses of keys only. No screen exists yet. The simulation stands still while the window has lost the focus;
+  a window that never had it, and a game with an open bridge, run on.
+- Every frame goes on with the mod menu after the input (`Program.BetweenFrames`). Nothing in the menu waits, so
+  without that call it never opens and its commit never ends.
 - The session is disposed before the renderer: simulation and world go first, GPU after. An
   exception out of the main loop takes the same way: it is written to standard error, the session
   and the renderer are released, and then it ends the process. The atlas and the runtime are left
@@ -50,7 +54,7 @@ presentation bridge.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,
-`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`, `StartRefusalTests`,
+`DistributionAssemblyProbeTests`, `Input/InputRouterTests`, `MainLoopExitTests`, `MenuFrameTests`, `RuntimeCompositionTests`, `StartRefusalTests`,
 and `LauncherStartTests`, which starts the Launcher in a folder of its own.
 `tests/DualFrontier.DevBridge.Tests`: that a normal build has no development bridge.
 
@@ -70,5 +74,5 @@ title: DualFrontier.Launcher — Production Launch Entry Point
 review_cadence: phase-led
 reviewer: Crystalka
 last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the engine log.'
+last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame.'
 ---

@@ -58,7 +58,7 @@ The following decisions are committed foundation. Departure requires an explicit
 |---|---|---|---|
 | L1 | GPU API | Vulkan 1.3 + async-compute queue family mandate (К-L19; consumed by К-L16 pipeline depth) | Enforced at two sites — §0.1 |
 | L2 | Vulkan bindings | Pure P/Invoke to the platform Vulkan loader (`[LibraryImport]`), no third-party C# binding library | Shipped — 86 `LibraryImport` declarations in `Native/Vulkan/VkApi.cs`. The declared library name stays `vulkan-1.dll` on every platform; `Native/Vulkan/VulkanLibraryResolver.cs` maps it to `libvulkan.so.1` on Linux, so the Windows arm keeps working on untouched default probing (LINUX_PRESENT_1, 2026-08-26) |
-| L3 | Window/OS surface | Pure P/Invoke, one backend per windowing system, no windowing library | Shipped — Windows: **14** declarations (13 `[LibraryImport]` + 1 `[DllImport]`; 12 `user32.dll` + 2 `kernel32.dll`) in `Native/Win32/Win32Api.cs`. Linux: **31** declarations in `Native/Xcb/` (18 `libxcb.so.1`, 1 `libc.so.6`, 8 `libxkbcommon.so.0`, 4 `libxkbcommon-x11.so.0`). Selected at `Window/PlatformWindow.cs` (LINUX_PRESENT_1, 2026-08-26) |
+| L3 | Window/OS surface | Pure P/Invoke, one backend per windowing system, no windowing library | Shipped — Windows: **18** declarations (17 `[LibraryImport]` + 1 `[DllImport]`; 16 `user32.dll` + 2 `kernel32.dll`) in `Native/Win32/Win32Api.cs`. Linux: **28** declarations in `Native/Xcb/` (18 `libxcb.so.1`, 1 `libc.so.6`, 4 `libxkbcommon.so.0`, 3 `libxkbcommon-x11.so.0`, 2 `libxcb-xkb.so.1`, which `libxkbcommon-x11` needs itself). Selected at `Window/PlatformWindow.cs` (LINUX_PRESENT_1, 2026-08-26) |
 | L4 | Math | `System.Numerics` (BCL only) | Shipped |
 | L5 | PNG loading | Manual decoder + `System.IO.Compression.DeflateStream` (BCL) | Shipped — `Assets/PngDecoder.cs`; the encoder beside it writes through `ZLibStream` (`Assets/PngEncoder.cs`) |
 | L6 | Shader strategy | Build-time GLSL → SPIR-V via committed `tools/glslangValidator.exe`, both graphics and compute | Shipped — §1.4 |
@@ -117,7 +117,8 @@ src/
     Window/  IWindow.cs / Window.cs / WindowOptions.cs / InputEventQueue.cs
     Input/   IInputEvent.cs / KeyPressedEvent.cs / KeyReleasedEvent.cs / MouseMovedEvent.cs
              MouseButtonEvent.cs / MouseWheelEvent.cs / WindowResizeEvent.cs / WindowFocusEvent.cs
-             Key.cs / MouseButton.cs / VirtualKeyMapper.cs
+             PointerLeftEvent.cs / Key.cs / KeyModifiers.cs / MouseButton.cs
+             ScanCodeMapper.cs / XkbKeyNameMapper.cs                       // a key is named by its place
 
     Graphics/
       VulkanInstance.cs / VulkanDevice.cs / VulkanSurface.cs / VulkanSwapchain.cs / SwapchainImage.cs
@@ -194,7 +195,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 - `Native.Win32`, `Native.Vulkan` — pure P/Invoke declaration layers; `internal` to Runtime; neither OS surface leaks beyond the Runtime project.
 - `Window` — Win32 window lifecycle + message pump; owns `InputEventQueue` (the type lives in `Window/`).
-- `Input` — typed input events + `VirtualKeyMapper`; consumed by polling.
+- `Input` — typed input events, and the two mappers that name a key by its place (`ScanCodeMapper`, `XkbKeyNameMapper`); consumed by polling.
 - `Graphics` — Vulkan rendering primitives with idiomatic `IDisposable` lifetimes. **Consumed on disk by `Sprite`, `Compute`, and `Diagnostic`** (the predecessor's "used by Sprite, Text, Diagnostic" listed a `Text` module that has never existed — corrected to disk truth; §1.6).
 - `Compute` — compute pipeline, descriptors, dispatch wrapper, native pipeline registration (`FieldStorageBinding`), the shipped V1 primitive. Shares the one `VkInstance`/`VkDevice` with `Graphics`.
 - `Sprite` — atlas-based batched 2D rendering; `SpriteRenderer` (`BeginFrame`/`Submit`/`EndFrame`), `TileMap`, `Camera2D`.
@@ -231,7 +232,7 @@ Domain tests are untouched by substrate work (L10). The substrate's own suites, 
 
 - **Assets:** `PngDecoderTests`, `PngEncoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; the upward search for the root.
 - **Sprite:** `SpriteRendererTests`, `SpriteDrawPixelTests` (draws off screen and reads the pixels back), `VertexBufferRingTests`, `TileMapTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
-- **Input:** `VirtualKeyMapperTests`.
+- **Input:** `KeyPlaceTests`, `InputRouterTests`, `WindowEventDecodeTests`, and `XcbInputTests`, which moves the keyboard and the mouse of an X server of its own; `MenuFrameTests`: a frame goes on with the mod menu.
 - **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, `SwapchainUsageTests` (the create info, without a device), `ImageReadbackTests` (channel order for every readable format), per-wrapper lifecycle suites.
 - **Frame capture:** `LauncherCaptureTests` takes pictures from the real `LauncherRenderer` on a real window: the
   colours, the one buffer, a resize while a request waits, and a silent validation layer.
@@ -248,8 +249,7 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 | `Text/` module, bitmap font renderer, font assets | Never shipped; no `Text/` directory, no font asset pack on disk (the predecessor's tree still listed `assets/cinzel/` — never committed: git-ignored via `.gitignore` `/assets/Cinzel/`; no font asset is tracked at HEAD, though ignored local copies may persist in working directories) | §8 (font/UI open decisions); ROADMAP |
 | `DebugOverlay`, `FrameTimer` | Never shipped; FPS measurement lives in the smoke-test executable | ROADMAP |
 | `wave.comp` (V2) | Not on disk | §4.4 FENCED |
-| Input forwarding into Domain | Does not exist — the Launcher drains and discards (§2.2) | §2.2; §8 |
-| Focus → pause coupling | Not wired (§2.2) | §2.2 FENCED; §8 |
+| Input forwarding into Domain | Does not exist — input reaches the open screen only (§2.2) | §2.2; §8 |
 | Mod compute-pipeline registration | Contract placeholder; production returns `null` (§3.2) | §3 |
 | Native `df_vulkan_unload_mod_resources` | No native symbol on disk; managed placeholder only (§3.3) | §3.3 |
 | Runtime CPU-fallback dispatcher | Design option only, never built (§6.1) | §6.1 FENCED |
@@ -290,24 +290,13 @@ Direct-`LibraryImport` dispatch (rather than `vkGetInstanceProcAddr` procedure-a
 
 **Window.** One backend per windowing system behind `IWindow`, selected at `Window/PlatformWindow.cs`. On Windows `Win32Window` registers the class, creates the window, and pumps messages; on Linux `XcbWindow` opens an xcb connection, creates the window, registers WM_DELETE_WINDOW, and drains `xcb_poll_for_event`. Either way the pump runs on the thread that owns the window — in production, the Launcher main thread — and lifecycle events (close, resize, focus) and raw input are translated into typed events and enqueued. `IWindow` carries no platform-tagged handle: surface creation lives behind the window (`IWindow.CreateVulkanSurface`), because Win32 needs an HINSTANCE plus an HWND while XCB needs a connection plus a window id. The resize decode — skip 0×0, skip unchanged — is stated once in `Window/WindowEventDecode.cs` and obeyed by both (LINUX_PRESENT_1, 2026-08-26).
 
-**Input event surface (shipped).** `InputEventQueue` is an **unbounded `ConcurrentQueue<IInputEvent>`** channel (`src/DualFrontier.Runtime/Window/InputEventQueue.cs:13`) with `Enqueue`/`TryDequeue`/`Count`. Event types cover keyboard, mouse button/move/wheel, window resize, and window focus; `WM_SETFOCUS`/`WM_KILLFOCUS` are translated and enqueued as `WindowFocusEvent(Focused: true/false)` (`Window/Win32Window.cs`; the XCB arm mirrors it on FOCUS_IN/FOCUS_OUT).
+**Input event surface (shipped).** `InputEventQueue` is an **unbounded `ConcurrentQueue<IInputEvent>`** channel (`src/DualFrontier.Runtime/Window/InputEventQueue.cs:13`) with `Enqueue`/`TryDequeue`/`Count`. Event types cover keyboard, mouse button/move/wheel, the pointer leaving, window resize, and window focus; `WM_SETFOCUS`/`WM_KILLFOCUS` are translated and enqueued as `WindowFocusEvent(Focused: true/false)` (`Window/Win32Window.cs`; the XCB arm mirrors it on FOCUS_IN/FOCUS_OUT).
 
-**Input consumption truth (stated plainly).** The input → simulation path **does not exist**. The production Launcher drains the queue every frame and discards every event:
-
-```csharp
-// 2. Drain InputQueue → forward к Application.
-//    Future cascade — InputBridge wiring TBD; events discarded for now.
-while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
-{
-    // Future cascade will forward к Application input bridge here.
-}
-```
-
-(`src/DualFrontier.Launcher/Program.cs`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
+**Where input goes.** Keys are named by their place, a press says whether it repeats and which modifiers are held, and every mouse event carries its position. `InputRouter` in the Launcher empties the queue once a frame: to the open screen (`IInputScreen`), otherwise to nobody; a closed screen sees first presses of keys, to find the one that opens it. The loss of the focus pauses the simulation, its return releases it, and a window that never had it runs on (`Program.FollowFocus`). A game with an open development bridge does not follow the focus. F10 is kept from Windows, which would open the menu of the window. The input → simulation path **does not exist** (§8).
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding into the Domain — an input bridge carries events from the Launcher loop into Application and gives Domain systems a typed input stream. Planned — see [ROADMAP §UI_1](../ROADMAP.md); the *contract* of it (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
@@ -330,7 +319,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 │  Main thread (Launcher: window + render — MERGED, L8)            │
 │    Win32 message pump (Window.PumpMessages)                      │
 │      → InputEventQueue (typed events incl. focus)                │
-│    InputQueue drain — events DISCARDED (no forwarding — §2.2)    │
+│    InputRouter — to the open screen, else dropped (§2.2)         │
 │    LauncherRenderer.RenderFrame:                                 │
 │      drain PresentationBridge → RenderCommandDispatcher          │
 │        → SceneState → Runtime.RecordSpritesFrame                 │
@@ -357,7 +346,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-**Cross-thread channels.** Exactly two substrate-adjacent queues cross threads: `PresentationBridge` (simulation → render, drained per frame) and `InputEventQueue` (window → consumer; today drained and discarded on the same thread that fills it — §2.2). Compute dispatch, when a consumer exists, is a *synchronous* call on the dispatching thread: `V1DiffusionPipeline.ExecuteIteration` → native `dispatch_compute_field` → returns after the fence signals (§5.1) — so a subsequent `FieldHandle<T>.ReadCell` on that thread sees the dispatched result. The opt-in К-L7.1 pipeline-managed alternative (bounded one-tick slot-tail lag) is §2.5/§5.2. Thread-ownership rows for every GPU-adjacent object are tabulated in [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §2.3.
+**Cross-thread channels.** Exactly two substrate-adjacent queues cross threads: `PresentationBridge` (simulation → render, drained per frame) and `InputEventQueue` (window → consumer; today emptied by `InputRouter` on the same thread that fills it — §2.2). Compute dispatch, when a consumer exists, is a *synchronous* call on the dispatching thread: `V1DiffusionPipeline.ExecuteIteration` → native `dispatch_compute_field` → returns after the fence signals (§5.1) — so a subsequent `FieldHandle<T>.ReadCell` on that thread sees the dispatched result. The opt-in К-L7.1 pipeline-managed alternative (bounded one-tick slot-tail lag) is §2.5/§5.2. Thread-ownership rows for every GPU-adjacent object are tabulated in [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §2.3.
 
 ### 2.5 Pipeline depth and slots (К-L16, К-L7.1)
 
@@ -698,7 +687,7 @@ The «stop, escalate, lock» rule applies: when implementation meets a design qu
 | # | Decision | Trigger to resolve |
 |---|---|---|
 | OQ-V1 | Device-lost policy (fail-fast v1 vs device re-creation) — §6.3 | **CLOSED by D1 (EQ_A4): fail-fast v1 ratified and Realized (§6.3); no recovery in v1** |
-| OQ-V2 | Input routing contract (forwarding, ownership, ordering, queue bounding) + focus→pause wiring — §2.2 | Input-bridge cascade authoring |
+| OQ-V2 | Input into the Domain (forwarding, ownership, ordering, queue bounding) — §2.2. Routing to a screen and the pause of the focus are built (UI_1) | Input-bridge cascade authoring |
 | OQ-V3 | Swapchain recreation transaction (adopt prepare-before-reclaim protocol) — §2.3 | **CLOSED by M6 (EQ_A4): §2.3 prepare-before-reclaim Realized** |
 | OQ-V4 | Present-queue-family selection (surface-aware device selection; today: require graphics-family present, F06) — §0.1 | First hardware report of a split graphics/present topology, or proactive hardening brief |
 | OQ-V5 | Fence-poll integration (`df_pipeline_check_fences` stub → real `vkGetFenceStatus` wiring) — §2.5 | First pipeline-managed consumer (Phase.Compute activation) |
@@ -750,7 +739,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
-| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. |
+| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. §0.2 L3, §1.2, §1.3, §1.5, §1.6, §2.2, §2.4 and OQ-V2: a key is named by its place, input goes to the open screen, and the loss of the focus pauses the simulation. |
 | 2026-12-23 | GRAPH_A (v1.2.1 -> v1.2.2 PATCH): the anchor of `FieldRegistry.Register` names the member. |
 | 2026-12-23 | DIST_1 (v1.2.0 -> v1.2.1 PATCH): section 0.1, the two startup gates read the loader and the device and refuse with a sentence, and hardware of the tier is chosen first; section 1.4, what the mods targets do; the asset root is found from the manifest upwards. |
 | 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |

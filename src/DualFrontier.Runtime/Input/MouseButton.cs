@@ -1,4 +1,4 @@
 namespace DualFrontier.Runtime.Input;
 
-/// <summary>Mouse button enum per S-LOCK-10. V0.C.1 covers Left/Right/Middle.</summary>
+/// <summary>A button of the mouse. The wheel is a <see cref="MouseWheelEvent"/>, also where a system counts it as a button.</summary>
 public enum MouseButton { Left, Right, Middle }

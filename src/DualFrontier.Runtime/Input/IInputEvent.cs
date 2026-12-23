@@ -1,9 +1,6 @@
 namespace DualFrontier.Runtime.Input;
 
-/// <summary>
-/// Marker interface для typed input events. V0.A: marker only — concrete event types и Win32
-/// message → typed event translation deferred к V0.C alongside actual input handling logic.
-/// </summary>
+/// <summary>Something the player did to the window, as a value that both windowing backends publish alike.</summary>
 public interface IInputEvent
 {
 }

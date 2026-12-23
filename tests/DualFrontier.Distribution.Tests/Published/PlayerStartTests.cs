@@ -39,6 +39,37 @@ public sealed class PlayerStartTests(VirtualScreen screen) : IClassFixture<Virtu
         errors.Should().ContainSingle().Which.Should().StartWith("[SHUTDOWN]").And.Contain(", 0 warning(s)");
     }
 
+    /// <summary>
+    /// The colony stands still while the player is elsewhere. It has moved before without any focus, so the pause
+    /// comes from the loss alone.
+    /// </summary>
+    [PublishedFact(PublishedKind.Player, starts: true)]
+    public async Task WithoutTheFocusItHad_TheColonyStandsStill_UntilTheFocusComesBack()
+    {
+        using var copy = new GameCopy(PublishedKind.Player);
+        using RunningGame game = copy.Start(screen.Name);
+        await UntilAsync(game, "show more than one colour", () => HasColours(GameWindow.Look(screen.Name)));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        byte[] first = GameWindow.Look(screen.Name);
+        await UntilAsync(game, "move without the focus", () => HasMoved(first, GameWindow.Look(screen.Name)));
+
+        await UntilAsync(game, "take the focus", () => GameWindow.Focus(screen.Name, focused: true));
+        byte[] focused = GameWindow.Look(screen.Name);
+        await UntilAsync(game, "move with the focus", () => HasMoved(focused, GameWindow.Look(screen.Name)));
+        await UntilAsync(game, "lose the focus", () => GameWindow.Focus(screen.Name, focused: false));
+
+        // The tick in progress ends first, and what it did has still to be drawn.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        byte[] still = GameWindow.Look(screen.Name);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        HasMoved(still, GameWindow.Look(screen.Name)).Should().BeFalse("nobody looks at it");
+
+        await UntilAsync(game, "take the focus again", () => GameWindow.Focus(screen.Name, focused: true));
+        await UntilAsync(game, "move again", () => HasMoved(still, GameWindow.Look(screen.Name)));
+        await UntilAsync(game, "take the message to close", () => GameWindow.AskToClose(screen.Name));
+        (await game.EndAsync(Limit)).ExitCode.Should().Be(0);
+    }
+
     [PublishedFact(PublishedKind.Player, starts: true)]
     public Task WithoutTheNativeLibrary_ItNamesTheLibrary() => Refuses(
         folder => File.Delete(Path.Combine(folder, "DualFrontier.Core.Native.so")),

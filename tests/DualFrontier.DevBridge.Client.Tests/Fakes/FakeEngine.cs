@@ -228,6 +228,12 @@ internal sealed class FakeEngine : IDisposable
                 DevBridgeCameraSetRequest set = MemoryMarshal.Read<DevBridgeCameraSetRequest>(request.Payload);
                 connection.Reply(request, Camera(set.X, set.Y, set.Zoom));
                 break;
+            case DevBridgeOp.InputKey:
+                connection.Reply(request, Bytes(new DevBridgeInputSent { Events = 2, Taken = 0 }));
+                break;
+            case DevBridgeOp.InputMouse:
+                connection.Reply(request, Bytes(new DevBridgeInputSent { Events = 3, Taken = 3 }));
+                break;
             case DevBridgeOp.Quit:
                 connection.Reply(request);
                 connection.Close();

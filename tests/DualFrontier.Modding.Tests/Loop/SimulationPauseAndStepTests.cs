@@ -11,7 +11,7 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Loop;
 
 /// <summary>
-/// The pause with its two owners, and the step (TIME_AND_CONSISTENCY_MODEL section 4.1, pause). A
+/// The pause with its owners, and the step (TIME_AND_CONSISTENCY_MODEL section 4.1, pause). A
 /// loop can only be slower than its clock, so the tests of a burst bound the ticks from above and
 /// hold on a loaded machine.
 /// </summary>
@@ -52,6 +52,71 @@ public sealed class SimulationPauseAndStepTests
         h.Ask(h.Loop.ResumeForBridge).PauseOwners.Should().Be(PauseOwners.None);
 
         SpinWait.SpinUntil(() => h.System.Runs > 0, LoopHarness.Patience).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// The window, the menu and the bridge take and release the pause in any order; the simulation runs only once
+    /// the last of them has let go.
+    /// </summary>
+    [Theory]
+    [InlineData("focus", "engine", "bridge")]
+    [InlineData("focus", "bridge", "engine")]
+    [InlineData("engine", "focus", "bridge")]
+    [InlineData("engine", "bridge", "focus")]
+    [InlineData("bridge", "focus", "engine")]
+    [InlineData("bridge", "engine", "focus")]
+    public void TheHoldOfTheFocus_StandsBesideTheOthers_InEveryOrder(string first, string second, string third)
+    {
+        using var h = new LoopHarness();
+        foreach (string owner in new[] { "engine", "focus" })
+            Hold(h, owner, held: true);
+        h.StartPaused();
+        h.Loop.PauseOwners.Should().Be(PauseOwners.Bridge | PauseOwners.Engine | PauseOwners.Focus);
+
+        Hold(h, first, held: false);
+        Hold(h, second, held: false);
+        Thread.Sleep(100);
+        h.Loop.IsPaused.Should().BeTrue();
+        h.System.Runs.Should().Be(0);
+
+        // Taken again after the others, it still holds alone.
+        Hold(h, first, held: true);
+        Hold(h, third, held: false);
+        h.Loop.IsPaused.Should().BeTrue();
+        Hold(h, first, held: false);
+        h.Loop.PauseOwners.Should().Be(PauseOwners.None);
+        SpinWait.SpinUntil(() => h.System.Runs > 0, LoopHarness.Patience).Should().BeTrue();
+    }
+
+    /// <summary>A window tells of the same focus more than once, and no count is kept of it.</summary>
+    [Fact]
+    public void TheHoldOfTheFocus_IsOneHowOftenItIsTaken()
+    {
+        using var h = new LoopHarness();
+        h.Loop.SetPausedByFocus(false);
+        h.Loop.SetPausedByFocus(true);
+        h.Loop.SetPausedByFocus(true);
+        h.Loop.PauseOwners.Should().Be(PauseOwners.Focus);
+
+        h.Loop.SetPausedByFocus(false);
+
+        h.Loop.PauseOwners.Should().Be(PauseOwners.None);
+    }
+
+    /// <summary>Work that waits and the pause share one word, and neither may be taken for the other.</summary>
+    [Fact]
+    public void WorkIsDone_WhileOnlyTheFocusHoldsThePause()
+    {
+        using var h = new LoopHarness();
+        h.Loop.SetPausedByFocus(true);
+        h.Loop.Start();
+
+        h.Ask(h.Loop.ReadState).Should().Be(new SimulationState(0, PauseOwners.Focus));
+        h.Ask(h.Loop.ReadState).PauseOwners.Should().Be(PauseOwners.Focus);
+        h.Ask(h.Loop.PauseForBridge);
+        h.Ask(() => h.Loop.Step(2)).TicksRun.Should().Be(2, "the window needs nothing to stand still");
+        h.Ask(h.Loop.ResumeForBridge).PauseOwners.Should().Be(PauseOwners.Focus);
+        h.System.Runs.Should().Be(2);
     }
 
     [Fact]
@@ -318,6 +383,16 @@ public sealed class SimulationPauseAndStepTests
         work.Completion.IsFaulted.Should().BeTrue();
         before.Should().BeFalse();
         after.Should().BeTrue("the sender must know that the process ends");
+    }
+
+    private static void Hold(LoopHarness h, string owner, bool held)
+    {
+        if (owner == "focus")
+            h.Loop.SetPausedByFocus(held);
+        else if (owner == "engine")
+            h.Loop.SetPaused(held);
+        else
+            h.Ask(() => held ? h.Loop.PauseForBridge() : h.Loop.ResumeForBridge());
     }
 
     /// <summary>

@@ -6,14 +6,8 @@ using DualFrontier.Runtime.Native.Win32;
 namespace DualFrontier.Runtime.Window;
 
 /// <summary>
-/// Win32 windowing backend. Lifecycle owns: class registration, HWND, WindowProc delegate
-/// pinning, message pump, and the VK_KHR_win32_surface creation for its own HWND. V0.A scope:
-/// lifecycle + close handling. V0.B adds the WM_SIZE handler emitting WindowResizeEvent for
-/// swapchain recreation. V0.C extends с input event dispatch from WM_KEYDOWN/WM_MOUSEMOVE/etc.
-///
-/// <para>Thread contract: the HWND and its message queue belong to the creating thread; Show,
-/// Hide and PumpMessages must be called from it. Construct through
-/// <see cref="PlatformWindow.Create"/> rather than directly, so the host picks the backend.</para>
+/// The window on Windows. It owns the window class, the window and the delegate that Windows calls, and every
+/// call belongs to the thread that created it.
 /// </summary>
 public sealed class Win32Window : IWindow
 {
@@ -26,6 +20,10 @@ public sealed class Win32Window : IWindow
     private WindowProc? _wndProc;
     private int _currentWidth;
     private int _currentHeight;
+
+    // Windows tells of the pointer leaving once for each time it is asked.
+    private bool _pointerIsWatched;
+    private int _wheelRest;
 
     public int Width => _currentWidth;
     public int Height => _currentHeight;
@@ -56,14 +54,11 @@ public sealed class Win32Window : IWindow
 
         _className = $"DualFrontierWindow_{Guid.NewGuid():N}";
 
-        // Pin delegate so GC does not collect it while Win32 holds the function pointer.
+        // Windows holds only the function pointer, which does not keep the delegate alive.
         _wndProc = WindowProcedure;
         _wndProcHandle = GCHandle.Alloc(_wndProc);
 
-        // Everything after the GCHandle allocation may throw (class registration, window
-        // creation). Because a throwing constructor never hands the instance to the caller,
-        // Dispose() is unreachable for it — so we must roll back every resource acquired so
-        // far here, or the pinned delegate + registered class leak for the process lifetime (F08).
+        // Nobody can dispose an object whose constructor threw, so it rolls back itself.
         try
         {
             var wndClass = new WNDCLASSEX
@@ -117,11 +112,7 @@ public sealed class Win32Window : IWindow
         }
     }
 
-    /// <summary>
-    /// Frees every Win32 resource acquired by <see cref="InitializeWin32"/> when initialization
-    /// fails partway. Mirrors <see cref="Dispose"/> but is reachable from the failing constructor,
-    /// which never exposes the instance to the caller.
-    /// </summary>
+    /// <summary>What <see cref="Dispose"/> does, for a constructor that fails.</summary>
     private void RollbackWin32Initialization()
     {
         if (_hwnd != IntPtr.Zero)
@@ -157,8 +148,6 @@ public sealed class Win32Window : IWindow
             case Win32Constants.WM_SIZE:
                 WindowEventDecode.UnpackSizeLParam(
                     lParam.ToInt64(), out int reportedWidth, out int reportedHeight);
-                // Skip-0×0 and skip-unchanged live in WindowEventDecode so the XCB
-                // CONFIGURE_NOTIFY arm obeys the identical law (and both are pinned ungated).
                 if (WindowEventDecode.TrySize(
                         reportedWidth, reportedHeight, _currentWidth, _currentHeight,
                         out int newWidth, out int newHeight))
@@ -169,91 +158,58 @@ public sealed class Win32Window : IWindow
                 }
                 return Win32Api.DefWindowProc(hWnd, msg, wParam, lParam);
 
-            // V0.C.1: keyboard input
             case Win32Constants.WM_KEYDOWN:
-            {
-                int vk = (int)wParam.ToInt64();
-                Key key = VirtualKeyMapper.Map(vk);
-                if (key != Key.Unknown)
-                {
-                    InputQueue.Enqueue(new KeyPressedEvent(key));
-                }
+                PublishKey(wParam, lParam, pressed: true);
                 return IntPtr.Zero;
-            }
             case Win32Constants.WM_KEYUP:
-            {
-                int vk = (int)wParam.ToInt64();
-                Key key = VirtualKeyMapper.Map(vk);
-                if (key != Key.Unknown)
-                {
-                    InputQueue.Enqueue(new KeyReleasedEvent(key));
-                }
+                PublishKey(wParam, lParam, pressed: false);
                 return IntPtr.Zero;
-            }
 
-            // System keys (Alt-combinations, F10) are recorded for gameplay but MUST fall
-            // through to DefWindowProc — otherwise Windows never processes Alt+F4 (→ WM_CLOSE),
-            // Alt+Space (system menu), or F10 (menu activation). Returning zero here swallowed
-            // them (F05); returning DefWindowProc preserves system behaviour.
+            // The keys with Alt, and F10.
             case Win32Constants.WM_SYSKEYDOWN:
-            {
-                int vk = (int)wParam.ToInt64();
-                Key key = VirtualKeyMapper.Map(vk);
-                if (key != Key.Unknown)
-                {
-                    InputQueue.Enqueue(new KeyPressedEvent(key));
-                }
-                return Win32Api.DefWindowProc(hWnd, msg, wParam, lParam);
-            }
             case Win32Constants.WM_SYSKEYUP:
-            {
-                int vk = (int)wParam.ToInt64();
-                Key key = VirtualKeyMapper.Map(vk);
-                if (key != Key.Unknown)
-                {
-                    InputQueue.Enqueue(new KeyReleasedEvent(key));
-                }
-                return Win32Api.DefWindowProc(hWnd, msg, wParam, lParam);
-            }
+                PublishKey(wParam, lParam, pressed: msg == Win32Constants.WM_SYSKEYDOWN);
+                return WindowEventDecode.GoesOnToWindows((int)wParam.ToInt64())
+                    ? Win32Api.DefWindowProc(hWnd, msg, wParam, lParam)
+                    : IntPtr.Zero;
 
-            // V0.C.1: mouse input
             case Win32Constants.WM_MOUSEMOVE:
             {
-                long movePacked = lParam.ToInt64();
-                // LOWORD = cursor X (signed), HIWORD = cursor Y (signed); cast through short for sign.
-                int x = (short)(movePacked & 0xFFFF);
-                int y = (short)((movePacked >> 16) & 0xFFFF);
+                WatchPointer(hWnd);
+                WindowEventDecode.UnpackPositionLParam(lParam.ToInt64(), out int x, out int y);
                 InputQueue.Enqueue(new MouseMovedEvent(x, y));
                 return IntPtr.Zero;
             }
+            case Win32Constants.WM_MOUSELEAVE:
+                _pointerIsWatched = false;
+                InputQueue.Enqueue(new PointerLeftEvent());
+                return IntPtr.Zero;
             case Win32Constants.WM_LBUTTONDOWN:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Left, Pressed: true));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Left, pressed: true, lParam);
             case Win32Constants.WM_LBUTTONUP:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Left, Pressed: false));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Left, pressed: false, lParam);
             case Win32Constants.WM_RBUTTONDOWN:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Right, Pressed: true));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Right, pressed: true, lParam);
             case Win32Constants.WM_RBUTTONUP:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Right, Pressed: false));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Right, pressed: false, lParam);
             case Win32Constants.WM_MBUTTONDOWN:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Middle, Pressed: true));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Middle, pressed: true, lParam);
             case Win32Constants.WM_MBUTTONUP:
-                InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Middle, Pressed: false));
-                return IntPtr.Zero;
+                return PublishButton(MouseButton.Middle, pressed: false, lParam);
             case Win32Constants.WM_MOUSEWHEEL:
             {
-                // HIWORD of wParam = wheel delta, signed (Win32 docs); WHEEL_DELTA=120 per notch.
-                int rawDelta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
-                int normalizedDelta = rawDelta / Win32Constants.WHEEL_DELTA;
-                InputQueue.Enqueue(new MouseWheelEvent(normalizedDelta));
+                int notches = WindowEventDecode.TakeNotches((short)((wParam.ToInt64() >> 16) & 0xFFFF), ref _wheelRest);
+                if (notches != 0)
+                {
+                    // The only mouse message whose position is that of the screen.
+                    WindowEventDecode.UnpackPositionLParam(lParam.ToInt64(), out int x, out int y);
+                    var position = new POINT { x = x, y = y };
+                    Win32Api.ScreenToClient(hWnd, ref position);
+                    InputQueue.Enqueue(new MouseWheelEvent(notches, position.x, position.y));
+                }
                 return IntPtr.Zero;
             }
 
-            // V0.C.1: focus events
             case Win32Constants.WM_SETFOCUS:
                 InputQueue.Enqueue(new WindowFocusEvent(Focused: true));
                 return IntPtr.Zero;
@@ -266,11 +222,61 @@ public sealed class Win32Window : IWindow
         }
     }
 
-    /// <summary>
-    /// Creates a VkSurfaceKHR for this HWND through VK_KHR_win32_surface. The hinstance is the
-    /// process module handle, exactly as at class-registration time — the surface belongs to
-    /// this window, so the call that needs both values lives where both are already known.
-    /// </summary>
+    private void PublishKey(IntPtr wParam, IntPtr lParam, bool pressed)
+    {
+        WindowEventDecode.UnpackKeyLParam(lParam.ToInt64(), out int scanCode, out bool extended, out bool wasDown);
+        if (scanCode == 0)
+        {
+            // Another program sent the message by the virtual key alone.
+            uint found = Win32Api.MapVirtualKey((uint)wParam.ToInt64(), Win32Constants.MAPVK_VK_TO_VSC_EX);
+            scanCode = (int)(found & 0xFF);
+            extended = (found >> 8) == Win32Constants.EXTENDED_SCAN_CODE_PREFIX;
+        }
+
+        Key key = ScanCodeMapper.Map(scanCode, extended);
+        if (key == Key.Unknown)
+        {
+            return;
+        }
+
+        InputQueue.Enqueue(pressed
+            ? new KeyPressedEvent(key, WindowEventDecode.Beside(key, HeldModifiers()), Repeat: wasDown)
+            : new KeyReleasedEvent(key));
+    }
+
+    /// <summary>The modifiers as they were when the message in hand was made, not as they are now.</summary>
+    private static KeyModifiers HeldModifiers()
+        => (IsDown(Win32Constants.VK_SHIFT) ? KeyModifiers.Shift : KeyModifiers.None)
+            | (IsDown(Win32Constants.VK_CONTROL) ? KeyModifiers.Control : KeyModifiers.None)
+            | (IsDown(Win32Constants.VK_MENU) ? KeyModifiers.Alt : KeyModifiers.None);
+
+    // The highest bit says it, which makes the number negative.
+    private static bool IsDown(int virtualKey) => Win32Api.GetKeyState(virtualKey) < 0;
+
+    private IntPtr PublishButton(MouseButton button, bool pressed, IntPtr lParam)
+    {
+        WindowEventDecode.UnpackPositionLParam(lParam.ToInt64(), out int x, out int y);
+        InputQueue.Enqueue(new MouseButtonEvent(button, pressed, x, y));
+        return IntPtr.Zero;
+    }
+
+    private void WatchPointer(IntPtr hWnd)
+    {
+        if (_pointerIsWatched)
+        {
+            return;
+        }
+
+        var ask = new TRACKMOUSEEVENT
+        {
+            cbSize = (uint)Marshal.SizeOf<TRACKMOUSEEVENT>(),
+            dwFlags = Win32Constants.TME_LEAVE,
+            hwndTrack = hWnd,
+            dwHoverTime = 0,
+        };
+        _pointerIsWatched = Win32Api.TrackMouseEvent(ref ask);
+    }
+
     public IntPtr CreateVulkanSurface(IntPtr instanceHandle)
     {
         if (instanceHandle == IntPtr.Zero)

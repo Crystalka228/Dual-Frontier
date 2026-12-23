@@ -6,6 +6,7 @@ using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge;
 using DualFrontier.Runtime.Graphics;
+using DualFrontier.Runtime.Input;
 using DualFrontier.Runtime.Sprite;
 
 namespace DualFrontier.Launcher;
@@ -21,6 +22,7 @@ internal sealed class LauncherDevBridge : IBridgeScreen
     private readonly LogTee _tee;
 
     private Runtime.Runtime? _runtime;
+    private BridgeInput? _input;
     private DevBridgeHost? _host;
 
     private LauncherDevBridge(DevBridgeOptions options)
@@ -33,6 +35,8 @@ internal sealed class LauncherDevBridge : IBridgeScreen
 
     (int Width, int Height) IBridgeScreen.PictureSize
         => ((int)_runtime!.Swapchain.Width, (int)_runtime.Swapchain.Height);
+
+    (int Width, int Height) IBridgeScreen.WindowSize => (_runtime!.Window.Width, _runtime.Window.Height);
 
     /// <summary>
     /// Reads the command line and starts to keep the log. False when the arguments or the place of the
@@ -56,9 +60,10 @@ internal sealed class LauncherDevBridge : IBridgeScreen
     }
 
     /// <summary>Opens the socket. Call it with the renderer ready and the loop not started.</summary>
-    public void Open(Runtime.Runtime runtime, EngineSession session)
+    public void Open(Runtime.Runtime runtime, EngineSession session, InputRouter input)
     {
         _runtime = runtime;
+        _input = new BridgeInput(runtime.InputQueue, input);
         _host = DevBridgeHost.Open(_options, session, this, _log);
     }
 
@@ -108,4 +113,10 @@ internal sealed class LauncherDevBridge : IBridgeScreen
         _runtime!.Camera.Position = new Vector2(x, y);
         _runtime.Camera.Zoom = zoom;
     }
+
+    string? IBridgeScreen.FindKey(string name) => BridgeInput.FindKey(name);
+
+    DevBridgeInputSent IBridgeScreen.SendKey(string key, DevBridgeInputKeyRequest ask) => _input!.SendKey(key, ask);
+
+    DevBridgeInputSent IBridgeScreen.SendMouse(DevBridgeInputMouseRequest ask) => _input!.SendMouse(ask);
 }

@@ -7,15 +7,15 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-18
-last_modified: '2026-12-22'
+last_modified: '2026-12-23'
 content_language: en
 next_review_due: 2027-Q2
 title: DualFrontier.Runtime.Native — module doc
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-last_review_date: '2026-12-22'
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+last_review_date: '2026-12-23'
+last_review_event: 'UI_1 2026-12-23: the keyboard extension of xcb.'
 ---
 
 # DualFrontier.Runtime.Native
@@ -47,12 +47,13 @@ Win32:
   inside `WNDCLASSEX`.
 
 XCB:
-- The Linux libraries are `libxcb.so.1`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0` and, for
-  `free`, `libc.so.6`.
-- Core libxcb only. Adding `libxcb-icccm` or `libxcb-keysyms` adds an install dependency that
+- The Linux libraries are `libxcb.so.1`, `libxkbcommon.so.0`, `libxkbcommon-x11.so.0`, for `free`
+  `libc.so.6`, and for one request `libxcb-xkb.so.1`, which libxkbcommon-x11 needs itself, so it is no new
+  dependency.
+- Core libxcb otherwise. Adding `libxcb-icccm` or `libxcb-keysyms` adds an install dependency that
   nothing needs.
 - X11 wire layouts are fixed by the protocol; do not let a struct change its offsets.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `Vulkan/VulkanStructSizeTests`, the marshalling tests in
-`Graphics/`, and `Window/XcbWindowTests`.
+`Graphics/`, `Window/XcbWindowTests` and `Window/XcbInputTests`.

@@ -1,4 +1,7 @@
 namespace DualFrontier.Runtime.Input;
 
-/// <summary>Keyboard key release event. Emitted on WM_KEYUP / WM_SYSKEYUP.</summary>
+/// <summary>
+/// A key went up. The release of a key that is still held when the window loses the focus never comes: who
+/// remembers held keys forgets them at a <see cref="WindowFocusEvent"/>.
+/// </summary>
 public sealed record KeyReleasedEvent(Key Key) : IInputEvent;

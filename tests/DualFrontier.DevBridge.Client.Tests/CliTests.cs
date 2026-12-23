@@ -25,7 +25,7 @@ public sealed class CliTests
         (int exit, string output) = await cli.RunAsync("start", "--paused");
         exit.Should().Be(0, output);
         First(output).Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
-        output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.0");
+        output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.1");
         ProcessIdentity?[] processes = cli.Processes();
         FakeLaunch.Alive(processes).Should().HaveCount(3);
 
@@ -47,6 +47,13 @@ public sealed class CliTests
             .And.Contain("zoom 2, window 1280x720");
         (await cli.RunAsync("camera", "--x", "-3.5")).Output.Should().StartWith("AS INTENDED: the camera was moved")
             .And.Contain("x -3.5, y 20, zoom 2");
+        (await cli.RunAsync("key", "F10")).Output.Should().StartWith("AS INTENDED: the key F10 was sent")
+            .And.Contain("2 events, 0 taken; nothing that takes input is open");
+        (await cli.RunAsync("key", "Tab", "--with", "shift", "--action", "press", "--count", "3")).Exit.Should().Be(0);
+        (await cli.RunAsync("move", "1100", "640")).Output.Should().StartWith("AS INTENDED: the mouse was moved")
+            .And.Contain("3 events, 3 taken");
+        (await cli.RunAsync("click", "1100", "640", "--button", "right")).Output.Should().StartWith("AS INTENDED: the mouse was clicked");
+        (await cli.RunAsync("wheel", "1100", "640", "-3")).Output.Should().StartWith("AS INTENDED: the wheel was turned");
         (await cli.RunAsync("components")).Output.Should().Contain("Game.PositionComponent");
         (await cli.RunAsync("entities", "Position", "--limit", "2")).Output.Should()
             .Contain("12 entities hold Position").And.Contain("5:3");
@@ -61,6 +68,13 @@ public sealed class CliTests
                      (["entities", "Position", "--limit", "1001"], "--limit is a whole number from 1 to 1000"),
                      (["log", "--lines", "1001"], "--lines is a whole number from 1 to 1000"),
                      (["camera", "--zoom", "0"], "--zoom is a number above 0"),
+                     (["key", "F10", "--count", "101"], "--count is a whole number from 1 to 100"),
+                     (["key", "F10", "--action", "hit"], "the action of a key is tap, press or release"),
+                     (["key", "F10", "--with", "shift+x"], "modifiers are control, shift and alt"),
+                     (["move", "-1", "2"], "X is a whole number of 0 or more"),
+                     (["click", "1", "2", "--button", "side"], "a button is left, right or middle"),
+                     (["wheel", "1", "2", "0"], "the wheel turns by at least one notch"),
+                     (["wheel", "1", "2", "101"], "the number of notches is a whole number from -100 to 100"),
                  })
         {
             (exit, output) = await cli.RunAsync(args);
@@ -391,6 +405,9 @@ public sealed class CliTests
     [InlineData("status", "--ticks", "3")]
     [InlineData("status", "--zoom", "2")]
     [InlineData("read", "Position")]
+    [InlineData("key")]
+    [InlineData("click", "1")]
+    [InlineData("move", "1", "2", "--button", "left")]
     [InlineData("read", "Position", "a:b")]
     [InlineData("compare", "a.png", "--tolerance", "300")]
     [InlineData("start", "--expect-failure", "bogus")]
@@ -417,7 +434,7 @@ public sealed class CliTests
 
         exit.Should().Be(0);
         foreach (string command in (string[])
-                 ["start", "status", "shot", "pause", "resume", "step", "camera", "components", "entities", "read",
+                 ["start", "status", "shot", "pause", "resume", "step", "camera", "key", "move", "click", "wheel", "components", "entities", "read",
                      "log", "compare", "stop"])
         {
             output.Should().Contain(command);

@@ -15,7 +15,7 @@ review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
 last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the log of the host.'
+last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place.'
 ---
 
 # DualFrontier.Runtime
@@ -73,6 +73,8 @@ and field compute. The Launcher is its production user.
   it to `RuntimeOptions.Log`, or to standard error without one, and lets the release go on. Device loss throws from both.
 - `ValidationLog` is written from driver threads and is thread-safe.
 - Input events queue without bound until someone drains them.
+- A key is named by its place and is no text: the letter a player reads depends on his layout.
+- A key held when the focus goes sends no release. Nobody publishes the focus of a window that opens without it.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`; GPU scenes in `tests/DualFrontier.Runtime.SmokeTest`.

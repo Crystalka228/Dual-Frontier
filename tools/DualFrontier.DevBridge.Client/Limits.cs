@@ -22,6 +22,16 @@ public static class Limits
     /// <summary>The ticks of one step; the engine refuses more.</summary>
     public static WholeNumber StepTicks { get; } = new(1, (int)DevBridgeContract.MaxStepTicks);
 
+    /// <summary>How often a key or a button is sent at once; the engine refuses more.</summary>
+    public static WholeNumber InputCount { get; } = new(1, (int)DevBridgeContract.MaxInputCount);
+
+    /// <summary>The notches of the wheel at once, up or down; 0 is none and is refused apart.</summary>
+    public static WholeNumber WheelNotches { get; } =
+        new(-(int)DevBridgeContract.MaxInputCount, (int)DevBridgeContract.MaxInputCount);
+
+    /// <summary>A place in the window, in pixels. Only the engine knows how large its window is, and refuses more.</summary>
+    public static WholeNumber Pixel { get; } = new(0);
+
     /// <summary>
     /// The entities of one answer. The bridge itself has no limit but the size of a message; this one is for
     /// the reader, and an offset leads to the rest.

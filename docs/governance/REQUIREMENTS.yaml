@@ -1386,7 +1386,7 @@ requirements:
   verification_date: 2026-05-19
   verification_milestone: V0.C.1 closure
 - id: REQ-V0-C-1-INPUT_EVENTS
-  title: Input event types complete (Key/MouseButton enums + 6 event records + VirtualKeyMapper)
+  title: Input event types complete (Key/MouseButton enums + event records + the mappers of a key)
   source_document: DOC-D-V0_C_1
   source_section: S-LOCK-10; V0.C.1 brief Commit 13
   requirement_text: >
@@ -1396,12 +1396,12 @@ requirements:
         Backspace/Delete/Home/End/PageUp/PageDown + F1-F12 + A-Z + Digit0-Digit9.
     (b) MouseButton enum: Left, Right, Middle.
 
-    (c) 6 event records implementing IInputEvent:
-         KeyPressedEvent(Key), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
-         MouseButtonEvent(MouseButton, bool Pressed), MouseWheelEvent(int Delta),
-         WindowFocusEvent(bool Focused).
-    (d) VirtualKeyMapper.Map(int vkCode) → Key: maps Win32 virtual key codes к Key enum via
-         switch с range patterns for letters (0x41-0x5A) + digits (0x30-0x39); unmapped → Key.Unknown.
+    (c) Event records implementing IInputEvent:
+         KeyPressedEvent(Key, KeyModifiers, bool Repeat), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
+         MouseButtonEvent(MouseButton, bool Pressed, int X, int Y), MouseWheelEvent(int Delta, int X, int Y),
+         PointerLeftEvent, WindowFocusEvent(bool Focused).
+    (d) A key is named by its place and not by the layout: ScanCodeMapper.Map(int scanCode, bool extended) → Key
+         for Windows, XkbKeyNameMapper.Map(string name) → Key for X11; unmapped → Key.Unknown.
   verified_by:
   - file: src/DualFrontier.Runtime/Input/Key.cs
     verification_type: code_inspection
@@ -1419,13 +1419,15 @@ requirements:
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Input/WindowFocusEvent.cs
     verification_type: code_inspection
-  - file: src/DualFrontier.Runtime/Input/VirtualKeyMapper.cs
+  - file: src/DualFrontier.Runtime/Input/ScanCodeMapper.cs
     verification_type: code_inspection
-  - file: tests/DualFrontier.Runtime.Tests/Input/VirtualKeyMapperTests.cs
+  - file: src/DualFrontier.Runtime/Input/XkbKeyNameMapper.cs
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Runtime.Tests/Input/KeyPlaceTests.cs
     verification_type: managed_test
   verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_date: 2026-12-23
+  verification_milestone: UI_1
 - id: REQ-V0-C-1-WIN32_INPUT_DISPATCH
   title: Win32 message dispatch (WM_KEYDOWN/UP/MOUSEMOVE/L|R|MBUTTONDOWN/UP/MOUSEWHEEL/SETFOCUS/KILLFOCUS → InputEventQueue)
   source_document: DOC-D-V0_C_1
@@ -1433,7 +1435,7 @@ requirements:
   requirement_text: >
     Win32Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
 
-    (a) WM_KEYDOWN/WM_SYSKEYDOWN → VirtualKeyMapper.Map(vk) → KeyPressedEvent (if not Unknown).
+    (a) WM_KEYDOWN/WM_SYSKEYDOWN → ScanCodeMapper.Map(scan code, prefix) → KeyPressedEvent (if not Unknown).
 
     (b) WM_KEYUP/WM_SYSKEYUP → KeyReleasedEvent.
 
@@ -1441,15 +1443,11 @@ requirements:
         short к preserve sign).
     (d) WM_L|R|MBUTTONDOWN/UP → MouseButtonEvent с (MouseButton, Pressed=true|false).
 
-    (e) WM_MOUSEWHEEL → MouseWheelEvent с normalized delta (rawDelta / WHEEL_DELTA=120).
+    (e) WM_MOUSEWHEEL → MouseWheelEvent in whole notches; parts of a notch (WHEEL_DELTA=120) add up.
 
     (f) WM_SETFOCUS → WindowFocusEvent(true); WM_KILLFOCUS → WindowFocusEvent(false).
 
-    Win32Constants.cs extended с WM_SYSKEYDOWN/UP, WM_RBUTTONDOWN/UP, WM_MBUTTONDOWN/UP,
-
-    WM_MOUSEWHEEL, VK_BACK/TAB/RETURN/SHIFT/CONTROL/MENU/ESCAPE/SPACE/PRIOR/NEXT/END/HOME/
-
-    LEFT/UP/RIGHT/DOWN/DELETE/F1-F12, WHEEL_DELTA.
+    (g) WM_MOUSELEAVE → PointerLeftEvent.
   verified_by:
   - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     verification_type: code_inspection
@@ -1457,6 +1455,6 @@ requirements:
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.SmokeTest/Program.cs
     verification_type: smoke_test
-  verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_status: PARTIAL
+  verification_date: 2026-12-23
+  verification_milestone: UI_1 (the changed dispatch compiles and has not run on Windows)
