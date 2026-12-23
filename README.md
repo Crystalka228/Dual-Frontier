@@ -13,10 +13,40 @@ boundaries rather than as substitutes for engineering judgement.
 
 The claim is operationalized as the production of a moddable simulation engine
 with declared invariants — a multithreaded ECS, capability-based mod isolation,
-and a replaceable native core — built solo, with measured pipeline throughput
+and a native C++ core — built solo, with measured pipeline throughput
 and a recorded defect rate. The colony-simulator content sits on top of the
 engine as a realistic load; the engine exists to stress-test the methodology
 under non-trivial workload.
+
+## Status
+
+Pre-release. Nothing is packaged for players: building or publishing the Launcher alone does not
+produce a distribution ([ledger](/docs/LEDGER.md) F-81).
+
+What exists: the native C++ kernel, the managed engine, the mod system, the Vulkan renderer, a
+Launcher that draws the colonists, and the mods under [mods/](/mods/README.md). The domain mods
+(World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. The Vanilla.Scenario mod seeds the
+colony and registers the simulation systems, whose code still lives in `src/DualFrontier.Systems`.
+What comes next is in [docs/ROADMAP.md](/docs/ROADMAP.md).
+
+## Build and run
+
+The development host is Linux. You need the .NET SDK 10.0.405 or a later 10.0 SDK
+([global.json](/global.json)), a C++23 compiler, CMake, Ninja and the Vulkan headers and loader.
+The window needs an X display (XWayland works), `libxcb`, `libxkbcommon` and
+`libxkbcommon-x11`.
+
+```sh
+cmake -S native/DualFrontier.Core.Native -B native/DualFrontier.Core.Native/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build native/DualFrontier.Core.Native/build
+dotnet build DualFrontier.sln -c Release
+dotnet run --project src/DualFrontier.Launcher -c Release
+```
+
+Keep that order. Without the native library the managed build succeeds and fails at run time.
+Build the whole solution, or the Launcher finds no mods. The verified commands and the shell
+setup are in [DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) sections 3 and 6.
+Before running tests, read [TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 8.
 
 ## Falsifiability conditions
 
@@ -25,21 +55,21 @@ development window:
 
 1. **Defect rate.** The shipped artifact accumulates production-class defects
    that the contract-and-test infrastructure was supposed to prevent.
-   Current state: 0 known production bugs across the closed phases; full test
-   counts and acceptance criteria are recorded in
-   [docs/ROADMAP.md](./docs/ROADMAP.md).
+   Current state: nothing has been released, so there is no production defect
+   rate yet. Every finding is a row in [docs/LEDGER.md](/docs/LEDGER.md) (open)
+   or [docs/LEDGER_ARCHIVE.md](/docs/LEDGER_ARCHIVE.md) (closed).
 2. **Architectural integrity.** The architecture drifts under sustained
    activity — locked specifications stop reflecting the code, contracts
    weaken to accommodate executor limitations, or isolation guarantees erode.
-   Current state: architectural decisions and their rejected alternatives are
-   recorded in [docs/architecture/ARCHITECTURE.md](/docs/architecture/ARCHITECTURE.md),
-   [docs/architecture/MOD_OS_ARCHITECTURE.md](/docs/architecture/MOD_OS_ARCHITECTURE.md), and the
-   normalization audit in [docs/reports/NORMALIZATION_REPORT.md](/docs/reports/NORMALIZATION_REPORT.md).
+   Current state: the law is in [docs/architecture/ARCHITECTURE.md](/docs/architecture/ARCHITECTURE.md),
+   [docs/architecture/MOD_OS_ARCHITECTURE.md](/docs/architecture/MOD_OS_ARCHITECTURE.md) and the
+   other LOCKED documents. Known gaps between that law and the code are rows of
+   [docs/LEDGER.md](/docs/LEDGER.md).
 3. **Pipeline economics.** The pipeline cannot sustain its own throughput
    under a fixed monthly subscription and spills into pay-as-you-go API
    consumption to keep moving. Current state: two consecutive weekly windows
-   under different operational profiles converge on the same headroom band;
-   measurements are recorded in
+   under different operational profiles converge on the same headroom band.
+   Those readings date from the v1.x pipeline (2026); they are recorded in
    [docs/methodology/PIPELINE_METRICS.md §3](/docs/methodology/PIPELINE_METRICS.md#3-subscription-headroom).
 
 Each condition has a documented source of truth; the present README does not
@@ -67,17 +97,19 @@ The engine is the stress test. Without a non-trivial workload, the pipeline
 claim reduces to a statement about toy problems. The engine carries three
 properties that make the workload non-trivial:
 
-- A multithreaded ECS with declarative system access (`[SystemAccess]`),
-  a Kahn-sorted dependency graph, and compile-time isolation enforcement.
-  `[SystemAccess]` declarations are consumed by `DependencyGraph` for
-  edge-building; the future A'.9 Roslyn analyzer extends this enforcement
-  to call sites. The runtime guard methods that previously threw
-  `IsolationViolationException` were deleted in K8.3+K8.4 (A'.5 closure,
-  2026-05-14) — the safety model is compile-time + analyzer, not runtime.
+- A multithreaded ECS with declarative system access (`[SystemAccess]`).
+  `DependencyGraph` builds a Kahn-sorted phase order from the declarations and
+  rejects write conflicts and cycles; the systems of one phase run in parallel.
+  Nothing checks a system body against its declaration: the runtime guard was
+  deleted on 2026-05-14, and the analyzer check that would replace it is
+  deferred ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)). All but one of the
+  analyzer rules that do ship break the build of the `src/` projects.
 - Capability-based mod isolation: each mod loads into its own
-  `AssemblyLoadContext`, sees only `DualFrontier.Contracts`, and interacts
-  with the kernel through reflection-scanned capabilities. The architecture
-  is documented as an OS-style design in
+  `AssemblyLoadContext` and is meant to compile against
+  `DualFrontier.Contracts` only. The loader does not enforce that, and one mod
+  departs from it ([ledger](/docs/LEDGER.md) F-100). Capabilities are declared
+  in the mod manifest and checked at load and on publish and subscribe. The
+  architecture is documented as an OS-style design in
   [docs/architecture/MOD_OS_ARCHITECTURE.md](/docs/architecture/MOD_OS_ARCHITECTURE.md).
 - A native ECS storage backend (`NativeWorld`) — the sole production
   component-storage path after A'.5 K8.3+K8.4 (2026-05-14). The prior
@@ -85,7 +117,8 @@ properties that make the workload non-trivial:
   fixture (`ManagedTestWorld`). An earlier exploration of a separate C++
   kernel as a replaceable boundary produced a measured negative result with
   criterion reformulation, recorded in
-  [docs/reports/NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md).
+  [docs/reports/NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md),
+  a report that the kernel architecture has since replaced.
 
 ## What this is not
 
@@ -102,27 +135,26 @@ family support per the K-L19 architectural commitment
 ([docs/architecture/KERNEL_ARCHITECTURE.md](/docs/architecture/KERNEL_ARCHITECTURE.md)
 Part 0, K-L19).
 
-**Minimum tier**:
-- **NVIDIA**: Turing or newer — GeForce GTX 1660 / RTX 20-series и later
-- **AMD**: RDNA 1 or newer — Radeon RX 5500 и later
-- **Intel**: Arc Alchemist or newer — Arc A380 и later
-- **Integrated GPUs**: most NOT supported (lack async compute queue family)
+The startup check asks for the Vulkan 1.3 API and a queue family that can run
+compute; a dedicated compute family is preferred. A host that lacks either
+fails at startup with a diagnostic. This is
+an intentional architectural choice supporting clean implementation per K-L14
+("performance derives from architectural cleanliness").
 
-Pre-Turing NVIDIA, pre-RDNA AMD, pre-Arc Intel hardware will fail at startup
-с a clear diagnostic message. This is an intentional architectural choice
-supporting clean implementation per K-L14 («performance derives from
-architectural cleanliness»); it is not a hardware-discrimination decision.
-By Dual Frontier release timeline, the target hardware tier represents the
-majority of gaming hardware.
+The intended hardware tier is:
 
-**Verification**: launch Dual Frontier — if startup fails с
-`HardwareCapabilityException`, upgrade GPU driver or hardware. Run
-`vulkaninfo.exe` (from the Vulkan SDK or GPU driver) to verify that the
-host hardware supports Vulkan 1.3 + a compute-capable queue family.
+- **NVIDIA**: Turing or newer (GeForce GTX 16 and RTX 20 series and later)
+- **AMD**: RDNA 1 or newer (Radeon RX 5500 and later)
+- **Intel**: Arc Alchemist or newer (Arc A380 and later)
 
-**OS support**: Windows 10/11 x64. Linux/macOS deferred per
-[docs/architecture/VULKAN_SUBSTRATE.md](/docs/architecture/VULKAN_SUBSTRATE.md)
-L7 LOCKED.
+The check tests the two features, not the model name. Integrated GPUs are not a
+tested tier. Run `vulkaninfo` (from the Vulkan tools) to see what the host
+supports.
+
+**OS support**: Linux, over X11 or XWayland; it is the development host. The
+code keeps a Windows arm, which is neither exercised nor supported there
+([DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3).
+macOS is not addressed.
 
 ## Three primary documents
 
@@ -130,9 +162,9 @@ L7 LOCKED.
   pipeline architecture, contracts as inter-agent IPC, verification cycle,
   threat model, boundaries of applicability.
 - [docs/architecture/MOD_OS_ARCHITECTURE.md](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the
-  capability-based mod isolation as an OS-style architecture; v1.0 LOCKED.
-- [docs/reports/NATIVE_CORE_EXPERIMENT.md](/docs/reports/NATIVE_CORE_EXPERIMENT.md) — a
-  measured negative result with explicit criterion reformulation.
+  capability-based mod isolation as an OS-style architecture; LOCKED.
+- [docs/architecture/KERNEL_ARCHITECTURE.md](/docs/architecture/KERNEL_ARCHITECTURE.md) — the
+  invariants of the native kernel and its C ABI; LOCKED.
 
 ## Repository layout
 
@@ -152,7 +184,7 @@ engine code requires a separate agreement.
 - `docs/methodology/CODING_STANDARDS.md` — coding conventions
 - `docs/architecture/MOD_OS_ARCHITECTURE.md` — modding architecture
 - `docs/architecture/VULKAN_SUBSTRATE.md` — Vulkan substrate (V) — rendering + compute use cases unified per Q-G-1 LOCK
-- `docs/architecture/KERNEL_ARCHITECTURE.md` — native ECS kernel layer (K0-K8)
+- `docs/architecture/KERNEL_ARCHITECTURE.md` — native ECS kernel: invariants and C ABI
 - `docs/reports/CPP_KERNEL_BRANCH_REPORT.md` — Discovery report (experimental branch)
 
 ---
@@ -166,8 +198,10 @@ version: Live
 first_authored: 2026-05-10
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q3
 title: Dual Frontier — root README
 review_cadence: on-closure+quarterly
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; status and build sections added; isolation, hardware, OS and defect statements corrected.'
+last_review_date: 2026-12-22
 reviewer: Crystalka
 ---

@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.4
+version: 2.3.5
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -57,7 +57,7 @@ This document derives from and interlocks with:
 - `docs/methodology/CODING_STANDARDS.md` — §5 «Marker family registry» (census expressions registered there), §5.3 DFK-WAIVER law, §8 atomic commit discipline.
 - `docs/methodology/RESERVED_SURFACE_MUTABILITY.md` — the census-delta / `Skeleton revisions` commit-body law that makes §4 pin updates auditable.
 - `docs/architecture/ANALYZER_RULES.md` — rule specifications the §3.5 analyzer-test convention will verify.
-- `docs/ROADMAP.md` — §«Analyzer track» (Phase β scope pointers).
+- `docs/ROADMAP.md` — §«Analyzer track» (open analyzer work); `docs/reports/ROADMAP_HISTORY_REPORT.md` (Phase β scope).
 - `docs/LEDGER.md` -- the findings ledger (open defects, including section 2.6); its CLOSED rows are in `docs/LEDGER_ARCHIVE.md`.
 
 ## §2 — Test landscape truth
@@ -568,6 +568,10 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
+`docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer
+correction; no rule changes.
 
 **v2.3.4 -- 2026-12-22 -- REV_4 (CORPUS_REVISION_1) (PATCH).** The closure protocol and the brief-integration
 boundary moved to `DEVELOPMENT_SYSTEM.md`: sections 1.2, 1.4, 3.6, 6.2, 6.4, 7 and 9.1 rule 5 cite it

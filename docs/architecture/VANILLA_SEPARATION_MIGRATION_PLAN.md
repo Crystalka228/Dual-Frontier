@@ -5,15 +5,15 @@ category: A
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 1.5.2
+version: 1.6.0
 first_authored: 2026-07-18
 last_modified: '2026-12-22'
 content_language: en
-next_review_due: 2026-Q4
+next_review_due: 2027-Q2
 title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
 review_cadence: on-change
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.5.1 -> 1.5.2. The section 2 baseline carries the date it was measured; the BD-6 measured context is corrected. BD-6 stays open.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.'
 reviewer: Crystalka
 ---
 
@@ -51,8 +51,9 @@ Wave consequences:
 - **W3 (vertical slice)** was WRITTEN FRESH in the mod (DONE 2026-08-20): the src/ Weather code was reference material,
   not a migration source.
 - **W5 (slice replacement)**: implement each slice clean in its owning mod, then DELETE the src/
-  originals in the same closure -- no equivalence proof against harness gameplay behavior; the ratchet
-  census still shrinks by the slice's edge count.
+  originals in the same closure -- no equivalence proof against harness gameplay behavior; the
+  ratchet's project-reference baseline is zero and stays zero; DIST_1 cuts the one
+  `InternalsVisibleTo` grant that is left.
 - **W7 (persistence)** carries NO backward-compatibility obligation toward harness-era saves: the PSC
   schema starts clean.
 
@@ -188,11 +189,17 @@ runs outside the system graph -- so `IModApi` grew a factory overload and a worl
 (ContractsVersion 2.1.1 -> 2.2.0 MINOR). Both are B-3 in action: an SDK gap vanilla hits is a
 gap to fix, never a privileged path.
 **W5 -- Slice replacement (clean rebuild + delete) (BD-5, BD-6).** Dependency-aware order: Vanilla.Core
-shared contracts -> World -> Pawn -> Inventory -> Combat -> Magic. Per slice, one closure: implement the
+shared contracts -> World -> Pawn -> Inventory, then Combat and Magic. The order of the last two is
+open: each needs the other (section 8). Per slice, one closure: implement the
 slice CLEAN in its owning mod (register schemas -> systems -> tests -> presentation -> unload proof),
 then DELETE the src/ originals (sources/ProjectReferences/capabilities) in the same closure -- no
 equivalence proof against harness gameplay behavior (section 1.1). Never two type identities of one
-component across ALCs. Gate per slice: single mod owner; ratchet census shrinks by the slice's edge count.
+component across ALCs. Gate per slice: single mod owner; the ratchet's project-reference
+baseline is zero and stays zero.
+Three questions are open at the start of the wave: (1) the SDK has no map or set primitive for
+`StorageComponent`; (2) the faction systems have no target mod; (3) whether the wave rewrites only the
+systems that run today, or every system under `src/`, stubs included. The content the older plan
+assigned to these slices is in section 8.
 **W6 -- Presentation, input, assets (BD-9).** Game render commands + HUD to vanilla
 presentation mods; namespaced asset handles, input actions, layer registration,
 deterministic cleanup. Gate: headless engine and a foreign pack load zero Dual Frontier
@@ -240,3 +247,70 @@ Read-only recon before every wave brief (Lesson #N18); every transitional bridge
 deletion trigger at creation (law section 4); wave closures append EVTs and update this
 plan's wave table with hashes; a wave that cannot meet its gate HALTS and reports -- gates
 are never weakened to pass. Bez kostylei.
+
+## 8. Content carried over from M8 to M10
+
+The older phase plan described gameplay content that the waves above did not name. It is listed here
+under its wave. Items are targets, not shipped behavior. The old text is in
+[ROADMAP history](../reports/ROADMAP_HISTORY_REPORT.md). It cited a game design document as `[GDD]`;
+no such file is in the repository, so the figures below are the whole record.
+
+### W5 -- every slice
+
+- All root mods of `game.manifest.json` load through the real pipeline and the kernel ticks with
+  them. Partly covered today: one test loads the shared core and the five slice mods without a tick,
+  and the scenario tests tick the scenario mod. No test composes the whole root set and ticks it.
+- Disabling a slice mod leaves its domain silent and the game does not crash.
+- `RecipeDef` joins the shared core with the first slice that needs it.
+- Slices declare each other as dependencies with caret constraints
+  ([MOD_OS_ARCHITECTURE](./MOD_OS_ARCHITECTURE.md) section 7).
+- The older plan superseded engine systems through `replaces`. This wave deletes the originals
+  instead (section 1.1).
+
+### W5 -- Combat
+
+- `WeaponDef`, `AmmoDef` and `DamageProfile` records in the shared core; rifle, pistol, sword and
+  ammunition types registered with `PublishContract`.
+- The two-step request `AmmoIntent` -> `AmmoGranted`, and the composite shot `CompoundShotIntent` ->
+  `CompositeResolutionSystem` -> `ShootGranted` or `ShootRefused`, end to end. The design is
+  [COMPOSITE_REQUESTS](../mechanics/COMPOSITE_REQUESTS.md). The older plan batched through
+  `IntentBatcher`, which nothing uses and DIST_1 deletes (F-63), so the slice brings its own batching.
+- Seven damage types with armor: Heat, Sharp, Blunt, EMP, Toxic, Psychic, Stagger.
+- Shields: a pool of points, regeneration, weaknesses.
+- Projectiles and status effects.
+- `DeathEvent`, delivered `[Deferred]`, reaches mood, social and later faction on the next tick.
+- Acceptance: with 100 pawns over 60 ticks requesting ammunition, at most 100 scans per second.
+
+### W5 -- Magic
+
+- Eight schools of magic, five levels of ether perception, five golem types, combo mechanics.
+- Rituals and ether growth.
+- Rules the retired module documents held: mana is spent through `ManaIntent` for one
+  charge and through a lease for a continuous drain (F-103); a mage without `ManaComponent` cannot
+  cast; the ether level stays within 1 to 5; a golem whose owner dies becomes `Abandoned` and stands
+  inactive.
+- Depends on Combat for damage profiles and on Inventory for crystal storage. Combat's composite shot
+  needs an answer from Magic, so the two need each other.
+- Designs: [COMBO_RESOLUTION](../mechanics/COMBO_RESOLUTION.md),
+  [GOLEM_OWNERSHIP](../mechanics/GOLEM_OWNERSHIP.md),
+  [RESOURCE_MODELS](../mechanics/RESOURCE_MODELS.md).
+
+### W5 -- Inventory
+
+- Inventory and hauling move as a refactor covered by tests, not as new gameplay.
+- One system is the only writer of storage (from the retired module documents).
+- Electricity-like mechanics are not part of this slice; they belong to the V substrate
+  ([VULKAN_SUBSTRATE](./VULKAN_SUBSTRATE.md)).
+
+### W5 -- Pawn
+
+- Social relations and skill growth get real implementations.
+- Job, mood, movement, needs and the pawn state reporter move in the same refactor.
+
+### W5 -- World
+
+- The map system. Biomes affect resources, weather and passability.
+- Ether nodes form coverage radii; where they overlap, the radii are summed. One `TileComponent` for
+  each grid position (both from the retired module documents).
+- Relations between factions, raids scaled by colony level, trade caravans by season. Which mod owns
+  the faction systems is open question 2.

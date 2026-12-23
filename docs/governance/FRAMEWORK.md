@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.0
+version: 2.3.0
 first_authored: 2026-05-12
 last_modified: 2026-12-22
 content_language: en
@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.1.10 -> 2.2.0 2026-12-22 (REV_5B (CORPUS_REVISION_1)): section 3.2.4 states which directories have a module document, what it holds and what it never holds (operator ruling 2026-12-22). No schema or gate change. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.2.0 -> 2.3.0 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the transition Live to EXECUTED for a dated record filed as live (operator ruling 2026-12-22); the form of the two date fields; the two generated leftovers leave the tables. No gate change. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5
@@ -129,9 +129,9 @@ Three-axis classification is **not** fully orthogonal -- strong correlations exi
 
 | Code | Name | Location | Examples |
 |---|---|---|---|
-| **A** | Architecture spec | `docs/architecture/` | KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, RUNTIME_ARCHITECTURE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, ISOLATION, THREADING, MODDING, FIELDS, GPU_COMPUTE |
+| **A** | Architecture spec | `docs/architecture/` | KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, VULKAN_SUBSTRATE, SCHEDULER_ARCHITECTURE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, THREADING, MODDING, FIELDS |
 | **B** | Methodology | `docs/methodology/` | METHODOLOGY, DEVELOPMENT_SYSTEM, CODING_STANDARDS, DEVELOPMENT_HYGIENE, MAXIMUM_ENGINEERING_REFACTOR, PIPELINE_METRICS, TESTING_STRATEGY |
-| **C** | Live tracker | `docs/` root | MIGRATION_PROGRESS, ROADMAP, IDEAS_RESERVOIR (post-A'.4.5 as index) |
+| **C** | Live tracker | `docs/` root | ROADMAP, LEDGER, LEDGER_ARCHIVE, IDEAS_RESERVOIR (post-A'.4.5 as index) |
 | **D** | Brief | `tools/briefs/` | K0..K9, G0..G9, K_L3_1, A'.0.5/A'.0.7/A'.4.5 briefs |
 | **E** | Discovery / closure / audit | `docs/audit/`, `docs/reports/`, `docs/prompts/`, `docs/benchmarks/`, `docs/learning/` | AUDIT_PASS_*, PERFORMANCE_REPORT_K7, NORMALIZATION_REPORT, M*_CLOSURE_REVIEW |
 | **F** | Module-local | `src/**`, `tests/**`, `mods/**`, `native/**`, `assets/**`, `tools/**/MODULE.md` | per-folder README.md / MODULE.md files |
@@ -164,7 +164,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.1 Tier 1 — Architectural authority
 
-- **Documents**: LOCKED specs (KERNEL/MOD_OS/RUNTIME/MIGRATION_PLAN/GPU_COMPUTE/FIELDS/CONTRACTS/ISOLATION/THREADING/ECS/EVENT_BUS/ARCHITECTURE/MODDING/MOD_PIPELINE) + methodology corpus (METHODOLOGY/DEVELOPMENT_SYSTEM/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
+- **Documents**: LOCKED specs (the category A, tier 1 documents of CURRENT_AUTHORITY_SURFACE.yaml, among them KERNEL_ARCHITECTURE, MOD_OS_ARCHITECTURE, VULKAN_SUBSTRATE, ARCHITECTURE, ECS, EVENT_BUS, CONTRACTS, THREADING, MODDING, FIELDS) + methodology corpus (METHODOLOGY/DEVELOPMENT_SYSTEM/MAXIMUM_ENGINEERING_REFACTOR/CODING_STANDARDS/DEVELOPMENT_HYGIENE/TESTING_STRATEGY/PIPELINE_METRICS) + governance (FRAMEWORK/SYNTHESIS_RATIONALE) + foundational mechanics (Tier 1 J)
 - **Change authority**: Crystalka via deliberation milestone + amendment plan + landing milestone (precedent: K-L3.1, A'.0.7, A'.4.5)
 - **Review cadence**: `on-change+annual` — review on every change + annual full review (calendar Q1)
 - **Approval gate**: explicit Crystalka lock in deliberation brief
@@ -172,7 +172,7 @@ Each tier defines governance regime: change authority, review cadence, approval 
 
 #### 3.2.2 Tier 2 — Operational live (state of the project)
 
-- **Documents**: LIVE trackers (MIGRATION_PROGRESS, ROADMAP, IDEAS_RESERVOIR-as-index, PHASE_A_PRIME_SEQUENCING) + governance meta (REGISTER, CURRENT_AUTHORITY_SURFACE, BYPASS_LOG) + live closure reports (PERFORMANCE_REPORT_K7, NORMALIZATION_REPORT, CPP_KERNEL_BRANCH_REPORT, NATIVE_CORE_EXPERIMENT) + G-category indices (README.md, docs/README.md, folder indices) + J-category tunable mechanics
+- **Documents**: LIVE trackers (ROADMAP, LEDGER, LEDGER_ARCHIVE, IDEAS_RESERVOIR-as-index) + governance meta (REGISTER, CURRENT_AUTHORITY_SURFACE, BYPASS_LOG) + G-category indices (README.md, docs/README.md, folder indices) + J-category tunable mechanics
 - **Change authority**: executor session per milestone closure protocol (auto-update); Crystalka for strategic adjustments
 - **Review cadence**: `on-closure+quarterly` — review on every closure write + quarterly drift review
 - **Approval gate**: part of closure verification (`DEVELOPMENT_SYSTEM.md` section 5)
@@ -219,11 +219,11 @@ Why Tier 5 needed: ideas cannot fit Tier 1 (not authority), Tier 2 (not state), 
 | **Draft** | Authored but not finalized; revisable freely | Full mutation |
 | **Live** | Actively maintained; mutable on every relevant milestone | Full mutation per closure |
 | **LOCKED** | Change authority via formal amendment milestone only | Restricted mutation |
-| **EXECUTED** | Brief that has been run; historical immutable | Only «Lessons learned» appendable |
+| **EXECUTED** | A brief that has been run, or a finished record; historical immutable | Only «Lessons learned» appendable |
 | **AUTHORED** | Brief authored, awaits execution; revisable via patch brief | Patch-brief mutation pattern |
 | **AUTHORED-SKELETON** | Skeleton brief authored — title + scope + sub-milestones + reads + halt + Q-N seeded + closure protocol stub. Awaits full brief authoring at proper milestone timing | Patch-brief mutation pattern; full brief authoring promotes к AUTHORED |
 | **DEPRECATED** | Superseded by successor; retained for historical context | Read-only with cross-reference |
-| **SUPERSEDED** | Replaced by newer version of same logical document | Read-only with cross-reference |
+| **SUPERSEDED** | Replaced by a newer version of the same logical document, or, for a skeleton, by the brief that did its work | Read-only with cross-reference |
 | **STALE** | Known out-of-date; awaits update or formal archive | Surfaced by audit; not steady state |
 
 The AUTHORED-SKELETON lifecycle (added 2026-05-17 per К10 forward planning skeleton framework brief) captures the upstream state of brief authoring — when the project's forward operational plan is visible in the register before full briefs are authored. Skeletons carry expected scope, sub-milestones, Phase 0 reads, halt conditions, and Q-N seeds; they are revisable via patch brief pattern (precedent: K9_BRIEF_REFRESH_PATCH). Full brief authoring promotes the lifecycle к AUTHORED. Distinguishes from full AUTHORED state where brief is execution-ready.
@@ -240,8 +240,9 @@ Draft → AUTHORED-SKELETON          (skeleton authored from forward planning)
 Draft → EXECUTED                   (Tier 3 closure report authored; a cascade brief at its closing landing)
 
 Live → STALE                       (audit flags review overdue)
-Live → DEPRECATED                  (live tracker retired; example: PHASE_A_PRIME_SEQUENCING absorbed by MIGRATION_PLAN v1.1)
+Live → DEPRECATED                  (live tracker retired; example: PHASE_A_PRIME_SEQUENCING, whose phase is finished)
 Live → SUPERSEDED                  (rare; live tracker replaced by new structure)
+Live → EXECUTED                    (a dated record filed as live: a report of a finished measurement, the plan of a finished campaign)
 
 LOCKED → SUPERSEDED                (amendment milestone produces new version)
 LOCKED → DEPRECATED                (architectural retirement; rare — example: K8.2 v1 brief)
@@ -252,7 +253,7 @@ AUTHORED → SUPERSEDED              (brief replaced by amendment; example: K8.2
 
 AUTHORED-SKELETON → AUTHORED       (full brief authoring complete; promotion)
 AUTHORED-SKELETON → DEPRECATED     (skeleton abandoned without promotion)
-AUTHORED-SKELETON → SUPERSEDED     (skeleton replaced by new skeleton; rare)
+AUTHORED-SKELETON → SUPERSEDED     (skeleton replaced by the brief that did its work, or by a new skeleton)
 
 EXECUTED → DEPRECATED              (historical brief no longer reflects authoritative state)
 EXECUTED → (no further transitions; immutable contract)
@@ -309,8 +310,8 @@ G-CATLIFE rejects each of these combinations unless `special_case_rationale` is 
 `special_case_rationale` is required for a Category x Tier x Lifecycle combination that 3.4.1 forbids, and only for those. A populated rationale is a sanctioned deviation: G-CATLIFE accepts the combination and G-RATIO counts the document (14.5). A combination outside the default matrix (3.4) that 3.4.1 does not forbid is legal without a rationale; the document MAY carry a `provenance_note` saying why it sits there. A `provenance_note` is free text, never an exemption, and no gate reads it. No gate rejects a `special_case_rationale` on a combination 3.4.1 does not forbid; the tool honours and counts any populated one (14.10 item 9).
 
 Examples:
-- `K_CLOSURE_REPORT.md` -- Category A + Tier 1 + AUTHORED: a forbidden pair (Tier 1 + AUTHORED), so the rationale is required
-- `PHASE_A_PRIME_SEQUENCING.md` -- Category A + Tier 2 + Live: outside the matrix, not forbidden; the provenance note says "mutable per phase closure, subordinate to MIGRATION_PLAN -- not LOCKED architecture"
+- `PERSISTENCE_SNAPSHOT_CONTRACT.md` -- Category A + Tier 1 + AUTHORED: a forbidden pair (Tier 1 + AUTHORED), so the rationale is required
+- `K_EXTENSIONS_LEDGER.md` -- Category A + Tier 2 + Live: outside the matrix, not forbidden; the provenance note says which record it accompanies
 - `K_L3_1_AMENDMENT_PLAN.md`, `A_PRIME_0_7_AMENDMENT_PLAN.md` -- Category A + Tier 3 + EXECUTED: outside the matrix, not forbidden; the provenance note says "amendment plans behave like briefs"
 - `IDEAS_RESERVOIR.md` -- Category C + Tier 2 + Live: inside the matrix, no override; it functions as the index for the Category I folder `docs/ideas/`
 
@@ -513,9 +514,8 @@ A meta-entry is a document flagged `is_meta_entry: true` with a `meta_role` (14.
 | DOC-A-PROJECT_AXIOMS | docs/governance/PROJECT_AXIOMS.md | A | 1 | LOCKED | register_framing |
 | DOC-G-REGISTER | docs/governance/REGISTER.yaml | G | 2 | Live | register_derived_archive |
 | DOC-G-CURRENT_AUTHORITY_SURFACE | docs/governance/CURRENT_AUTHORITY_SURFACE.yaml | G | 2 | Live | authority_surface_boot_subset |
-| DOC-G-REGISTER_RENDER | docs/governance/REGISTER_RENDER.md | G | 2 | DEPRECATED | register_rendered_derivative |
 
-The two non-.md entries are not frontmatter documents: the tool emits `DOC-G-REGISTER`, and `REGISTER_SUPPLEMENT.yaml` carries `DOC-G-CURRENT_AUTHORITY_SURFACE` (14.9). `BYPASS_LOG.md` is an operational artifact (regular Tier 2), not a meta-entry, and `VALIDATION_REPORT.md` is a retired report that no command writes. The derived archive's own `is_meta_entry` flags are the authoritative set; this table does not own it.
+The two non-.md entries are not frontmatter documents: the tool emits `DOC-G-REGISTER`, and `REGISTER_SUPPLEMENT.yaml` carries `DOC-G-CURRENT_AUTHORITY_SURFACE` (14.9). `BYPASS_LOG.md` is an operational artifact (regular Tier 2), not a meta-entry. The derived archive's own `is_meta_entry` flags are the authoritative set; this table does not own it.
 
 ### 8.2 Validation rules for meta-entries
 
@@ -610,6 +610,7 @@ If project scope or pipeline configuration changes substantially, framework adap
 | 2.1.9 | 2026-12-22 | REV_4 (CORPUS_REVISION_1) | PATCH -- the closure protocol moved to DEVELOPMENT_SYSTEM section 5: the Tier 2 approval gate (3.2.2) and section 13 cite it; the category B examples (3.1) and the Tier 1 documents (3.2) name DEVELOPMENT_SYSTEM; section 14.8 names the governance workflow, which runs `validate --armed` on a pull request, where it said no CI job does; 3.3.1 and 3.4 name the Draft to EXECUTED path of a cascade brief, which the tool has always accepted; sections 1.1, 10 and 11 no longer call the pipeline session-mode. No schema or gate change. |
 | 2.1.10 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) | PATCH -- section 4.3 names K-L1..K-L19 with their sub-invariants as register requirement entries, in place of K-L1..K-L11. No schema change. |
 | 2.2.0 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) | MINOR -- section 3.2.4 gives the module document its form: which directories have one, what it holds, and that it never lists files, types, examples or tasks. No schema or gate change. |
+| 2.3.0 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) | MINOR -- 3.3.1 gains the transition Live to EXECUTED for a dated record that was filed as live; 14.3 states the form of `first_authored` and `last_modified` and where a missing date comes from; 3.1 and 3.2.2 name the trackers of today; two examples of 3.4.2 name documents that still hold their combination; `REGISTER_RENDER.md` and `VALIDATION_REPORT.md`, written by scripts that are gone, are removed and leave the tables and 14.9. 3.3 and 3.3.1 word EXECUTED and the superseding of a skeleton as they are used; 14.10 lists the unchecked date form; 3.1 and 3.2.1 name documents in force. No gate change. |
 
 The rows above record each version as authored; where the 2.0.0 row or the 7.4 table calls sections 6 and 8 operative until the corpus switch, that held until 2026-07-17 and does not hold now.
 
@@ -622,10 +623,9 @@ The rows above record each version as authored; where the 2.0.0 row or the 7.4 t
 - [PROJECT_AXIOMS.md](./PROJECT_AXIOMS.md) — DualFrontier project axioms (PA-001..PA-004) codifying foundational framing distinct от К-L architectural invariants. Authored at A'.9.1 Phase α Commit 8 per Axiom Option (VII) ratification (Brief A'.9.1 batch 2 deliberation 2026-05-24). FRAMEWORK provides schema; PROJECT_AXIOMS provides framing.
 - [SYNTHESIS_RATIONALE.md](./SYNTHESIS_RATIONALE.md) — 5-standard provenance for selected elements
 - [REGISTER.yaml](./REGISTER.yaml) — derived archive (14.1)
-- [REGISTER_RENDER.md](./REGISTER_RENDER.md) — historical rendered derivative (its generator is retired)
 - [tools/governance/MODULE.md](../../tools/governance/MODULE.md) — .NET governance tool module index
 - [docs/methodology/DEVELOPMENT_SYSTEM.md](../methodology/DEVELOPMENT_SYSTEM.md) section 5 — register integration into closure protocol
-- [docs/MIGRATION_PROGRESS.md](../MIGRATION_PROGRESS.md) — Phase A' history including A'.4.5 closure
+- [docs/MIGRATION_PROGRESS.md](../MIGRATION_PROGRESS.md) — retired tracker; Phase A' history including A'.4.5 closure
 - [docs/architecture/PHASE_A_PRIME_SEQUENCING.md](../architecture/PHASE_A_PRIME_SEQUENCING.md) — Phase A' position of A'.4.5
 
 A'.4.5 deliberation artifacts (Tier 3 design + execution-context):
@@ -660,6 +660,8 @@ The governance tool MIRRORS this framework's law and cites the governing section
 
 **Required** for every enrolled document (a missing field is a G-SCHEMA ERROR):
 `register_id`, `project`, `category`, `tier`, `lifecycle`, `owner`, `version`, `first_authored`, `last_modified`, `content_language`, `next_review_due`.
+
+`first_authored` and `last_modified` are ISO-8601 dates (YYYY-MM-DD). Where a date was not recorded, git gives it: the first commit of the file, and the last commit that changed its body. The tool checks that the two fields are present, not their form.
 
 Enum sets are unchanged from schema 1.0: `category` ∈ {A…J} (§3.1); `tier` ∈ {1…5} (§3.2); `lifecycle` ∈ the nine states (§3.3); `content_language` ∈ {en, ru, mixed} (§9.2). `register_id` matches `DOC-<category>-<NAME>` with `<category>` equal to the document's own `category` (§5; G-NAMESPACE §14.5).
 
@@ -715,11 +717,11 @@ Closure steps. Before a closure commit the executing session edits each changed 
 
 ### 14.9 Transition status -- complete
 
-The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive without gate-checking its entries (14.10); `REGISTER_RENDER.md` is historical (DEPRECATED; its generator is retired).
+The inversion is complete. Schema 2.0 stated the inverted law (2026-07-15); the corpus switch followed (2026-07-17): the corpus runs on frontmatter as the source of truth, the semantic gates are armed and the forward-regime writers are retired (the record is section 12). Meta-entry roles: `DOC-G-REGISTER` carries `meta_role: register_derived_archive` -- the tool emits that self-entry deterministically on every sync; `DOC-G-CURRENT_AUTHORITY_SURFACE` is enrolled through the standing `docs/governance/REGISTER_SUPPLEMENT.yaml`, which carries the non-.md enrolled artifacts and which the tool merges into the archive without gate-checking its entries (14.10); `REGISTER_RENDER.md` was the rendered derivative of the 1.x regime; it was removed on 2026-12-22 and its history is in git.
 
 ### 14.10 Clauses this framework states that the tool does not run
 
-Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below were stated by earlier versions of this framework and are not built; each is a review standard until a gate owns it, and the ledger row F-95 owns them. A check lands only with its row in 14.5 and a failability fixture (14.2).
+Where this framework and the tool differ in substance, the tool's behavior is what runs and the clause is narrowed to it (14.2). The checks below are stated by this framework or were stated by its earlier versions, and are not built; each is a review standard until a gate owns it, and the ledger row F-95 owns them. A check lands only with its row in 14.5 and a failability fixture (14.2).
 
 1. Transition validation -- the 3.3.1 matrix of allowed lifecycle transitions; the tool reads one lifecycle state per run and has no previous state to compare.
 2. Reverse supersession -- the 3.3.2 requirement that the target's `supersedes` / `deprecates` list names the asserting id; G-XREF checks one direction.
@@ -730,3 +732,4 @@ Where this framework and the tool differ in substance, the tool's behavior is wh
 7. Meta-entry rules -- the path constraint, schema-version coupling and cadence constraint of 8.2.
 8. Supplement checks -- G-PATH does not check that the paths in `REGISTER_SUPPLEMENT.yaml` exist, and no gate reads its entries.
 9. Rationale placement -- a `special_case_rationale` on a combination that 3.4.1 does not forbid is not rejected: G-CATLIFE honours it as an exemption (a no-op there) and G-RATIO counts it.
+10. Date form -- `first_authored` and `last_modified` are checked for presence, not for the YYYY-MM-DD form (14.3).

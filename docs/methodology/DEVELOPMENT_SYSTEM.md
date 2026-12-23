@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: '1.0.0'
+version: '1.0.1'
 first_authored: 2026-12-22
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q2
 title: Development system
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'BORN LOCKED at 1.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the law for how a change to this repository is made. It owns the process rules that had no home and points at every rule that has one.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. Section 12 no longer lists the deprecated MIGRATION_PROGRESS as a citer to re-check.'
 reviewer: Crystalka
 ---
 
@@ -415,11 +415,12 @@ A rule of this document that gains a check names that check here in the same lan
 
 An amendment follows the protocol of CODING_STANDARDS section 10.1, applied to this document. Its citers are
 re-checked in the same change: METHODOLOGY, CODING_STANDARDS, TESTING_STRATEGY, DEVELOPMENT_HYGIENE,
-RESERVED_SURFACE_MUTABILITY, FRAMEWORK, the two templates, the ledger header, MIGRATION_PROGRESS,
+RESERVED_SURFACE_MUTABILITY, FRAMEWORK, the two templates, the ledger header,
 REQUIREMENTS.yaml and the two README files.
 
 A rule that finds a better home moves there whole, and a pointer replaces it here.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 12 drops MIGRATION_PROGRESS from the citers that an amendment re-checks: the file is DEPRECATED. No rule changes. |
 | 1.0.0 | 2026-12-22 | REV_4 (CORPUS_REVISION_1). First version. The closure protocols and the brief-integration rules come from METHODOLOGY sections 12.7, 12.8 and 12.9; the dispatch, the review rounds, the stopping rule, the small act, the verdicts, the pause and the friction loop are written for the first time. |

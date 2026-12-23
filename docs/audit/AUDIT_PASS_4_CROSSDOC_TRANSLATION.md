@@ -6,8 +6,8 @@ tier: 3
 lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0
-first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+first_authored: 2026-05-02
+last_modified: 2026-05-10
 content_language: en
 next_review_due: null
 title: Audit Pass 4 — Cross-doc Translation

@@ -44,6 +44,10 @@ tests/DualFrontier.Core.Benchmarks/DualFrontier.Core.Native.dll
 
 # Workflow-generated dotnet test logs (per-milestone baseline / verification
 # captures via PowerShell Tee-Object). Local-only ephemeral artifacts; the
-# authoritative outcome lives in the closure commit message and MIGRATION_PROGRESS.md.
+# authoritative outcome lives in the closure commit message and docs/governance/AUDIT_TRAIL.yaml.
 /.k*_*_dotnet_test.log
 .claude/scheduled_tasks.lock
+.claude/settings.local.json
+
+# Captured output of a local run (smoke, test) at the root.
+/*.log

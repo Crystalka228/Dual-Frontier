@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.1
+version: 1.0.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -14,7 +14,7 @@ title: Time & Consistency Model — canonical time vocabulary, visibility table,
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. The four RNG sites and the world-seed source are re-measured; the scope of the RNG rule is unchanged.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -23,7 +23,7 @@ provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RA
 
 > **Document class: RATIFIED — normative law in force (EVT-2026-07-17-DRAFTS_RATIFICATION).** The A4 time/consistency contract, produced by the Architecture Decomposition & Contracts session 2026-07-15 (report: [ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). Every architecture statement about time or visibility MUST be expressible in the §1 vocabulary, and every determinism claim MUST cite a §5 class. Anchors authored against HEAD `6f39903`; code re-verified unchanged and doc anchors retargeted to the LOCKED v1.0.0 successors at ratification HEAD `48983c4`. **Carve-out:** where a specifically-named LOCKED text still carries a conflicting sentence (§7 inventory), that text governs its specific point until the named forward amendment lands; §7.1 and §7.5 were resolved in place by the corpus rework and are recorded closed.
 
-**Forward amendment queue** (recorded in docs/ROADMAP.md as named forward work; folds NOT executed at ratification):
+**Forward amendment queue** (recorded here; `docs/ROADMAP.md`, section Pending amendments, points here; folds NOT executed at ratification):
 
 | This document's section | Deferred destination |
 |---|---|
@@ -261,6 +261,7 @@ D1 requires exactly this much. Option B of §5.2 additionally requires the damag
 
 | Version | Date | Change |
 |---|---|---|
+| **1.0.2** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.0.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 4.3, 5 and 6 name the four RNG sites where they are, the scenario seeder included, and the manifest seed that exists. The scope of the section 6 rule is unchanged. |
 
 ## See also

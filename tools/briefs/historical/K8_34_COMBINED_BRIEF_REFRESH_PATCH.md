@@ -7,14 +7,14 @@ lifecycle: SUPERSEDED
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-14
-last_modified: 2026-05-14
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: K8.3+K8.4 Combined Brief Refresh Patch (v1) — SUPERSEDED
 superseded_by: DOC-D-K8_34_COMBINED_V2
 last_modified_commit: 54c6658
 review_cadence: on-status-transition
-last_review_date: 2026-05-14
+last_review_date: 2026-12-22
 last_review_event: 'Patch v1 absorbed into v2.0 — its 5 findings (API-surface corrections for Phases 0-3) executed cleanly to b903b91; its NativeWorldTestFixture-delegates-to-RegisterAll decision (§7.3) and Lesson #7 carried forward'
 reviewer: Crystalka
 risks_referenced:

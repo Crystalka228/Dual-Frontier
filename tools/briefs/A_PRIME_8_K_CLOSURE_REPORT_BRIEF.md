@@ -3,23 +3,24 @@ register_id: DOC-D-A_PRIME_8_K_CLOSURE_REPORT
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: AUTHORED-SKELETON
+lifecycle: SUPERSEDED
 owner: Crystalka
 version: 0.1
 first_authored: 2026-05-17
-last_modified: 2026-05-17
+last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: А'.8 K-Series Closure Report (SKELETON)
 last_modified_commit: 8b47133
 review_cadence: on-status-transition
-last_review_date: 2026-05-17
-last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+last_review_date: 2026-12-22
+last_review_event: 'Skeleton of the K-series closure report brief, replaced by the authoring brief and closed by REV_6.'
 reviewer: Crystalka
 risks_referenced:
 - RISK-014
 capa_entries_referenced: []
 provenance_note: Skeleton brief for К-series formal closure report. Substantial scope (~3-6 weeks). 8-part structure (chronology, К-L invariants, empirical results, lessons, pipeline metrics, Roslyn analyzer prep, K→M transition, open work). Awaits full brief authoring at К10 execution closure (А'.7) timing.
+superseded_by: DOC-D-K_CLOSURE_AUTHORING_BRIEF
 ---
 
 # А'.8 K-Series Closure Report — Execution Brief (SKELETON)

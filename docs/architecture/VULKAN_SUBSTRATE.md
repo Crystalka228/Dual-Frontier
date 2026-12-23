@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.8
+version: 1.0.9
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.7 -> 1.0.8: section 4.3 says that no buffer swap belongs between diffusion iterations; section 0.2 row L3 counts 31 XCB declarations; section 6.1 gives CPU reference kernels to the diffusion shader only. No lifecycle transition (LOCKED).'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.8 -> 1.0.9: the pointers at forward work name the ROADMAP sections V substrate and UI_1. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -75,7 +75,7 @@ The following decisions are committed foundation. Departure requires an explicit
 
 ## §1 Shipped surface census
 
-Everything in this section is evidence-marked current truth at HEAD `35364c2`. Forward state, sequencing, and gating live in [ROADMAP §Native foundation tracks](../ROADMAP.md) — the single forward-state authority. Verification-evidence rows for К-L-bound claims are tracked in the К-L14 evidence dashboard, not here.
+Everything in this section is evidence-marked current truth at HEAD `35364c2`. Forward state, sequencing, and gating live in [ROADMAP §V substrate](../ROADMAP.md) — the single forward-state authority. Verification-evidence rows for К-L-bound claims are tracked in the К-L14 evidence dashboard, not here.
 
 ### 1.1 Primitive census
 
@@ -221,7 +221,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 `mods/Directory.Build.targets` performs manifest copy plus the Release `hotReload` rewrite only — **no mod build compiles shaders today** (`mods/Directory.Build.targets:23-26` manifest copy, `:36-45` Release rewrite). The production binary depends on `vulkan-1.dll` + pre-compiled `.spv` files; no shader-compiler dependency ships.
 
-> **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). A V2 `wave.comp` line joins the `CompileShaders` target when V2 ships. Planned — see [ROADMAP §Native foundation tracks](../ROADMAP.md).
+> **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). A V2 `wave.comp` line joins the `CompileShaders` target when V2 ships. Planned — see [ROADMAP §V substrate](../ROADMAP.md).
 
 ### 1.5 Test surface
 
@@ -301,7 +301,7 @@ while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs:80`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §Native foundation tracks](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs:80`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
@@ -397,7 +397,7 @@ Per К-L17 (KERNEL_ARCHITECTURE.md Part 0), display output is composed from laye
 
 **Wiring truth.** The composition framework is on disk and test-exercised (`tests/DualFrontier.Application.Tests/Display/`), but the production render path does **not** route through it: `LauncherRenderer` drains the bridge and records sprites directly (§2.2), and `CompositionFramework` has zero production consumers at HEAD. К-L17's three-layer model is therefore framework-shipped, composition-pending.
 
-> **FENCED (target / planned — not current truth):** The К-L17 composed pipeline — (1) **SimStateLayer**: the V substrate render path as the default layer slot, reading slot tail for pipeline-managed display state (К-L16 `D × tick_period` latency) or current state for К-L7 sync fields; (2) **IntentOverlayLayer**: current input state read from `InputEventQueue` at display-tick time, ≤ 16 ms contract (blocked today on the same missing input forwarding as §2.2); (3) **CombatFeedbackLayer**: Fast-tier event consumers per К-L15 (KERNEL_ARCHITECTURE.md Part 0) rendering damage numbers/hit feedback, ≈ ≤ 17 ms event-to-visible. Composition order: SimState first, intent + combat overlays on top, static layers last. Mod-registered layers use `[Layer(LayerType.Intent | CombatFeedback)]` plus registry-emitted `kernel.layer.intent:{FQN}` / `kernel.layer.combat_feedback:{FQN}` tokens (observable via `GetKernelCapabilities()`, not manifest-declarable — MOD_OS_ARCHITECTURE.md §3.2) — vanilla layers register through the identical pattern per К-L9. Wiring the framework into the Launcher path is Planned — see [ROADMAP §Native foundation tracks](../ROADMAP.md).
+> **FENCED (target / planned — not current truth):** The К-L17 composed pipeline — (1) **SimStateLayer**: the V substrate render path as the default layer slot, reading slot tail for pipeline-managed display state (К-L16 `D × tick_period` latency) or current state for К-L7 sync fields; (2) **IntentOverlayLayer**: current input state read from `InputEventQueue` at display-tick time, ≤ 16 ms contract (blocked today on the same missing input forwarding as §2.2); (3) **CombatFeedbackLayer**: Fast-tier event consumers per К-L15 (KERNEL_ARCHITECTURE.md Part 0) rendering damage numbers/hit feedback, ≈ ≤ 17 ms event-to-visible. Composition order: SimState first, intent + combat overlays on top, static layers last. Mod-registered layers use `[Layer(LayerType.Intent | CombatFeedback)]` plus registry-emitted `kernel.layer.intent:{FQN}` / `kernel.layer.combat_feedback:{FQN}` tokens (observable via `GetKernelCapabilities()`, not manifest-declarable — MOD_OS_ARCHITECTURE.md §3.2) — vanilla layers register through the identical pattern per К-L9. Wiring the framework into the Launcher path is Planned — see [ROADMAP §V substrate](../ROADMAP.md).
 
 ### 2.7 Asset pipeline
 
@@ -450,7 +450,7 @@ Per К-L9 «vanilla = mods» (KERNEL_ARCHITECTURE.md Part 0), compute shaders be
 > }
 > ```
 >
-> The registration surface, per-mod resource tracking (feeding §3.3), and the demonstration mods (mana, electricity, movement — the Q-R-1 M-V series) are Planned — see [ROADMAP §Native foundation tracks](../ROADMAP.md). Exact API law at landing time is [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)'s to ratify.
+> The registration surface, per-mod resource tracking (feeding §3.3), and the demonstration mods (mana, electricity, movement — the Q-R-1 M-V series) are Planned — see [ROADMAP §V substrate](../ROADMAP.md). Exact API law at landing time is [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)'s to ratify.
 
 ### 3.2 On-disk truth
 
@@ -467,7 +467,7 @@ The mod-unload chain (MOD_OS_ARCHITECTURE.md §9-series law) includes a V-substr
 - **No native primitive exists.** `df_vulkan_unload_mod_resources` has **no symbol in the native tree** (grep over `native/` headers and sources: zero hits) — the predecessor presented the C signature and `VulkanModUnloadResult` struct as a landed ABI; on disk they are design-only, mirrored in shape by the managed `Result` class. This document records the C-level surface as design, not shipped.
 - **Precondition already real.** The К-L18 quiescent-state check that must precede Step 3.6 *is* shipped — `df_pipeline_is_quiescent` (§2.5) — so the ordering contract holds even while the cleanup body is vacuous.
 
-> **FENCED (target / planned — not current truth):** Full implementation lands when mod-registered Vulkan resources exist to clean: the native `df_vulkan_unload_mod_resources(const char* mod_id, VulkanModUnloadResult* out)` primitive performing `vkDestroyPipeline` / `vkFreeDescriptorSets` / `vkDestroyBuffer` / `vkDestroyImage` over per-mod-tracked handles, best-effort sequential, error messages surfaced in the result struct; the managed wrapper switches from placeholder to P/Invoke translation. Per-mod resource tracking parallels the pipeline-registration bookkeeping of §4.3. Sequenced with the mod-facing registration surface (§3.1) — see [ROADMAP §Native foundation tracks](../ROADMAP.md); [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) holds no per-handle lifetime rows for them; they are added there with the registration surface.
+> **FENCED (target / planned — not current truth):** Full implementation lands when mod-registered Vulkan resources exist to clean: the native `df_vulkan_unload_mod_resources(const char* mod_id, VulkanModUnloadResult* out)` primitive performing `vkDestroyPipeline` / `vkFreeDescriptorSets` / `vkDestroyBuffer` / `vkDestroyImage` over per-mod-tracked handles, best-effort sequential, error messages surfaced in the result struct; the managed wrapper switches from placeholder to P/Invoke translation. Per-mod resource tracking parallels the pipeline-registration bookkeeping of §4.3. Sequenced with the mod-facing registration surface (§3.1) — see [ROADMAP §V substrate](../ROADMAP.md); [RESOURCE_OWNERSHIP_AND_LIFETIME.md](./RESOURCE_OWNERSHIP_AND_LIFETIME.md) holds no per-handle lifetime rows for them; they are added there with the registration surface.
 
 ---
 
@@ -716,6 +716,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 |---|---|
 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) (v1.0.6 → v1.0.7 PATCH): §3.2 `IModApi.Fields` is not wired in production; the §3.2 mod census and the title say what is on disk; §3.3 pointer to the lifetime document. |
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
+| 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-07-18 | EQ_A4_RENDER_TAIL Cascade D (v1.0.3 → v1.0.4 PATCH): §2.3 swapchain recreation unfenced to current truth — prepare-before-reclaim Realized (M6: VulkanSwapchain.Recreate + Runtime.RecreateFramebuffersForSwapchain + PrepareBeforeReclaim); §6.3 device-lost unfenced — fail-fast v1 Realized (M9: DeviceLost.ThrowIfLost → DeviceLossBoundary → Environment.FailFast, no recovery); §8 OQ-V1 + OQ-V3 CLOSED; owned by ELT §2.5 / §4 class 6 / OQ-3 and IAC §4/§7. |
 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-1..R3-8; register 0.1.0 → 0.1.1): slot-header anchor `:47-70`→`:45-64`; targets anchor split (`:23-26` copy + `:36-45` rewrite); compute-surface range →`:551-577`; §2.5 test-count claim re-anchored to current disk truth (7 dedicated interop tests; 35/14 = К10.3 v2 closure record); §5.4 waitIdle census scoped to production call sites; OQ-V6 pointer §4.6→§4.3 (successor map); cinzel wording → never-committed/git-ignored truth; §2.6 layer tokens corrected to registry-emitted observables (not manifest-declarable, MOD_OS §3.2). |
 | 2026-07-15 | Authored as successor of DOC-A-VULKAN_SUBSTRATE (v1.2.0) per the corpus rework: current-truth/target separation via FENCED blocks; §3.4 field-id sketch corrected to the shipped string-id ABI; device-lost, input-discard, swapchain-protocol, queue-topology, waitIdle-census, unload-placeholder, and memory-budget truths pinned to HEAD `35364c2`; closure-evidence tables and migration narrative retired to the historical predecessor. |

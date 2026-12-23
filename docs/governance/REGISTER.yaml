@@ -32,7 +32,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -45,7 +45,7 @@ documents:
   last_modified_commit: edb267a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.1.2 -> 1.1.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law and its deferred analyzer family carry their current numbers, K-L21 and DFK021. No rule, severity or shipped ID changes.'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.3 -> 1.1.4. Citations of finished phases point at the ROADMAP history report. No rule, severity or shipped ID changes.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. Section 6 describes the shutdown transaction as built, and the owner table, the fault rules, the verification table and the open questions follow the code.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. World shutdown is stated as the built transaction, and the fault path, the swapchain protocol, Degraded, the test-coverage table and the open questions follow the code.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -359,7 +359,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -368,7 +368,7 @@ documents:
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.1.1 -> 1.2.0. R9 settled for the session root and the shutdown transaction (session state machine still open); R5/R6 re-read against the one managed DomainEventBus, open target the managed-to-native cutover (F-57); K-L21 for the Mod API law.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1. The amendment queue is recorded in this document, and the two citations of EQ-b name where the shipped part is recorded; P3 of section 4 names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -459,7 +459,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.0.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -469,7 +469,7 @@ documents:
   - DOC-A-FIELDS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone; section 3 says that no shipped kernel writes the back buffer. No lifecycle transition (LOCKED).'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.3 -> 1.0.4. Section 11 cites the ROADMAP section by name instead of quoting a row that is gone.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -479,7 +479,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.0
+  version: 2.3.0
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.1.10 -> 2.2.0 2026-12-22 (REV_5B (CORPUS_REVISION_1)): section 3.2.4 states which directories have a module document, what it holds and what it never holds (operator ruling 2026-12-22). No schema or gate change. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 2.2.0 -> 2.3.0 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the transition Live to EXECUTED for a dated record filed as live (operator ruling 2026-12-22); the form of the two date fields; the two generated leftovers leave the tables. No gate change. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.3
+  version: 1.2.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. Section 0 examples in the past tense; the system-id allocation re-anchored to EngineComposer.CreateSession; the CI sentences corrected. No rule changes.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.3
+  version: 1.4.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. Wiring notes, artifact lines, the bootstrap sequence, the ownership paragraph and the dependency facts outside the invariant texts and the summary table now describe EngineSession, one managed bus, an empty native scheduler graph and the csproj files as they are.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.4.3 -> 1.4.4. The cross-reference table sends the K-series record to the ROADMAP history report.
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -670,18 +670,18 @@ documents:
   project: Dual Frontier
   category: A
   tier: 1
-  lifecycle: AUTHORED
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0.2
-  first_authored: 2026-06-12
+  first_authored: 2026-05-23
   last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2027-05-23
+  next_review_due: "null"
   title: DualFrontier К-Series Formal Closure Report
   last_modified_commit: 3fc90c5
-  review_cadence: on-change+annual
+  review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.1 -> 1.0.2 2026-12-22 (REV_5A (CORPUS_REVISION_1)): one dated note under the title marks the report as the record of the A-prime.8 closure and points at KERNEL_ARCHITECTURE Part 0. The body is unchanged.'
+  last_review_event: Dated record of the K-series formal closure at A'.8 (2026-05-23), closed as a record by REV_6.
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L14
@@ -693,7 +693,6 @@ documents:
   - REQ-K-L16
   - REQ-K-L17
   - REQ-K-L18
-  special_case_rationale: "Tier 1 AUTHORED override per Q-N-8-4 LOCKED 2026-05-23 amendment к Meta-Q1 Session 1 LOCKED commitment. К-closure report carries load-bearing material (К-L14 canonical text §1.2 + К-Lxx invariants enumeration §2 + К-L14 evidence baseline 9 verifications §3 + К-extensions designation §4.3 + Lessons promotion §6 + Roslyn rules §7 + forward sequencing §9) = architectural authority surface, NOT pure history. Tier 1 appropriate per FRAMEWORK §3.4 hierarchy. Initial lifecycle AUTHORED (not LOCKED); LOCKED transition deferred к downstream review when forward evidence accumulates (e.g., 6 months post-closure across К-extensions cascades + V substrate evolution + A'.9 Roslyn analyzer milestone + Mod API lock). К-L14 canonical text content (per Q-N-8-2 verbatim) is LOCKED within AUTHORED document body — sub-element LOCK within parent AUTHORED parallel к К-L7+К-L7.1 / К-L15+К-L15.1 sub-invariant precedent. Canon-carrier update per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [2]): the К-Lxx canonical texts now live in DOC-A-KERNEL_ARCHITECTURE Part 0 (LOCKED v1.0.0, sole carrier — resolves session finding N-1); this report remains the К-closure evidence record and the ratified home of the К-L14 full thesis (§1.2, Q-N-8-2 exception)."
 - register_id: DOC-A-K_EXTENSIONS_LEDGER
   path: docs/architecture/K_EXTENSIONS_LEDGER.md
   project: Dual Frontier
@@ -705,12 +704,12 @@ documents:
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: К-extensions Cascade Ledger — Dual Frontier
   last_modified_commit: 59c1802
   review_cadence: on-change+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the two forward items name the Mod API law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the forward list gives way to a pointer at ROADMAP, finished records are named as finished, and a retired-tool footer is removed.'
   reviewer: Crystalka
   provenance_note: "Companion artifact к K_CLOSURE_REPORT.md tracking К-extensions cascade narratives post-А'.8 closure event boundary. Created К-extensions cascade #2 ε4 per Q-G-11 LOCKED (d) — separate companion document over inline expansion of closure report. Sister к K_L14_EVIDENCE_DASHBOARD.md (metrics) + PHASE_A_PRIME_SEQUENCING.md (chronology)."
 - register_id: DOC-A-K_L14_EVIDENCE_DASHBOARD
@@ -724,12 +723,12 @@ documents:
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: К-L14 Evidence Dashboard
   last_modified_commit: 5c34946
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the Mod API candidate row names the law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the log states that it stops at verification #14, and the forecast table gives way to a pointer at ROADMAP.'
   reviewer: Crystalka
   provenance_note: "Category A + Tier 2 Live: forward-evolving dashboard appended per cascade closure. The original AUTHORED-SKELETON override (populated к Tier 2 Live при 3+ post-closure verifications) resolved at A'.9.1 Phase δ (2026-07-02) — §6 gate satisfied at verification #14 (four post-closure entries #11/#12/#13/#14; schema stable since #11); promoted to Live. Tier 2 Live → Tier 1 LOCKED remains gated on К-L14 thesis credibility maturity (post-Phase B+; criterion 5 deferred status resolved)."
 - register_id: DOC-A-K_L3_1_AMENDMENT_PLAN
@@ -871,7 +870,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.5.0
+  version: 1.5.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -883,7 +882,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 1.4.3 -> 1.5.0 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the fault path is stated as the scheduler and the bus route it -- detection and quarantine are present truth, nothing surfaces a fault (F-97) -- and event routing, the shutdown use of UnloadAll and the K-L21 numbering match the code. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.5.0 -> 1.5.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): closed milestones are cited in the ROADMAP history report, open ones in ROADMAP. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -985,20 +984,21 @@ documents:
   project: Dual Frontier
   category: A
   tier: 2
-  lifecycle: Live
+  lifecycle: DEPRECATED
+  deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
-  version: Live
-  first_authored: 2026-06-12
+  version: 1.0
+  first_authored: 2026-05-10
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Phase A' sequencing — K-L3.1 to M-series begins
   last_modified_commit: f2e6df2
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the forward phase after A-prime.9 names the Mod API law K-L21 and its analyzer family DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: Live to DEPRECATED; the phase it sequences is finished.'
   reviewer: Crystalka
-  provenance_note: 'Category A + Tier 2 + Live override: document is mutable per phase closure, subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA — not LOCKED architecture per Pass 2 §1.3'
+  provenance_note: 'Category A + Tier 2: a planning record subordinate to MIGRATION_PLAN_KERNEL_TO_VANILLA, never LOCKED architecture (Pass 2 §1.3)'
 - register_id: DOC-A-PROJECT_AXIOMS
   path: docs/governance/PROJECT_AXIOMS.md
   project: Dual Frontier
@@ -1082,7 +1082,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.0.4
   first_authored: 2026-05-12
   last_modified: 2026-12-22
   content_language: en
@@ -1092,7 +1092,7 @@ documents:
   meta_role: register_provenance
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.2 -> 1.0.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): section 2.1.2 states the K-L range the requirement entries hold. No schema change.'
+  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7 no longer links the rendered register, which is removed, and calls the register derived. No schema change.'
   reviewer: Crystalka
 - register_id: DOC-A-THREADING
   path: docs/architecture/historical/THREADING.md
@@ -1140,7 +1140,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1149,7 +1149,7 @@ documents:
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. The four RNG sites and the world-seed source are re-measured; the scope of the RNG rule is unchanged.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1159,15 +1159,15 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 1.5.2
+  version: 1.6.0
   first_authored: 2026-07-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
   review_cadence: on-change
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.5.1 -> 1.5.2. The section 2 baseline carries the date it was measured; the BD-6 measured context is corrected. BD-6 stays open.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.
   reviewer: Crystalka
 - register_id: DOC-A-VISUAL_ENGINE
   path: docs/architecture/historical/VISUAL_ENGINE.md
@@ -1229,7 +1229,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.8
+  version: 1.0.9
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1239,7 +1239,7 @@ documents:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.7 -> 1.0.8: section 4.3 says that no buffer swap belongs between diffusion iterations; section 0.2 row L3 counts 31 XCB declarations; section 6.1 gives CPU reference kernels to the diffusion shader only. No lifecycle transition (LOCKED).'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.8 -> 1.0.9: the pointers at forward work name the ROADMAP sections V substrate and UI_1. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1265,7 +1265,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.2.0
+  version: 4.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1273,7 +1273,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. Section 8.1 gives the subject of a merge of main; section 9 points at DEVELOPMENT_HYGIENE section 3. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 4.2.0 -> 4.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 5.2 cites the ROADMAP history report for the dissolved Phase 6. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1282,7 +1282,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.2.0
+  version: 3.2.1
   first_authored: 2026-06-29
   last_modified: 2026-12-22
   content_language: en
@@ -1290,7 +1290,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates and counts the configuration of the governance tool as document tier; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 3.2.0 -> 3.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the repository map and section 3 no longer name the root logs and the two generated files, which are removed. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1302,7 +1302,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.0
+  version: 1.0.1
   first_authored: 2026-12-22
   last_modified: 2026-12-22
   content_language: en
@@ -1310,7 +1310,7 @@ documents:
   title: Development system
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'BORN LOCKED at 1.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the law for how a change to this repository is made. It owns the process rules that had no home and points at every rule that has one.'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. Section 12 no longer lists the deprecated MIGRATION_PROGRESS as a citer to re-check.
   reviewer: Crystalka
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
@@ -1339,7 +1339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.0
+  version: 2.0.1
   first_authored: 2026-07-17
   last_modified: 2026-12-22
   content_language: mixed
@@ -1347,7 +1347,7 @@ documents:
   title: Dual Frontier development methodology
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MAJOR 1.14.4 -> 2.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the document becomes the research narrative of three pipeline eras and process law leaves for DEVELOPMENT_SYSTEM and FRAMEWORK behind pointers under unchanged section numbers and headings, with no lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A07-6
@@ -1405,16 +1405,16 @@ documents:
   tier: 2
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.4
+  version: 1.0.5
   first_authored: 2026-07-02
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Reserved-surface mutability license
   last_modified_commit: 0411bb0
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.0.3 -> 1.0.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 4 points at KERNEL_ARCHITECTURE Part 0 for the К-L set and corrects the reserved law to К-L21; register and closure citations re-pointed at FRAMEWORK section 14 and DEVELOPMENT_SYSTEM. The lifecycle bullet points at FRAMEWORK section 3.3.1. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 1.0.4 -> 1.0.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 4 read against KERNEL_ARCHITECTURE Part 0; the script warning and the lesson note corrected. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Category B methodology at Tier 2 (vs Category B standard Tier 1) per STANDING_LAW_CASCADE_BRIEF §1 D1 spec — the mutability license is operational law consulted per-cascade and reviewed on the Tier 2 quarterly calendar; it pins HOW Tier-1 authorities are cited and how trivial-surface deviations are recorded, without itself being a Tier-1 authority surface (anything not cataloged mutable remains immutable-or-adjudicate).
 - register_id: DOC-B-TESTING_STRATEGY
@@ -1424,7 +1424,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.4
+  version: 2.3.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1432,7 +1432,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1441,15 +1441,15 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 0.1.1
+  version: 0.1.2
   first_authored: 2026-05-06
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q2
   title: Ideas Reservoir (index for docs/ideas/ Category I bank)
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-07-17
-  last_review_event: 'DRAFTS_RATIFICATION C8 (F-39 rider): three dangling "METHODOLOGY §7.1 determinism" citations re-anchored to TIME_AND_CONSISTENCY_MODEL §5 (ratified LOCKED this cascade). PATCH 0.1 → 0.1.1.'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: the statements about ROADMAP and the old phase numbers follow the new plan, and claims of mechanisms that do not exist are corrected.'
   reviewer: Crystalka
   provenance_note: Post-A'.4.5 functions as index for Category I docs/ideas/ folder; existing content preserved verbatim; individual ideas grow as separate files in docs/ideas/ over time
 - register_id: DOC-C-LEDGER
@@ -1463,9 +1463,11 @@ documents:
   first_authored: 2026-11-22
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; the header names the home of the phase history; F-36 closed, F-4, F-95 and F-101 brought up to date.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
   path: docs/LEDGER_ARCHIVE.md
@@ -1478,26 +1480,29 @@ documents:
   first_authored: 2026-11-22
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; F-36 received.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
   path: docs/MIGRATION_PROGRESS.md
   project: Dual Frontier
   category: C
   tier: 2
-  lifecycle: Live
+  lifecycle: DEPRECATED
+  deprecated_by: DOC-C-ROADMAP
   owner: Crystalka
-  version: Live
-  first_authored: 2026-07-02
+  version: 1.0
+  first_authored: 2026-05-07
   last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Native Migration — Progress Tracker
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the scope list names the current K-L range and the next-milestone row names the Mod API law K-L21.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: retired; the plan of what is next is docs/ROADMAP.md.'
   reviewer: Crystalka
 - register_id: DOC-C-ROADMAP
   path: docs/ROADMAP.md
@@ -1506,17 +1511,17 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: Live
+  version: 2.0.0
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Roadmap
   supersedes:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22: the deferred analyzer family of the Mod API law carries its current numbers, K-L21 and DFK021.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: rewritten as the plan of what is next; the old body is kept whole in docs/reports/ROADMAP_HISTORY_REPORT.md.'
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -1529,11 +1534,11 @@ documents:
   first_authored: 2026-10-12
   last_modified: 2026-11-21
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: Secret scanning
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-11-21
-  last_review_event: 'REV_0 C1 enrollment (2026-11-21): frontmatter prepended so the document joins the register; body unchanged since PR #56'
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the Gitleaks workflow and the ignore file; nothing false found.'
   reviewer: Crystalka
 - register_id: DOC-D-ARCHITECTURE_RECON_BRIEF
   path: tools/briefs/ARCHITECTURE_RECON_BRIEF.md
@@ -1794,43 +1799,43 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: AUTHORED-SKELETON
+  lifecycle: SUPERSEDED
   owner: Crystalka
   version: 0.1
   first_authored: 2026-05-17
-  last_modified: 2026-05-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: А'.8 K-Series Closure Report (SKELETON)
   last_modified_commit: 8b47133
   review_cadence: on-status-transition
-  last_review_date: 2026-05-17
-  last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+  last_review_date: 2026-12-22
+  last_review_event: Skeleton of the K-series closure report brief, replaced by the authoring brief and closed by REV_6.
   reviewer: Crystalka
   risks_referenced:
   - RISK-014
   capa_entries_referenced: []
   provenance_note: Skeleton brief for К-series formal closure report. Substantial scope (~3-6 weeks). 8-part structure (chronology, К-L invariants, empirical results, lessons, pipeline metrics, Roslyn analyzer prep, K→M transition, open work). Awaits full brief authoring at К10 execution closure (А'.7) timing.
+  superseded_by: DOC-D-K_CLOSURE_AUTHORING_BRIEF
 - register_id: DOC-D-A_PRIME_9_0_AMENDMENTS_LOG
   path: docs/architecture/A_PRIME_9_0_AMENDMENTS_LOG.md
   project: Dual Frontier
   category: D
-  tier: 4
-  lifecycle: AUTHORED
+  tier: 3
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-24
-  last_modified: 2026-05-24
+  last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 
+  next_review_due: "null"
   title: A_PRIME_9_0_AMENDMENTS_LOG — A'.9.0 Reconnaissance Cascade Post-Closure Amendments Log (4 amendments + Option γ Hybrid)
-  review_cadence: on-Brief-A'.9.1-deliberation
-  last_review_date: 2026-05-24
-  last_review_event: "A'.9.0 post-closure amendments authored 2026-05-24 by Claude Opus 4.7 в deliberation session continuation (post-execution review). 4 amendments captured per Crystalka post-execution review: Amendment #1 (Defect 1 — Q-K count divergence 42 vs 45 — §1.2 executive summary omits 3 cross-cutting Q-Ks; effective total = 45 + Q-K-46 = 46 forward для Brief A'.9.1); Amendment #2 (Defect 2 — §2.1 duplication removal — synthesis artifact; Phase 0 cleanup task); Amendment #3 (5-rule deferral DF009/DF012/DF015/DF018/DF020 family от A'.9.1 first-batch к К-L20 LOCK cascade per Mod-OS-coupling rationale; refined first-batch = 13 rules); Amendment #4 (test exclusion principle formalization per Crystalka direction «исключить из тестирования, так как там нечего тестировать, и это лишь будет врать о проделанной работе»; mechanism = xUnit `[Trait(\"Category\", \"ReservedStub\")]` + `dotnet test --filter \"Category!=ReservedStub\"`; DFL025 family analyzer rules proposed; cascade #3 retroactive empirical check Q3 confirmed Possibility A — cascade #3 К-L14 #12 status remains CLEAN). Option γ Hybrid ratified — preserves A'.9.0 closure integrity без rewriting committed history + provides Brief A'.9.1 single forward-input artifact + sets precedent для future post-closure refinements. К-L14 thesis preserved (zero substrate touch; pure governance artifact addition). Lesson #N13 commit integrity discipline applied (honest discovery + clean correction, не silent fixup). 5 Q lock summary: Q1 Option γ / Q2 (c) defer formal METHODOLOGY codification к Brief A'.9.1 closure / Q3 ran cascade #3 retroactive check now / Q4 (b) xUnit Trait + dotnet test filter / Q5 (i) section-per-amendment format."
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: Record of the four post-closure amendments to the A'.9.0 reconnaissance, consumed by the A'.9.1 brief and closed by REV_6.
   reviewer: Crystalka
   risks_referenced: []
   capa_entries_referenced: []
-  special_case_rationale: "Post-closure amendments artifact preserving A'.9.0 cascade closure integrity while capturing 4 refinements forward для Brief A'.9.1 deliberation input. Authored 2026-05-24 by Claude Opus 4.7 в continuation of A'.9.0 deliberation session after Crystalka post-execution review surfaced 4 amendments requiring capture before push к origin/main. Option γ Hybrid amendments log ratified over Option α (in-place edit / history rewrite) and Option β (push as-is + Brief A'.9.1 Phase 0 absorbs) — Option γ preserves committed history integrity, captures amendments timestamped + reasoned (governance discipline), provides Brief A'.9.1 single forward-input artifact (report + amendments log together), and sets precedent для future post-closure refinements likely к recur. Authority chain post-amendments: A_PRIME_9_RECONNAISSANCE_REPORT primary deliverable (historically accurate at execution time) + this amendments log (forward refinements; supersedes для forward sequencing where conflicts arise) + Brief A'.9.1 deliberation input = report + amendments log together. К-L14 thesis preservation: zero production code touched / zero substrate API surface modified / zero test code touched / К-L14 evidence count unchanged at 13 (cascade #3 #12 + A'.9.0 #13 baseline preserved). Cascade #3 retroactive empirical check (Q3) ran via Filesystem MCP: tests/ directory listing (29 directories) + 6 pattern searches (Dispatch/Launcher/PawnState/ItemSpawned/TickAdvanced/RenderCommand — 0 matches all 6); Possibility A confirmed (cascade #3 excluded deferred dispatch arms от testing by absence-based discipline); К-L14 #12 status remains CLEAN; forward fragility concern → Amendment #4 mechanism (xUnit Trait + DFL025 analyzer rules) codifies discipline forward."
 - register_id: DOC-D-A_PRIME_9_0_RECONNAISSANCE_BRIEF
   path: tools/briefs/A_PRIME_9_0_RECONNAISSANCE_BRIEF.md
   project: Dual Frontier
@@ -1876,23 +1881,23 @@ documents:
   path: tools/briefs/A_PRIME_9_1_PHASE_0_CLOSURE_REPORT.md
   project: Dual Frontier
   category: D
-  tier: 4
-  lifecycle: AUTHORED
+  tier: 3
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-24
-  last_modified: 2026-05-24
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: A_PRIME_9_1_PHASE_0_CLOSURE_REPORT — A'.9.1 Phase 0 reconnaissance findings + Phase α handoff package (14 reads + 6 of 7 empirical scans + 10 findings F1-F10)
   last_modified_commit: bb6807c
-  review_cadence: on-Phase-alpha-handoff
-  last_review_date: 2026-05-24
-  last_review_event: "A'.9.1 Phase 0 closure report authored 2026-05-24 by Claude Code (Opus 4.7, 1M context) in same context as brief receipt (S-LOCK-3 advisory overridden by Crystalka direction 2026-05-24 — Phase 0 reads + scans executed in current context window). Captures brief §4.1 14 mandatory reads completion + brief §4.2 7 empirical scans (6 complete + Task 7 violation count correctly deferred к Phase α exit per circular dependency). 10 findings F1-F10 documented + 4 surface decisions ratified by Crystalka: F1 path corrections applied к brief (edit in-place vs document-only); F7 Lesson #N17 candidate location = METHODOLOGY inline (Option B); F8 session logs = leave uncommitted; next action = commit Phase 0 + spawn Phase α in fresh context. Key Phase 0 outcomes: Q-L-16 closes Option α (DFK016 retained at Warning severity — managed surface stable at PipelineSlotInterop.cs); DF→DFK rename scope = 531 occurrences across 15 files (brief estimate ~195 — 2.7× off); S-LOCK-4 phase α exit count = 16 own rules within Q-L-16 «+0 or +1» bound; cascade #3 deferred dispatch arms confirmed at src/DualFrontier.Launcher/RenderCommandDispatcher.cs:85,95,104 with existing DO NOT TEST comments translating directly into [ReservedStub] Reason field drafts; predecessor brief A_PRIME_9_ROSLYN_ANALYZER_BRIEF.md disposition = SUPERSEDED per recon §10 Prerequisite 9 (Phase δ lifecycle transition recommended); A_PRIME_7_X_LESSON_CANDIDATES.md does not exist on disk (Option B METHODOLOGY inline chosen for Lesson #N17). К-L14 thesis preserved (zero substrate touch; Phase 0 reconnaissance output only; cascade closure at Phase δ produces К-L14 Evidence #14 not Phase 0)."
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: Record of the A'.9.1 Phase 0 reconnaissance and its Phase alpha handoff, closed by REV_6.
   reviewer: Crystalka
   risks_referenced: []
   capa_entries_referenced: []
-  special_case_rationale: "Phase 0 closure report for A'.9.1 Analyzer Infrastructure cascade — pre-execution reconnaissance findings + Phase α handoff package. Authored 2026-05-24 by Claude Code в same context as brief receipt (S-LOCK-3 advisory recommending fresh-context execution overridden by Crystalka direction). Report purpose: make Phase α handoff clean — execution agent reads brief + this Phase 0 report + amendments log + ANALYZER_RULES baseline и has everything needed без re-running Phase 0. 14/14 brief §4.1 mandatory reads complete (8 directly in main context + 5 bonus reads + 4 delegated к Explore agent for massive artifacts: recon report 335KB + REGISTER 524KB + KERNEL Part 0 + K_CLOSURE §7). 6 of 7 brief §4.2 empirical scans complete: Task 1 DFK016 feasibility = retain α; Task 2 DFK013 wake_type detection scope = WakeAttributes.cs 4 managed attributes mapping native 5 wake types; Task 3 PROJECT_AXIOMS.md draft refinement = all 4 PA anchors verified (FRAMEWORK §0 + SYNTHESIS_RATIONALE §0 + Crystalka direction + KERNEL Part 0); Task 4 Lesson #N17 candidate = Option B METHODOLOGY inline; Task 5 standard reads per Lesson #N14 = completed (Lesson #N14 4th application surfaced); Task 6 DF→DFK scope = 531 occurrences across 15 files. Task 7 (violation count estimate) deferred к Phase α exit per circular dependency (requires Phase α scaffolding first — analyzer csproj + tests csproj + CPM + 16 stub rules). Phase 0 §3 surfaced 10 findings F1-F10 + 4 surface decisions ratified by Crystalka via session interaction 2026-05-24. Forward к Phase α: fresh-context execution session reads brief + this Phase 0 report + amendments log + ANALYZER_RULES baseline → executes 9 Phase α atomic commits per brief §6 → Phase β violation triage → Phase γ severity promotion (if ≤80 violations per Q-L-1 adaptive gate) → Phase δ closure cascade. К-L14 thesis preservation: zero production code touched / zero substrate API surface modified / zero test code touched / К-L14 evidence count unchanged at 13 (Phase 0 produces no К-L14 evidence; cascade closure at Phase δ produces #14)."
+  provenance_note: The four delegated Phase 0 reads were the recon report (335KB), REGISTER.yaml (524KB), KERNEL Part 0 and K_CLOSURE section 7.
 - register_id: DOC-D-A_PRIME_9_1_PHASE_DELTA_BRIEF
   path: tools/briefs/PHASE_DELTA_BRIEF.md
   project: Dual Frontier
@@ -1940,22 +1945,23 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: AUTHORED-SKELETON
+  lifecycle: SUPERSEDED
   owner: Crystalka
   version: 0.1
   first_authored: 2026-05-17
-  last_modified: 2026-05-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: А'.9 Roslyn Architectural Analyzer (SKELETON)
   last_modified_commit: 14521b8
   review_cadence: on-status-transition
-  last_review_date: 2026-05-17
-  last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+  last_review_date: 2026-12-22
+  last_review_event: Skeleton of the Roslyn analyzer brief, replaced by the analyzer infrastructure brief and closed by REV_6.
   reviewer: Crystalka
   risks_referenced:
   - RISK-004
   provenance_note: Skeleton brief for Roslyn architectural analyzer encoding К-Lxx invariants. Dual purpose (M-series migration verifier + К-Lxx compile-time enforcement). 17-18 expected analyzer rules. Awaits full brief authoring at К-closure report (А'.8) landed timing.
+  superseded_by: DOC-D-A_PRIME_9_1_ANALYZER_INFRASTRUCTURE_BRIEF
 - register_id: DOC-D-BOUNDARY_BANNER_PATCH_BRIEF
   path: tools/briefs/BOUNDARY_BANNER_PATCH_BRIEF.md
   project: Dual Frontier
@@ -2603,45 +2609,47 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: AUTHORED-SKELETON
+  lifecycle: SUPERSEDED
   owner: Crystalka
   version: 0.1
   first_authored: 2026-05-17
-  last_modified: 2026-05-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: К10 Cross-Document Amendments Cascade (SKELETON)
   last_modified_commit: 30bd613
   review_cadence: on-status-transition
-  last_review_date: 2026-05-17
-  last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+  last_review_date: 2026-12-22
+  last_review_event: Skeleton of the K10 cross-document amendments brief, replaced by the K10 closures (its persistence item goes to the persistence milestone) and closed by REV_6.
   reviewer: Crystalka
   risks_referenced:
   - RISK-004
   provenance_note: Skeleton brief for К10 architectural propagation across 8 dependent documents per KERNEL_FULL_NATIVE_SCHEDULER.md v2.0 Part 7. Awaits full brief authoring at К10 execution closure (А'.7) timing or earlier per Crystalka prioritization.
+  superseded_by: DOC-D-K10_3
 - register_id: DOC-D-K10_EXECUTION
   path: tools/briefs/K10_EXECUTION_BRIEF.md
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: AUTHORED-SKELETON
+  lifecycle: SUPERSEDED
   owner: Crystalka
   version: 0.1
   first_authored: 2026-05-17
-  last_modified: 2026-05-17
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: К10 Native Kernel Scheduler — Execution (SKELETON)
   last_modified_commit: 07551df
   review_cadence: on-status-transition
-  last_review_date: 2026-05-17
-  last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+  last_review_date: 2026-12-22
+  last_review_event: Skeleton of the K10 execution brief, replaced by the K10.1 to K10.3 briefs and closed by REV_6.
   reviewer: Crystalka
   risks_referenced:
   - RISK-003
   - RISK-004
   - RISK-013
   provenance_note: Skeleton brief awaiting full brief authoring at Opus deliberation session post-К8.5 closure. Captures 10 expected sub-milestones (K10.A through K10.J), 4 halt classes, 5 Q-N seeds. К10 specification authority at DOC-A-KERNEL_FULL_NATIVE_SCHEDULER v2.0 LOCKED.
+  superseded_by: DOC-D-K10_1
 - register_id: DOC-D-K2
   path: tools/briefs/K2_REGISTRY_TESTS_BRIEF.md
   project: Dual Frontier
@@ -2930,7 +2938,7 @@ documents:
   - CAPA-2026-05-13-K8.3-PREMISE-MISS
   provenance_note: Absorbed into K8_34_COMBINED_V2 (EXECUTED at A'.5 closure 2026-05-14 commit 54c6658). Moved to tools/briefs/historical/ per CLEANUP_CASCADE_BRIEF §1.2 (Crystalka lock 2026-05-16).
 - register_id: DOC-D-K8_34_COMBINED
-  path: tools/briefs/K8_34_COMBINED_KERNEL_CUTOVER_BRIEF.md
+  path: tools/briefs/historical/K8_34_COMBINED_KERNEL_CUTOVER_BRIEF.md
   project: Dual Frontier
   category: D
   tier: 3
@@ -2938,14 +2946,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-14
-  last_modified: 2026-05-14
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: K8.3+K8.4 Combined Kernel Cutover (v1.0) — SUPERSEDED
   superseded_by: DOC-D-K8_34_COMBINED_V2
   last_modified_commit: 54c6658
   review_cadence: on-status-transition
-  last_review_date: 2026-05-14
+  last_review_date: 2026-12-22
   last_review_event: Brief v1.0 superseded by v2.0 at A'.5 closure — Phases 0-3 executed correctly on disk; Phase 4+5 design replaced by v2.0's atomic single-commit cutover
   reviewer: Crystalka
   risks_referenced:
@@ -2957,7 +2965,7 @@ documents:
   - CAPA-2026-05-14-K8.34-API-SURFACE-MISS
   - CAPA-2026-05-14-K8.34-MID-TRANSITION-DRIFT
 - register_id: DOC-D-K8_34_COMBINED_BRIEF_REFRESH_PATCH
-  path: tools/briefs/K8_34_COMBINED_BRIEF_REFRESH_PATCH.md
+  path: tools/briefs/historical/K8_34_COMBINED_BRIEF_REFRESH_PATCH.md
   project: Dual Frontier
   category: D
   tier: 3
@@ -2965,14 +2973,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-14
-  last_modified: 2026-05-14
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: K8.3+K8.4 Combined Brief Refresh Patch (v1) — SUPERSEDED
   superseded_by: DOC-D-K8_34_COMBINED_V2
   last_modified_commit: 54c6658
   review_cadence: on-status-transition
-  last_review_date: 2026-05-14
+  last_review_date: 2026-12-22
   last_review_event: 'Patch v1 absorbed into v2.0 — its 5 findings (API-surface corrections for Phases 0-3) executed cleanly to b903b91; its NativeWorldTestFixture-delegates-to-RegisterAll decision (§7.3) and Lesson #7 carried forward'
   reviewer: Crystalka
   risks_referenced:
@@ -3287,8 +3295,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-08
+  last_modified: 2026-05-09
   content_language: en
   next_review_due: 
   title: Mod OS v1.6 — Amendment Brief
@@ -3483,6 +3491,22 @@ documents:
   authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
   last_review_event: REV_5B EXECUTED 2026-12-22 (EVT-2026-12-22-REV_5B) on claude/rev-5b. Operator ruling E-2 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.
   basis: recon R4 of 2026-12-22 (/mnt/Work/Temporal/rev5-run/recon/R4.md), operator ruling E-2 (the short form), architect rulings E-24 to E-28 (/mnt/Work/Temporal/rev5-run/RULINGS.md), ledger rows F-21 and F-84
+- register_id: DOC-D-REV_6_BRIEF
+  path: tools/briefs/REV_6_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 
+  title: 'REV_6 -- the trackers say what is next and records stop posing as live: ROADMAP becomes a plan, its history one frozen report, MIGRATION_PROGRESS retires, lifecycles and dates tell the truth -- the eighth and last cascade of CORPUS_REVISION_1'
+  authored_by: Claude Opus (architect session, CORPUS_REVISION_1)
+  last_review_event: REV_6 EXECUTED 2026-12-22 (EVT-2026-12-22-REV_6) on claude/rev-6. Operator rulings G-1 to G-4 ratified in chat on 2026-12-22. Lifecycle Draft -> EXECUTED.
+  basis: recon S1 and S2 of 2026-12-22 (/mnt/Work/Temporal/rev6-run/recon/), operator rulings G-1 to G-4 and architect rulings from G-5 (/mnt/Work/Temporal/rev6-run/RULINGS.md), ledger row F-41
 - register_id: DOC-D-STACK_UPDATE_BRIEF
   path: tools/briefs/STACK_UPDATE_BRIEF.md
   project: Dual Frontier
@@ -3608,17 +3632,17 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-19
-  last_modified: 2026-05-19
+  last_modified: 2026-12-22
   content_language: mixed
   next_review_due: 
   title: V1+V2 — Scalar field + diffusion shader + wave shader (V substrate primitives, combined deliberation, sequential execution)
   review_cadence: on-status-transition
-  last_review_date: 2026-05-19
-  last_review_event: "V1+V2 combined deliberation brief authored 2026-05-19 by Opus 4.7 deliberation post-V0.C.2 closure (PR #39 merged) per V substrate authoring stream. Successor brief к V0.C.2; V1 portion (Phase A'.10) targets isotropic + anisotropic diffusion shader substrate primitive per VULKAN_SUBSTRATE.md §1.2; V2 portion (Phase A'.11) targets wave shader (diffusion-based distance per Q7a Option B baseline) + direction extraction per §1.3. V2 closure achieves V substrate full close per §1.4 multi-field coexistence acceptance criterion (V0 ✓ + V1 ✓ + V2 ✓ + multi-field-coexistence verified) — unlocks M-V demonstration mod paths + Phase B M-cycle vanilla content migration (gated also on Roslyn analyzer А'.9). К-L14 thesis fifth + sixth verification window opens (V0.A → V0.B → V0.C.1 → V0.C.2 → V1 → V2 = 6 consecutive zero-hard-gate-halt cascades expected)."
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_6 shortened two frontmatter values of this V1+V2 brief, authored 2026-05-19 after the V0.C.2 closure (PR #39 merged).'
   reviewer: Crystalka
   risks_referenced:
   - RISK-013
-  provenance_note: "V1+V2 combined deliberation execution brief — fifth + sixth sub-milestones of V substrate stream (V0.A → V0.B → V0.C.1 → V0.C.2 → V1 → V2). Authored 2026-05-19 post-V0.C.2 closure (PR #39 merged) per Crystalka substrate authoring stream protocol. Implements V substrate primitives per VULKAN_SUBSTRATE.md v1.0 §1.2 (V1 isotropic + anisotropic diffusion shader) + §1.3 (V2 wave shader baseline + direction extraction) + §1.4 (V substrate close acceptance — multi-field coexistence). V2 closure = V substrate FULL close per §1.4 — unlocks M-V demonstration mod paths (M-V1 Vanilla.Magic, M-V2 Vanilla.Electricity, M-V7 Vanilla.Movement) + Phase B M-cycle vanilla content mass migration (also gated on Roslyn analyzer A'.9). К10.3 brief restart pathway independent — runs parallel в V substrate stream; V1+V2 не gates К10.3. Q1-Q8 ratification 2026-05-19 (Crystalka): hybrid sub-milestone structure (Q1c — V1 monolithic + V2.A wave/distance + V2.B direction extraction split); minimal CPU reference scope (Q2a — single-iteration small grid synthetic tests); direct K9 consumption (Q3a — no new C ABI extensions); extend Directory.Build.props CompileShaders target (Q4a — substrate-side compilation); standard smoke test scenes (Q5b — minimal + multi-field coexistence); combined deliberation + sequential execution (Q6c — V1 PR #40 → V2 PR #41); diffusion baseline для V2 (Q7a — eikonal upgrade deferred TBD per spec); Phase A' naming А'.10 V1 + А'.11 V2 (Q8 — sequential post-V0 sub-milestones). 11 S-LOCKs enumerate scope: S-LOCK-1 (V1+V2 combined scope = scalar field substrate primitives per VULKAN_SUBSTRATE §1.2 + §1.3 + §1.4); S-LOCK-2 (compute shader sourcing = substrate-side compilation per Q4a — extends Directory.Build.props CompileShaders target); S-LOCK-3 (CPU/GPU equivalence test mandatory per §11 — every compute shader has CPU reference, tolerance-bounded comparison gates correctness); S-LOCK-4 (direct K9 consumption — no new C ABI extensions per Q3a; consumes existing FieldHandle<T> + FieldRegistry + V0.B compute pipeline surface verbatim); S-LOCK-5 (ping-pong buffer management via FieldHandle<T>.SwapBuffers — K9 contract preserved); S-LOCK-6 (V0 substrate inheritance preserved — K-L19, validation layer ALWAYS-ON, per-image semaphore, framebuffer recreation, mixed [LibraryImport]/[DllImport]); S-LOCK-7 (alignment audit mandatory per Lesson #7 strengthening — V0.A 1 + V0.B 5 + V0.C.1 0 + V0.C.2 1 maturity curve continues; new push constant structs DiffusionPushConstants/WavePushConstants/DirectionExtractPushConstants get Marshal.SizeOf test gates); S-LOCK-8 (atomic cascade discipline preserves V substrate stream pattern с V1→V2 pause point); S-LOCK-9 (validation layer ALWAYS-ON DEBUG preserved — zero validation messages tolerated as commit gate); S-LOCK-10 (REGISTER.yaml governance discipline preserved — EVT-V1-CLOSURE + EVT-V2-CLOSURE + EVT-V-SUBSTRATE-CLOSE audit_trail events); S-LOCK-11 (CPU reference inheritance + extension per Lesson #11 redundancy check — IsotropicDiffusionKernel inherited verbatim, AnisotropicDiffusionKernel + WaveKernel + DirectionExtractKernel new CPU references follow same pattern). Per Lesson #22 (read existing code first) + Lesson #11 (redundancy check) + Lesson #25 (consumer materialization): V1+V2 inherits substantial existing infrastructure — K9 FieldHandle<T> production-ready, V0.B compute pipeline registration round-trip verified, IsotropicDiffusionKernel CPU reference existing K9-era code consumed verbatim. К-L14 thesis fifth + sixth verification window: V0.A + V0.B + V0.C.1 + V0.C.2 closed с four consecutive zero-hard-gate-halt cascades; V1 + V2 = fifth + sixth verifications; V substrate full close per §1.4 = pattern reliability empirically validated across 6 consecutive substrate sub-milestones."
+  provenance_note: Fifth and sixth sub-milestones of the V substrate stream; the Q1-Q8 ratification of 2026-05-19 and the S-LOCKs are in the body.
 - register_id: DOC-D-W1_SDK_UNLOCK_BRIEF
   path: tools/briefs/W1_SDK_UNLOCK_BRIEF.md
   project: Dual Frontier
@@ -3714,17 +3738,17 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: Architecture Reconnaissance Report
   review_cadence: on-status-transition
-  last_review_date: 2026-05-15
-  last_review_event: Recon shipped 2026-05-15 — broad architecture audit, input to composite namespace deliberation + cascade map recon
+  last_review_date: 2026-12-22
+  last_review_event: Record of the architecture reconnaissance of 2026-05-15, closed by REV_6.
   reviewer: Crystalka
 - register_id: DOC-E-AUDIT_CAMPAIGN_PLAN
   path: docs/audit/AUDIT_CAMPAIGN_PLAN.md
@@ -3734,8 +3758,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Campaign Plan
@@ -3750,8 +3774,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 1 — Inventory
@@ -3766,8 +3790,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 1 — Prompt
@@ -3782,8 +3806,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Prompt
@@ -3798,8 +3822,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Resumption Prompt
@@ -3814,8 +3838,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 2 — Spec/Code
@@ -3829,8 +3853,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 3 — Prompt
@@ -3844,8 +3868,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 3 — Roadmap Reality
@@ -3859,8 +3883,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 4 — Cross-doc Translation
@@ -3874,8 +3898,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 4 — Prompt
@@ -3889,8 +3913,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 5 — Prompt
@@ -3904,8 +3928,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Audit Pass 5 — Triage
@@ -3919,8 +3943,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-02
   content_language: en
   next_review_due: 
   title: Audit Report
@@ -4220,17 +4244,18 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  version: 1.0
+  first_authored: 2026-05-07
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: C++ Kernel Branch Report
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   reviewer: Crystalka
-  provenance_note: E + Tier 2 Live override per Pass 2 §2.2
+  last_review_date: 2026-12-22
+  last_review_event: Record of the C++ kernel branch discovery of 2026-05-07, closed by REV_6.
 - register_id: DOC-E-DOCUMENTATION_DRIFT_AUDIT_REPORT
   path: docs/audit/DOCUMENTATION_DRIFT_AUDIT_REPORT.md
   project: Dual Frontier
@@ -4252,42 +4277,40 @@ documents:
   path: docs/reports/DOCUMENTATION_DUAL_LOAD_DRIFT_REPORT.md
   project: Dual Frontier
   category: E
-  tier: 2
-  lifecycle: AUTHORED
+  tier: 3
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-06-02
-  last_modified: 2026-06-02
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: post-doc-drift-refactor-cascade closure
+  next_review_due: "null"
   title: Documentation Dual-Load Drift Reconnaissance — Report
-  review_cadence: on-refactor-cascade-execution
-  last_review_date: 2026-06-02
-  last_review_event: "Documentation Dual-Load Drift Reconnaissance executed 2026-06-02 by Claude Code (Opus) on branch claude/doc-drift-reconnaissance-503aH (tip f94bb84 at R0) per DOC-D-DOC_DRIFT_RECONNAISSANCE_BRIEF. Read-only multi-agent reconnaissance R0-R4: REGISTER inventoried (267 docs confirmed, no halt-1 mismatch); code-truth manifest established (12 src projects, native kernel, 17 analyzer rule stubs, 21 К-L invariants, key-type locations verified); 10 read-only sub-agents dispatched по category cluster (8 deep + 2 quick-pass, two waves). Aggregate: ~105 living-spec drift line-items (SPEC-STALE ~35, ROADMAP-PENDING ~21, ROADMAP-REALIZED ~19, MIXED-INTERWOVEN ~14, ORPHAN-REFERENCE ~16); 139-doc snapshot population (Category D+E) confirmed clean (0 hard misclassifications); 7-doc misclassification cluster surfaced as structural governance meta-finding (§9 halt-3). Five systemic drift generators identified: (1) un-propagated structural events (Godot deprecation cascade #2 + К8.3/8.4 managed-world retirement + К10 native scheduler), (2) A'.9.1 analyzer ROADMAP-REALIZED wave (9 docs narrate shipped stubs as future; ANALYZER_RULES §4 simultaneously over-claims them as active enforcement — zero-diagnostic Info stubs, detection Phase β PENDING), (3) DF###→DFK### orphan-reference chain, (4) misclassification cluster, (5) count/version desync. Recommended target architecture: Option ε (δ REGISTER doc_role schema + γ fenced NON-NORMATIVE sections) anchored on existing docs/ROADMAP.md, decomposed into 3 refactor cascades (DD-1 spec-truth restoration / DD-2 spec-roadmap structural separation / DD-3 misclassification+orphan+desync hygiene). К-L impact: zero. К-L14 architectural-integrity instrumentation — KERNEL Part 0 untouched (halt-6 preserved); read-only discipline held (report + brief only artifacts)."
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: Record of the documentation dual-load drift reconnaissance of 2026-06-02, closed by REV_6.
   reviewer: Crystalka
   risks_referenced: []
   capa_entries_referenced: []
-  special_case_rationale: 'Documentation Dual-Load Drift Reconnaissance report — governance reconnaissance deliverable enabling Crystalka к determine refactor work-volume FROM the report (spec/roadmap separation). Category E (docs/reports/ folder convention); Tier 2 override (governance-leverage reconnaissance artifact driving a multi-cascade refactor decision — parallels DOC-A-A_PRIME_9_RECONNAISSANCE_REPORT Tier 2 precedent) rather than the default Tier 3 для performance/investigation reports. Lifecycle AUTHORED (one-shot deliverable awaiting Crystalka refactor work-volume determination, not a mutating Live report). Source brief: DOC-D-DOC_DRIFT_RECONNAISSANCE_BRIEF. Enrolled per Q-DD-7 default (enroll). NOTE: pwsh unavailable in execution environment — sync_register.ps1 -Validate + render_register.ps1 NOT run; frontmatter mirror authored manually to match this entry; PowerShell validation + REGISTER_RENDER regeneration deferred к Crystalka environment.'
 - register_id: DOC-E-DOC_DRIFT_REFACTOR_PROGRESS
   path: docs/reports/DOCUMENTATION_DUAL_LOAD_DRIFT_REFACTOR_PROGRESS.md
   project: Dual Frontier
   category: E
-  tier: 2
-  lifecycle: Live
+  tier: 3
+  lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-06-02
-  last_modified: 2026-06-02
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: post-doc-drift-refactor-cascade closure
+  next_review_due: "null"
   title: Documentation Dual-Load Drift — Refactor Progress Report
-  review_cadence: on-refactor-cascade-execution
-  last_review_date: 2026-06-02
-  last_review_event: "Refactor progress record for the Documentation Dual-Load Drift Reconnaissance refactor. Captures all work executed autonomously 2026-06-02 (DD-2 KERNEL roadmap relocation + 6-substrate-doc fencing; DD-1 increment 1 code-truth banners on 6 stale docs; REGISTER cascade rv 2.10→2.14) and itemises remaining work with recommendations (deep DD-1 body rewrites, DD-3 reclassification + doc_role schema, DF→DFK orphan cleanup, ANALYZER_RULES post-A'.9.1-Phase-β, count/version desyncs, pwsh validation + REGISTER_RENDER regen, project.godot decision). Companion к DOC-E-DOCUMENTATION_DUAL_LOAD_DRIFT_REPORT. К-L impact: zero."
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: Record of the documentation drift refactor work done on 2026-06-02 and what it left open then, closed by REV_6.
   reviewer: Crystalka
   risks_referenced: []
   capa_entries_referenced: []
-  special_case_rationale: Live progress report (continuously updated as refactor increments land) tracking the multi-cascade execution of the spec/roadmap separation. Category E (docs/reports/), Tier 2 (governance-leverage, companion к the Tier-2 reconnaissance report). Referenced by the DD-1 code-truth banners placed in ARCHITECTURE/THREADING/EVENT_BUS/VULKAN_SUBSTRATE as the remaining-work tracker. pwsh unavailable — frontmatter mirror authored manually; sync_register.ps1 -Validate + render deferred к Crystalka environment.
 - register_id: DOC-E-DRAFTS_RATIFICATION_REVIEW_REPORT
   path: docs/reports/DRAFTS_RATIFICATION_REVIEW_REPORT.md
   project: Dual Frontier
@@ -4494,8 +4517,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Menu Pauses Simulation
@@ -4509,8 +4532,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Menu Position and Assets Gitignore
@@ -4524,8 +4547,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Needs Decay Direction
@@ -4539,8 +4562,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — Real Pawn Data
@@ -4554,8 +4577,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — TickScheduler Race
@@ -4569,8 +4592,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Housekeeping — UI Honesty Pass
@@ -4599,8 +4622,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-25
+  last_modified: 2026-05-10
   content_language: ru
   next_review_due: 
   title: Self-teaching ritual artifact — Phase 1 (Самообучение фаза 1)
@@ -4644,8 +4667,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-29
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M3 Closure Review
@@ -4659,8 +4682,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-29
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M4 Closure Review
@@ -4674,8 +4697,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-30
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M5 Closure Review
@@ -4689,8 +4712,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-01
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M6 Closure Review
@@ -4704,8 +4727,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M73 — Coding Standards Update
@@ -4719,8 +4742,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M74 — Build Pipeline Override
@@ -4734,8 +4757,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75A — Mod Menu Controller
@@ -4749,8 +4772,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75B1 — Bootstrap Integration
@@ -4764,8 +4787,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M75B2 — Godot UI Scene
@@ -4779,8 +4802,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 Closure
@@ -4794,8 +4817,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 Closure Review
@@ -4809,8 +4832,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: M7 — Housekeeping Tick Display
@@ -4824,8 +4847,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-08
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Mod OS v1.6 — Amendment Closure
@@ -4837,18 +4860,18 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: M/G/R Namespace Cascade Map
   last_modified_commit: e3fef89
   review_cadence: on-status-transition
-  last_review_date: 2026-05-15
-  last_review_event: Recon shipped 2026-05-15 — mechanical inventory of milestone ID references across LOCKED/Live docs; input to composite namespace deliberation
+  last_review_date: 2026-12-22
+  last_review_event: Record of the milestone namespace inventory of 2026-05-15, closed by REV_6.
   reviewer: Crystalka
 - register_id: DOC-E-NATIVE_BUILD
   path: native/DualFrontier.Core.Native/build.md
@@ -4858,7 +4881,7 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0.1
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-24
   last_modified: 2026-07-17
   content_language: en
   next_review_due: 
@@ -4871,33 +4894,36 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: DEPRECATED
   owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  version: 1.0
+  first_authored: 2026-04-24
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Native Core Experiment
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   reviewer: Crystalka
-  provenance_note: E + Tier 2 Live override per Pass 2 §2.2
+  last_review_date: 2026-12-22
+  last_review_event: Record of the native core experiment, replaced by the kernel architecture and closed by REV_6.
+  deprecated_by: DOC-A-KERNEL_ARCHITECTURE
 - register_id: DOC-E-NORMALIZATION_REPORT
   path: docs/reports/NORMALIZATION_REPORT.md
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
+  version: 1.0
+  first_authored: 2026-04-26
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Normalization Report
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   reviewer: Crystalka
-  provenance_note: E + Tier 2 Live override per Pass 2 §2.2 (live closure report; mutable while series open)
+  last_review_date: 2026-12-22
+  last_review_event: Record of Pass 1 of the translation campaign (2026-04-26), closed by REV_6.
 - register_id: DOC-E-PASS_2_NOTES
   path: docs/audit/PASS_2_NOTES.md
   project: Dual Frontier
@@ -4906,8 +4932,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-26
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 2 — Notes
@@ -4921,8 +4947,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-27
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 3 — Notes
@@ -4936,8 +4962,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-27
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Pass 4 — Report
@@ -4963,20 +4989,19 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
+  version: 1.0
   first_authored: 2026-05-09
-  last_modified: 2026-05-09
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Performance Report — K7
   last_modified_commit: 8ee27fe
-  review_cadence: on-closure+quarterly
-  last_review_date: 2026-05-09
-  last_review_event: K7 closure
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: Record of the K7 tick-loop measurements of 2026-05-09, closed by REV_6.
   reviewer: Crystalka
-  provenance_note: E default Tier 3 EXECUTED; Tier 2 Live override because K-series still open (K8.3/K8.4/K8.5 pending) and report mutates with subsequent measurement updates per Pass 2 §2.2
 - register_id: DOC-E-PHASE_BETA_PREP_EXECUTION_PROMPT
   path: docs/prompts/PHASE_BETA_PREP_EXECUTION_PROMPT.md
   project: Dual Frontier
@@ -4999,17 +5024,17 @@ documents:
   project: Dual Frontier
   category: E
   tier: 3
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-16
-  last_modified: 2026-05-16
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 
+  next_review_due: "null"
   title: Q-K-1 Execution Report — Verbatim Reconciliation Findings
   review_cadence: on-status-transition
-  last_review_date: 2026-05-16
-  last_review_event: Report shipped 2026-05-16 — verbatim findings for Q-K-1 retroactive lock per COMPOSITE_NAMESPACE_DELIBERATION_STATE.md §5; awaiting subsequent deliberation ratification
+  last_review_date: 2026-12-22
+  last_review_event: Record of the Q-K-1 verbatim reconciliation findings of 2026-05-16, closed by REV_6.
   reviewer: Crystalka
 - register_id: DOC-E-REGISTER_INVERSION_A_MEASURE_REPORT
   path: docs/reports/REGISTER_INVERSION_A_MEASURE_REPORT.md
@@ -5043,6 +5068,23 @@ documents:
   review_cadence: on-status-transition
   reviewer: Crystalka
   provenance_note: Authored at CD1 with hand-authored schema-2.0 frontmatter (the 2.0 enrollment discipline); this pre-migration SoT entry mirrors that frontmatter so the migrator carries the file through the live flip (the control dry-run showed frontmatter-only enrollees would be auto-excluded by the migrator's orphan branch).
+- register_id: DOC-E-ROADMAP_HISTORY
+  path: docs/reports/ROADMAP_HISTORY_REPORT.md
+  project: Dual Frontier
+  category: E
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Crystalka
+  version: 1.0.0
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: "null"
+  title: ROADMAP history -- the body of docs/ROADMAP.md as it stood on 2026-12-22, whole
+  review_cadence: on-status-transition
+  last_review_date: 2026-12-22
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- moved out of docs/ROADMAP.md, unchanged. EXECUTED on creation.
+  reviewer: Crystalka
 - register_id: DOC-E-SCHEDULER_STRESS_TEST_SUITE
   path: docs/reports/SCHEDULER_STRESS_TEST_SUITE.md
   project: Dual Frontier
@@ -5070,8 +5112,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-04-25
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: Session Phase 4 — Closure Review
@@ -5100,8 +5142,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-03
+  last_modified: 2026-05-10
   content_language: en
   next_review_due: 
   title: TD1 — Sonnet Brief
@@ -5115,8 +5157,8 @@ documents:
   lifecycle: EXECUTED
   owner: Crystalka
   version: 1.0
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-05-02
+  last_modified: 2026-05-02
   content_language: en
   next_review_due: 
   title: UI Review — Pre-M75B2
@@ -5221,7 +5263,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5238,7 +5280,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5255,7 +5297,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-05-03
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5340,7 +5382,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5357,7 +5399,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5374,7 +5416,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5391,7 +5433,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5408,7 +5450,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5425,7 +5467,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5442,7 +5484,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5493,7 +5535,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5561,7 +5603,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-24
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5581,13 +5623,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5599,13 +5641,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime / Compute — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-RUNTIME-NATIVE
   path: src/DualFrontier.Runtime/Native/MODULE.md
   project: Dual Frontier
@@ -5617,13 +5659,13 @@ documents:
   first_authored: 2026-05-18
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q4
+  next_review_due: 2027-Q2
   title: DualFrontier.Runtime.Native — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   project: Dual Frontier
@@ -5632,7 +5674,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5649,7 +5691,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-04-20
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5666,7 +5708,7 @@ documents:
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
+  first_authored: 2026-05-07
   last_modified: 2026-12-22
   content_language: en
   next_review_due: 
@@ -5737,11 +5779,11 @@ documents:
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Dual Frontier documentation guide
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22: rewritten from a hand-kept index into a one-page guide.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: ROADMAP is described as the plan it now is; finished work has its own group.'
   reviewer: Crystalka
 - register_id: DOC-G-IDEAS_README
   path: docs/ideas/README.md
@@ -5752,12 +5794,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-12
-  last_modified: 2026-05-12
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: docs/ideas — Ideas Bank index
   last_modified_commit: 8ee27fe
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the folder holds no idea file, and the tier section, the tool and the register are named correctly.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-MECHANICS_README
   path: docs/mechanics/README.md
@@ -5768,12 +5812,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-05-12
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: docs/mechanics — Game Mechanics index
   last_modified_commit: 0145f1b
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; the register is derived, and the mana lease is not claimed as built (F-103).'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-README
   path: README.md
@@ -5786,9 +5832,11 @@ documents:
   first_authored: 2026-05-10
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Dual Frontier — root README
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; status and build sections added; isolation, hardware, OS and defect statements corrected.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
 - register_id: DOC-G-REGISTER
   path: docs/governance/REGISTER.yaml
@@ -5804,42 +5852,6 @@ documents:
   last_modified: 2026-07-15
   content_language: en
   next_review_due: "null"
-- register_id: DOC-G-REGISTER_RENDER
-  path: docs/governance/REGISTER_RENDER.md
-  project: Dual Frontier
-  category: G
-  tier: 2
-  lifecycle: DEPRECATED
-  deprecated_by: DOC-A-FRAMEWORK
-  owner: Crystalka
-  version: 1.0
-  first_authored: 2026-05-12
-  last_modified: 2026-07-17
-  content_language: en
-  next_review_due: "null"
-  title: Document Control Register — Rendered View (historical; generator retired at the schema-2.0 inversion)
-  is_meta_entry: true
-  meta_role: register_rendered_derivative
-  review_cadence: on-status-transition
-  reviewer: Crystalka
-  provenance_note: Auto-regenerated by render_register.ps1 on register changes; manual baseline at A'.4.5 closure for bootstrap
-- register_id: DOC-G-VALIDATION_REPORT
-  path: docs/governance/VALIDATION_REPORT.md
-  project: Dual Frontier
-  category: G
-  tier: 2
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-12
-  last_modified: 2026-05-12
-  content_language: en
-  next_review_due: 2026-Q3
-  title: Register Validation Report
-  last_modified_commit: fe35f00
-  review_cadence: on-closure+quarterly
-  reviewer: Crystalka
-  provenance_note: Auto-regenerated by sync_register.ps1 on every validation run; not a meta_entry (operational artifact, not register specification)
 - register_id: DOC-H-TRANSLATION_GLOSSARY
   path: docs/TRANSLATION_GLOSSARY.md
   project: Dual Frontier
@@ -5849,12 +5861,14 @@ documents:
   owner: Crystalka
   version: 1.0
   first_authored: 2026-04-26
-  last_modified: 2026-04-26
+  last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Translation Glossary — Dual Frontier
   last_modified_commit: b655d4b
   review_cadence: on-closure+quarterly
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; notes mark the finished campaign, the two settled terms, the removed names and the strings no longer emitted.'
+  last_review_date: 2026-12-22
   reviewer: Crystalka
   provenance_note: Content LOCKED v1.0 (lexical commitments final); lifecycle Live because H category allows Live/EXECUTED only — content-stability tracked via version pinning rather than LOCKED lifecycle
 - register_id: DOC-H-TRANSLATION_PLAN
@@ -5862,17 +5876,19 @@ documents:
   project: Dual Frontier
   category: H
   tier: 2
-  lifecycle: Live
+  lifecycle: EXECUTED
   owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  version: 1.0
+  first_authored: 2026-04-26
+  last_modified: 2026-12-22
   content_language: mixed
-  next_review_due: 2026-Q3
+  next_review_due: "null"
   title: Dual Frontier translation plan (Russian → English)
   last_modified_commit: 8ee27fe
-  review_cadence: on-closure+quarterly
+  review_cadence: on-status-transition
   reviewer: Crystalka
+  last_review_date: 2026-12-22
+  last_review_event: Plan of the Russian to English translation campaign, which ended with Pass 4; closed by REV_6.
 - register_id: DOC-J-COMBO_RESOLUTION
   path: docs/mechanics/COMBO_RESOLUTION.md
   project: Dual Frontier
@@ -5880,9 +5896,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Combo resolution — damage-merge mechanic design (Category J; reclassified from DOC-A-COMBO_RESOLUTION)
@@ -5901,9 +5917,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.1
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Composite requests — multi-bus transaction mechanic design (Category J; reclassified from DOC-A-COMPOSITE_REQUESTS)
@@ -5942,9 +5958,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Golem ownership — mage-golem bond mechanic design (Category J; renamed successor of DOC-A-OWNERSHIP_TRANSITION; shipped-claim corrected to stub truth)
@@ -5963,7 +5979,7 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -16168,4 +16184,185 @@ audit_trail:
     ledger_rows:
     - F-21
     - F-84
+    - F-103
+- id: EVT-2026-12-22-REV_6
+  date: 2026-12-22
+  event: REV_6 cascade executed -- the eighth and last cascade of CORPUS_REVISION_1. ROADMAP says what is next and nothing else; its history is one frozen report; MIGRATION_PROGRESS retires. Finished records are records, dates come from git, no review is overdue, and what dead tools wrote has left the tree.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_6_BRIEF
+  - DOC-G-README
+  - DOC-C-IDEAS_RESERVOIR
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-G-DOCS_README
+  - DOC-C-ROADMAP
+  - DOC-C-SECRET_SCANNING
+  - DOC-H-TRANSLATION_GLOSSARY
+  - DOC-H-TRANSLATION_PLAN
+  - DOC-A-ANALYZER_RULES_V2
+  - DOC-D-A_PRIME_9_0_AMENDMENTS_LOG
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-FIELDS_V2
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-K_CLOSURE_REPORT
+  - DOC-A-K_EXTENSIONS_LEDGER
+  - DOC-A-K_L14_EVIDENCE_DASHBOARD
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PHASE_A_PRIME_SEQUENCING
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-E-AUDIT_CAMPAIGN_PLAN
+  - DOC-E-AUDIT_PASS_1_INVENTORY
+  - DOC-E-AUDIT_PASS_1_PROMPT
+  - DOC-E-AUDIT_PASS_2_PROMPT
+  - DOC-E-AUDIT_PASS_2_RESUMPTION_PROMPT
+  - DOC-E-AUDIT_PASS_2_SPEC_CODE
+  - DOC-E-AUDIT_PASS_3_PROMPT
+  - DOC-E-AUDIT_PASS_3_ROADMAP_REALITY
+  - DOC-E-AUDIT_PASS_4_CROSSDOC_TRANSLATION
+  - DOC-E-AUDIT_PASS_4_PROMPT
+  - DOC-E-AUDIT_PASS_5_PROMPT
+  - DOC-E-AUDIT_PASS_5_TRIAGE
+  - DOC-E-AUDIT_REPORT
+  - DOC-E-M3_CLOSURE_REVIEW
+  - DOC-E-M4_CLOSURE_REVIEW
+  - DOC-E-M5_CLOSURE_REVIEW
+  - DOC-E-M6_CLOSURE_REVIEW
+  - DOC-E-M7_CLOSURE_REVIEW
+  - DOC-E-PASS_2_NOTES
+  - DOC-E-PASS_3_NOTES
+  - DOC-E-PASS_4_REPORT
+  - DOC-E-SESSION_PHASE_4_CLOSURE_REVIEW
+  - DOC-E-UI_REVIEW_PRE_M75B2
+  - DOC-A-FRAMEWORK
+  - DOC-G-REGISTER_RENDER
+  - DOC-A-SYNTHESIS_RATIONALE
+  - DOC-G-VALIDATION_REPORT
+  - DOC-G-IDEAS_README
+  - DOC-E-LEARNING_PHASE_1
+  - DOC-J-COMBO_RESOLUTION
+  - DOC-J-COMPOSITE_REQUESTS
+  - DOC-J-GOLEM_OWNERSHIP
+  - DOC-G-MECHANICS_README
+  - DOC-J-RESOURCE_MODELS
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-DEVELOPMENT_SYSTEM
+  - DOC-B-METHODOLOGY
+  - DOC-B-RESERVED_SURFACE_MUTABILITY
+  - DOC-B-TESTING_STRATEGY
+  - DOC-E-HOUSEKEEPING_MENU_PAUSES_SIMULATION
+  - DOC-E-HOUSEKEEPING_MENU_POSITION_AND_ASSETS_GITIGNORE
+  - DOC-E-HOUSEKEEPING_NEEDS_DECAY_DIRECTION
+  - DOC-E-HOUSEKEEPING_REAL_PAWN_DATA
+  - DOC-E-HOUSEKEEPING_TICKSCHEDULER_RACE
+  - DOC-E-HOUSEKEEPING_UI_HONESTY_PASS
+  - DOC-E-M73_CODING_STANDARDS_UPDATE
+  - DOC-E-M74_BUILD_PIPELINE_OVERRIDE
+  - DOC-E-M75A_MOD_MENU_CONTROLLER
+  - DOC-E-M75B1_BOOTSTRAP_INTEGRATION
+  - DOC-E-M75B2_GODOT_UI_SCENE
+  - DOC-E-M7_CLOSURE
+  - DOC-E-M7_HOUSEKEEPING_TICK_DISPLAY
+  - DOC-E-TD1_SONNET_BRIEF
+  - DOC-E-ARCHITECTURE_RECON_REPORT
+  - DOC-E-CPP_KERNEL_BRANCH_REPORT
+  - DOC-E-DOC_DRIFT_REFACTOR_PROGRESS
+  - DOC-E-DOCUMENTATION_DUAL_LOAD_DRIFT_REPORT
+  - DOC-E-NATIVE_CORE_EXPERIMENT
+  - DOC-E-NORMALIZATION_REPORT
+  - DOC-E-PERFORMANCE_REPORT_K7
+  - DOC-E-ROADMAP_HISTORY
+  - DOC-E-NAMESPACE_CASCADE_MAP
+  - DOC-E-Q_K_1_REPORT
+  - DOC-F-MODS-EXAMPLE
+  - DOC-F-MODS-VANILLA-CORE
+  - DOC-F-MODS
+  - DOC-E-NATIVE_BUILD
+  - DOC-F-SRC-AI
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-COMPONENTS
+  - DOC-F-SRC-CONTRACTS
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-PERSISTENCE
+  - DOC-F-SRC-RUNTIME-COMPUTE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-D-A_PRIME_8_K_CLOSURE_REPORT
+  - DOC-D-A_PRIME_9_1_PHASE_0_CLOSURE_REPORT
+  - DOC-D-A_PRIME_9_ROSLYN_ANALYZER
+  - DOC-D-K10_CROSS_DOC_AMENDMENTS_CASCADE
+  - DOC-D-K10_EXECUTION
+  - DOC-D-K8_34_COMBINED_BRIEF_REFRESH_PATCH
+  - DOC-D-K8_34_COMBINED
+  - DOC-F-TOOLS-BRIEFS
+  - DOC-D-MOD_OS_V16_AMENDMENT
+  - DOC-E-MOD_OS_V16_AMENDMENT_CLOSURE
+  - DOC-D-V1_V2
+  commits:
+    range: a0187ab..(the closure commit carries this entry)
+    key_commits:
+    - 65c607b
+    - ba622d4
+    - c43732c
+    - e48c584
+    - bd768b4
+    - ea03175
+    - 256c0d7
+    - d2a10e0
+    - cf2688c
+    - 417f6f3
+    - fe5cf8a
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22, all four recommendations accepted: the history of ROADMAP moves whole into one frozen report and M8 to M10 pass to the vanilla waves (G-1); MIGRATION_PROGRESS is DEPRECATED in place (G-2); two generated leftovers, four root logs and two files of local tool state leave the tree (G-3); FRAMEWORK gains the transition Live to EXECUTED (G-4). The brief's own points are architect rulings G-5 to G-15 in the run home.
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", for the series F-92, REV_4, REV_5 and REV_6, repeated for the night of the same day; the pull request stays open ten minutes for the automated review.
+
+
+    LAW THAT MOVED. FRAMEWORK 2.3.0: Live to EXECUTED for a dated record filed as live; the form of the two date fields and where a missing date comes from; two lifecycle descriptions follow their use. Every other LOCKED document takes a PATCH: pointers follow the split of ROADMAP. EXECUTION_AUTHORITY_MATRIX names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
+
+
+    RETIRED IDS, never to be reused: DOC-G-REGISTER_RENDER, DOC-G-VALIDATION_REPORT.
+
+
+    LIFECYCLES. EXECUTED: 11 records and the translation plan. DEPRECATED: NATIVE_CORE_EXPERIMENT, MIGRATION_PROGRESS, PHASE_A_PRIME_SEQUENCING. SUPERSEDED: four skeleton briefs. Special-case rationales in the register: 16 to 11. Still waiting on purpose: PERSISTENCE_SNAPSHOT_CONTRACT, V1_V2_EXECUTION_BRIEF, K8_5.
+
+
+    LEDGER. Closed: F-36, wired by 2a662fa in July. Brought up to date: F-4, F-41, F-95, F-101. F-41 (c) is paid; the row holds (b).
+
+
+    REVIEW. Two lenses at cf2688c: 36 findings, no P1, 13 P2, 23 P3, all confirmed and repaired in 417f6f3, but one that is a record and stands below. The lens over the repairs, at 417f6f3: 3 more, all P3, repaired in fe5cf8a.
+
+
+    OPEN FOR THE OPERATOR. The Mod API lock (K-L21) was planned before the vanilla content moves, and no step holds it: does it precede W5? The three questions of W5 stand in ROADMAP.
+
+
+    RECORD CORRECTIONS. The body of 256c0d7 misstates the old README: it claimed compile-time isolation enforcement, not run-time isolation. Its subject became true at cf2688c, when the last three overdue documents were re-dated. The body of ba622d4 says that every table and link that named the two removed files went with them; section 14.9 still named one until 417f6f3.
+
+
+    FRICTION, short form. (1) The new plan lost forward work that stood only as a condition or in a pointer from another document (the Mod API lock, the owner of the identity registries, async detection); the lens found it, because it read the history section by section against the plan. (2) A review of the ledger that checked the form of the rows and not their truth passed F-36, closed in the code since July. (3) The architect moved game rules from retired documents into the plan without reading the designs beside them; two were false. (4) The recon named a successor that was itself superseded; the unit checked and corrected it. Measured: writers 176, 246, 305 and 369 s in parallel; lenses 281 and 359 s. Not measured: the saving of the split.
+
+
+    GATES. Document tier in every commit and at closure: validate --armed exit 0, 0 errors, 0 gate findings; Governance.Tests 140 of 140; no code file in the range, no census pin moved. No broken link in a document that is Live, LOCKED, AUTHORED or Draft; no review overdue or due in 2026; no XX in a date field. No build and no suite were run in this cascade.
+
+
+    SERIES. CORPUS_REVISION_1 is complete: REV_0 to REV_6. The first reading of the improvement loop follows (DEVELOPMENT_SYSTEM section 10).
+  cross_references:
+    ledger_rows:
+    - F-36
+    - F-41
+    - F-95
+    - F-101
     - F-103

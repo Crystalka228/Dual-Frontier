@@ -3,18 +3,18 @@ register_id: DOC-E-NAMESPACE_CASCADE_MAP
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
 version: 1.0
 first_authored: 2026-05-15
 last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: M/G/R Namespace Cascade Map
 last_modified_commit: e3fef89
 review_cadence: on-status-transition
-last_review_date: 2026-05-15
-last_review_event: Recon shipped 2026-05-15 — mechanical inventory of milestone ID references across LOCKED/Live docs; input to composite namespace deliberation
+last_review_date: 2026-12-22
+last_review_event: 'Record of the milestone namespace inventory of 2026-05-15, closed by REV_6.'
 reviewer: Crystalka
 ---
 

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. Section 6 describes the shutdown transaction as built, and the owner table, the fault rules, the verification table and the open questions follow the code.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -22,7 +22,7 @@ provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RA
 
 > **Document class: RATIFIED-IN-FORCE forward contract (EVT-2026-07-17-DRAFTS_RATIFICATION).** The A1 concurrency/memory model, produced by the Architecture Decomposition & Contracts session 2026-07-15 ([docs/reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). Authored against HEAD `6f39903`; code-truth re-verified at HEAD `48983c4`, 2026-07-17 (src/native unchanged). If an edge is not in the §4 catalog, cross-thread visibility is not guaranteed — that rule is now law. Where a specific point still conflicts with a LOCKED doc, the carve-out below governs.
 
-**Forward amendment queue** (recorded in docs/ROADMAP.md; folds NOT executed by this cascade):
+**Forward amendment queue** (recorded here; `docs/ROADMAP.md`, section Pending amendments, points here; folds NOT executed by this cascade):
 
 | Section | Deferred destination |
 |---|---|
@@ -279,6 +279,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §6.1 states what the shutdown transaction guarantees, and §6.2 is law that is built: a bounded fail-fast join, the device wait after the world, the step list by pointer. §1-§3 name `EngineSession` and `EngineComposer`, one managed bus and the entity-table mutex; §7 states the symmetric fault routing without the closed asymmetry; §8 and §9 follow the code (CI workflows, analyzer census, tests, teardown, entity versions). |
 | 1.0.1 | 2026-07-18 | EQ_A1_FAULT_SYMMETRY (Cascade A): §7 records the ratified D2 core-origin policy (catch → record with full context on the existing logging surface → rethrow, fail-fast preserved; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`) and adds the "Realized" note — the symmetric-isolation law is now implemented at all three managed fault-crossing points (M1 + M4). **PATCH** on the LOCKED 1.0.0 baseline (the 0.1.4 content was ratified LOCKED → 1.0.0 on 2026-07-17 per `EVT-2026-07-17-DRAFTS_RATIFICATION`, a lifecycle bump carrying no separate content row). |
 | 0.1.4 | 2026-07-17 | DRAFTS_RATIFICATION Phase B (C3): R4-8 re-homing (snapshot rule → THREADING §7), R4-9 analyzer-truth correction, §9.1/§9.3 re-marked RESOLVED, §6.1 citation reform, historical/ KFNS prefixes. **PATCH.** |

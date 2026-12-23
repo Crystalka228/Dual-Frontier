@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.3
+version: 1.4.4
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. Wiring notes, artifact lines, the bootstrap sequence, the ownership paragraph and the dependency facts outside the invariant texts and the summary table now describe EngineSession, one managed bus, an empty native scheduler graph and the csproj files as they are.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.4.3 -> 1.4.4. The cross-reference table sends the K-series record to the ROADMAP history report.'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -650,7 +650,8 @@ Ratification-critical change register for this rework: what the predecessor said
 | IDENTITY_AND_ABI_CONTRACT.md | cites | Version-0 resolution + full ABI protocol/error taxonomy — ratification expands §2/§5 |
 | EXECUTION_AUTHORITY_MATRIX.md | cites | Cutover gates + deletion triggers for К-L12/К-L15 target states |
 | RESOURCE_OWNERSHIP_AND_LIFETIME.md | cites | Ownership, release order and shutdown law for the §1 ownership paragraph |
-| [docs/ROADMAP.md](../ROADMAP.md) | cites | All forward-scheduled work (K-series record, analyzer track, cutover sequencing) |
+| [docs/ROADMAP.md](../ROADMAP.md) | cites | All forward-scheduled work (open K-series items, analyzer track, cutover sequencing) |
+| [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md) | cites | The K-series milestone record |
 
 ## Amendment protocol
 
@@ -660,6 +661,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The cross-reference table sends the K-series milestone record to the ROADMAP history report and keeps forward work in ROADMAP. Invariant text UNCHANGED. |
 | 1.4.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Outside the invariant texts and the summary table, the К-L8, К-L9, К-L11, К-L12, К-L13 and К-L15 artifact and wiring notes, the §1 sequence and its ownership paragraph, and §4 state what the tree holds: `EngineComposer`/`EngineSession` in place of the deleted composition root, the shutdown transaction, one managed `DomainEventBus`, an empty native scheduler graph, and the project references the csproj files carry. Invariant text UNCHANGED. |
 | 1.4.2 | 2026-08-31 | **PATCH — W4_COMPOSITION_ROOT.** К-L5 implementation artifacts: `Loop/GameBootstrap.cs` → `Loop/EngineComposer.cs`. The invariant text is UNCHANGED — it forbids managed bootstrap FRAGMENTS duplicating the native graph, and one composer is still one entry. Recorded alongside it: the successor deliberately carries no `Bootstrap` suffix, because DFK005 permitted exactly one such name outside `DualFrontier.Core.Interop` and W4 retired that permission rather than transferring it. |
 | 1.4.1 | 2026-08-22 | **PATCH — ID_B_ENTITY_VERSIONS, PR #51 review fixes.** К-L22's canonical text is **byte-unchanged**; its implementation-artifacts line and §2's read protocol are restated to the corrected mechanism. The versions view now TOMBSTONES a destroyed-but-unflushed slot, so an id a span reconstructs for the surviving component row fails closed rather than naming the pair a recycle will mint (an ID-B-introduced fail-open, caught in review). The create guard is narrowed to the table-GROWTH path and its refusal is raised as an exception, never a silent `EntityId.Invalid`. The mutation + view family is serialized by one mutex. |

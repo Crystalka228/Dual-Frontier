@@ -5,9 +5,9 @@ category: J
 tier: 1
 lifecycle: Draft
 owner: Crystalka
-version: 0.1.0
+version: 0.1.2
 first_authored: 2026-07-15
-last_modified: 2026-07-15
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-07-15
 title: Combo resolution — damage-merge mechanic design (Category J; reclassified from DOC-A-COMBO_RESOLUTION)
@@ -41,7 +41,7 @@ Game-design rule for merging simultaneous damage from multiple systems onto one 
 
 Dual Frontier lets several systems deal damage to the same target in the same tick: physical from `CombatSystem`, magical from `SpellSystem`, status from `StatusEffectSystem`. If each system wrote damage independently, the combat outcome would depend on scheduling order. The combo-resolution mechanic is the game-design answer: every damage system publishes a `DamageIntent` instead of applying damage directly, and a single mediator system collects, sorts, and applies them in a fixed order.
 
-> **Implementation status (verified at HEAD `35364c2`, 2026-07-15).** This document is **mechanic design, not shipped behavior**. `ComboResolutionSystem` (`src/DualFrontier.Systems/Combat/ComboResolutionSystem.cs`) exists as a scaffolded stub tagged `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]`: both `OnDamageIntent` (`ComboResolutionSystem.cs:60`) and `ResolvePending` (`ComboResolutionSystem.cs:76`) `throw new NotImplementedException`; `Update` is an empty TODO (`:42-45`). `DamageKind.cs` (the ordinal table in §3) and the `ComboResolutionTests` replay suite (§4) do not exist anywhere in the repository (re-verified, zero matches). `DamageIntent` exists (`src/DualFrontier.Events/Combat/DamageIntent.cs:15-19`) but its `DamageKind` field is a raw `string` (`:19`) with an inline `TODO: Phase 4 — replace with the DamageType enum` — note the code's own planned name (`DamageType`) does not match this document's `DamageKind.cs` — the exact future type is not yet settled. `DamageEvent` exists (`src/DualFrontier.Events/Combat/DamageEvent.cs`) but carries no data today; every field is commented out as TODO (`:12-16`). `IModApi.RegisterDamageKind`, the mod-registration hook described in §3, has no matching member on `IModApi` today (verified, zero matches repo-wide). Forward milestone: the original content-roadmap's Phase 4/5 (Combat) scope is now [ROADMAP.md](../ROADMAP.md) **M9 — Vanilla.Combat**, specified in detail (naming the sibling composite-shot mechanic end-to-end; this mechanic's scope rides M9's damage-model bullet and its bridge-stub `replaces` clause) but currently marked **DEFERRED** pending the V substrate. `ComboResolutionSystem`'s own `[BridgeImplementation(Phase = 5, …)]` tag (`:29`) uses that same original-content-Phase numbering, not a scheduler `PhaseId` — see the footnote in §2.
+> **Implementation status (verified at HEAD `35364c2`, 2026-07-15).** This document is **mechanic design, not shipped behavior**. `ComboResolutionSystem` (`src/DualFrontier.Systems/Combat/ComboResolutionSystem.cs`) exists as a scaffolded stub tagged `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]`: both `OnDamageIntent` (`ComboResolutionSystem.cs:60`) and `ResolvePending` (`ComboResolutionSystem.cs:76`) `throw new NotImplementedException`; `Update` is an empty TODO (`:42-45`). `DamageKind.cs` (the ordinal table in §3) and the `ComboResolutionTests` replay suite (§4) do not exist anywhere in the repository (re-verified, zero matches). `DamageIntent` exists (`src/DualFrontier.Events/Combat/DamageIntent.cs:15-19`) but its `DamageKind` field is a raw `string` (`:19`) with an inline `TODO: Phase 4 — replace with the DamageType enum` — note the code's own planned name (`DamageType`) does not match this document's `DamageKind.cs` — the exact future type is not yet settled. `DamageEvent` exists (`src/DualFrontier.Events/Combat/DamageEvent.cs`) but carries no data today; every field is commented out as TODO (`:12-16`). `IModApi.RegisterDamageKind`, the mod-registration hook described in §3, has no matching member on `IModApi` today (verified, zero matches repo-wide). Forward milestone: the original content-roadmap's Phase 4/5 (Combat) scope is now wave W5 (Vanilla.Combat) of [VANILLA_SEPARATION_MIGRATION_PLAN](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md), whose section "Content carried over from M8 to M10" holds the damage model that this mechanic belongs to. The former M9 entry is in [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md). `ComboResolutionSystem`'s own `[BridgeImplementation(Phase = 5, …)]` tag (`:29`) uses that same original-content-Phase numbering, not a scheduler `PhaseId` — see the footnote in §2.
 
 ## 1. Problem
 
@@ -71,7 +71,7 @@ Within one SimTick, once the damage-intent producers have run:
                                               publish DamageEvent (one per applied intent)
 ```
 
-*Phase-numbering footnote.* Three unrelated things in this corpus are called "Phase N" and should not be conflated: (a) the scheduler's old five-phase scaffold ("Phase 4 — Apply & Damage"), which [THREADING.md](../architecture/THREADING.md) v2.0.0 removed — current phase count is scheduler-computed and data-dependent, so this document no longer names one; (b) `ComboResolutionSystem`'s `[BridgeImplementation(Phase = 5, …)]` tag (`ComboResolutionSystem.cs:29`), which is the *original content-roadmap* numbering (Combat was originally "Phase 5") now tracked as [ROADMAP.md](../ROADMAP.md) M9; (c) the `TODO: Phase 4` comments inside the stub methods themselves, which also use the original content-roadmap numbering. None of the three is a live scheduler `PhaseId`.
+*Phase-numbering footnote.* Three unrelated things in this corpus are called "Phase N" and should not be conflated: (a) the scheduler's old five-phase scaffold ("Phase 4 — Apply & Damage"), which [THREADING.md](../architecture/THREADING.md) v2.0.0 removed — current phase count is scheduler-computed and data-dependent, so this document no longer names one; (b) `ComboResolutionSystem`'s `[BridgeImplementation(Phase = 5, …)]` tag (`ComboResolutionSystem.cs:29`), which is the *original content-roadmap* numbering (Combat was originally "Phase 5") now wave W5 of [VANILLA_SEPARATION_MIGRATION_PLAN](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md); (c) the `TODO: Phase 4` comments inside the stub methods themselves, which also use the original content-roadmap numbering. None of the three is a live scheduler `PhaseId`.
 
 ## 3. Sort key
 
@@ -141,7 +141,7 @@ Both are mediator-pattern mechanics that collect intents before committing an ou
 | [THREADING.md](../architecture/THREADING.md) | defers-to | Scheduler phase model and parallel-execution ordering guarantees — this document does not define them. |
 | [TIME_AND_CONSISTENCY_MODEL.md](../architecture/TIME_AND_CONSISTENCY_MODEL.md) (AUTHORED draft) | defers-to | Determinism classes D0/D1/D2 and the COMBO-vs-VULKAN resolution options (§5, §5.2). |
 | [COMPOSITE_REQUESTS.md](./COMPOSITE_REQUESTS.md) | cites | Sibling mediator-pattern mechanic — multi-bus transactions vs single-target damage merge. |
-| [ROADMAP.md](../ROADMAP.md) | cites | M9 — Vanilla.Combat, the forward milestone that would implement this mechanic (currently DEFERRED). |
+| [VANILLA_SEPARATION_MIGRATION_PLAN.md](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md) | cites | Wave W5 (Vanilla.Combat), the forward wave that would implement this mechanic. |
 
 ## Amendment protocol
 
@@ -151,5 +151,6 @@ While Draft, revise freely as the combat mechanic design evolves (FRAMEWORK §3.
 
 | Version | Date | Change |
 |---|---|---|
+| 0.1.2 | 2026-12-22 | REV_6 (CORPUS_REVISION_1): the forward milestone is cited as wave W5 of the separation plan, the former ROADMAP entry as the history report. No design change. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R4-1): banner's ROADMAP-M9 parenthetical no longer attributes the composite-shot chain quote to "this exact mechanic" — M9 names the sibling COMPOSITE_REQUESTS mechanic end-to-end; combo's scope rides the damage-model bullet + bridge-stub `replaces` clause. |
 | 0.1.0 | 2026-07-15 | Reclassified from Category A (`DOC-A-COMBO_RESOLUTION`, now historical) to Category J per FRAMEWORK §3.1; restyled with a re-verified implementation-status banner; engine-law statements (scheduler phase claims, bus mechanics) removed and rerouted to THREADING.md / EVENT_BUS.md / TIME_AND_CONSISTENCY_MODEL.md (AUTHORED draft). |

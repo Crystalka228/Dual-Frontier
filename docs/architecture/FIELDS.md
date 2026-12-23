@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.3
+version: 1.0.4
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone; section 3 says that no shipped kernel writes the back buffer. No lifecycle transition (LOCKED).'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.3 -> 1.0.4. Section 11 cites the ROADMAP section by name instead of quoting a row that is gone.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -150,7 +150,7 @@ A field remains a single native allocation regardless of GPU involvement — `Ra
 
 > **FENCED (target/planned — not current truth):** design intent is a mod-owned field calling a mod-registered pipeline (`field.DispatchCompute(pipeline, pushConstants, iterations)`), symmetric across excluded-at-startup and present hardware.
 >
-> **Verified current state:** `FieldHandle<T>` carries no `DispatchCompute` method (§7). `IModApi.ComputePipelines` is hardwired `null` (§8). `IModComputePipelineApi` has zero implementing types. `docs/ROADMAP.md`'s "V substrate — M-V demonstrations" row names the same gap: "mod-facing compute surface unwired (`RestrictedModApi.ComputePipelines => null`)". The native C ABI and the engine-internal V1 diffusion pipeline exist and are exercised by engine code/tests — the gap is specifically the *mod-facing* surface. Full detail: VULKAN_SUBSTRATE.md §3.3/§3.4.
+> **Verified current state:** `FieldHandle<T>` carries no `DispatchCompute` method (§7). `IModApi.ComputePipelines` is hardwired `null` (§8). `IModComputePipelineApi` has zero implementing types. `docs/ROADMAP.md`, section V substrate, lists the same gap (`RestrictedModApi.ComputePipelines => null`). The native C ABI and the engine-internal V1 diffusion pipeline exist and are exercised by engine code/tests — the gap is specifically the *mod-facing* surface. Full detail: VULKAN_SUBSTRATE.md §3.3/§3.4.
 
 ## §12 Save / load
 
@@ -196,6 +196,7 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |
 | 1.0.3 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** The sentence on `WriteCommandBuffer` no longer names a module document line that is gone. §3 says that no shipped kernel writes the back buffer. |
 | 1.0.2 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 9: field storage goes with the native world, which the shutdown transaction destroys at session exit. |
 | 0.1.1 (this doc) | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R3-9..R3-14): batch re-point of every MOD_OS and VULKAN cross-document §-pointer from the superseded predecessors' section maps to the same-rework successors (MOD_OS §11.2→§12, §4.6.x→§4.3, §9.5→§9.4, §3.4↔§3.5, §2.3-step-6→parse-time validation; VULKAN §7.1→§6.1, §2.3/§2.3.1→§2.4/§5.1, §2.3.1/§7.3.0→§2.5/§5.2, §3.4→§4.3, §7.4→§4.8); §6 uint32_t-sketch attribution corrected (drift lived in the predecessor; the VULKAN successor already fixed it); footprint arithmetic +25%→≈+52% (float-per-cell conductivity); ABI census ten→twelve entry points, range→`:737-905`, field_count exception noted; `WriteCommandBuffer` wording → no-such-type + stale MODULE.md prose note. |

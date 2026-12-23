@@ -7,12 +7,14 @@ lifecycle: Live
 owner: Crystalka
 version: 1.0
 first_authored: 2026-04-26
-last_modified: 2026-04-26
+last_modified: 2026-12-22
 content_language: mixed
-next_review_due: 2026-Q3
+next_review_due: 2027-Q3
 title: Translation Glossary — Dual Frontier
 last_modified_commit: b655d4b
 review_cadence: on-closure+quarterly
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: reviewed against the tree; notes mark the finished campaign, the two settled terms, the removed names and the strings no longer emitted.'
+last_review_date: 2026-12-22
 reviewer: Crystalka
 provenance_note: Content LOCKED v1.0 (lexical commitments final); lifecycle Live because H category allows Live/EXECUTED only — content-stability tracked via version pinning rather than LOCKED lifecycle
 ---
@@ -25,6 +27,8 @@ nav_order: 99
 # Translation Glossary — Dual Frontier
 
 **Status:** **v1.0 (locked)** — produced by Pass 1 on 2026-04-26. Authoritative for Pass 2 (documentation translation) and Pass 3 (code translation). Items marked **✓ LOCKED v1.0** are final lexical commitments; items marked **⚠ ESCALATE TO HUMAN** require a human decision before Pass 2 can proceed.
+
+**Review of 2026-12-22.** The translation campaign is over ([PASS_4_REPORT](/docs/audit/PASS_4_REPORT.md)). This glossary stays the record of the lexical choices. What it says about source files, names in code and pending passes describes the tree of April 2026; notes below mark where the tree has moved.
 
 **Version history:**
 
@@ -334,6 +338,8 @@ The glossary does **not** govern: architectural decisions, design changes, metho
 
 ## 11. Translation decisions to lock before bulk translation
 
+Review note (2026-12-22): both escalated items have since been settled in use. METHODOLOGY and the root README say `direction owner` (11.1). The code says `race` (`RaceComponent`, `RaceKind`) (11.7).
+
 Pass 1 (2026-04-26) closed these. 7 of 9 are locked as `✓ LOCKED v1.0`; 2 are escalated to the project author as `⚠ ESCALATE TO HUMAN` because they are identity choices, not lexical ones.
 
 ### 11.1 "Владелец смысла" — role label for the human — ⚠ ESCALATE TO HUMAN
@@ -416,6 +422,8 @@ These are register-level shifts, not glossary entries.
 ## 13. Reserved code identifiers — NEVER translated ★ NEW IN v0.2
 
 This section enumerates every name treated as code, not text. These never translate, never localise, never abbreviate, and never get italicised in prose. They are always rendered in backticks when appearing in markdown.
+
+Review note (2026-12-22): the lists are those of April 2026. `World`, `ComponentStore`, `SparseSet`, `Query`, `IsolationViolationException`, `IPowerBus`, `MoodComponent`, `DualFrontier.Presentation` and `Godot` no longer name anything in the engine or the mods. The two ether events are `EtherNodeChangedEvent` and `EtherSurgeEvent`.
 
 The principle behind the list: if the name appears in the C# source as a class, interface, namespace, attribute, method, property, file path, or NuGet package reference, it is reserved. The Russian source already preserved most of these in their English form, but enumerating them removes the residual ambiguity.
 
@@ -567,6 +575,8 @@ Rule: in normative documentation (CONTRACTS, ISOLATION, ARCHITECTURE) — minimi
 ---
 
 ## 15. User-facing string contracts ★ NEW IN v0.2
+
+Review note (2026-12-22): none of the strings of 15.1 to 15.5 is emitted or asserted today. The runtime isolation guard was deleted on 2026-05-14, `IsolationDiagnostics` was never written, and `ISOLATION.md` is now in `docs/architecture/historical/`. The section is kept as the record of the April wording.
 
 This section enumerates strings that are simultaneously: (a) emitted by code at runtime, (b) documented as format specifications, (c) asserted in tests via substring matching. These are the most rigid translation surface in the project — changing any single one is a three-way change (doc + code + tests) that must commit atomically.
 

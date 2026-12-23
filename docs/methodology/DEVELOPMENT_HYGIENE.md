@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.2.0
+version: 3.2.1
 first_authored: 2026-06-29
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 3.1.0 -> 3.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 3 gives a stage of document-tier commits the document-tier gates and counts the configuration of the governance tool as document tier; section 5 points at CODING_STANDARDS 8.4 for the roles and the merge; the repository map lists DEVELOPMENT_SYSTEM.md. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.2.0 -> 3.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): the repository map and section 3 no longer name the root logs and the two generated files, which are removed. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -82,8 +82,6 @@ global.json                   SDK pin (section 6)
 Directory.Build.props         root MSBuild props (TreatWarningsAsErrors=true; CompileShaders target)
 Directory.Packages.props      Central Package Management (single version source)
 game.manifest.json            the product manifest (root mods); the Launcher csproj copies it to its output
-launcher-smoke*.log tests-run-*.log   tracked logs of a 2026-05-24 Windows run: dated residue, not output
-                              of any current command
 README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppProperties.json
                               the remaining root files (.editorconfig restates the analyzer severities)
 ```
@@ -214,7 +212,7 @@ bisected over that stage's commits.
 - `dotnet run --project tools/DualFrontier.Governance -- validate --armed` -- reads the corpus and **writes nothing**. Armed, the semantic gates of `FRAMEWORK.md` section 14.5 are exit-affecting; exit 0 is the closure gate. Without `--armed` the semantic gates are report-only (`FRAMEWORK.md` section 14.8).
 - `dotnet run --project tools/DualFrontier.Governance -- sync` -- validates, then regenerates the two DERIVED files `docs/governance/REGISTER.yaml` and `docs/governance/CURRENT_AUTHORITY_SURFACE.yaml`, writing only when content changed; a blocking finding stops it before any write. Run it after any frontmatter change and stage the regenerated files in the same commit; never hand-edit them.
 - `-- migrate --target <scratch copy>` is the corpus-migration dry run; it is not part of routine work.
-- No validate run leaves a tracked change behind, so there is no commit-folding obligation: `docs/governance/VALIDATION_REPORT.md` and `docs/governance/REGISTER_RENDER.md` are no longer written by anything.
+- No validate run leaves a tracked change behind, so there is no commit-folding obligation.
 - The walk is the FILESYSTEM, not the git index: every `*.md` under the repository root outside `.git`, `bin`, `obj`, `node_modules`, `.vs`, `.pnpm-store` and the exclusion list is in scope, and an in-scope `.md` with no frontmatter is a G-PATH error. Run artifacts, patches and reports that are `.md` files therefore live OUTSIDE the tree, or carry frontmatter if they are tracked.
 
 **Other tools:**
@@ -267,6 +265,8 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
+  PowerShell suite are removed, and the map and section 3 no longer name them. **PATCH** per section 8 rule 3.
 - **v3.2.0 (2026-12-22)** -- REV_4 (CORPUS_REVISION_1). The repository map lists `DEVELOPMENT_SYSTEM.md`. Section 5
   points at `CODING_STANDARDS.md` section 8.4 for who merges, which now has a delegation form (section 10.1 rule 5 of
   that document). Section 3: a stage of document-tier commits owes the document-tier gates and not the whole chain,

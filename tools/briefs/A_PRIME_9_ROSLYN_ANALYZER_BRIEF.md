@@ -3,22 +3,23 @@ register_id: DOC-D-A_PRIME_9_ROSLYN_ANALYZER
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: AUTHORED-SKELETON
+lifecycle: SUPERSEDED
 owner: Crystalka
 version: 0.1
 first_authored: 2026-05-17
-last_modified: 2026-05-17
+last_modified: 2026-12-22
 content_language: en
-next_review_due: null
+next_review_due: 'null'
 title: А'.9 Roslyn Architectural Analyzer (SKELETON)
 last_modified_commit: 14521b8
 review_cadence: on-status-transition
-last_review_date: 2026-05-17
-last_review_event: Skeleton authored per К10 forward planning skeleton framework brief
+last_review_date: 2026-12-22
+last_review_event: 'Skeleton of the Roslyn analyzer brief, replaced by the analyzer infrastructure brief and closed by REV_6.'
 reviewer: Crystalka
 risks_referenced:
 - RISK-004
 provenance_note: Skeleton brief for Roslyn architectural analyzer encoding К-Lxx invariants. Dual purpose (M-series migration verifier + К-Lxx compile-time enforcement). 17-18 expected analyzer rules. Awaits full brief authoring at К-closure report (А'.8) landed timing.
+superseded_by: DOC-D-A_PRIME_9_1_ANALYZER_INFRASTRUCTURE_BRIEF
 ---
 
 # А'.9 Roslyn Architectural Analyzer — Execution Brief (SKELETON)

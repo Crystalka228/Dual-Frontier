@@ -3,17 +3,19 @@ register_id: DOC-E-NATIVE_CORE_EXPERIMENT
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: DEPRECATED
 owner: Crystalka
-version: Live
-first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+version: '1.0'
+first_authored: 2026-04-24
+last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Native Core Experiment
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 reviewer: Crystalka
-provenance_note: E + Tier 2 Live override per Pass 2 §2.2
+last_review_date: 2026-12-22
+last_review_event: 'Record of the native core experiment, replaced by the kernel architecture and closed by REV_6.'
+deprecated_by: DOC-A-KERNEL_ARCHITECTURE
 ---
 
 > **SUPERSEDED v2026-05-07** — заменён `KERNEL_ARCHITECTURE.md` (v1.0 LOCKED).

@@ -8473,3 +8473,219 @@ audit_trail:
     - F-21
     - F-84
     - F-103
+- id: EVT-2026-12-22-REV_6
+  date: 2026-12-22
+  event: >-
+    REV_6 cascade executed -- the eighth and last cascade of CORPUS_REVISION_1. ROADMAP says what is
+    next and nothing else; its history is one frozen report; MIGRATION_PROGRESS retires. Finished
+    records are records, dates come from git, no review is overdue, and what dead tools wrote has
+    left the tree.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-D-REV_6_BRIEF
+  - DOC-G-README
+  - DOC-C-IDEAS_RESERVOIR
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-MIGRATION_PROGRESS
+  - DOC-G-DOCS_README
+  - DOC-C-ROADMAP
+  - DOC-C-SECRET_SCANNING
+  - DOC-H-TRANSLATION_GLOSSARY
+  - DOC-H-TRANSLATION_PLAN
+  - DOC-A-ANALYZER_RULES_V2
+  - DOC-D-A_PRIME_9_0_AMENDMENTS_LOG
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-FIELDS_V2
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-K_CLOSURE_REPORT
+  - DOC-A-K_EXTENSIONS_LEDGER
+  - DOC-A-K_L14_EVIDENCE_DASHBOARD
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PHASE_A_PRIME_SEQUENCING
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-E-AUDIT_CAMPAIGN_PLAN
+  - DOC-E-AUDIT_PASS_1_INVENTORY
+  - DOC-E-AUDIT_PASS_1_PROMPT
+  - DOC-E-AUDIT_PASS_2_PROMPT
+  - DOC-E-AUDIT_PASS_2_RESUMPTION_PROMPT
+  - DOC-E-AUDIT_PASS_2_SPEC_CODE
+  - DOC-E-AUDIT_PASS_3_PROMPT
+  - DOC-E-AUDIT_PASS_3_ROADMAP_REALITY
+  - DOC-E-AUDIT_PASS_4_CROSSDOC_TRANSLATION
+  - DOC-E-AUDIT_PASS_4_PROMPT
+  - DOC-E-AUDIT_PASS_5_PROMPT
+  - DOC-E-AUDIT_PASS_5_TRIAGE
+  - DOC-E-AUDIT_REPORT
+  - DOC-E-M3_CLOSURE_REVIEW
+  - DOC-E-M4_CLOSURE_REVIEW
+  - DOC-E-M5_CLOSURE_REVIEW
+  - DOC-E-M6_CLOSURE_REVIEW
+  - DOC-E-M7_CLOSURE_REVIEW
+  - DOC-E-PASS_2_NOTES
+  - DOC-E-PASS_3_NOTES
+  - DOC-E-PASS_4_REPORT
+  - DOC-E-SESSION_PHASE_4_CLOSURE_REVIEW
+  - DOC-E-UI_REVIEW_PRE_M75B2
+  - DOC-A-FRAMEWORK
+  - DOC-G-REGISTER_RENDER
+  - DOC-A-SYNTHESIS_RATIONALE
+  - DOC-G-VALIDATION_REPORT
+  - DOC-G-IDEAS_README
+  - DOC-E-LEARNING_PHASE_1
+  - DOC-J-COMBO_RESOLUTION
+  - DOC-J-COMPOSITE_REQUESTS
+  - DOC-J-GOLEM_OWNERSHIP
+  - DOC-G-MECHANICS_README
+  - DOC-J-RESOURCE_MODELS
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-DEVELOPMENT_SYSTEM
+  - DOC-B-METHODOLOGY
+  - DOC-B-RESERVED_SURFACE_MUTABILITY
+  - DOC-B-TESTING_STRATEGY
+  - DOC-E-HOUSEKEEPING_MENU_PAUSES_SIMULATION
+  - DOC-E-HOUSEKEEPING_MENU_POSITION_AND_ASSETS_GITIGNORE
+  - DOC-E-HOUSEKEEPING_NEEDS_DECAY_DIRECTION
+  - DOC-E-HOUSEKEEPING_REAL_PAWN_DATA
+  - DOC-E-HOUSEKEEPING_TICKSCHEDULER_RACE
+  - DOC-E-HOUSEKEEPING_UI_HONESTY_PASS
+  - DOC-E-M73_CODING_STANDARDS_UPDATE
+  - DOC-E-M74_BUILD_PIPELINE_OVERRIDE
+  - DOC-E-M75A_MOD_MENU_CONTROLLER
+  - DOC-E-M75B1_BOOTSTRAP_INTEGRATION
+  - DOC-E-M75B2_GODOT_UI_SCENE
+  - DOC-E-M7_CLOSURE
+  - DOC-E-M7_HOUSEKEEPING_TICK_DISPLAY
+  - DOC-E-TD1_SONNET_BRIEF
+  - DOC-E-ARCHITECTURE_RECON_REPORT
+  - DOC-E-CPP_KERNEL_BRANCH_REPORT
+  - DOC-E-DOC_DRIFT_REFACTOR_PROGRESS
+  - DOC-E-DOCUMENTATION_DUAL_LOAD_DRIFT_REPORT
+  - DOC-E-NATIVE_CORE_EXPERIMENT
+  - DOC-E-NORMALIZATION_REPORT
+  - DOC-E-PERFORMANCE_REPORT_K7
+  - DOC-E-ROADMAP_HISTORY
+  - DOC-E-NAMESPACE_CASCADE_MAP
+  - DOC-E-Q_K_1_REPORT
+  - DOC-F-MODS-EXAMPLE
+  - DOC-F-MODS-VANILLA-CORE
+  - DOC-F-MODS
+  - DOC-E-NATIVE_BUILD
+  - DOC-F-SRC-AI
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-COMPONENTS
+  - DOC-F-SRC-CONTRACTS
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-EVENTS
+  - DOC-F-SRC-PERSISTENCE
+  - DOC-F-SRC-RUNTIME-COMPUTE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-D-A_PRIME_8_K_CLOSURE_REPORT
+  - DOC-D-A_PRIME_9_1_PHASE_0_CLOSURE_REPORT
+  - DOC-D-A_PRIME_9_ROSLYN_ANALYZER
+  - DOC-D-K10_CROSS_DOC_AMENDMENTS_CASCADE
+  - DOC-D-K10_EXECUTION
+  - DOC-D-K8_34_COMBINED_BRIEF_REFRESH_PATCH
+  - DOC-D-K8_34_COMBINED
+  - DOC-F-TOOLS-BRIEFS
+  - DOC-D-MOD_OS_V16_AMENDMENT
+  - DOC-E-MOD_OS_V16_AMENDMENT_CLOSURE
+  - DOC-D-V1_V2
+  commits:
+    range: a0187ab..(the closure commit carries this entry)
+    key_commits:
+    - 65c607b
+    - ba622d4
+    - c43732c
+    - e48c584
+    - bd768b4
+    - ea03175
+    - 256c0d7
+    - d2a10e0
+    - cf2688c
+    - 417f6f3
+    - fe5cf8a
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-22, all four recommendations accepted: the history of
+    ROADMAP moves whole into one frozen report and M8 to M10 pass to the vanilla waves (G-1);
+    MIGRATION_PROGRESS is DEPRECATED in place (G-2); two generated leftovers, four root logs and
+    two files of local tool state leave the tree (G-3); FRAMEWORK gains the transition Live to
+    EXECUTED (G-4). The brief's own points are architect rulings G-5 to G-15 in the run home.
+
+
+    MERGE DELEGATION. The operator's word of 2026-12-22, "merging can be done on your own", for
+    the series F-92, REV_4, REV_5 and REV_6, repeated for the night of the same day; the pull
+    request stays open ten minutes for the automated review.
+
+
+    LAW THAT MOVED. FRAMEWORK 2.3.0: Live to EXECUTED for a dated record filed as live; the form
+    of the two date fields and where a missing date comes from; two lifecycle descriptions follow
+    their use. Every other LOCKED document takes a PATCH: pointers follow the split of ROADMAP.
+    EXECUTION_AUTHORITY_MATRIX names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
+
+
+    RETIRED IDS, never to be reused: DOC-G-REGISTER_RENDER, DOC-G-VALIDATION_REPORT.
+
+
+    LIFECYCLES. EXECUTED: 11 records and the translation plan. DEPRECATED: NATIVE_CORE_EXPERIMENT,
+    MIGRATION_PROGRESS, PHASE_A_PRIME_SEQUENCING. SUPERSEDED: four skeleton briefs. Special-case
+    rationales in the register: 16 to 11. Still waiting on purpose: PERSISTENCE_SNAPSHOT_CONTRACT,
+    V1_V2_EXECUTION_BRIEF, K8_5.
+
+
+    LEDGER. Closed: F-36, wired by 2a662fa in July. Brought up to date: F-4, F-41, F-95, F-101.
+    F-41 (c) is paid; the row holds (b).
+
+
+    REVIEW. Two lenses at cf2688c: 36 findings, no P1, 13 P2, 23 P3, all confirmed and repaired in
+    417f6f3, but one that is a record and stands below. The lens over the repairs, at 417f6f3: 3
+    more, all P3, repaired in fe5cf8a.
+
+
+    OPEN FOR THE OPERATOR. The Mod API lock (K-L21) was planned before the vanilla content moves,
+    and no step holds it: does it precede W5? The three questions of W5 stand in ROADMAP.
+
+
+    RECORD CORRECTIONS. The body of 256c0d7 misstates the old README: it claimed compile-time
+    isolation enforcement, not run-time isolation. Its subject became true at cf2688c, when the
+    last three overdue documents were re-dated. The body of ba622d4 says that every table and link
+    that named the two removed files went with them; section 14.9 still named one until 417f6f3.
+
+
+    FRICTION, short form. (1) The new plan lost forward work that stood only as a condition or in
+    a pointer from another document (the Mod API lock, the owner of the identity registries, async
+    detection); the lens found it, because it read the history section by section against the
+    plan. (2) A review of the ledger that checked the form of the rows and not their truth passed
+    F-36, closed in the code since July. (3) The architect moved game rules from retired documents
+    into the plan without reading the designs beside them; two were false. (4) The recon named a
+    successor that was itself superseded; the unit checked and corrected it. Measured: writers
+    176, 246, 305 and 369 s in parallel; lenses 281 and 359 s. Not measured: the saving of the
+    split.
+
+
+    GATES. Document tier in every commit and at closure: validate --armed exit 0, 0 errors, 0 gate
+    findings; Governance.Tests 140 of 140; no code file in the range, no census pin moved. No
+    broken link in a document that is Live, LOCKED, AUTHORED or Draft; no review overdue or due in
+    2026; no XX in a date field. No build and no suite were run in this cascade.
+
+
+    SERIES. CORPUS_REVISION_1 is complete: REV_0 to REV_6. The first reading of the improvement
+    loop follows (DEVELOPMENT_SYSTEM section 10).
+  cross_references:
+    ledger_rows:
+    - F-36
+    - F-41
+    - F-95
+    - F-101
+    - F-103

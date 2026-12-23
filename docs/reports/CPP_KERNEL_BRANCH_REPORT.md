@@ -3,17 +3,18 @@ register_id: DOC-E-CPP_KERNEL_BRANCH_REPORT
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
-version: Live
-first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+version: '1.0'
+first_authored: 2026-05-07
+last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: C++ Kernel Branch Report
-review_cadence: on-closure+quarterly
+review_cadence: on-status-transition
 reviewer: Crystalka
-provenance_note: E + Tier 2 Live override per Pass 2 §2.2
+last_review_date: 2026-12-22
+last_review_event: 'Record of the C++ kernel branch discovery of 2026-05-07, closed by REV_6.'
 ---
 
 # C++ Kernel Experimental Branch — Discovery Report

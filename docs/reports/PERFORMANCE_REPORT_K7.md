@@ -3,20 +3,19 @@ register_id: DOC-E-PERFORMANCE_REPORT_K7
 project: Dual Frontier
 category: E
 tier: 3
-lifecycle: Live
+lifecycle: EXECUTED
 owner: Crystalka
-version: Live
+version: '1.0'
 first_authored: 2026-05-09
-last_modified: 2026-05-09
+last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 'null'
 title: Performance Report — K7
 last_modified_commit: 8ee27fe
-review_cadence: on-closure+quarterly
-last_review_date: 2026-05-09
-last_review_event: K7 closure
+review_cadence: on-status-transition
+last_review_date: 2026-12-22
+last_review_event: 'Record of the K7 tick-loop measurements of 2026-05-09, closed by REV_6.'
 reviewer: Crystalka
-provenance_note: E default Tier 3 EXECUTED; Tier 2 Live override because K-series still open (K8.3/K8.4/K8.5 pending) and report mutates with subsequent measurement updates per Pass 2 §2.2
 ---
 
 # K7 Performance Report — Tick-loop measurements

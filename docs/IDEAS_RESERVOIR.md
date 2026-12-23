@@ -5,30 +5,30 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 0.1.1
+version: 0.1.2
 first_authored: 2026-05-06
-last_modified: 2026-07-17
+last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q2
 title: Ideas Reservoir (index for docs/ideas/ Category I bank)
 review_cadence: on-closure+quarterly
-last_review_date: 2026-07-17
-last_review_event: 'DRAFTS_RATIFICATION C8 (F-39 rider): three dangling "METHODOLOGY §7.1 determinism" citations re-anchored to TIME_AND_CONSISTENCY_MODEL §5 (ratified LOCKED this cascade). PATCH 0.1 → 0.1.1.'
+last_review_date: 2026-12-22
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: the statements about ROADMAP and the old phase numbers follow the new plan, and claims of mechanisms that do not exist are corrected.'
 reviewer: Crystalka
 provenance_note: Post-A'.4.5 functions as index for Category I docs/ideas/ folder; existing content preserved verbatim; individual ideas grow as separate files in docs/ideas/ over time
 ---
 
 # Ideas Reservoir
 
-*Post-release ideas considered but not committed to the M0–M10 migration sequence. Each entry is recorded for future reference at the appropriate boundary; no entry is a commitment, and no entry blocks the active roadmap. The reservoir is intentionally separate from [ROADMAP](./ROADMAP.md) so that documenting an idea here does not imply scheduling it.*
+*Post-release ideas considered but not committed to the plan in ROADMAP. Each entry is recorded for future reference at the appropriate boundary; no entry is a commitment, and no entry blocks the active roadmap. The reservoir is intentionally separate from [ROADMAP](./ROADMAP.md) so that documenting an idea here does not imply scheduling it.*
 
-*Version: 0.1 (2026-05-06). Living document.*
+*Living document. First written 2026-05-06; the version is in the frontmatter.*
 
 ---
 
 ## 0. Purpose
 
-After Phase 7 closure — game shipped, baseline performance measured, full vanilla mod set live — development continues in the form of post-release updates. This reservoir holds candidate ideas for those updates. Each idea here exists on the terms of "what if?", not on the terms of a deliverable.
+After the first ship -- the full vanilla distribution live and its baseline performance measured -- development continues in the form of post-release updates. This reservoir holds candidate ideas for those updates. Each idea here exists on the terms of "what if?", not on the terms of a deliverable.
 
 The single criterion for inclusion is architectural compatibility with the foundation already specified in [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md), [METHODOLOGY](/docs/methodology/METHODOLOGY.md), and [ARCHITECTURE](/docs/architecture/ARCHITECTURE.md). An idea belongs here if implementing it would not require breaking any existing LOCKED spec. An idea that would require such a break belongs in a ratification proposal, not the reservoir.
 
@@ -38,9 +38,9 @@ The reservoir deliberately omits performance targets, success metrics, and accep
 
 ## 1. Reading discipline
 
-Read this document after Phase 7 closure, not before. Reading it during the active M-cycle introduces decision fatigue — every idea here looks plausible, and the temptation to begin "just one" before shipping is real. The roadmap is the active surface; the reservoir is dormant context.
+Read this document after the first ship, not before. Reading it while the steps of [ROADMAP](./ROADMAP.md) are open introduces decision fatigue — every idea here looks plausible, and the temptation to begin "just one" before shipping is real. The roadmap is the active surface; the reservoir is dormant context.
 
-The active surface for current development is [ROADMAP](./ROADMAP.md). The current scope explicitly excludes everything in this document, with the single exception of dynamic map expansion, which lives in the active backlog. All other entries are post-release.
+The active surface for current development is [ROADMAP](./ROADMAP.md). The current scope explicitly excludes everything in this document, with the single exception of dynamic map expansion, which ROADMAP names under its order of work. All other entries are post-release.
 
 The reservoir is a living document. Ideas may be added when a clean architectural fit is identified; ideas may be removed when they lose relevance. There is no version-locking discipline here — history lives in git, not in versioned `LOCKED` markers. Treat the reservoir the way you would treat a research notebook: high-trust source for thinking, not a contract.
 
@@ -54,7 +54,7 @@ A local LLM generates a mod from a player's natural-language request. The capabi
 
 The hardware tier model is straightforward: RTX 4060+ class cards (8 GB VRAM) run a 4B-class local model; RTX 4070+ (12 GB) runs a 7B-class local model; RTX 4090+ (24 GB) runs a 27B-class local model; CPU-only fallback runs a small (~1B) local model and is restricted to tier-1 mods (single-system, kernel-capability-only). Documentation of the modding API doubles as the LLM's context. This inverts the usual reading: documentation is no longer "for humans" — it is for humans and models simultaneously, and the same document serves both.
 
-The architectural fit is good: the ALC isolation already covers generated mods identically to authored ones; the capability validation path applies unchanged; static type checking acts as a validation layer before runtime; and the documentation-as-context pattern gives the LLM exactly the surface area it needs. The dependency that bites is API stability — generated mods written against an API snapshot stop working when the API evolves. This is the same triple-binding risk the translation pipeline faces (see [METHODOLOGY](/docs/methodology/METHODOLOGY.md) §7 on multi-surface synchronization), and is closer to a `TRANSLATION_GLOSSARY`-shaped problem than a feature-shaped one.
+The architectural fit is good: the ALC isolation already covers generated mods identically to authored ones; the capability validation path applies unchanged; static type checking acts as a validation layer before runtime; and the documentation-as-context pattern gives the LLM exactly the surface area it needs. The dependency that bites is API stability — generated mods written against an API snapshot stop working when the API evolves. This is the same triple-binding risk the translation pipeline faces, and is closer to a `TRANSLATION_GLOSSARY`-shaped problem than a feature-shaped one.
 
 ### 2.2 Voronoi-driven faction borders
 
@@ -80,7 +80,7 @@ PySR is the natural library candidate, invoked through a subprocess or REST surf
 
 ### 2.5 Causal inference for player decision analysis
 
-Counterfactual simulation, made cheap by determinism. The question "did the farm cause prosperity, or was it coincidence?" can be answered by replaying with and without the farm and observing the divergence. The deterministic simulation guarantees the replays are reproducible; ECS state snapshots are cheap (memcpy-bounded); the existing event log already records the decisions worth analyzing.
+Counterfactual simulation, made cheap once replay is deterministic. The question "did the farm cause prosperity, or was it coincidence?" can be answered by replaying with and without the farm and observing the divergence. It needs reproducible replays (class D2, not built: [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) §5), cheap ECS state snapshots and an event log of the decisions worth analyzing. Neither the snapshots nor the log exists today.
 
 Library candidates: DoWhy from Microsoft Research, or a project-internal implementation. Sampling discipline matters — counterfactual replays approximately double the per-major-decision compute cost, so the budget supports analysis of major decisions, not every decision. The output is a per-decision causal effect estimate plus a causal graph; the UI surface is a decision-history screen showing the player which choices materially affected outcomes.
 
@@ -92,7 +92,7 @@ An antagonist faction whose decisions are recognizably human. Trained on anonymi
 
 Architecture: a small transformer (~50M parameters) running CPU inference, which is acceptable for the latency budget of strategic decisions (sub-second is fine; sub-millisecond is not required). The faction integration uses the same capability system as any other mod — the AI is constrained by exactly the capabilities its faction holds, no more. Power scaling comes from ensemble + faster reactions, not from super-strategy: the AI does not invent moves no human plays; it executes the moves humans play, faster and with less hesitation.
 
-The pre-launch training corpus is the developer's own playthroughs. Post-launch, opt-in community contribution extends the corpus. The privacy boundary needs explicit decision before any replay collection begins: what fields are included in "anonymized," what fields are stripped, and what consent flow the player sees. This is a LOCKED-spec-shaped decision, not a runtime decision — see [METHODOLOGY](/docs/methodology/METHODOLOGY.md) §7 on the discipline of locking sensitive contracts before implementation pressure begins.
+The pre-launch training corpus is the developer's own playthroughs. Post-launch, opt-in community contribution extends the corpus. The privacy boundary needs explicit decision before any replay collection begins: what fields are included in "anonymized," what fields are stripped, and what consent flow the player sees. This is a LOCKED-spec-shaped decision, not a runtime decision: the contract is locked before implementation pressure begins.
 
 ### 2.7 Lambda calculus REPL for power users
 
@@ -106,7 +106,7 @@ The game observes the player, builds a local model, and adapts difficulty, conte
 
 The cross-game potential is open: an optional player-model export would let players carry a self-snapshot to other games that support the format. No such format currently exists; someone has to start one. Whether Dual Frontier is the right project to start it is a strategic question, not an architectural one — the reservoir notes the option without committing.
 
-The architectural fit is strong: the existing event log already captures the actions that feed the model, the determinism guarantees the model can be rebuilt from logs if storage is lost, and the capability system already mediates which mods can read the model. The dependency that bites is the boundary between "local-only player model" and "training corpus for the AI opponent in §2.6". If the AI opponent personalizes itself against the player model, the line between local data and exported training data becomes ambiguous unless the boundary is locked explicitly. This is a pre-implementation decision, not a post-implementation one.
+The architectural fit is strong: the capability system already mediates which mods can read the model. An event log of the actions that feed it, and the reproducibility that would rebuild a lost model from that log, are not built. The dependency that bites is the boundary between "local-only player model" and "training corpus for the AI opponent in §2.6". If the AI opponent personalizes itself against the player model, the line between local data and exported training data becomes ambiguous unless the boundary is locked explicitly. This is a pre-implementation decision, not a post-implementation one.
 
 ### 2.9 FHE integration
 
@@ -142,7 +142,7 @@ Some ideas were considered and rejected at this stage. The rejections are record
 - **Online leaderboards or social features.** Conflicts with the local-only data discipline that the player model and AI opponent training rely on. The same discipline that enables those features specifically forecloses leaderboards.
 - **Microtransactions.** Incompatible with the project's commercial model and with the methodology's positioning ([METHODOLOGY](/docs/methodology/METHODOLOGY.md) §0). Not an architectural objection — a values objection.
 - **Procedural narrative through a runtime LLM.** Slow, non-deterministic, and incompatible with any deterministic-replay ambition (replay is class D2 per [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) §5 — currently not scoped). The AI mod assistant in §2.1 is build-time; runtime narrative generation is a different shape of problem.
-- **Blockchain anything.** No architectural need that another mechanism does not already address. The capability system handles authorization; the deterministic simulation handles reproducibility; the mod-signing system handles authorship. There is no remaining problem for which a distributed ledger is the answer.
+- **Blockchain anything.** No architectural need that another mechanism does not already address. The capability system handles authorization; reproducibility belongs to the determinism classes, and authorship to mod signing, when either is built. There is no remaining problem for which a distributed ledger is the answer.
 
 These are not moral judgments. They are architectural fit decisions. The same ideas in different projects can be implemented correctly; they do not fit Dual Frontier specifically.
 
@@ -162,7 +162,7 @@ The reservoir lives by these conventions, which are deliberately lighter than th
 
 ## See also
 
-- [ROADMAP](./ROADMAP.md) — the active surface, including the "Beyond ship" section that links here.
+- [ROADMAP](./ROADMAP.md) — the plan of what is next; its "Beyond ship" section links here.
 - [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the modding architecture every reservoir entry is required to fit within.
-- [METHODOLOGY](/docs/methodology/METHODOLOGY.md) — the discipline of locking sensitive contracts before implementation and the boundary against speculative metrics. Determinism law: [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) §5–§6.
+- [METHODOLOGY](/docs/methodology/METHODOLOGY.md) — the project method. Determinism law: [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) §5–§6.
 - [FHE_INTEGRATION_CONTRACT](/docs/architecture/FHE_INTEGRATION_CONTRACT.md) — the one reservoir idea that has already crossed the line into formal ratification.
