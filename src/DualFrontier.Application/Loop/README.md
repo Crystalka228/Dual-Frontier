@@ -26,13 +26,24 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
   step ended the process. The exit code does not change with it (LEDGER F-98).
 - There is no retry: a second `Dispose` does nothing, even after a step threw. Use after
   disposal is not detected: `Controller` still reaches the pipeline of a destroyed world.
-- Cancelling the loop ends it after the tick in progress, also inside a catch-up batch.
-- Pausing sets a flag and returns. It does not wait for the tick in progress, nor for the
-  catch-up batch it belongs to.
-  `SimulationStateController` likewise sets a flag; with no pipeline initialised, "quiescent"
+- Cancelling the loop ends it after the tick or the work item in progress, also inside a catch-up
+  batch. Work that waits then is refused, and so is everything posted later.
+- The pause has two owners, the engine (the mod menu) and the development bridge. The simulation
+  runs only while neither holds it. `SetPaused` is the hold of the engine: it returns at once and
+  does not wait for the tick in progress. The bridge pauses from posted work, so its answer means
+  that no tick is running.
+- `GameLoop.Post` runs work on the simulation thread between two ticks, paused or not. After about
+  a third of a step of such work the loop goes on to the next tick. The loop looks for work and for a
+  pause with one volatile read in each gap; work can wait up to one step, because the loop sleeps
+  and nobody wakes it.
+- While mods are edited the main thread owns the world. `EngineProbe.TryGetWorld` refuses then, but
+  a work item that had begun before the menu opened still runs to its end, like a tick.
+- `EngineSession.OpenProbe` keeps nothing until it is called for the first time.
+- `SimulationStateController` sets a flag of its own; with no pipeline initialised, "quiescent"
   is true at once.
-- The loop has no `catch`: an exception that escapes the scheduler ends the process.
-- `EngineHealth` records a quarantined mod until the mod is unloaded. Nothing in the engine or host
+- An exception that escapes the scheduler ends the process, also out of a step. A throw of posted
+  work goes to its sender and the loop goes on.
+- `EngineHealth` records a quarantined mod until the mod is unloaded. Only the probe
   reads it; the player sees the fault on standard error only (LEDGER F-97).
 - A root mod is found in the `mods` folder of the distribution root. Building the Launcher alone
   leaves that folder empty; build the solution (LEDGER F-81).
@@ -51,12 +62,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Application Loop submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+last_review_date: 2026-12-23
+last_review_event: 'DEVBRIDGE_1 2026-12-23: posted work, the two owners of the pause, the step and the probe.'
 ---

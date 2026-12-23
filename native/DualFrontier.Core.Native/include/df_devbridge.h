@@ -180,6 +180,8 @@ typedef struct {
  * (changes collected but not applied) that somebody holds does not stop them: the
  * reply shows the world without the changes that a batch still holds. They leave
  * no span, view or batch behind.
+ * Status: the host answers DF_COND_BUSY while the engine holds the pause to edit
+ * mods, because the simulation thread may not touch the world then.
  */
 
 /*
@@ -342,8 +344,8 @@ typedef struct {
 
 /*
  * Runs exactly that many ticks, as fast as they go, and stands still again. An
- * engine that is told to shut down stops between two ticks; ticks_run is then
- * smaller than ticks.
+ * engine that is told to shut down, or that takes the pause itself, stops between
+ * two ticks; ticks_run is then smaller than ticks.
  * Request: df_devbridge_sim_step_request.  Reply: df_devbridge_sim_state.
  * Status: DF_ERR_INVALID_STATE when the bridge does not hold the pause;
  * DF_COND_BUSY when the engine holds it too; DF_ERR_INVALID_ARGUMENT for 0 ticks
@@ -356,7 +358,8 @@ typedef struct {
 } df_devbridge_sim_step_request;
 
 /*
- * The next three name a component. A name is the full type name that
+ * The next three read the world, so they too answer DF_COND_BUSY while the engine
+ * holds the pause to edit mods. They name a component. A name is the full type name that
  * DF_DEVBRIDGE_OP_COMPONENT_LIST gives, or its last part when only one component
  * ends so. DF_ERR_INVALID_ARGUMENT means that the name fits several components.
  *

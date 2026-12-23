@@ -5446,14 +5446,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Application Loop submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+  last_review_date: 2026-12-23
+  last_review_event: 'DEVBRIDGE_1 2026-12-23: posted work, the two owners of the pause, the step and the probe.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
