@@ -1243,6 +1243,22 @@ documents:
   last_review_event: W4_COMPOSITION_ROOT 2026-08-31 -- PATCH. Two Launcher composition anchors re-homed from GameBootstrap to EngineComposer, with the note that the Launcher composes a session whose content arrives from the distribution manifest rather than from the composer itself.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
+- register_id: DOC-B-BRIEF_TEMPLATE
+  path: docs/methodology/BRIEF_TEMPLATE.md
+  project: Dual Frontier
+  category: B
+  tier: 2
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-08-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q1
+  title: Brief template -- the execution-brief scaffold
+  review_cadence: on-closure+quarterly
+  reviewer: Crystalka
+  provenance_note: 'Category B at tier 2 Live: an authoring form, revised in place as cascades use it. The rules a brief obeys live in the LOCKED documents it points at.'
 - register_id: DOC-B-CODING_STANDARDS
   path: docs/methodology/CODING_STANDARDS.md
   project: Dual Frontier
@@ -1367,6 +1383,22 @@ documents:
   - RISK-014
   capa_entries_referenced:
   - CAPA-2026-05-10-A_PRIME_0_7-AUDIENCE-INVERSION
+- register_id: DOC-B-RECON_KICKOFF_TEMPLATE
+  path: docs/methodology/RECON_KICKOFF_TEMPLATE.md
+  project: Dual Frontier
+  category: B
+  tier: 2
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-08-22
+  last_modified: 2026-12-22
+  content_language: en
+  next_review_due: 2027-Q1
+  title: Recon kickoff template -- the read-only reconnaissance scaffold
+  review_cadence: on-closure+quarterly
+  reviewer: Crystalka
+  provenance_note: 'Category B at tier 2 Live: an authoring form, revised in place as recons use it. The rules a recon obeys live in the LOCKED documents it points at.'
 - register_id: DOC-B-RESERVED_SURFACE_MUTABILITY
   path: docs/methodology/RESERVED_SURFACE_MUTABILITY.md
   project: Dual Frontier
@@ -6410,16 +6442,15 @@ documents:
   tier: 4
   lifecycle: Live
   owner: Crystalka
-  version: 2.2
+  version: 2.3
   first_authored: 2026-05-12
-  last_modified: 2026-11-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tools governance module (register tooling)
-  last_modified_commit: 8ee27fe
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-11-22
-  last_review_event: 'MINOR 2.1 -> 2.2 2026-11-22 (REV_3): the LEDGER_FORM.yaml entry describes the two-file ledger configuration -- the live file and the closed-rows archive, each with the severity of its vocabulary findings -- in place of the single ledger path.'
+  last_review_date: 2026-12-22
+  last_review_event: 'MINOR 2.2 -> 2.3 2026-12-22 (REV_4): the SCOPE_EXCLUSIONS.yaml entry no longer lists the authoring scaffolds among the excluded paths; the two templates are enrolled.'
   reviewer: Crystalka
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md

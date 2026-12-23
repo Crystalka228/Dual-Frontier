@@ -173,6 +173,12 @@ documents:
   tier: 1
   lifecycle: LOCKED
   version: 1.0.6
+- register_id: DOC-B-BRIEF_TEMPLATE
+  path: docs/methodology/BRIEF_TEMPLATE.md
+  category: B
+  tier: 2
+  lifecycle: Live
+  version: Live
 - register_id: DOC-B-CODING_STANDARDS
   path: docs/methodology/CODING_STANDARDS.md
   category: B
@@ -209,6 +215,12 @@ documents:
   tier: 1
   lifecycle: LOCKED
   version: 0.2.3
+- register_id: DOC-B-RECON_KICKOFF_TEMPLATE
+  path: docs/methodology/RECON_KICKOFF_TEMPLATE.md
+  category: B
+  tier: 2
+  lifecycle: Live
+  version: Live
 - register_id: DOC-B-RESERVED_SURFACE_MUTABILITY
   path: docs/methodology/RESERVED_SURFACE_MUTABILITY.md
   category: B
@@ -784,7 +796,7 @@ documents:
   category: F
   tier: 4
   lifecycle: Live
-  version: 2.2
+  version: 2.3
 - register_id: DOC-G-BYPASS_LOG
   path: docs/governance/BYPASS_LOG.md
   category: G
