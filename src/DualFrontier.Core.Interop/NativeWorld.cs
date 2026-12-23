@@ -16,7 +16,9 @@ namespace DualFrontier.Core.Interop;
 ///
 /// The native component stores carry no lock: one writer per component type at a
 /// time, which the <c>[SystemAccess]</c> graph arranges
-/// (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage).
+/// (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage). Strings, and the
+/// creation and lookup of maps, sets and composites, may come from several threads
+/// at once; the elements of one collection may not.
 /// </summary>
 public sealed class NativeWorld : IDisposable
 {
@@ -844,6 +846,11 @@ public sealed class NativeWorld : IDisposable
         WithUtf8(modId, ptr => NativeMethods.df_world_end_mod_scope(_handle, ptr));
     }
 
+    /// <summary>
+    /// Releases the strings that only this scope owns. Not while a system runs:
+    /// <see cref="InternString"/> asks for the id and for its generation in two
+    /// calls, and a release between them could pair the id with a later string.
+    /// </summary>
     public unsafe void ClearModScope(string modId)
     {
         ThrowIfDisposed();

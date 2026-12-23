@@ -265,6 +265,11 @@ DF_API void            df_batch_destroy(df_batch_handle batch);
  * ids no other owner holds and bumps their generation, so a stale
  * {id, generation} resolves to "not found".
  *
+ * The string pool calls and the df_world_get_keyed_map, _composite and _set calls
+ * may run on several threads at once. The calls that take a handle lock nothing:
+ * no thread may change an object while another uses it
+ * (CONCURRENCY_AND_MEMORY_MODEL section 3.1, world storage).
+ *
  * Saves serialise string CONTENT, never ids (IDENTITY_AND_ABI_CONTRACT
  * section 1, identity registry); a reload interns again.
  *

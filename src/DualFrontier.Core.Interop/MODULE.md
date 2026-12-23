@@ -50,7 +50,8 @@ storage through it.
 - `CannotStartException` means that this computer or this folder cannot run the game. The Launcher
   catches it, and nothing else, before the main loop. A defect must not be thrown as one: it would
   end without its stack.
-- `NativeWorld` is not thread safe.
+- `NativeWorld` is not thread safe. Strings, and the creation and lookup of maps, sets and composites, are the exception;
+  the elements of one collection are not.
 - `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a
   borrow that must not outlive the world, and nothing checks it. `NativeMap`, `NativeSet` and
   `NativeComposite` point into world-owned memory the same way.

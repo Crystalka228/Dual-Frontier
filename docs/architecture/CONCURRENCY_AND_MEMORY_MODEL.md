@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.4
+version: 1.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -76,7 +76,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 
 | Object | Owner | Who else may touch it, and how |
 |---|---|---|
-| `dualfrontier::World` (entity index, component stores, string pool, keyed maps/sets/composites, field registry) | T2 during play — created on T1 in `EngineComposer.CreateSession` and seeded on T1 by the boot-time `Apply`, **before** `Loop.Start()`; ownership transfers at `Start`, and T1 takes it back after the shutdown fence to destroy it (`EngineSession.Dispose`, §6) | T3 workers within a phase, legalized by the declaration-based graph — K-L11: no two systems write the same component type concurrently (К-L11, KERNEL_ARCHITECTURE.md Part 0; §1.4) — plus the span/batch atomic gates (§3.1). The managed wrapper self-declares "Not thread-safe" (the `NativeWorld` class summary) |
+| `dualfrontier::World` (entity index, component stores, string pool, keyed maps/sets/composites, field registry) | T2 during play — created on T1 in `EngineComposer.CreateSession` and seeded on T1 by the boot-time `Apply`, **before** `Loop.Start()`; ownership transfers at `Start`, and T1 takes it back after the shutdown fence to destroy it (`EngineSession.Dispose`, §6) | T3 workers within a phase, legalized by the declaration-based graph — K-L11: no two systems write the same component type concurrently (К-L11, KERNEL_ARCHITECTURE.md Part 0; §1.4) — plus the span/batch atomic gates (§3.1). The string pool and the tables of maps, sets and composites have locks of their own (§3.1) |
 | Native system graph + wake registry (process singletons) | T1: `EngineComposer.CreateSession` clears both, registers over the empty core set and computes the static graph; `EngineSession.Dispose` clears both | Mod load and unload register nothing in the graph (F-70); per-tick reads by whoever drives dispatch (today: exercised by selftests, not production — THREADING §3 (dual registration; managed dispatch facade)) |
 | Native bus tiers Fast / Normal / Background | Kernel (K-L15) | Any thread may publish/subscribe under the owning tier's `std::mutex`; tiers share **no** mutable state (K-L15.1 state layer — `bus_native_internal.h:57-74`); Background tier drained by T2 each tick (`GameLoop.cs`) |
 | Background queue policy (size cap, strategy, saturation counter) | — | Own config mutex + relaxed atomic counter (`background_queue.cpp:118-137,199-201`) |
@@ -133,7 +133,10 @@ Format: resource | operation | allowed context | synchronization primitive | on 
 | `WriteBatch<T>` | `Flush` (or dispose auto-flush) | Owner thread; **no open span of the same component**. Spans of other components do not matter, because the systems of one phase run in parallel. The first `Add` of a component that has no store needs a world without spans | The span count of the store, asked once before the first command (`World::store_for_batch`) | Nothing is applied; ABI -1 → managed `InvalidOperationException` from `Flush` and from `Dispose`. The flush of a leaked batch by its finalizer (T5) cannot report |
 | Entity index | `create_entity` | Same single-writer discipline as mutation (not span-gated) | `World::mutation_mutex_`, shared with destroy, flush and the versions view | No native data race within that family; no `[SystemAccess]` declaration covers the entity table (F-61). Growth while a versions view is held is refused and surfaces as a managed exception |
 | All const accessors | `is_alive`, `get/has_component`, bulk get, counts | Any context | Generation check gates every accessor (`world.cpp:74-78,89-218`) | Dead or stale id → `false` / zero-fill — silent **by design** (sparse-category semantics, KERNEL Part 7:763) |
-| String pool / keyed maps / sets / composites | intern, resolve, get-or-create, element ops | Same single-logical-writer discipline as the owning `World` (K8.1 primitives are world-owned; wrapper id counters are `Interlocked`, `NativeWorld.cs`) | None native-side beyond phase legality | Concurrent structural mutation = **data race / UB**; stale-generation resolve → `null` (honest, `NativeWorld.cs`) |
+| String pool | intern, resolve, generation, counts | Any thread | The mutex of the pool (`StringPool`). Content is copied out under it; no pointer into the pool leaves the class | None between these calls. A stale generation resolves to `null` |
+| String pool | begin, end, clear of a mod scope | T1 with no system running; no production caller today | The same mutex. The open scope is one per pool, not one per thread | No race, but a wrong owner: what another thread interns meanwhile belongs to the open scope. A clear between the two calls of `NativeWorld.InternString` can pair the id with a later string |
+| Keyed maps, sets, composites: the tables | get-or-create by id | Any thread | `World::primitives_mutex_`. The object never moves and lives as long as the world; the managed id counters are `Interlocked` | None. Another element size for a known id is refused → managed `InvalidOperationException` |
+| Keyed maps, sets, composites: the elements of one object | every call that takes a handle | As the component that holds the id: its one phase-legal writer, or its readers. No check sees a breach, because the call names no component | None | Concurrent change of one object = **data race / UB** |
 
 ### 3.2 Field storage (K9)
 
@@ -186,6 +189,7 @@ Notation: *A ➜hb B, established by M*. If an edge is not in this catalog, cros
 11. **Tick counter.** `TickScheduler.Advance` on T2 after the last phase (`ParallelSystemScheduler.cs`) ➜hb every `ShouldRun` in the next tick's phases — established by the `Parallel.ForEach` fork. The counter needs no interlocking *because* this is its only writer and the fork/join brackets every reader.
 12. **Control word (visibility-only, no ordering).** `SetPaused`/`SetSpeed` writes ➜visible-to T2's next read of them, for the pause in the next gap between two ticks -- but this is *not* a happens-before with the tick body: a tick in progress runs to its end. Anything needing tick-boundary certainty posts work (edge 13) or, for pipeline slots, uses the K-L18 quiescence wait (`SimulationStateController.WaitForQuiescenceAsync`).
 13. **Posted work.** Everything sequenced before `GameLoop.Post` ➜hb the work item on T2 ➜hb the sender's observation of its `Completion` -- established by the queue lock and by the task. The item runs between two ticks, so tick N ➜hb an item that runs after it ➜hb tick N+1. A pause taken by such an item is therefore acknowledged by its answer: no tick runs, and none starts but by a step.
+14. **Interned string and primitive tables.** An intern ➜hb every later resolve, and a get-or-create ➜hb every later get of that id, by the mutex of the pool or of the tables. It orders the pool and the tables only: the handle itself, and the elements of the object, travel by edges 1 to 3.
 
 ## §5 Lock-order law
 
@@ -201,6 +205,7 @@ A thread holding a level-*n* lock may acquire only locks of level > *n*. Never t
 | 1 (leaf, managed) | `ModFaultHandler`, `ModQuarantine` (writers) and `EngineSession` health locks | `ModFaultHandler.cs`, `ModQuarantine.cs`, `EngineSession.cs` | **Leaf**, never nested; callbacks and the log write run outside |
 | 2 (native) | Tier mutexes, fixed order **fast → normal → background** when multiple are needed | К-L15.1 (KERNEL_ARCHITECTURE.md Part 0); `df_bus_clear` per EVENT_BUS §3 (К-L15.1 lock order) | Single-tier operations take only their own mutex |
 | 3 (native) | Background policy config mutex | `background_queue.cpp:315-326` nests tier → config | Also legal standalone |
+| 3 (leaf, native) | `StringPool` mutex, `World::primitives_mutex_` | `string_pool.cpp`, `world.cpp` | **Leaf**: nothing is locked and no managed code runs under them; never held together |
 | — | Native per-mod unload (`df_scheduler_unload_mod_native_state`) | the three bus tier mutexes, one at a time | Entered only under K-L18 quiescence; by construction no bus/world lock is held around it |
 
 Lock-free primitives sit **outside** the order and may be touched at any level: the `ConcurrentQueue`s (deferred, bridge), `ConcurrentDictionary` caches, the span/batch atomics, the saturation counter, and the `volatile` loop control word. They grant only the §4 edges explicitly listed for them — being "thread-safe" does not make the surrounding protocol safe (the §3.3 cap hole and §4.12 are both lock-free and both defective/limited).
@@ -258,6 +263,7 @@ Which rows of this model get which instrument, and what exists today:
 | §1 context affinity (async ban); §2 span/batch escape past phase or thread; §5.2 publish-under-lock, callback-under-lock, P/Invoke-under-managed-lock; missing `Dispose` on leases/batches | **Roslyn analyzer rules** | Today: the analyzer is live, not stubbed — `DualFrontier.Analyzers` ships **18 detecting rules** (9 Architecture / 6 NativeBoundary / 3 Discipline): 12 Error + 5 Warning (build-breaking) + `DFL025_B` Info/IDE-only; waiver census pins = 2 for `DFK001` and 1 for `DFK022` (THREADING §8 (analyzer enforcement); ANALYZER_RULES §1.1 registry, §1.4 waiver census). **Gap:** none of the 18 covers async-context-affinity, span/batch escape, or missing-Dispose — those model elements stay unenforced (a coverage gap, not a non-detecting-stub state) |
 | §5.2 cross-tier re-entrancy | **Stress test** | Exists — S10 probe, `tests/DualFrontier.Core.Tests/Scheduling/SchedulerExtremeTests.cs` (EVENT_BUS §3) |
 | §6 fence abort and teardown order; §7 deferred-handler fault; §3.3 Background publish-path growth past the cap; §2.3 bridge/deferred queue growth under render stall | **Tests** | Partial: `EngineSessionTransactionTests` (injected fence miss, step order, busy-destroy refusal), `CheckedDestroyTests`, `BusFaultIsolationTests` (sync and deferred handler faults). **Missing:** a join that times out on a real long tick; the two queue-growth cases |
+| §3.1 string pool and primitive tables | **Selftest, tests** | `scenario_string_pool_concurrent_use`, `scenario_primitive_tables_concurrent_use`, `NativeWorldConcurrencyTests`. They show a missing lock by a crash; that no race is left takes a build with `-fsanitize=thread`, which CI does not have |
 | All of the above | **CI** | `.github/workflows/governance.yml` runs `validate --armed`, the derived-register check and the governance tests; `gitleaks.yml` scans for secrets; `suite.yml` builds the kernel and the solution and runs the native selftest and the suite, so the tests this table names, without the Stress and Extreme categories. The other rows stay manual |
 
 Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows as the invariant source. The deferred-handler fault symmetry (§7) and the shutdown fence (§6) are built.
@@ -286,6 +292,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3.0 | 2026-12-23 | **MINOR -- GRAPH_B.** §3.1, §4, §5.1, §8: strings, and the tables of maps, sets and composites, may be used from any thread; the elements of one object belong to the component that holds it. |
 | 1.2.4 | 2026-12-23 | **PATCH -- GRAPH_A.** The snapshot item drops a line anchor that named no file. |
 | 1.2.3 | 2026-12-23 | **PATCH -- DIST_1.** §6: `Main` releases the runtime by name; a refused start has an order. |
 | 1.2.2 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused by a span of its own component only, whole, and never in silence. |

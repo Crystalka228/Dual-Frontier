@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.4
+version: 2.0.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- PATCH 2.0.3 -> 2.0.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 2.0.4 -> 2.0.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -103,7 +103,7 @@ Four laws define the tree:
 
 ### §2.2 The native world
 
-The world is not thread-safe and no entry point declares thread affinity (LEDGER F-61, F-43).
+The world is not thread-safe, except for the string pool and the tables of maps, sets and composites (CONCURRENCY_AND_MEMORY_MODEL §3.1), and no entry point declares thread affinity (LEDGER F-61, F-43).
 
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
@@ -265,6 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |
 | 2.0.3 | 2026-12-23 | **PATCH -- LOST_BATCH.** §3.1: a write batch is refused only by a span of its own component, and the refusal throws. |
 | 2.0.2 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rows R15 and R16 and S1 name the queue of posted work; the order does not change. Row R27 and section 4.1: the host of the development bridge. |
