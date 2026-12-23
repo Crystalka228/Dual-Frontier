@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Replies;
@@ -57,8 +58,13 @@ public static class RunFailures
         };
 
         // What the log says last has nothing to do with a signal from somewhere else.
-        string cause = code == FailureCodes.KilledFromOutside ? "" : CauseSentence(logTail);
-        return new RunFailure(code, what, where, ExitWords.Explain(exitCode) + cause)
+        if (code == FailureCodes.KilledFromOutside)
+        {
+            logTail = [];
+        }
+
+        string cause = CauseSentence(logTail);
+        return new RunFailure(code, NameTheRefusal(what, exitCode, logTail), where, ExitWords.Explain(exitCode) + cause)
         {
             Evidence = ExitWords.Fact(exitCode) + cause,
         };
@@ -69,7 +75,9 @@ public static class RunFailures
     {
         string cause = CauseSentence(logTail);
         return new RunFailure(
-            FailureCodes.StartFailed, "the engine ended before the bridge opened", where,
+            FailureCodes.StartFailed,
+            NameTheRefusal("the engine ended before the bridge opened", exitCode, logTail),
+            where,
             ExitWords.Explain(exitCode) + cause)
         {
             Evidence = ExitWords.Fact(exitCode) + cause,
@@ -103,6 +111,28 @@ public static class RunFailures
                 FailureCodes.Degraded, "the engine runs degraded", where,
                 $"{(reason.Mod is null ? "the engine" : "mod " + reason.Mod)} faulted at tick {reason.Tick}: {fault}");
         }).ToArray();
+    }
+
+    /// <summary>
+    /// What happened, with the sentence the Launcher gave when this computer or this folder cannot run the
+    /// game: it stands behind <see cref="CannotStartException.Marker"/>, and it says more than any word of the
+    /// tool. An end with another exit code than the one that belongs to it is said as well.
+    /// </summary>
+    private static string NameTheRefusal(string what, int? exitCode, IReadOnlyList<string> logTail)
+    {
+        for (int i = logTail.Count - 1; i >= 0; i--)
+        {
+            string line = logTail[i].Trim();
+            if (line.StartsWith(CannotStartException.Marker, StringComparison.Ordinal))
+            {
+                string sentence = line[CannotStartException.Marker.Length..].TrimStart();
+                return exitCode == 1
+                    ? $"the engine cannot start: {sentence}"
+                    : $"{what}, after it said that it cannot start: {sentence}";
+            }
+        }
+
+        return what;
     }
 
     /// <summary>
@@ -142,6 +172,7 @@ public static class RunFailures
     // The launcher, the runtime (an unhandled exception, a fail-fast) and the C++ library, before they abort.
     private static bool IsLastWord(string line)
         => line.Contains("[FATAL]", StringComparison.Ordinal)
+            || line.StartsWith(CannotStartException.Marker, StringComparison.Ordinal)
             || line.Contains("Unhandled exception", StringComparison.Ordinal)
             || line.StartsWith("Process terminated.", StringComparison.Ordinal)
             || line.StartsWith("terminate called", StringComparison.Ordinal);

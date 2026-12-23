@@ -30,8 +30,8 @@ public sealed record RuntimeOptions
     public bool EnableFrameCapture { get; init; }
 
     /// <summary>
-    /// The asset root. A relative one is looked for under the working directory and then up from the
-    /// binary (<see cref="Assets.AssetManager"/>).
+    /// The asset root. A relative one is looked for from the directory of the program upwards
+    /// (<see cref="Assets.AssetManager"/>).
     /// </summary>
     public string AssetsDirectory { get; init; } = "assets";
 }

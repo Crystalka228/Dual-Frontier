@@ -58,6 +58,10 @@ the game running between calls.
   `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, with a short pause between
   (`kill -ABRT $pid; sleep 0.3; kill -ABRT $pid`): .NET swallows the first SIGSEGV or SIGABRT that comes from
   outside, and two that wait together are one. SIGKILL and SIGTERM are kills from outside.
+- **A start that the computer or the folder does not allow** is one line of the Launcher behind
+  `[CANNOT START]`. The first line of the verdict carries that sentence: `BREAKAGE: the engine cannot
+  start: ...`. Only a line that begins with the marker counts, and only exit code 1 belongs to it; with
+  another code the verdict says both. `start-failed:TEXT` matches the sentence.
 - **At tick 0** the window shows an empty map, because colonists are drawn from the first tick on.
 - **One client at a time.** The engine closes a second connection at once. The client tries again
   for a few seconds before it reports that, because a tool that follows another can arrive before
@@ -76,7 +80,7 @@ the game running between calls.
 - **An announced failure** excuses the first failure of the run that it fits, and nothing beside it. The
   text after the colon must occur in what was seen of that failure: the mod and its message, the operation of
   the contract that failed (`bridge-failed:FrameCapture`), the names of the pictures, the exit code. For a
-  crash that includes the line of the log with the last word of the process (`[FATAL]`, an unhandled exception, a
+  crash that includes the line of the log with the last word of the process (`[FATAL]`, `[CANNOT START]`, an unhandled exception, a
   fail-fast), and no other line. It is judged at every command and becomes due only when the run is stopped: one
   that never came is then a breakage.
 - **A stop can be interrupted** and called again. That it asked the engine to quit is saved before the

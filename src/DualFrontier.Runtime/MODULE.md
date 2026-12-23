@@ -39,8 +39,15 @@ and field compute. The Launcher is its production user.
 - Validation is on by default in Debug, and startup fails if the layer is not installed.
 - Shaders are compiled only by a Windows build. On Linux the committed `.spv` files are what runs,
   so editing shader source there changes nothing.
-- A relative asset root is looked for under the working directory, then up from the binary, and
-  must hold `shaders/`.
+- A relative asset root is looked for from the directory of the program upwards, and the first that
+  holds `shaders/` counts. The working directory plays no part. The search is
+  `ProgramDirectory.FindUpwards` of Core.Interop, as for the distribution manifest.
+- What the computer or the folder lacks is a `CannotStartException` with a sentence for a player: a
+  display, a system library, a Vulkan loader for 1.3, a driver, a device of the tier, a surface, the
+  asset root, a shader. A broken shader or a failed `vkCreateDevice` is not one of them: the cause is
+  not known there, and the exception ends the process.
+- The tier is checked against the version of the device. The loader has a version of its own, and it
+  also lists devices below it.
 - The PNG decoder takes 8-bit non-interlaced RGB and RGBA only and throws on the rest. The encoder
   writes the same two and nothing else.
 - `Runtime.FrameCapture` is null unless `RuntimeOptions.EnableFrameCapture` is set, and a surface that

@@ -15,14 +15,21 @@ presentation bridge.
 
 ## What the code does not show
 - Building or publishing this project alone gives a manifest with no content beside it, and the
-  process refuses to start. Mods and game assemblies arrive by the mod projects' build (F-81).
+  game says that it is incomplete. Mods and game assemblies arrive by the mod projects' build (F-81).
 - Content assemblies are absent from the dependency file; `DistributionAssemblyProbe` resolves
   them.
 - Input is drained every frame and thrown away, focus and resize events included.
 - The session is disposed before the renderer: simulation and world go first, GPU after. An
   exception out of the main loop takes the same way: it is written to standard error, the session
   and the renderer are released, and then it ends the process. The atlas and the runtime are left
-  to the process then. An exception before the main loop releases nothing in a ruled order.
+  to the process then.
+- A start that this computer or this folder does not allow (`CannotStartException`) is one line on
+  standard error behind `[CANNOT START]`. Then what exists is released: the session, the renderer, the
+  atlas and the runtime. The exit code is 1. In a source tree a second line can hold a hint for a
+  developer. `TryStart` catches no other exception: a defect before the main loop releases nothing
+  and ends the process as a crash (exit code 134 on Linux).
+- Exit code 0 follows the closing of the window. Exit code 2 is a refused command line, in a bridge
+  build only.
 - The command line is not read, except in a build with `-p:DevBridge=true`: there it takes the flags of the
   development bridge and refuses everything else. `LauncherDevBridge` and every `DF_DEVBRIDGE` block in
   `Program` are absent from a normal build. The bridge opens before the loop starts and is served once
@@ -30,11 +37,13 @@ presentation bridge.
 - The tick command reaches an empty handler. A command type without a dispatch arm throws on
   the render thread.
 - The camera assumes a 200 by 200 map. Pawn sprites come from a generated atlas, picked by a hash
-  of the entity; the manifest's asset root supplies the compiled shaders.
+  of the entity; the manifest's asset root supplies the compiled shaders. It is looked for from the
+  directory of the program upwards, like the manifest, whatever the working directory is.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`: `AmbientTintDispatchTests`,
-`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`.
+`DistributionAssemblyProbeTests`, `MainLoopExitTests`, `RuntimeCompositionTests`, `StartRefusalTests`,
+and `LauncherStartTests`, which starts the Launcher in a folder of its own.
 `tests/DualFrontier.DevBridge.Tests`: that a normal build has no development bridge.
 
 ---

@@ -32,6 +32,9 @@ storage through it.
   [GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY](../../docs/architecture/GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md) section 2).
 - Calls into the kernel library are declared here, by pure P/Invoke
   ([KERNEL_ARCHITECTURE](../../docs/architecture/KERNEL_ARCHITECTURE.md), K-L2 and section 4).
+- `CannotStartException` and `ProgramDirectory` have nothing to do with the kernel. They stand here
+  because this is the lowest assembly that Application and Runtime both reference, and Contracts is the
+  surface for mods.
 - `DevBridge/` is the managed mirror of `df_devbridge.h`: numbers, structs, the binding of its
   one export and a wrapper that calls a provider through its table
   ([IDENTITY_AND_ABI_CONTRACT](../../docs/architecture/IDENTITY_AND_ABI_CONTRACT.md) section 3.7).
@@ -44,6 +47,9 @@ storage through it.
 - Only `Bootstrap.Run` checks the library's ABI version; `new NativeWorld()` does not. A
   wrapper that calls an entry point added in a later MINOR needs `Bootstrap` to require that
   MINOR.
+- `CannotStartException` means that this computer or this folder cannot run the game. The Launcher
+  catches it, and nothing else, before the main loop. A defect must not be thrown as one: it would
+  end without its stack.
 - `NativeWorld` is not thread safe.
 - `FieldRegistry`, `FieldHandle<T>` and `ComponentTypeRegistry` hold the raw world handle. It is a
   borrow that must not outlive the world, and nothing checks it. `NativeMap`, `NativeSet` and
@@ -66,5 +72,5 @@ storage through it.
 ## Tests
 
 `tests/DualFrontier.Core.Interop.Tests`; the world's checked destroy is in
-`CheckedDestroyTests`. `DevBridge/DevBridgeHeaderTests` compares the bridge header with its
+`CheckedDestroyTests`, the upward search in `ProgramDirectoryTests`. `DevBridge/DevBridgeHeaderTests` compares the bridge header with its
 mirror; the tests of the native provider skip unless the library is built with it.

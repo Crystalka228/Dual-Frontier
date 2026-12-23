@@ -227,7 +227,7 @@ internal sealed class ModIntegrationPipeline
                     new ValidationError(
                         BatchPseudoId,
                         ValidationErrorKind.MissingDependency,
-                        $"Apply failed: {ex.Message}"),
+                        $"Apply failed: {ex.Message}") { CodeThrew = true },
                 });
         }
     }
@@ -287,7 +287,7 @@ internal sealed class ModIntegrationPipeline
         catch (Exception ex)
         {
             return RefuseWhole(batch, GraphPseudoId, ValidationErrorKind.MissingDependency,
-                $"Scheduler rebuild failed: {ex.Message}");
+                $"Scheduler rebuild failed: {ex.Message}", codeThrew: true);
         }
 
         try
@@ -297,7 +297,7 @@ internal sealed class ModIntegrationPipeline
         catch (Exception ex)
         {
             return RefuseWhole(batch, batch.SeedingModId ?? BatchPseudoId, ValidationErrorKind.MissingDependency,
-                $"World seeder of mod '{batch.SeedingModId}' failed: {ex.Message}");
+                $"World seeder of mod '{batch.SeedingModId}' failed: {ex.Message}", codeThrew: true);
         }
 
         // The commit. Nothing after this line can fail.
@@ -488,14 +488,17 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            AddLoadError(batch, path, $"Failed to load mod from '{path}': {ex.Message}");
+            // The loader calls the constructor of the mod, and reflection wraps what that throws.
+            AddLoadError(batch, path, $"Failed to load mod from '{path}': {ex.Message}",
+                codeThrew: ex is TargetInvocationException or TypeInitializationException);
         }
     }
 
-    private static void AddLoadError(ApplyBatch batch, string path, string message)
+    private static void AddLoadError(ApplyBatch batch, string path, string message, bool codeThrew = false)
     {
         batch.FailedPaths.Add(path);
-        batch.LoadErrors.Add(new ValidationError(path, ValidationErrorKind.MissingDependency, message));
+        batch.LoadErrors.Add(
+            new ValidationError(path, ValidationErrorKind.MissingDependency, message) { CodeThrew = codeThrew });
     }
 
     /// <summary>An active mod in a cycle is not refused: it is named in the errors of the others.</summary>
@@ -537,7 +540,7 @@ internal sealed class ModIntegrationPipeline
                 errors.Add(new ValidationError(
                     mod.ModId,
                     ValidationErrorKind.MissingDependency,
-                    $"Mod '{mod.ModId}' threw during Initialize: {ex.Message}"));
+                    $"Mod '{mod.ModId}' threw during Initialize: {ex.Message}") { CodeThrew = true });
                 continue;
             }
             finally
@@ -610,8 +613,8 @@ internal sealed class ModIntegrationPipeline
     }
 
     private PipelineResult RefuseWhole(
-        ApplyBatch batch, string modId, ValidationErrorKind kind, string message)
-        => Refuse(batch, new[] { new ValidationError(modId, kind, message) });
+        ApplyBatch batch, string modId, ValidationErrorKind kind, string message, bool codeThrew = false)
+        => Refuse(batch, new[] { new ValidationError(modId, kind, message) { CodeThrew = codeThrew } });
 
     private PipelineResult Refuse(ApplyBatch batch, IReadOnlyList<ValidationError> errors)
     {

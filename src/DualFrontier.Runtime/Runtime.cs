@@ -60,6 +60,10 @@ public sealed class Runtime : IDisposable
     /// Opens the window and builds the substrate. On failure it disposes what it had built and
     /// rethrows.
     /// </summary>
+    /// <exception cref="CannotStartException">
+    /// The computer lacks a display, a system library, a Vulkan driver or a fit device, or the folder of the
+    /// game lacks its assets.
+    /// </exception>
     public static Runtime Create(RuntimeOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -80,30 +84,18 @@ public sealed class Runtime : IDisposable
             runtime.VulkanDevice = new VulkanDevice(runtime.VulkanInstance);
 
             // К-L19: refuse the device before anything is built on it.
-            HardwareCapabilityCheck.Verify(runtime.VulkanInstance, runtime.VulkanDevice);
+            HardwareCapabilityCheck.Verify(runtime.VulkanDevice);
 
             runtime.Surface = new VulkanSurface(runtime.VulkanInstance, runtime.Window);
 
-            // The graphics family was chosen before the surface existed, and Vulkan does not promise
-            // that it can present to this surface. Presenting on a family that cannot is invalid use,
-            // so refuse here (VULKAN_SUBSTRATE section 0.1, startup gates).
+            // Only now, because the graphics family was chosen before the surface existed.
             VkResult presentSupportResult = VkApi.vkGetPhysicalDeviceSurfaceSupportKHR(
                 runtime.VulkanDevice.PhysicalDevice,
                 runtime.VulkanDevice.GraphicsQueueFamilyIndex,
                 runtime.Surface.Handle,
                 out uint graphicsFamilyPresentSupport);
-            if (presentSupportResult != VkResult.VK_SUCCESS)
-            {
-                throw new InvalidOperationException(
-                    $"vkGetPhysicalDeviceSurfaceSupportKHR failed: {presentSupportResult}");
-            }
-            if (graphicsFamilyPresentSupport == 0)
-            {
-                throw new InvalidOperationException(
-                    $"Selected graphics queue family {runtime.VulkanDevice.GraphicsQueueFamilyIndex} cannot " +
-                    "present to the window surface. Dual Frontier currently requires a graphics queue that " +
-                    "also supports present; it does not select a separate present-queue family.");
-            }
+            HardwareCapabilityCheck.VerifyPresentSupport(
+                presentSupportResult, graphicsFamilyPresentSupport, runtime.VulkanDevice.GraphicsQueueFamilyIndex);
 
             runtime.Swapchain = new VulkanSwapchain(
                 runtime.VulkanDevice, runtime.Surface,

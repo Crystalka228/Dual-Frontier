@@ -236,6 +236,22 @@ public sealed class RunTests
     }
 
     [UnixFact]
+    public async Task AFolderThatCannotRunTheGame_IsNamedInTheFirstLineOfTheStart()
+    {
+        using McpHarness mcp = new() { ServeSocket = false };
+        mcp.WriteEngine("echo '[CANNOT START] a file is missing; unpack it' >&2; exit 1\n");
+        await mcp.StartServerAsync();
+
+        ToolReply reply = (await mcp.StartGameAsync()).Reply;
+        reply.IsError.Should().BeTrue();
+        reply.First.Should().Be("BREAKAGE: the engine cannot start: a file is missing; unpack it");
+
+        reply = (await mcp.StartGameAsync(new { expect_failure = "start-failed:file is missing" })).Reply;
+        reply.IsError.Should().BeFalse(reply.Text);
+        reply.First.Should().Be("EXPECTED FAILURE: the engine cannot start: a file is missing; unpack it");
+    }
+
+    [UnixFact]
     public async Task WhenTheClientGoesAway_TheEngineItStartedIsEnded()
     {
         using McpHarness mcp = new();

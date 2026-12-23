@@ -112,7 +112,16 @@ public sealed record ValidationError(
     ValidationErrorKind Kind,
     string Message,
     string? ConflictingModId = null,
-    Type? ConflictingComponent = null);
+    Type? ConflictingComponent = null)
+{
+    /// <summary>
+    /// True when code threw: the constructor or the <c>Initialize</c> of a mod, a system or a world seeder
+    /// of it, or a stage of the pipeline that expects no throw. That is a defect to repair and no sign of a
+    /// missing or unfit file. The exception itself is not kept, because it would hold the load context of
+    /// the mod.
+    /// </summary>
+    public bool CodeThrew { get; init; }
+}
 
 /// <summary>
 /// Something worth telling about a mod that did not stop the load or the unload.

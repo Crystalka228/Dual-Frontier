@@ -13,6 +13,7 @@ using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Interop;
 using DualFrontier.Core.Randomness;
 using AwesomeAssertions;
 using Xunit;
@@ -318,9 +319,22 @@ public sealed class EngineComposerIntegrationTests
 
         Action compose = () => Compose(d, bridge: null, "dualfrontier.absent");
 
-        compose.Should().Throw<InvalidOperationException>()
-            .WithMessage("*dualfrontier.absent*",
-                "the refusal names the id the DISTRIBUTION declared, not a path derived from it");
+        compose.Should().Throw<CannotStartException>()
+            .WithMessage($"the game is incomplete: there are no mods in '{d.ModsRoot}'; unpack the game again")
+            .Which.DeveloperHint.Should().Contain("dotnet build DualFrontier.sln");
+    }
+
+    [Fact]
+    public void CreateSession_NamesTheOneRootModThatIsAbsent()
+    {
+        using var d = Distribution.WithModsDirectory();
+        d.WriteManifestOnlyMod("present", "tests.composer.present");
+
+        Action compose = () => Compose(d, bridge: null, "tests.composer.present", "dualfrontier.absent");
+
+        compose.Should().Throw<CannotStartException>()
+            .WithMessage("the game is incomplete: the mod 'dualfrontier.absent' is missing*found: tests.composer.present*",
+                "the refusal names the id the distribution declared, not a path derived from it");
     }
 
     [Fact]
@@ -334,7 +348,7 @@ public sealed class EngineComposerIntegrationTests
 
         Action compose = () => Compose(d, bridge: null, "tests.composer.twin");
 
-        compose.Should().Throw<InvalidOperationException>()
+        compose.Should().Throw<CannotStartException>()
             .WithMessage("*tests.composer.twin*")
             .WithMessage("*copy-a*")
             .WithMessage("*copy-b*", "both paths are named so the stale one can be identified");

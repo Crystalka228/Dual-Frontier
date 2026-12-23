@@ -3,18 +3,13 @@ using System.Runtime.InteropServices;
 namespace DualFrontier.Runtime.Native.Xcb;
 
 /// <summary>
-/// libxkbcommon + libxkbcommon-x11 bindings: X11 keycode to keysym translation with the
-/// keyboard's real layout and modifier state applied.
-///
-/// <para>This is the path <c>libxcb-keysyms</c> would otherwise serve, and it is the better one:
-/// xkbcommon tracks modifier state properly across press/release, so a shifted key yields the
-/// shifted keysym rather than requiring the caller to re-derive it. The host also does not ship
-/// xcb-keysyms, so this is the only path available here.</para>
+/// The parts of libxkbcommon and libxkbcommon-x11 that turn an X11 keycode into a keysym, with the layout of
+/// the keyboard and the state of its modifiers.
 /// </summary>
 internal static partial class XkbApi
 {
-    private const string XkbLib = "libxkbcommon.so.0";
-    private const string XkbX11Lib = "libxkbcommon-x11.so.0";
+    internal const string XkbLib = "libxkbcommon.so.0";
+    internal const string XkbX11Lib = "libxkbcommon-x11.so.0";
 
     internal const int XKB_CONTEXT_NO_FLAGS = 0;
     internal const int XKB_KEYMAP_COMPILE_NO_FLAGS = 0;
@@ -24,7 +19,7 @@ internal static partial class XkbApi
     internal const ushort XKB_X11_MIN_MAJOR_XKB_VERSION = 1;
     internal const ushort XKB_X11_MIN_MINOR_XKB_VERSION = 0;
 
-    /// <summary>xkb_key_direction — argument to <see cref="xkb_state_update_key"/>.</summary>
+    /// <summary>xkb_key_direction, for <see cref="xkb_state_update_key"/>.</summary>
     internal const int XKB_KEY_UP = 0;
     internal const int XKB_KEY_DOWN = 1;
 
@@ -55,10 +50,9 @@ internal static partial class XkbApi
     internal static partial uint xkb_state_key_get_layout(IntPtr state, uint key);
 
     /// <summary>
-    /// Keysyms for one key at an explicit shift LEVEL, bypassing the active modifier state.
-    /// Level 0 is the unmodified symbol — the key's identity rather than what it currently
-    /// produces. <paramref name="syms_out"/> receives a pointer into keymap-owned memory; the
-    /// caller does not free it. Returns the number of keysyms (0 when the level is unmapped).
+    /// The keysyms of a key at one shift level, whatever the modifiers are; level 0 is the plain symbol.
+    /// <paramref name="syms_out"/> points into the keymap and is not released. Returns their number, zero for
+    /// a level without any.
     /// </summary>
     [LibraryImport(XkbLib, EntryPoint = "xkb_keymap_key_get_syms_by_level")]
     internal static partial int xkb_keymap_key_get_syms_by_level(

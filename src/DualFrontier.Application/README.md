@@ -30,7 +30,9 @@ one-way bridge to presentation. The Launcher is its host. The game reaches it on
   pipeline rebuilds only the managed graph. Nothing registers the native-to-managed scheduler
   callback either (LEDGER F-70).
 - No layer is ever registered with `CompositionFramework`.
-- The distribution manifest loader refuses an unknown key and a missing field.
+- The distribution manifest loader refuses an unknown key and a missing field, as a start the folder
+  does not allow (`CannotStartException`). The manifest is looked for from the directory of the program
+  upwards; a failure names every place.
 
 ## Tests
 

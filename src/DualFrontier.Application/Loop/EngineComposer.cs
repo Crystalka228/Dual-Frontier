@@ -23,7 +23,8 @@ namespace DualFrontier.Application.Loop;
 /// <para>
 /// A root mod that does not load is fatal. The root set defines the product, so a session without
 /// part of it is not a degraded one. The mod menu reports instead, because what it loads is the
-/// player's choice.
+/// player's choice. A mod that is missing or does not fit is a <see cref="CannotStartException"/>; a mod
+/// whose code throws is a defect and not one.
 /// </para>
 ///
 /// <para>
@@ -162,6 +163,10 @@ internal static class EngineComposer
     /// <summary>The mods directory, relative to the distribution root.</summary>
     internal const string ModsDirectoryName = "mods";
 
+    // The Launcher does not build the mods, so its own build leaves the directory empty.
+    private const string BuildTheSolution =
+        "build the whole solution (dotnet build DualFrontier.sln -c Release)";
+
     /// <summary>
     /// Resolves each declared root mod id to the path the pipeline accepts, then applies the
     /// whole set once, in the manifest's order.
@@ -187,11 +192,9 @@ internal static class EngineComposer
             // which build of a mod the product runs.
             if (byId.TryGetValue(info.Manifest.Id, out DiscoveredModInfo? existing))
             {
-                throw new InvalidOperationException(
-                    $"Two mods in '{modsRoot}' both declare the id '{info.Manifest.Id}': " +
-                    $"'{existing.Path}' and '{info.Path}'. Discovery returns filesystem order, so " +
-                    "resolving this by taking one of them would make the product depend on " +
-                    "directory ordering. Remove the stale one.");
+                throw new CannotStartException(
+                    $"the game holds the mod '{info.Manifest.Id}' twice, in '{existing.Path}' and in '{info.Path}'",
+                    "remove the one that does not belong to it, or unpack the game into an empty folder");
             }
             byId[info.Manifest.Id] = info;
         }
@@ -202,20 +205,14 @@ internal static class EngineComposer
         {
             if (!byId.TryGetValue(id, out DiscoveredModInfo? info))
             {
-                throw new InvalidOperationException(
-                    $"Distribution root mod '{id}' was not found in '{modsRoot}'. " +
-                    $"Discovered ids: {(discovered.Count == 0 ? "(none)" : string.Join(", ", Ids(discovered)))}. " +
-                    "A root mod is part of the product's definition, so a missing one is fatal " +
-                    "rather than a warning. Note the discoverer swallows a malformed manifest " +
-                    "silently, so an id listed here and absent above may be present on disk but " +
-                    "unreadable." +
-                    (discovered.Count == 0
-                        ? " NOTHING was discovered at all, which usually means the distribution " +
-                          "was never assembled rather than that a mod is missing: the mods " +
-                          "deploy into this directory from their own build, so building or " +
-                          "publishing the launcher alone leaves it empty. Build the solution " +
-                          "(dotnet build DualFrontier.sln) and run again."
-                        : string.Empty));
+                // Discovery passes over a mod whose manifest it cannot read, so absent and unreadable
+                // look alike here.
+                throw new CannotStartException(
+                    discovered.Count == 0
+                        ? $"the game is incomplete: there are no mods in '{modsRoot}'"
+                        : $"the game is incomplete: the mod '{id}' is missing from '{modsRoot}', or its " +
+                          $"mod.manifest.json cannot be read (found: {string.Join(", ", Ids(discovered))})",
+                    CannotStartException.UnpackAgain, BuildTheSolution);
             }
             paths.Add(info.Path);
             kinds[id] = info.Manifest.Kind;
@@ -224,11 +221,13 @@ internal static class EngineComposer
         PipelineResult result = pipeline.Apply(paths);
         if (!result.Success)
         {
-            throw new InvalidOperationException(
-                "The distribution's root mod set failed to load: " +
-                string.Join("; ", Describe(result)) +
-                ". The composer refuses a partial root set; the mod menu's warn-and-continue " +
-                "path exists for optional content, not for the product's own definition.");
+            string reasons = string.Join("; ", Describe(result));
+            if (CodeThrew(result))
+                throw new InvalidOperationException($"The code of the distribution's root mods failed: {reasons}");
+
+            throw new CannotStartException(
+                $"the game is damaged: its mods cannot be loaded ({reasons})",
+                CannotStartException.UnpackAgain, BuildTheSolution);
         }
 
         // LoadedModIds lists regular mods only. A shared mod needs no check here: one that did not
@@ -258,6 +257,15 @@ internal static class EngineComposer
             yield return $"{error.ModId}: {error.Kind} {error.Message}";
     }
 
+    private static bool CodeThrew(PipelineResult result)
+    {
+        foreach (ValidationError error in result.Errors)
+        {
+            if (error.CodeThrew) return true;
+        }
+        return false;
+    }
+
     private static bool Contains(IReadOnlyList<string> values, string value)
     {
         for (int i = 0; i < values.Count; i++)
@@ -266,5 +274,4 @@ internal static class EngineComposer
         }
         return false;
     }
-
 }

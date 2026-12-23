@@ -1,25 +1,22 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Input;
+using DualFrontier.Runtime.Native;
 using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Native.Xcb;
 
 namespace DualFrontier.Runtime.Window;
 
 /// <summary>
-/// XCB windowing backend. On a Wayland session this runs through XWayland, which is a fully
-/// functional path for VK_KHR_xcb_surface; a Wayland-native backend is separate future work.
-///
-/// <para>Lifecycle owns: the xcb connection, the window id, the WM_DELETE_WINDOW protocol
-/// registration, the xkbcommon keyboard state, and the VK_KHR_xcb_surface creation for its own
-/// window. The event table mirrors the Win32 backend's message table one-for-one, and both share
-/// the resize law in <see cref="WindowEventDecode"/>.</para>
-///
-/// <para>Thread contract: the connection is used only from the thread that created it — the same
-/// law the Win32 backend's HWND imposes. Construct through <see cref="PlatformWindow.Create"/>.</para>
+/// The window on Linux, over XCB; a Wayland session is reached through XWayland. It owns the connection to
+/// the display, the window and the keyboard state, and every call belongs to the thread that created it.
 /// </summary>
 public sealed class XcbWindow : IWindow
 {
+    private const string InstallLibraries =
+        "install libxcb, libxkbcommon and libxkbcommon-x11 from the packages of your system";
+
     private readonly WindowOptions _options;
     private IntPtr _connection;
     private uint _window;
@@ -38,28 +35,23 @@ public sealed class XcbWindow : IWindow
 
     internal InputEventQueue InputQueue { get; }
 
-    /// <summary>The live xcb connection. Test-visible so display-gated pins can drive the server.</summary>
+    // These let a test drive the server and the keyboard.
     internal IntPtr Connection => _connection;
 
-    /// <summary>The X11 window id. Test-visible for the same reason as <see cref="Connection"/>.</summary>
     internal uint WindowId => _window;
 
-    /// <summary>The interned WM_DELETE_WINDOW atom, so a pin can synthesise the close protocol.</summary>
     internal uint WmDeleteWindowAtom => _wmDeleteWindowAtom;
 
-    /// <summary>The live xkb state. Test-visible so a pin can hold a modifier and re-resolve.</summary>
     internal IntPtr XkbState => _xkbState;
 
+    /// <exception cref="CannotStartException">A library is missing, or no display answers.</exception>
     public XcbWindow(WindowOptions options, InputEventQueue inputQueue)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(inputQueue);
 
-        // The X11 CreateWindow request carries width/height as 16-bit unsigned values, so an
-        // out-of-range dimension would WRAP rather than fail: 65536 narrows to 0 and 70000 to
-        // 4464. The request is unchecked and X reports protocol errors asynchronously, so the
-        // constructor would go on to set IsOpen and keep the original ints while the server had
-        // rejected the window or built it at a different size. Reject it here instead.
+        // The request carries 16 bits for each: a larger size would wrap, and the server reports a refusal
+        // only later, on a window this object already calls open.
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Height, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Width, ushort.MaxValue);
@@ -69,40 +61,38 @@ public sealed class XcbWindow : IWindow
         _currentWidth = options.Width;
         _currentHeight = options.Height;
         InputQueue = inputQueue;
+
+        // All of them before the first call, so that nothing is open when one is missing.
+        SystemLibrary.Require(XcbApi.XcbLib, InstallLibraries);
+        SystemLibrary.Require(XkbApi.XkbLib, InstallLibraries);
+        SystemLibrary.Require(XkbApi.XkbX11Lib, InstallLibraries);
         InitializeXcb();
     }
 
     private void InitializeXcb()
     {
-        // Passing null uses $DISPLAY, which is what every other X client does.
+        // Null means the display that the variable DISPLAY names.
         _connection = XcbApi.xcb_connect(null, out int screenNumber);
         if (_connection == IntPtr.Zero || XcbApi.xcb_connection_has_error(_connection) != 0)
         {
-            // xcb_connect never returns null; it returns a connection already in the error
-            // state, which still has to be disconnected to release it.
+            // A failed connection is an object too and has to be released.
             int code = _connection == IntPtr.Zero ? -1 : XcbApi.xcb_connection_has_error(_connection);
             if (_connection != IntPtr.Zero)
             {
                 XcbApi.xcb_disconnect(_connection);
                 _connection = IntPtr.Zero;
             }
-            throw new InvalidOperationException(
-                $"xcb_connect failed (error {code}). Verify DISPLAY is set and the X server " +
-                "(or XWayland) is reachable.");
+            throw NoDisplay(Environment.GetEnvironmentVariable("DISPLAY"), code);
         }
 
-        // Everything after the connection may throw. A throwing constructor never hands the
-        // instance to the caller, so Dispose is unreachable for it and every resource acquired
-        // here must be rolled back on the way out — the same F08 rationale the Win32 backend
-        // carries, with the connection released last.
+        // Nobody can dispose an object whose constructor threw, so it rolls back itself.
         try
         {
             XcbScreen screen = FindScreen(screenNumber);
 
             _window = XcbApi.xcb_generate_id(_connection);
 
-            // value_list entries follow the value_mask bits in ascending order: BACK_PIXEL
-            // (0x02) then EVENT_MASK (0x800).
+            // In the order of the mask bits, the lowest first.
             var values = new uint[2];
             values[0] = screen.black_pixel;
             values[1] = XcbConstants.XCB_EVENT_MASK_STRUCTURE_NOTIFY
@@ -142,10 +132,16 @@ public sealed class XcbWindow : IWindow
         }
     }
 
+    internal static CannotStartException NoDisplay(string? display, int error)
+        => new(
+            string.IsNullOrEmpty(display)
+                ? "there is no display to open a window on (DISPLAY is not set)"
+                : $"the display '{display}' does not answer (xcb_connect error {error})",
+            "start the game from a graphical session");
+
     /// <summary>
-    /// Walks the roots iterator к the screen <c>xcb_connect</c> reported. Almost always index 0,
-    /// but a multi-seat server can hand back another, and reading the wrong screen would create
-    /// the window on the wrong root with an incompatible visual.
+    /// The screen that <c>xcb_connect</c> reported. A window on another one would get a visual that does not
+    /// fit its root.
     /// </summary>
     private XcbScreen FindScreen(int screenNumber)
     {
@@ -170,9 +166,8 @@ public sealed class XcbWindow : IWindow
     }
 
     /// <summary>
-    /// Registers WM_DELETE_WINDOW on WM_PROTOCOLS. Without it the window manager closes the
-    /// window by killing the client outright instead of sending a client message, so the
-    /// application never gets to shut down in order.
+    /// Asks the window manager to send a message when the user closes the window. Without it the window
+    /// manager cuts the client off, and no shutdown runs.
     /// </summary>
     private void RegisterCloseProtocol()
     {
@@ -221,10 +216,7 @@ public sealed class XcbWindow : IWindow
         }
     }
 
-    /// <summary>
-    /// Sets the window title on both _NET_WM_NAME (UTF-8, what modern window managers read) and
-    /// WM_NAME (Latin-1, the ICCCM fallback), so the title shows regardless of WM vintage.
-    /// </summary>
+    /// <summary>Sets the title for window managers that read UTF-8, and the older property for the rest.</summary>
     private void SetTitle(string title)
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(title);
@@ -250,9 +242,8 @@ public sealed class XcbWindow : IWindow
     }
 
     /// <summary>
-    /// Brings up xkbcommon over this connection. Fails fast rather than degrading silently: a
-    /// window that opens but cannot report a keystroke is a defect that would surface much later
-    /// and much less legibly than a throw here.
+    /// Throws rather than leave the keyboard out: a window that reports no key would show the fault much
+    /// later.
     /// </summary>
     private void InitializeKeyboard()
     {
@@ -293,11 +284,7 @@ public sealed class XcbWindow : IWindow
         }
     }
 
-    /// <summary>
-    /// Frees every X and xkb resource acquired by <see cref="InitializeXcb"/> when initialization
-    /// fails partway. Mirrors <see cref="Dispose"/> but is reachable from the failing constructor,
-    /// which never exposes the instance to the caller.
-    /// </summary>
+    /// <summary>What <see cref="Dispose"/> does, for a constructor that fails.</summary>
     private void RollbackXcbInitialization()
     {
         ReleaseKeyboard();
@@ -353,8 +340,7 @@ public sealed class XcbWindow : IWindow
             return;
         }
 
-        // A dead connection is the XCB analogue of WM_QUIT: nothing further will ever arrive,
-        // and the main loop must be allowed to leave.
+        // Nothing arrives on a dead connection any more, and the main loop must be able to end.
         if (XcbApi.xcb_connection_has_error(_connection) != 0)
         {
             _isOpen = false;
@@ -370,7 +356,6 @@ public sealed class XcbWindow : IWindow
             }
             finally
             {
-                // xcb_poll_for_event hands back a malloc'd buffer per event; the caller owns it.
                 XcbApi.free(eventPtr);
             }
         }
@@ -379,8 +364,7 @@ public sealed class XcbWindow : IWindow
     private void DispatchEvent(IntPtr eventPtr)
     {
         byte rawType = Marshal.ReadByte(eventPtr);
-        // The high bit marks an event synthesised through xcb_send_event — WM_DELETE_WINDOW
-        // arrives that way, so it must be masked off rather than treated as a distinct type.
+        // The high bit marks an event that a client sent, and the message of the window manager is one.
         byte type = (byte)(rawType & XcbConstants.XCB_RESPONSE_TYPE_MASK);
 
         switch (type)
@@ -388,7 +372,6 @@ public sealed class XcbWindow : IWindow
             case XcbConstants.XCB_CLIENT_MESSAGE:
             {
                 var message = Marshal.PtrToStructure<XcbClientMessageEvent>(eventPtr);
-                // The WM_PROTOCOLS convention: the protocol atom is the first data word.
                 if (message.type == _wmProtocolsAtom && message.data0 == _wmDeleteWindowAtom)
                 {
                     _isOpen = false;
@@ -399,9 +382,7 @@ public sealed class XcbWindow : IWindow
             case XcbConstants.XCB_CONFIGURE_NOTIFY:
             {
                 var configure = Marshal.PtrToStructure<XcbConfigureNotifyEvent>(eventPtr);
-                // Width/Height are the load-bearing outputs of the pump: the swapchain recreate
-                // path reads them on an out-of-date result. The resize EVENT below is published
-                // for parity with the Win32 arm but has no consumer today.
+                // The renderer reads the size from here when it rebuilds the swapchain.
                 if (WindowEventDecode.TrySize(
                         configure.width, configure.height, _currentWidth, _currentHeight,
                         out int newWidth, out int newHeight))
@@ -461,7 +442,7 @@ public sealed class XcbWindow : IWindow
                 break;
 
             default:
-                // Every other event is unsubscribed or uninteresting; X sends some regardless.
+                // X sends some events that were not asked for.
                 break;
         }
     }
@@ -471,8 +452,7 @@ public sealed class XcbWindow : IWindow
         var button = Marshal.PtrToStructure<XcbInputEvent>(eventPtr);
         switch (button.detail)
         {
-            // Mapped by MEANING, not by the Win32 numbering: X11 calls the middle button 2 and
-            // the right button 3, the opposite order to WM_?BUTTON's Left/Right/Middle grouping.
+            // X11 calls the middle button 2 and the right one 3.
             case XcbConstants.XCB_BUTTON_LEFT:
                 InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Left, pressed));
                 break;
@@ -482,9 +462,7 @@ public sealed class XcbWindow : IWindow
             case XcbConstants.XCB_BUTTON_RIGHT:
                 InputQueue.Enqueue(new MouseButtonEvent(MouseButton.Right, pressed));
                 break;
-            // X11 reports wheel notches as press/release pairs on buttons 4 and 5. Only the press
-            // is published, so one notch produces one event — matching WM_MOUSEWHEEL's normalised
-            // +/-1 per notch rather than double-counting the release.
+            // A notch of the wheel comes as a press and a release; only the press counts.
             case XcbConstants.XCB_BUTTON_WHEEL_UP:
                 if (pressed)
                 {
@@ -503,19 +481,9 @@ public sealed class XcbWindow : IWindow
     }
 
     /// <summary>
-    /// Resolves a keycode к the key's IDENTITY, independent of the modifiers currently held.
-    ///
-    /// <para>Deliberately NOT <c>xkb_state_key_get_one_sym</c>, which returns what the key
-    /// currently PRODUCES: with Shift held the digit-1 key yields <c>exclam</c> and Tab yields
-    /// <c>ISO_Left_Tab</c>, neither of which is a <see cref="Key"/>, so those presses would be
-    /// silently dropped — while the Win32 arm, whose virtual-key codes are modifier-independent,
-    /// reports them. Reading shift level 0 of the key's effective layout restores parity.</para>
-    ///
-    /// <para>Modifier STATE is still tracked (see the KEY_PRESS/KEY_RELEASE arms), because it
-    /// remains correct bookkeeping for any consumer that later needs it; it is simply not what
-    /// decides key identity. The layout limitation documented on
-    /// <see cref="XkbKeysymMapper"/> is unaffected: level 0 of a non-Latin layout is still a
-    /// non-Latin keysym.</para>
+    /// The key itself and not what it produces now: with Shift held, <c>xkb_state_key_get_one_sym</c> gives
+    /// <c>exclam</c> for the digit 1, which is no <see cref="Key"/>, and the press would be lost. So the
+    /// lowest shift level of the layout in force is read, as the key codes of Windows ignore modifiers too.
     /// </summary>
     internal Key MapKeycode(byte keycode)
     {
@@ -529,19 +497,14 @@ public sealed class XcbWindow : IWindow
             _xkbKeymap, keycode, layout, level: 0, out IntPtr syms);
         if (count > 0 && syms != IntPtr.Zero)
         {
-            // Keymap-owned memory; read the first keysym and do not free.
+            // The memory belongs to the keymap.
             return XkbKeysymMapper.Map((uint)Marshal.ReadInt32(syms));
         }
 
-        // Level 0 unmapped for this key: fall back rather than drop the event outright.
         return XkbKeysymMapper.Map(XkbApi.xkb_state_key_get_one_sym(_xkbState, keycode));
     }
 
-    /// <summary>
-    /// Creates a VkSurfaceKHR for this window through VK_KHR_xcb_surface. The connection and the
-    /// window id are both this object's own state — which is exactly why surface creation lives
-    /// behind <see cref="IWindow"/> rather than behind a single exported handle.
-    /// </summary>
+    /// <exception cref="CannotStartException">The driver makes no surface for the window.</exception>
     public IntPtr CreateVulkanSurface(IntPtr instanceHandle)
     {
         if (instanceHandle == IntPtr.Zero)
@@ -565,15 +528,18 @@ public sealed class XcbWindow : IWindow
 
         VkResult result = VkApi.vkCreateXcbSurfaceKHR(
             instanceHandle, in createInfo, IntPtr.Zero, out IntPtr surface);
+        RequireSurface(result);
+        return surface;
+    }
+
+    internal static void RequireSurface(VkResult result)
+    {
         if (result != VkResult.VK_SUCCESS)
         {
-            throw new InvalidOperationException(
-                $"vkCreateXcbSurfaceKHR failed: {result}. Verify VK_KHR_xcb_surface instance " +
-                "extension was activated by VulkanInstance (it selects the surface extension by " +
-                "platform).");
+            throw new CannotStartException(
+                $"the graphics driver cannot draw into a window of this display (vkCreateXcbSurfaceKHR failed: {result})",
+                "update the graphics driver, or start the game on the display the graphics card drives");
         }
-
-        return surface;
     }
 
     public void Dispose()

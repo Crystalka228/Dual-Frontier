@@ -280,6 +280,39 @@ public sealed class CliTests
     }
 
     [UnixFact]
+    public async Task AFolderThatCannotRunTheGame_IsNamedInTheFirstLine_AndCanBeAnnounced()
+    {
+        using CliHarness cli = new();
+        cli.Launch.Exit(1);
+
+        (int exit, string output) = await cli.RunAsync("start");
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine cannot start: a file is missing; unpack it");
+
+        (exit, output) = await cli.RunAsync("start", "--expect-failure", "start-failed:file is missing");
+        exit.Should().Be(3, output);
+        First(output).Should().Be("EXPECTED FAILURE: the engine cannot start: a file is missing; unpack it");
+        (await cli.RunAsync("start", "--expect-failure", "start-failed:no display")).Exit.Should().Be(1);
+    }
+
+    [UnixFact]
+    public async Task ARunThatEndedSo_GivesTheSentenceToStatusAndStop()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        ProcessIdentity?[] processes = cli.Processes();
+        cli.Launch.Exit(1);
+        (await FakeLaunch.GoneAsync(processes)).Should().BeTrue();
+
+        foreach (string command in (string[])["status", "stop"])
+        {
+            (int exit, string output) = await cli.RunAsync(command);
+            exit.Should().Be(1, output);
+            First(output).Should().Be("BREAKAGE: the engine cannot start: a file is missing; unpack it");
+        }
+    }
+
+    [UnixFact]
     public async Task AnAnnouncedFailedStart_IsConfirmed()
     {
         using CliHarness cli = new();

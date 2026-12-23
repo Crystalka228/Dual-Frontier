@@ -9,7 +9,9 @@ distribution's root mods, `GameLoop` ticks the scheduler on its own thread at a 
 ## Boundaries
 
 - The composer builds engine parts and names no game type. A root mod that is missing, duplicated
-  or fails to load is fatal; no partial game starts.
+  or fails to load is fatal; no partial game starts. Missing or unfit files are a
+  `CannotStartException`. Code of a mod that throws is an `InvalidOperationException`, because it is a
+  defect and must end the process as one.
 - The shutdown order is law: K-L20 and
   [RESOURCE_OWNERSHIP_AND_LIFETIME](../../../docs/architecture/RESOURCE_OWNERSHIP_AND_LIFETIME.md) section 4.
 

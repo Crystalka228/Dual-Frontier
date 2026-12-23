@@ -28,7 +28,8 @@ internal sealed class FakeLaunch : IDisposable
             "if [[ -e $d/ignore-term ]]; then trap '' TERM INT; fi\n" +
             "while [[ ! -s $d/exit ]]; do sleep 0.05; done\n" +
             "read -r code <\"$d/exit\"\n" +
-            "if [[ $code != 0 ]]; then echo '[FATAL] the main loop failed: boom' >&2; fi\n" +
+            "if [[ $code == 1 ]]; then echo '[CANNOT START] a file is missing; unpack it' >&2;\n" +
+            "elif [[ $code != 0 ]]; then echo '[FATAL] the main loop failed: boom' >&2; fi\n" +
             "exit \"$code\"\n");
     }
 

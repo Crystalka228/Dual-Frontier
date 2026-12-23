@@ -1,11 +1,11 @@
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// VkShaderModule wrapper. Loads SPIR-V bytecode from file/byte array, creates module,
-/// disposed via vkDestroyShaderModule. Module можно destroy после graphics/compute pipeline
-/// creation completes (driver retains compiled state).
+/// A VkShaderModule over SPIR-V bytecode. It may be disposed once the pipelines made from it exist: the
+/// driver keeps what it compiled.
 /// </summary>
 public sealed class VulkanShaderModule : IDisposable
 {
@@ -15,16 +15,26 @@ public sealed class VulkanShaderModule : IDisposable
 
     public IntPtr Handle => _module;
 
+    /// <exception cref="CannotStartException">The file is missing or cannot be read.</exception>
     public static VulkanShaderModule LoadFromFile(VulkanDevice device, string spirvPath)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(spirvPath);
-        if (!File.Exists(spirvPath))
+        return new VulkanShaderModule(device, ReadShader(spirvPath));
+    }
+
+    internal static byte[] ReadShader(string spirvPath)
+    {
+        try
         {
-            throw new FileNotFoundException($"SPIR-V file not found: {spirvPath}", spirvPath);
+            return File.ReadAllBytes(spirvPath);
         }
-        byte[] bytes = File.ReadAllBytes(spirvPath);
-        return new VulkanShaderModule(device, bytes);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CannotStartException(
+                $"the game is incomplete: its shader '{spirvPath}' is missing or cannot be read",
+                CannotStartException.UnpackAgain, inner: ex);
+        }
     }
 
     public unsafe VulkanShaderModule(VulkanDevice device, byte[] spirvBytecode)

@@ -130,6 +130,29 @@ public sealed class VerdictTests
         RunFailures.Ended(137, log, "x").Why.Should().NotContain("the log says", "a signal from outside has no cause in the log");
     }
 
+    [Fact]
+    public void AStartThatTheComputerOrTheFolderDoesNotAllow_IsNamedInTheFirstLine()
+    {
+        string[] log = ["[Mod:a] loaded", "[SHUTDOWN] session closed", "[CANNOT START] a file is missing; unpack it", "For a developer: build"];
+
+        RunFailure atTheStart = RunFailures.EndedAtTheStart(1, log, "starting the engine");
+        atTheStart.What.Should().Be("the engine cannot start: a file is missing; unpack it");
+        new FailureExpectation(FailureCodes.StartFailed, "file is missing").Matches(atTheStart).Should().BeTrue();
+        new FailureExpectation(FailureCodes.StartFailed, "loaded").Matches(atTheStart).Should().BeFalse();
+
+        RunFailures.Ended(1, log, "before `status`").What.Should()
+            .Be("the engine cannot start: a file is missing; unpack it");
+        RunFailures.Ended(134, log, "x").What.Should().Be(
+            "the engine crashed, after it said that it cannot start: a file is missing; unpack it",
+            "a release that crashes afterwards must not hide behind the sentence");
+        RunFailures.Ended(137, log, "x").What.Should().Be("the engine was killed from outside");
+    }
+
+    [Fact]
+    public void TheMarkerInsideAnotherLine_NamesNothing()
+        => RunFailures.EndedAtTheStart(1, ["[Mod:a] says [CANNOT START] nonsense"], "x").What
+            .Should().Be("the engine ended before the bridge opened");
+
     [Theory]
     [InlineData(0, FailureCodes.EngineExited, "before it was asked to")]
     [InlineData(1, FailureCodes.EngineExited, "with an error")]

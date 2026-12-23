@@ -2,29 +2,17 @@ using System;
 using System.IO;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Contracts.Distribution;
+using DualFrontier.Core.Interop;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Distribution;
 
 /// <summary>
-/// W4 / D2 — the distribution manifest and its STRICT loader.
-///
-/// <para>
-/// Before W4 the repository had no game-level configuration file and no loader for one; every
-/// tunable was a constant in the composition root, which is what left the configuration row of
-/// the execution-authority matrix without an owner. These facts pin both halves of what shipped:
-/// the shape the manifest must have, and the refusals that make it strict.
-/// </para>
-///
-/// <para>
-/// The strictness is the point of contrast with the MOD manifest parser, which asks for the keys
-/// it knows and silently ignores the rest — three shipped mod manifests carry a
-/// <c>description</c> key nothing has ever read. That forgiveness suits third-party content the
-/// host cannot fix. A distribution manifest ships WITH the product, so a typo in it is a defect
-/// someone can correct before release, and swallowing it would turn a build error into a
-/// mysterious runtime one.
-/// </para>
+/// The distribution manifest and its strict loader. A refusal is a start that the folder of the game does not
+/// allow, and it names the file and the field, because the parser of a mod manifest would pass over the same
+/// slip.
 /// </summary>
 public sealed class DistributionManifestLoaderTests
 {
@@ -98,11 +86,9 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(withStray, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage("*unknown key*saveNamesapce*",
-                "a misspelt key must name itself. The mod parser would have ignored this and " +
-                "then failed on the MISSING saveNamespace instead, pointing at the wrong end of " +
-                "the same typo");
+                "a complaint about the missing saveNamespace would point at the wrong end of the slip");
     }
 
     [Fact]
@@ -112,7 +98,7 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(withStray, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage("*scenario.counts.colonists*",
                 "the path matters: 'unknown key colonists' would leave the author hunting for " +
                 "which of four objects it was in");
@@ -125,11 +111,8 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(wrongCase, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*RootMods*",
-                "the mod parser matches case-insensitively because it must tolerate hand-authored " +
-                "third-party files; a distribution manifest ships with the product, so a casing " +
-                "slip is a defect to name rather than a spelling to absorb");
+        act.Should().Throw<CannotStartException>()
+            .WithMessage("*RootMods*");
     }
 
     [Theory]
@@ -146,11 +129,8 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(without, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage($"*{field}*",
-                "no field defaults. The mod parser defaults kind, apiVersion, hotReload, " +
-                "replaces, dependencies and capabilities when absent; a distribution declares " +
-                "all of itself or none of it");
+        act.Should().Throw<CannotStartException>()
+            .WithMessage($"*{field}*", "no field has a default");
     }
 
     [Fact]
@@ -160,7 +140,7 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(v2, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage("*'2'*")
             .WithMessage("*'1'*", "the reader must be told what it got AND what this build accepts");
     }
@@ -172,7 +152,7 @@ public sealed class DistributionManifestLoaderTests
 
         Action act = () => DistributionManifestLoader.Parse(stringSeed, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage("*worldSeed*integer*");
     }
 
@@ -181,7 +161,7 @@ public sealed class DistributionManifestLoaderTests
     {
         Action act = () => DistributionManifestLoader.Parse("{ not json", "somewhere/game.manifest.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage("*somewhere/game.manifest.json*",
                 "one loader may serve several distributions; the failure must say which file");
     }
@@ -189,16 +169,11 @@ public sealed class DistributionManifestLoaderTests
     [Fact]
     public void TheShippedManifestIsValidAndDescribesTheVanillaColony()
     {
-        // The real artifact, resolved the way production resolves it: an upward walk from the
-        // directory holding this test binary. That is the same mechanism the Launcher uses, so
-        // this fact also proves the resolution works from a bin directory several levels deep.
         string path = DistributionManifestLoader.Locate();
         DistributionManifest m = DistributionManifestLoader.Load(path);
 
         m.Product.Id.Should().Be("dualfrontier.vanilla");
-        m.Scenario.Counts.Pawns.Should().Be(50,
-            "the colony the integration suite asserts on is 50 pawns; the manifest now carries " +
-            "that number, which used to be a constant in the composition root");
+        m.Scenario.Counts.Pawns.Should().Be(50, "the integration suite asserts on a colony of that size");
         m.Scenario.MapWidth.Should().Be(200);
         m.Scenario.MapHeight.Should().Be(200);
         m.RootMods.Should().Contain("dualfrontier.vanilla.core");
@@ -207,19 +182,50 @@ public sealed class DistributionManifestLoaderTests
     [Fact]
     public void AnExplicitPathThatDoesNotExistFailsNamingThePath()
     {
-        // Locate()'s own not-found arm cannot be reached from inside the repository, where the
-        // upward walk always succeeds; what IS reachable is the explicit-path arm, and the thing
-        // worth pinning about both is that the failure names the file. A loader that says only
-        // "not found" is the least actionable failure a launcher can produce.
         string absent = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "game.manifest.json");
 
         Action act = () => DistributionManifestLoader.Load(absent);
 
-        act.Should().Throw<IOException>()
-            .WithMessage($"*{Path.GetFileName(absent)}*");
+        act.Should().Throw<CannotStartException>().WithMessage($"*{absent}*cannot be read*");
     }
 
-    // ── the numbers a scenario declares ───────────────────────────────────────
+    [Fact]
+    public void AMissingManifestIsAnsweredWithEveryPlaceThatWasLookedAt()
+    {
+        using var folder = new TemporaryMods("game");
+        string program = Directory.CreateDirectory(Path.Combine(folder.Root, "bin")).FullName;
+
+        Action act = () => DistributionManifestLoader.Locate(program);
+
+        act.Should().Throw<CannotStartException>()
+            .WithMessage("the game is incomplete: game.manifest.json is missing*")
+            .WithMessage($"*{Path.Combine(program, "game.manifest.json")}, " +
+                         $"{Path.Combine(folder.Root, "game.manifest.json")}, *")
+            .WithMessage("*; unpack the game again");
+    }
+
+    [Fact]
+    public void AManifestThatCannotBeReadIsRefusedAndNotThrownAsItCame()
+    {
+        // A directory under the name of the file is refused to every user, also to root.
+        using var folder = new TemporaryMods("game.manifest.json");
+
+        Action act = () => DistributionManifestLoader.Load(folder.Root);
+
+        act.Should().Throw<CannotStartException>().WithMessage($"*{folder.Root}*cannot be read*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void AnEmptyAssetRootIsRefused(string root)
+    {
+        string json = Valid.Replace("\"assetRoots\": [\"assets\"]", $"\"assetRoots\": [\"{root}\"]");
+
+        Action act = () => DistributionManifestLoader.Parse(json, "test.json");
+
+        act.Should().Throw<CannotStartException>().WithMessage("*empty path*assetRoots*");
+    }
 
     [Theory]
     [InlineData("\"pawns\": 50", "\"pawns\": -1", "scenario.counts.pawns")]
@@ -230,13 +236,9 @@ public sealed class DistributionManifestLoaderTests
     [InlineData("\"obstacleCount\": 800", "\"obstacleCount\": -800", "scenario.obstacleCount")]
     public void ANegativeCountIsRefusedByName(string from, string to, string field)
     {
-        // The engine-side spawn factories used to reject a negative count at their own argument
-        // boundary. They are gone with the composition root, and the numbers now enter through
-        // this file, so the refusal moved here — one level earlier, where the value can still be
-        // blamed on the distribution that wrote it.
         Action act = () => DistributionManifestLoader.Parse(Valid.Replace(from, to), "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage($"*{field}*")
             .WithMessage("*cannot be negative*");
     }
@@ -248,7 +250,7 @@ public sealed class DistributionManifestLoaderTests
     {
         Action act = () => DistributionManifestLoader.Parse(Valid.Replace(from, to), "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage($"*{field}*")
             .WithMessage("*at least one tile*");
     }
@@ -256,8 +258,7 @@ public sealed class DistributionManifestLoaderTests
     [Fact]
     public void ZeroCountsAreLegal()
     {
-        // The falsifying companion: a scenario that asks for an empty colony is a legal scenario,
-        // so the guard must reject negatives WITHOUT rejecting zero.
+        // A scenario may ask for an empty colony.
         string json = Valid.Replace(
             "\"counts\": { \"pawns\": 50, \"food\": 150, \"water\": 50, \"beds\": 30, \"decorations\": 25 }",
             "\"counts\": { \"pawns\": 0, \"food\": 0, \"water\": 0, \"beds\": 0, \"decorations\": 0 }");
@@ -270,9 +271,6 @@ public sealed class DistributionManifestLoaderTests
     [Fact]
     public void ANegativeSeedIsLegal()
     {
-        // Seeds are unconstrained: any int names a reproducible sequence. Guarding them would be
-        // guarding the wrong thing, and this pins that the guard was applied deliberately rather
-        // than to every integer in reach.
         string json = Valid.Replace("\"worldSeed\": 7", "\"worldSeed\": -7")
                            .Replace("\"factorySeed\": 42", "\"factorySeed\": -42");
 
@@ -287,15 +285,12 @@ public sealed class DistributionManifestLoaderTests
     [InlineData("[\"assets\", \"dlc-assets\"]", 2)]
     public void AnAssetRootCountTheEngineCannotHonourIsRefused(string roots, int count)
     {
-        // The asset manager is built over ONE directory and enforces containment within it, so a
-        // longer list could only be honoured by taking the first entry and dropping the rest.
-        // Silent half-obedience is exactly what this loader exists to refuse, and the refusal is
-        // what makes the Launcher's AssetRoots[0] safe to write without a bounds check.
+        // The Launcher takes the first root without a bounds check.
         string json = Valid.Replace("\"assetRoots\": [\"assets\"]", $"\"assetRoots\": {roots}");
 
         Action act = () => DistributionManifestLoader.Parse(json, "test.json");
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should().Throw<CannotStartException>()
             .WithMessage($"*declares {count} assetRoots*exactly one*");
     }
 

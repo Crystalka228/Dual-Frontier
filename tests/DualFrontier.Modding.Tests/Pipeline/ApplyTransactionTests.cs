@@ -60,6 +60,8 @@ public sealed class ApplyTransactionTests
         result.FailedModIds.Should().Contain(Rejected);
         if (stage != FailAt.GraphBuild)
             ApplyHarness.Describe(result).Should().Contain(Rejected, "the error names the mod at fault");
+        result.Errors.Any(e => e.CodeThrew).Should().Be(
+            stage != FailAt.GraphBuild, "mods that do not fit together are no throw of their code");
         h.Scheduler.Phases.Should().BeSameAs(before);
         h.ActiveIds().Should().Equal(Incumbent);
     }

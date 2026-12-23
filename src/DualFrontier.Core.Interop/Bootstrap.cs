@@ -16,6 +16,9 @@ public static class Bootstrap
     // after MINOR 0; calling a later one requires a MINOR check here.
     private const int AbiMajor = 1;
 
+    private const string BuildAgain =
+        "build native/DualFrontier.Core.Native, then the solution (README.md, Build and run)";
+
     /// <summary>
     /// Performs native engine bootstrap and returns a ready
     /// <see cref="NativeWorld"/>.
@@ -32,8 +35,8 @@ public static class Bootstrap
     /// it, and the engine names none.
     /// </returns>
     /// <exception cref="BootstrapFailedException">
-    /// The library has another ABI major or no version entry point, or the
-    /// native bootstrap failed and rolled itself back.
+    /// The library is missing, cannot be loaded, has another ABI major or no
+    /// version entry point, or the native bootstrap failed and rolled itself back.
     /// </exception>
     public static NativeWorld Run(bool useRegistry = true)
         => RunAgainst(useRegistry, NativeMethods.df_abi_version, NativeMethods.df_engine_bootstrap);
@@ -47,10 +50,11 @@ public static class Bootstrap
         IntPtr handle = engineBootstrap();
         if (handle == IntPtr.Zero)
         {
+            // The library says no more than this. What its bootstrap needs from the
+            // system is memory and threads.
             throw new BootstrapFailedException(
-                "df_engine_bootstrap returned null. Native side performed " +
-                "full rollback. See native logs (when implemented) for the " +
-                "specific task that failed.");
+                "the native library of the game could not set itself up (df_engine_bootstrap returned null)",
+                "close other programs to free memory and start the game again");
         }
 
         // The registry needs the handle and must be bound before any caller sees
@@ -68,33 +72,27 @@ public static class Bootstrap
         {
             packed = abiVersion();
         }
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException)
+        {
+            throw new BootstrapFailedException(
+                $"the game is incomplete: its native library {NativeMethods.DllName} is missing or cannot be loaded",
+                CannotStartException.UnpackAgain, BuildAgain, ex);
+        }
         catch (EntryPointNotFoundException ex)
         {
             throw new BootstrapFailedException(
-                $"{NativeMethods.DllName} has no df_abi_version entry point: the native library " +
-                $"is older than this build, which needs ABI {AbiMajor}.x. Rebuild it from " +
-                "native/DualFrontier.Core.Native.",
-                ex);
+                $"the game is damaged: its native library {NativeMethods.DllName} is older than the program, " +
+                $"which needs ABI {AbiMajor}.x (it has no df_abi_version)",
+                CannotStartException.UnpackAgain, BuildAgain, ex);
         }
 
         int major = packed >> 16;
         if (major != AbiMajor)
         {
             throw new BootstrapFailedException(
-                $"{NativeMethods.DllName} speaks ABI {major}.{packed & 0xFFFF} and this build " +
-                $"needs ABI {AbiMajor}.x. Rebuild the native library from the same source as " +
-                "the managed assemblies.");
+                $"the game is damaged: its native library {NativeMethods.DllName} speaks " +
+                $"ABI {major}.{packed & 0xFFFF} and the program needs ABI {AbiMajor}.x",
+                CannotStartException.UnpackAgain, BuildAgain);
         }
     }
-}
-
-/// <summary>
-/// Thrown when native engine bootstrap fails or the library is refused before
-/// it starts. No native state is left to clean up.
-/// </summary>
-public sealed class BootstrapFailedException : Exception
-{
-    public BootstrapFailedException(string message) : base(message) { }
-    public BootstrapFailedException(string message, Exception inner)
-        : base(message, inner) { }
 }

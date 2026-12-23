@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Graphics;
@@ -62,8 +63,7 @@ public sealed class VulkanDevice : IDisposable
         }
         if (count == 0)
         {
-            throw new InvalidOperationException(
-                "No Vulkan physical devices found. Verify GPU driver installation.");
+            return;
         }
 
         var handles = new IntPtr[count];
@@ -120,38 +120,34 @@ public sealed class VulkanDevice : IDisposable
         AvailableDevices = devices;
     }
 
+    /// <summary>The first discrete GPU that can draw, else the first device that can.</summary>
+    /// <exception cref="CannotStartException">No device can.</exception>
+    internal static PhysicalDeviceInfo Choose(IReadOnlyList<PhysicalDeviceInfo> devices)
+    {
+        PhysicalDeviceInfo? other = null;
+        foreach (PhysicalDeviceInfo device in devices)
+        {
+            if (!HasGraphicsQueueFamily(device))
+            {
+                continue;
+            }
+            if (device.DeviceType == PhysicalDeviceType.DiscreteGpu)
+            {
+                return device;
+            }
+            other ??= device;
+        }
+
+        return other ?? throw new CannotStartException(
+            devices.Count == 0
+                ? "this computer has no graphics device with a Vulkan driver"
+                : "no Vulkan device of this computer can draw",
+            "install or update the driver of your graphics card, with Vulkan 1.3");
+    }
+
     private void SelectPhysicalDevice()
     {
-        PhysicalDeviceInfo? selected = null;
-
-        foreach (PhysicalDeviceInfo device in AvailableDevices)
-        {
-            if (device.DeviceType == PhysicalDeviceType.DiscreteGpu
-                && HasGraphicsQueueFamily(device))
-            {
-                selected = device;
-                break;
-            }
-        }
-
-        if (selected is null)
-        {
-            foreach (PhysicalDeviceInfo device in AvailableDevices)
-            {
-                if (HasGraphicsQueueFamily(device))
-                {
-                    selected = device;
-                    break;
-                }
-            }
-        }
-
-        if (selected is null)
-        {
-            throw new InvalidOperationException(
-                "No suitable Vulkan physical device found. Graphics queue family required.");
-        }
-
+        PhysicalDeviceInfo selected = Choose(AvailableDevices);
         SelectedDevice = selected;
         _physicalDevice = selected.Handle;
 

@@ -52,8 +52,36 @@ public class AbiVersionTests
         Action check = () => Bootstrap.RequireCompatibleAbi(() => throw missing);
 
         BootstrapFailedException error = check.Should().Throw<BootstrapFailedException>().Which;
-        error.Message.Should().Contain("df_abi_version").And.Contain("Rebuild");
+        error.Message.Should().Contain("df_abi_version").And.EndWith("unpack the game again");
+        error.DeveloperHint.Should().Contain("native/DualFrontier.Core.Native");
         error.InnerException.Should().BeSameAs(missing);
+    }
+
+    public static TheoryData<Exception> WhatTheSystemSaysOfALibraryItCannotLoad() => new()
+    {
+        new DllNotFoundException("no such file"), new BadImageFormatException("another processor"),
+    };
+
+    [Theory]
+    [MemberData(nameof(WhatTheSystemSaysOfALibraryItCannotLoad))]
+    public void Library_that_cannot_be_loaded_is_a_start_the_folder_does_not_allow(Exception cause)
+    {
+        Action run = () => Bootstrap.RunAgainst(false, () => throw cause, () => IntPtr.Zero);
+
+        CannotStartException error = run.Should().Throw<CannotStartException>().Which;
+        error.Message.Should().StartWith("the game is incomplete: its native library DualFrontier.Core.Native is missing")
+            .And.EndWith("unpack the game again");
+        error.DeveloperHint.Should().Contain("native/DualFrontier.Core.Native");
+        error.InnerException.Should().BeSameAs(cause);
+    }
+
+    [Fact]
+    public void Library_that_does_not_start_is_no_fault_of_the_folder()
+    {
+        Action run = () => Bootstrap.RunAgainst(false, () => BuiltFor, () => IntPtr.Zero);
+
+        run.Should().Throw<CannotStartException>()
+            .Which.Message.Should().Contain("could not set itself up").And.NotContain("unpack");
     }
 
     [Fact]
