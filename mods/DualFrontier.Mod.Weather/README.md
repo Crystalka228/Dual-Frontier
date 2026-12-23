@@ -1,0 +1,44 @@
+# DualFrontier.Mod.Weather
+
+World weather as a mod: it changes the weather on a fixed cadence, announces each change and
+tints the scene to match. It is the reference for a regular mod that publishes and subscribes
+to a type of a shared mod.
+
+## Boundaries
+
+It references `DualFrontier.Contracts` and the Weather contracts mod only. Its manifest declares
+the publish and subscribe capabilities for the event
+([MODDING](/docs/architecture/MODDING.md) sections 7 and 9).
+
+## What the code does not show
+
+- The shipped game does not load it: it is not in the root set of `game.manifest.json`.
+- The next weather depends only on the tick and the current weather. There is no random state.
+- The weather state is one entity this mod creates. After a reload the mod adopts the existing
+  entity, so the weather resumes and does not reset.
+- On dispose it removes its tint. Dropping the subscription alone would leave the last tint on
+  the scene.
+- Its component is private and is not `[ModAccessible]`: no other mod can read it.
+
+## Tests
+
+`tests/DualFrontier.Modding.Tests/Weather`: the whole mechanic and the capability gate.
+
+---
+register_id: DOC-F-MODS-WEATHER
+project: Dual Frontier
+category: F
+tier: 4
+lifecycle: Live
+owner: Crystalka
+version: Live
+first_authored: 2026-12-22
+last_modified: 2026-12-22
+content_language: en
+next_review_due: null
+title: Mod Weather
+review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+reviewer: Crystalka
+---

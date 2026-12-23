@@ -1,42 +1,24 @@
 # DualFrontier.Mod.Example
 
-## Purpose
-Reference example mod: a minimal assembly demonstrating the correct
-integration pattern. Shows how `IMod` + `IModApi` work and how
-`mod.manifest.json` is described. Used as a living example in the
-documentation and as the basis for new-mod templates.
+The reference mod for an author: the smallest mod with a component of its own and a system that
+reads and writes it through the SDK. For an event shared between mods, read the Weather pair
+instead ([MODDING](/docs/architecture/MODDING.md) section 9).
 
-## Dependencies
-- `DualFrontier.Contracts` (and only that one).
+## Boundaries
 
-## Contents
-- `DualFrontier.Mod.Example.csproj` — assembly; the only `ProjectReference`
-  is on `DualFrontier.Contracts`.
-- `ExampleMod.cs` — `IMod` implementation: `Initialize(IModApi)` / `Unload()`.
-- `mod.manifest.json` — mod manifest (id, version, entry-assembly, entry-type).
+`DualFrontier.Contracts` is its only reference, and a test pins that. Copy this shape.
 
-## Rules
-- No dependencies on `Core`, `Systems`, `Components`, `Events`, `AI`,
-  `Application`. Only `Contracts`. This is the mod-isolation rule (TechArch 11.8).
-- Casting `IModApi` to a concrete type is forbidden — `ModLoader` detects the
-  violation and unloads the mod.
-- No blocking operations in `Initialize` — other mods' loading waits on it.
+## What the code does not show
 
-## Usage examples
-```csharp
-public sealed class ExampleMod : IMod
-{
-    public void Initialize(IModApi api) { /* registration */ }
-    public void Unload() { /* unsubscription */ }
-}
-```
+- The game never loads it. Its build copies it to the test fixtures and not to the Launcher.
+- Nothing detects a mod that tries to cast `IModApi` to its implementation, and nothing unloads
+  a mod for it. The protection is structural: the type is internal to an assembly a mod does not
+  reference ([MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 4.5).
 
-The mod assembly is built into `mods/DualFrontier.Mod.Example/bin/.../net10.0/`;
-`mod.manifest.json` sits alongside it.
+## Tests
 
-## TODO
-- [ ] Phase 2 — add an example of registering a component and subscribing to an event.
-- [ ] Phase 2 — example of `PublishContract<T>` / `TryGetContract<T>`.
+`tests/DualFrontier.Modding.Tests/Sdk` loads it through the real pipeline and pins its
+reference list. The test project has no build edge to this mod, so build the solution first.
 
 ---
 register_id: DOC-F-MODS-EXAMPLE
@@ -47,10 +29,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-07-17
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Mod Example
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---

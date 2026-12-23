@@ -1,21 +1,49 @@
 # mods/
 
-Example mods. Each is a separate assembly that sees ONLY `DualFrontier.Contracts`.
-See [docs/architecture/MODDING.md](/docs/architecture/MODDING.md).
+Every mod of this repository, one assembly each. The vanilla game is composed from these;
+the engine names none of them. How to write a mod: [MODDING](/docs/architecture/MODDING.md).
 
-## Contents
+## What the game loads
 
-- `DualFrontier.Mod.Example/` — reference minimal mod.
-  Demonstrates the correct pattern: `IMod` + `mod.manifest.json`,
-  with a dependency only on `DualFrontier.Contracts`.
+The game loads the root set of [game.manifest.json](/game.manifest.json): the `Vanilla.*`
+mods. A missing root mod, or two directories with one mod id, stops the start.
 
-## Rules
+The other mods are not loaded by the game:
 
-- A mod assembly MUST NOT reference `Core`, `Systems`, `Components`,
-  `Events`, `AI`, or `Application`. Only `Contracts`.
-- The core's `AssemblyLoadContext` enforces this physically — any
-  additional reference produces a load error.
-- Every mod MUST ship with `mod.manifest.json` next to the dll.
+- the Weather pair is copied into the Launcher output but is not a root mod. Nothing in the
+  shipped game drives the mod menu, so it runs only in tests;
+- the Example mod is copied to the test fixtures only.
+
+The five domain mods (World, Pawn, Inventory, Combat, Magic) hold no mechanics yet. Each logs
+what it will own; the gameplay systems still live in `src/DualFrontier.Systems`.
+
+## Boundaries
+
+A mod compiles against `DualFrontier.Contracts` and the contracts of shared mods
+([KERNEL_ARCHITECTURE](/docs/architecture/KERNEL_ARCHITECTURE.md) section 4, Rule 4).
+One mod departs from this: Vanilla.Scenario also references game assemblies that still live in
+`src/` ([ledger](/docs/LEDGER.md) F-100).
+
+The loader does not enforce the rule. A mod's load context answers only for shared-mod
+assemblies and leaves the rest to the default context
+([MODDING](/docs/architecture/MODDING.md) section 5).
+
+## What the code does not show
+
+- A mod reaches the output as a side effect of building its own project. For the vanilla mods
+  the copy is in [Directory.Build.targets](Directory.Build.targets); the Example and Weather
+  projects carry their own targets. Build the solution: building the Launcher alone leaves its
+  `mods/` directory empty ([ledger](/docs/LEDGER.md) F-81).
+- The load context never probes the mod's own directory. A private dependency placed beside a
+  mod is not found.
+- A shared mod leaves `entryAssembly` empty, so the loader looks for `<mod id>.dll`. Its
+  project must set `AssemblyName` to the mod id.
+- A Release build rewrites `hotReload` to false in the deployed vanilla manifests.
+
+## Tests
+
+The mod pipeline, the slices and the weather pair are covered in
+`tests/DualFrontier.Modding.Tests`.
 
 ---
 register_id: DOC-F-MODS
@@ -26,10 +54,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Mods directory index
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---

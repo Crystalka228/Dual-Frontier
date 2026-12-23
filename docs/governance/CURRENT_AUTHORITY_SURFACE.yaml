@@ -329,62 +329,32 @@ documents:
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-COMBAT
-  path: mods/DualFrontier.Mod.Vanilla.Combat/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
 - register_id: DOC-F-MODS-VANILLA-CORE
   path: mods/DualFrontier.Mod.Vanilla.Core/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-INVENTORY
-  path: mods/DualFrontier.Mod.Vanilla.Inventory/README.md
+- register_id: DOC-F-MODS-VANILLA-SCENARIO
+  path: mods/DualFrontier.Mod.Vanilla.Scenario/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-MAGIC
-  path: mods/DualFrontier.Mod.Vanilla.Magic/README.md
+- register_id: DOC-F-MODS-WEATHER
+  path: mods/DualFrontier.Mod.Weather/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
-- register_id: DOC-F-MODS-VANILLA-PAWN
-  path: mods/DualFrontier.Mod.Vanilla.Pawn/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-MODS-VANILLA-WORLD
-  path: mods/DualFrontier.Mod.Vanilla.World/README.md
+- register_id: DOC-F-MODS-WEATHER-CONTRACTS
+  path: mods/DualFrontier.Mod.Weather.Contracts/README.md
   category: F
   tier: 4
   lifecycle: Live
   version: Live
 - register_id: DOC-F-NATIVE-CORE
   path: native/DualFrontier.Core.Native/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-NATIVE-CORE-INCLUDE
-  path: native/DualFrontier.Core.Native/include/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-NATIVE-CORE-SRC
-  path: native/DualFrontier.Core.Native/src/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-NATIVE-CORE-TEST
-  path: native/DualFrontier.Core.Native/test/MODULE.md
   category: F
   tier: 4
   lifecycle: Live
@@ -487,36 +457,6 @@ documents:
   version: Live
 - register_id: DOC-F-TESTS
   path: tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-CORE
-  path: tests/DualFrontier.Core.Tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-CORE-INTEROP
-  path: tests/DualFrontier.Core.Interop.Tests/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-MODDING
-  path: tests/DualFrontier.Modding.Tests/README.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-RUNTIME-VULKAN
-  path: tests/DualFrontier.Runtime.Tests/Vulkan/MODULE.md
-  category: F
-  tier: 4
-  lifecycle: Live
-  version: Live
-- register_id: DOC-F-TESTS-SYSTEMS
-  path: tests/DualFrontier.Systems.Tests/README.md
   category: F
   tier: 4
   lifecycle: Live

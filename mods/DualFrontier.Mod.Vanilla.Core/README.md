@@ -1,21 +1,26 @@
 # DualFrontier.Mod.Vanilla.Core
 
-## Purpose
-Vanilla shared mod — empty M8 skeleton. Loaded into the shared
-AssemblyLoadContext so dependent vanilla regular mods see identical
-Type instances. No IMod entry point per §1.2 «pure type vendor».
-Content (cross-slice shared definition records) lands when M10
-incremental migration introduces shared types between mods.
+The shared mod of the vanilla set. It gives the domain mods one common type identity for
+the slice vocabulary and for the text each of them logs at load.
 
-## Dependencies
-- `DualFrontier.Contracts` (only).
+## Boundaries
 
-## Contents
-- `DualFrontier.Mod.Vanilla.Core.csproj` — shared mod assembly project.
-- `mod.manifest.json` — manifest with kind=shared, empty entryAssembly+entryType.
+It is `kind: shared`: it has no `IMod` entry point, and it references only
+`DualFrontier.Contracts` ([MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md)
+section 5).
 
-## Status
-M8.1 skeleton — content empty. Migration target: M10 incremental shared types.
+## What the code does not show
+
+- The assembly is named after the mod id, not after the project. The loader derives the file
+  name from the id, and another name cannot load.
+- The shared load context is not collectible: a shared mod stays loaded until the process ends.
+- The slice text is a method and not a `const` on purpose. A constant would be copied into each
+  consumer, and the load would then prove nothing about the shared type.
+
+## Tests
+
+`VanillaSliceLoadTests` in `tests/DualFrontier.Modding.Tests/Vanilla` loads it with the
+slices. Build the solution first: the test project has no build edge to these mods.
 
 ---
 register_id: DOC-F-MODS-VANILLA-CORE
@@ -26,10 +31,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Mod Vanilla Core
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---

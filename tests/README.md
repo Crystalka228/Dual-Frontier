@@ -1,18 +1,28 @@
 # tests/
 
-xUnit + FluentAssertions. See [docs/methodology/TESTING_STRATEGY.md](/docs/methodology/TESTING_STRATEGY.md).
+The test projects, the console executables and the fixture mods. What each project covers is in
+[TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2; how to run them, in
+section 8. Read section 8 before the first run: piping `dotnet test` can hang the shell.
 
-## Contents
+## What a newcomer trips over
 
-- `DualFrontier.Core.Tests/` — core unit tests: ECS, scheduler, bus, isolation guard.
-- `DualFrontier.Systems.Tests/` — game-system tests (Pathfinding, Jobs, Inventory, etc.).
-- `DualFrontier.Modding.Tests/` — mod loader and `AssemblyLoadContext` isolation tests.
-
-## Running
-
-```bash
-dotnet test
-```
+- Build the native library first
+  ([DEVELOPMENT_HYGIENE](/docs/methodology/DEVELOPMENT_HYGIENE.md) section 3). Without it the
+  managed build succeeds and tests fail with `DllNotFoundException`.
+- Build the whole solution before the Modding suite. It loads some mods that its project has no
+  build edge to, the Example mod and the domain slices among them.
+- The Runtime suite needs a Vulkan loader and, for window tests, a reachable X display. Without
+  them those tests skip and do not fail. `DualFrontier.Runtime.SmokeTest` is run by hand.
+- Some classes must not run in parallel. The native singletons are one per process, so a class
+  that changes one joins the `SharedNativeSingleton` collection (TESTING_STRATEGY section 2.8).
+- In the Modding suite, classes that run a real game loop or a real native unload join
+  `GameLoopSerial`: the loop tests have wall-clock budgets, and the unload is process-wide.
+- The `Fixture.*` projects are mods for the loader to load, not libraries. The Modding tests
+  reference them with `ReferenceOutputAssembly=false`, so their types never enter the default
+  load context. A new fixture needs the same edge, or a targeted run uses a stale or missing
+  copy.
+- A new Vulkan struct that crosses P/Invoke gets a `Marshal.SizeOf` test against its size in
+  the Vulkan specification, in `DualFrontier.Runtime.Tests/Vulkan`.
 
 ---
 register_id: DOC-F-TESTS
@@ -23,10 +33,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Tests module index
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---

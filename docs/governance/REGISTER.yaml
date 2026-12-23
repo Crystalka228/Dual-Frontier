@@ -5221,11 +5221,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mods directory index
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-EXAMPLE
   path: mods/DualFrontier.Mod.Example/README.md
@@ -5236,26 +5238,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-07-17
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mod Example
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-COMBAT
-  path: mods/DualFrontier.Mod.Vanilla.Combat/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Mod Vanilla Combat
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-VANILLA-CORE
   path: mods/DualFrontier.Mod.Vanilla.Core/README.md
@@ -5266,71 +5255,64 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Mod Vanilla Core
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-INVENTORY
-  path: mods/DualFrontier.Mod.Vanilla.Inventory/README.md
+- register_id: DOC-F-MODS-VANILLA-SCENARIO
+  path: mods/DualFrontier.Mod.Vanilla.Scenario/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Inventory
+  title: Mod Vanilla Scenario
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-MAGIC
-  path: mods/DualFrontier.Mod.Vanilla.Magic/README.md
+- register_id: DOC-F-MODS-WEATHER
+  path: mods/DualFrontier.Mod.Weather/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Magic
+  title: Mod Weather
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-PAWN
-  path: mods/DualFrontier.Mod.Vanilla.Pawn/README.md
+- register_id: DOC-F-MODS-WEATHER-CONTRACTS
+  path: mods/DualFrontier.Mod.Weather.Contracts/README.md
   project: Dual Frontier
   category: F
   tier: 4
   lifecycle: Live
   owner: Crystalka
   version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  first_authored: 2026-12-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
-  title: Mod Vanilla Pawn
+  title: Mod Weather Contracts
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-MODS-VANILLA-WORLD
-  path: mods/DualFrontier.Mod.Vanilla.World/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Mod Vanilla World
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-NATIVE-CORE
   path: native/DualFrontier.Core.Native/MODULE.md
@@ -5341,60 +5323,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-11
-  last_modified: 2026-08-22
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Native Core module
-  last_modified_commit: 80c9ba6
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-INCLUDE
-  path: native/DualFrontier.Core.Native/include/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core include
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-SRC
-  path: native/DualFrontier.Core.Native/src/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core src
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-NATIVE-CORE-TEST
-  path: native/DualFrontier.Core.Native/test/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Native Core test
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-SRC-AI
   path: src/DualFrontier.AI/README.md
@@ -5714,89 +5649,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tests module index
   review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-CORE
-  path: tests/DualFrontier.Core.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Core tests
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-CORE-INTEROP
-  path: tests/DualFrontier.Core.Interop.Tests/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-11
-  last_modified: 2026-05-11
-  content_language: en
-  next_review_due: 
-  title: Core Interop tests
-  last_modified_commit: 80c9ba6
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-MODDING
-  path: tests/DualFrontier.Modding.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Modding tests
-  review_cadence: on-source-commit+quarterly
-  reviewer: Crystalka
-- register_id: DOC-F-TESTS-RUNTIME-VULKAN
-  path: tests/DualFrontier.Runtime.Tests/Vulkan/MODULE.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-05-18
-  last_modified: 2026-05-18
-  content_language: en
-  next_review_due: 2026-Q4
-  title: DualFrontier.Runtime.Tests / Vulkan — module doc
-  last_modified_commit: a9e5ebb
-  review_cadence: phase-led
-  reviewer: Crystalka
-  provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-- register_id: DOC-F-TESTS-SYSTEMS
-  path: tests/DualFrontier.Systems.Tests/README.md
-  project: Dual Frontier
-  category: F
-  tier: 4
-  lifecycle: Live
-  owner: Crystalka
-  version: Live
-  first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
-  content_language: en
-  next_review_due: 
-  title: Systems tests
-  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md
@@ -5807,11 +5666,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-XX
-  last_modified: 2026-04-XX
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 
   title: Tools briefs module
   review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-22
+  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md

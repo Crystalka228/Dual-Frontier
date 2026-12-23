@@ -7,41 +7,35 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-XX
-last_modified: 2026-04-XX
+last_modified: 2026-12-22
 content_language: en
 next_review_due: null
 title: Tools briefs module
 review_cadence: on-source-commit+quarterly
+last_review_date: 2026-12-22
+last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
 reviewer: Crystalka
 ---
 
-# tools/briefs — Brief Inventory
+# tools/briefs
 
-**Purpose**: Brief skeletons и full briefs для milestone execution.
+The execution briefs of past and current cascades. A brief is the specification of one cascade:
+its facts, deliverables, writer specifications and halt conditions. When a change needs one:
+[DEVELOPMENT_SYSTEM](/docs/methodology/DEVELOPMENT_SYSTEM.md) section 3.3; its form:
+[BRIEF_TEMPLATE](/docs/methodology/BRIEF_TEMPLATE.md).
 
-**Reference**: `docs/methodology/METHODOLOGY.md`, `docs/architecture/KERNEL_ARCHITECTURE.md`, `docs/architecture/RUNTIME_ARCHITECTURE.md`
+## Boundaries
 
-**Convention**:
-- `K{N}_TITLE_BRIEF.md` — kernel milestone brief
-- `M{N.M}_TITLE_BRIEF.md` — runtime milestone brief
-- `G{N}_TITLE_BRIEF.md` — GPU compute milestone brief (per `docs/architecture/GPU_COMPUTE.md` v2.0 Roadmap)
+- A brief cites standing documents and does not restate them. It is not a source of law: where
+  a standing document and a brief differ, the standing document wins.
+- An EXECUTED brief is a frozen record. Only "Lessons learned" may be appended
+  ([FRAMEWORK](/docs/governance/FRAMEWORK.md) section 3). A wrong fact found later goes to the
+  [ledger](/docs/LEDGER.md), not into the brief.
 
-**Status spectrum**:
-- SKELETON — placeholder с TODO list (created at scaffolding time)
-- DRAFT — brief authoring в progress
-- READY — brief reviewed и approved для execution
-- EXECUTED — milestone complete, brief retained для reference
+## What the files do not show
 
-**Current inventory**:
-- K-series (kernel): K0-K8 skeletons (this scaffolding) + K9 skeleton (field storage abstraction, per `docs/architecture/KERNEL_ARCHITECTURE.md` Part 2 §K9 + `docs/architecture/GPU_COMPUTE.md` v2.0 K9 spec)
-- M-series (runtime): per RUNTIME_ARCHITECTURE.md Part 2 (М9.0-М9.8 — TODO when приступаем к runtime)
-- G-series (GPU compute integration): G0-G9 skeletons per `docs/architecture/GPU_COMPUTE.md` v2.0 Roadmap. Gated on K9 + M9.0–M9.4. G0 plumbing → G1 first shader (mana) → G2 anisotropic (electricity) → G3 storage cells → G4 multi-field coexistence → G5 Domain B (`ProjectileSystem` reactivation) → G6 flow field infrastructure → G7 `Vanilla.Movement` → G8 local avoidance → G9 eikonal upgrade (evidence-gated, optional). API contract specified в `docs/architecture/MOD_OS_ARCHITECTURE.md` v1.6 §4.6 (IModApi v3 — Fields and Compute Pipelines).
-
-**Workflow**:
-1. Skeleton created at scaffolding time (this prompt's output)
-2. Full brief authored when ready к execute milestone
-3. Crystalka pastes full brief к Claude Code session
-4. Execution + atomic commit
-5. Brief marked EXECUTED, retained for history
-
-**Cross-reference**: every brief должен reference its parent architecture document section.
+- A brief's paths and names were true when it was written. Do not repair them, and do not
+  take them as the current tree.
+- The state of a brief is the `lifecycle` field of its frontmatter, not its name or its text.
+- The folder also holds records that are not briefs, and `historical/` holds briefs that were
+  superseded or deprecated.
