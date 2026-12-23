@@ -66,7 +66,7 @@ Why the collapse, not five independent buses: the original rationale ("a single 
 
 ## §3 IModContract — the mod-to-mod channel
 
-Mods cannot reference each other's assemblies — each loads into its own `AssemblyLoadContext` ([MODDING.md](./MODDING.md)). `IModContract` (`Modding/IModContract.cs`) is the sanctioned alternative: publish via `IModApi.PublishContract<T>`, retrieve via `IModApi.TryGetContract<T>(out T? contract)` (`IModApi.cs:85-93`) — `false` means degrade gracefully, not crash:
+Mods cannot reference each other's assemblies — each loads into its own `AssemblyLoadContext` ([MODDING.md](./MODDING.md)). `IModContract` (`Modding/IModContract.cs`) is the sanctioned alternative: publish via `IModApi.PublishContract<T>`, retrieve via `IModApi.TryGetContract<T>(out T? contract)` (`IModApi.cs`) — `false` means degrade gracefully, not crash:
 
 ```csharp
 public interface IVoidMagicContract : IModContract { bool CanCastVoid(EntityId caster); }
@@ -82,7 +82,7 @@ public class ArtifactMod : IMod
 }
 ```
 
-The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs:7-17`) a type-vendor assembly in the shared ALC. Both are structurally legal. No mod under `mods/` publishes an `IModContract`; two of them are shared mods, `dualfrontier.vanilla.core` and `dualfrontier.weather.contracts`, and the Weather pair uses the shared path for its event type.
+The contract interface lives where both mods can see it — typically a `ModName.Contracts` package, or (per `ModKind.Shared`, `ModManifest.cs`) a type-vendor assembly in the shared ALC. Both are structurally legal. No mod under `mods/` publishes an `IModContract`; two of them are shared mods, `dualfrontier.vanilla.core` and `dualfrontier.weather.contracts`, and the Weather pair uses the shared path for its event type.
 
 ## §4 Contract evolution
 
@@ -182,7 +182,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
-| **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. |
+| **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |
 | **2.2.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 3 states what the shipped mods share; section 5 states what CI runs; section 6 numbers the reserved Mod API analyzer family DFK021. |
 | **2.2.0** | 2026-08-31 | **MINOR — W4_COMPOSITION_ROOT.** NEW §4.3 records the additive `IModApi` members (`RegisterSystem<T>` by factory, `RegisterWorldSeeder`, `Scenario`), the three engine-vocabulary sprite effects on `Sdk/ISystemContext`, and the new `Contracts/Distribution` type family (`ScenarioConfig` + `ScenarioCounts`) — with `ContractsVersion.Current` 2.1.0 → 2.2.0 (`:20`); §5 current version corrected 2.1.0 → 2.2.0; §4.2's sink anchor re-pointed from the dissolved `GameBootstrap` to `EngineComposer`. Additive for mods, so `^2.0.0` pins stay satisfied. Zero native change. Records the withdrawal of `INavGridService`/`ISystemServices.NavGrid`, added and removed inside the wave once the consumer proved it unnecessary. |
 | **2.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C2/C3.** NEW §4.2 records four additive `Sdk/ISystemContext` members — the entity lifecycle (`CreateEntity`/`DestroyEntity`/`IsEntityAlive`, closing gap G1) and the `SetAmbientTint` presentation primitive (gap G2) — with `ContractsVersion.Current` 2.0.0 → 2.1.0 (`:20`); §5 current version corrected 2.0.0 → 2.1.0. Additive for mods (engine-implemented interface, mods consume only), so `^2.0.0` pins stay satisfied. Zero native change: all four promote primitives the engine already had. `SetAmbientTint` absorption trigger recorded (BD-9/W6). EVT-2026-08-20-W3_WEATHER_SLICE. |

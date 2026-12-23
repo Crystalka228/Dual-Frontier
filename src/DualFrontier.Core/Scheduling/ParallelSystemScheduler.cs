@@ -248,8 +248,8 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
     internal InstalledGraph CurrentGraph => _graph;
 
     /// <summary>
-    /// Puts back a graph that was installed before. It cannot fail: the contexts exist and the
-    /// systems are initialized.
+    /// Installs a graph whose contexts exist and whose systems are initialized: one that was
+    /// installed before, or a part of the installed one. It cannot fail.
     /// </summary>
     internal void Restore(InstalledGraph graph)
         => _graph = graph ?? throw new ArgumentNullException(nameof(graph));

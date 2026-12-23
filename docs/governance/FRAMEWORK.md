@@ -16,7 +16,7 @@ meta_role: register_specification
 last_modified_commit: 7449ba8
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): three checks land -- a supplement id resolves a pointer, a supplement path is a file of the repository, the two document dates are YYYY-MM-DD. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): six checks land; the 2.4.0 row of the history lists them. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A45-X5

@@ -6,15 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-  # C++23 (K-L1) is /std:c++23preview until the toolset has a stable switch. The
-  # CMake that ships with Visual Studio maps CXX_STANDARD 23 to /std:c++latest,
-  # so the flag is set here.
+  # C++23 (K-L1). CMake maps CXX_STANDARD 23 to /std:c++latest for MSVC, so the flag is set
+  # here. When the toolset has a stable /std:c++23, both lines go.
   set(CMAKE_CXX23_STANDARD_COMPILE_OPTION "-std:c++23preview")
   set(CMAKE_CXX23_EXTENSION_COMPILE_OPTION "-std:c++23preview")
 endif()
 
-# compute_pipeline and compute_dispatch call Vulkan. The CMake module honours the
-# VULKAN_SDK environment variable, which the Windows SDK installer sets.
+# Compute pipelines and their dispatch call Vulkan (VULKAN_SUBSTRATE section 4).
 find_package(Vulkan REQUIRED)
 
 if(NOT CMAKE_BUILD_TYPE)

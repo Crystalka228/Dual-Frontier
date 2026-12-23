@@ -438,7 +438,7 @@ registered with its census expression and its meaning; the pins are owned by
 | `Phase 6` | `rg --count-matches 'Phase 6' src/ --type cs` | **legacy** -- a deferral target naming a phase that no longer exists (the original Phase 6 was dissolved into the Mod-OS Migration: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md)) |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | a deferral note |
 
-**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 38/18, deferred 64/42, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
+**Live pins** (`CensusMetaTests`): ReservedStub 32/13, stub 37/17, deferred 63/41, TODO 132/51, not yet 8/7, Phase 6 23/11, waiver disables 3, SuppressMessage 0.
 
 Each pair is matches / files. `CensusMetaTests` is the carrier of these values;
 where this line and the meta-test disagree, the meta-test is right and this line
@@ -452,6 +452,9 @@ text states in the present tense what remains. A marker never names a phase,
 cascade, wave, milestone, PR or date (section 6.2). After the landing that closes
 a row, a search of the code plane for that row id returns zero. A deferral that
 has no ledger row is given one or is not written.
+
+Enforcement: `CommentLawMetaTests` requires the row of every `TODO(F-<n>)` in the comments of `src/` and
+`tests/` to be OPEN, and pins the markers that name no row as a backlog; the pins are carried by the test.
 
 **Legacy family** -- the census family "Phase 6" is a counted LEGACY backlog: no new site; the pin only falls, through touched-file conversions, each with its census-delta.
 
@@ -636,12 +639,14 @@ Citable in a comment: К-L#, PA-00#, a section of an enrolled LOCKED or Live doc
 // boundary).
 ```
 
-Enforcement: review-bound -- the review of a landing reads every comment in every
-file the landing edits (section 6.3). No analyzer rule or meta-test reads comment
-text for provenance; a gate for the provenance half is a ledgered candidate
-(F-94). If built, it must not refuse any citation this section admits, and it
-lands with a negative fixture proving, in one run, that it admits a lawful
-citation and refuses a forbidden one.
+Enforcement: `CommentLawMetaTests` (`tests/DualFrontier.Analyzers.Tests`) counts, in the comments and XML
+docs of the tracked C# under `src/` and `tests/`, what a pattern can see of this ban: ledger rows outside
+the admitted forms, pull-request numbers, commit hashes, lesson numbers, decision-record ids, campaign,
+brief, phase and milestone names. Each count is pinned exactly, per family and root, and so are the
+`[ReservedStub]` reasons that name history. A pin is the backlog that stands, not a licence. The rest is
+review-bound -- narratives, counts, "cascade" and "wave" as bare words, the names of tests, native code,
+scripts, `tools/` and `mods/`: the review of a landing reads every comment in every file the landing edits
+(section 6.3).
 
 ### 6.3 -- Transition: the touched file
 
@@ -884,7 +889,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
-| **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **Section 5.1** pin 34/13 -> 32/13. **Section 5.2** live pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. **Section 5.2** live pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. **Section 5.2** live pins: `deferred` 77/47 -> 74/44. **Section 5.2** live pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. **Section 5.2** live pins: `deferred` 65/43 -> 64/42. **PATCH.** |
+| **4.2.2** | 2026-12-22 | LEDGER_1. **Section 9** states the CI truth with `.github/workflows/suite.yml` in it. **Section 5.2** live pins: `not yet` 10/9 -> 9/8. **Section 5.1** pin 34/13 -> 32/13. **Section 5.2** live pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. **Section 5.2** live pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. **Section 5.2** live pins: `deferred` 77/47 -> 74/44. **Section 5.2** live pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. **Section 5.2** live pins: `deferred` 65/43 -> 64/42. **Section 5.2** live pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 5.2 and 6.2 name the test that holds the measurable part of the marker form and of the comment law. **PATCH.** |
 | **4.2.1** | 2026-12-22 | REV_6 (CORPUS_REVISION_1). **Section 5.2** cites `docs/reports/ROADMAP_HISTORY_REPORT.md` for the dissolved Phase 6, in place of the status overview that left `docs/ROADMAP.md`. Pointer correction; no rule changes. **PATCH.** |
 | **4.2.0** | 2026-12-22 | REV_4 (CORPUS_REVISION_1). **Section 8.4** gives the delegated merge a form: the merge stays the operator's act; the operator may delegate it to the architect by an explicit word for a NAMED cascade, small act or series, and the closure event quotes the word; without such a word no agent merges. The heading, the roles line, the comparison table and **section 8.3** follow. **Section 10.1 rule 5** names `DEVELOPMENT_SYSTEM.md` as the citer for the brief-integration rules, and **section 1** names it as the authority for process. The architect does the integrator's part in a small act and where no agent can work in the cascade worktree (section 8.4). **Section 8.1** gives the subject of a merge of `main` into a work branch. **Section 9** points at `DEVELOPMENT_HYGIENE.md` section 3 for what a change owes. **MINOR** per section 10.1 rule 3 (a new rule, additive). |
 | **4.1.0** | 2026-12-22 | CI_GOVERNANCE, operator ruling 2026-12-22. **Section 9** states the CI truth with the governance workflow in it: `validate --armed`, the derived-register check and the governance tests run on every pull request; the build and the full suite stay local (F-92). **Section 4.2** SDK floor 10.0.204 -> 10.0.405. **Section 4.3** pins refreshed, the missing YamlDotNet row added, the package count dropped from the prose, and one new rule: the Roslyn pins never exceed the Roslyn of the SDK floor. **MINOR** per section 10.1 rule 3 (a new rule, additive). |

@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.3.6
+version: 2.4.0
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 2.3.5 -> 2.3.6 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'MINOR 2.3.5 -> 2.4.0 2026-12-22 (LEDGER_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -275,7 +275,10 @@ assert shape, not behavior.
 Current state (2026-07-02): realized. CensusMetaTests (tests/DualFrontier.Analyzers.Tests/CensusMetaTests.cs,
 landed at A'.9.1 Phase beta) asserts the §4 census pins -- reserved-surface (§4.1), the five marker
 families (§4.2), and the DFK-WAIVER count (§4.3) -- from inside the compiled suite at every run; the
-registered rg expressions remain the closure-audit cross-check (§7). The fixture-deployment guard
+registered rg expressions remain the closure-audit cross-check (§7). Two ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
+the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
+holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
+unloaded mod's load context alive; a new one is made weak or is listed with its reason. The fixture-deployment guard
 (FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) asserts that every
 fixture the Modding suite consumes is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
@@ -335,8 +338,8 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
-| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 38 / 18 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 64 / 42 |
+| `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 37 / 17 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 63 / 41 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 8 / 7 |
@@ -363,6 +366,13 @@ Every increase requires the full waiver form and authority citation of `CODING_S
 Every S-LOCK declared by an active brief names its **verifying artifact**: a test, a grep-gate (registered expression), or a build property. An S-LOCK whose verifying artifact does not exist on disk is a gap; gaps become F-ledger entries (`docs/LEDGER.md`) at the closure that detects them — never silent debt.
 
 **2026-06-11 audit result (recorded):** the A'.9.1 S-LOCK set was audited against disk. All artifact-checkable locks verified: S-LOCK-4 — 17 rule files present under `tools/DualFrontier.Analyzers/Rules/`; S-LOCK-10 — no DFK010 file exists; S-LOCK-6/7/8/9/11/12 — required absences/presences confirmed on disk. No hard gaps. The `DualFrontier.Analyzers.Tests` gate is placeholder-level pending Phase β — **by design** (Phase α scoped it to assembly identity; §3.5 governs its population), so it is recorded here as known state, not as a gap.
+
+### §4.5 -- Comment-law and type-container ratchets
+
+Both follow the exactness contract of section 4.1, and both carry their values themselves: documents name
+the test and not the numbers. `CommentLawMetaTests`: a commit that moves a count, up or down, sets the pin
+in the same commit; the failure message prints the measured values. `StrongTypeContainerMetaTests`: an
+entry that leaves the tree leaves the list in the same commit.
 
 ## §5 — Validation-criteria mapping
 
@@ -560,7 +570,7 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.3.6 -- 2026-12-22 -- LEDGER_1 (PATCH).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42.
+**v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 
 **v2.3.5 -- 2026-12-22 -- REV_6 (CORPUS_REVISION_1) (PATCH).** The section 1.4 reference list cites
 `docs/reports/ROADMAP_HISTORY_REPORT.md` for the Phase beta scope, which left `docs/ROADMAP.md`. Pointer

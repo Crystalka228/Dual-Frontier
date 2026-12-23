@@ -9,11 +9,8 @@ using Xunit;
 
 namespace DualFrontier.Modding.Tests.Validator;
 
-// Top-level fixture classes — Phase H sweeps every loaded assembly via
-// Type.GetType, so any FQN resolvable from the test assembly works as a
-// replacement target. They are POCOs because Phase H only inspects the
-// presence and Replaceable flag of [BridgeImplementation], not the SystemBase
-// shape.
+// Top level, because a manifest names its target by full name. They are not systems: the check looks
+// at the attribute only.
 [BridgeImplementation(Phase = 99, Replaceable = true)]
 public sealed class PhaseH_ReplaceableBridgeFixture { }
 
@@ -26,22 +23,18 @@ public sealed class PhaseH_ProtectedBridgeFixture { }
 public sealed class PhaseH_NoBridgeAttributeFixture { }
 
 /// <summary>
-/// Coverage for the M6.1 Phase H bridge replacement validation. Phase H runs
-/// unconditionally but early-outs when no mod in the batch declares any
-/// <see cref="ModManifest.Replaces"/> entries. For each FQN it reports
-/// <see cref="ValidationErrorKind.BridgeReplacementConflict"/> (two mods
-/// replacing the same FQN), <see cref="ValidationErrorKind.ProtectedSystemReplacement"/>
-/// (target type lacks <c>[BridgeImplementation(Replaceable = true)]</c>), and
-/// <see cref="ValidationErrorKind.UnknownSystemReplacement"/> (FQN resolves
-/// to no type in any loaded assembly). Per MOD_OS_ARCHITECTURE §7 LOCKED.
+/// Which entries of <see cref="ModManifest.Replaces"/> are refused, and under which error kind
+/// (MOD_OS_ARCHITECTURE section 6.2, conflict resolution and protection). A conflict with an active
+/// mod is covered in <c>ApplyAgainstActiveModsTests</c>.
 /// </summary>
 public sealed class PhaseHBridgeReplacementTests
 {
+    private const string Citation =
+        "MOD_OS_ARCHITECTURE section 6.2, conflict resolution and protection";
+
     [Fact]
     public void Mod_WithReplaceableBridge_NoError()
     {
-        // FQN of PhaseH_ReplaceableBridgeFixture resolves to a type carrying
-        // [BridgeImplementation(Replaceable = true)] — Phase H must accept.
         LoadedMod mod = MakeMod(
             "com.example.replaceok",
             typeof(PhaseH_ReplaceableBridgeFixture).FullName!);
@@ -56,9 +49,6 @@ public sealed class PhaseHBridgeReplacementTests
     [Fact]
     public void Mod_WithProtectedSystemReplacement_ProducesError()
     {
-        // PhaseH_ProtectedBridgeFixture is annotated Replaceable=false. Phase H
-        // must surface ProtectedSystemReplacement, and the diagnostic must
-        // distinguish "Replaceable=false" from "attribute missing".
         string targetFqn = typeof(PhaseH_ProtectedBridgeFixture).FullName!;
         LoadedMod mod = MakeMod("com.example.protected", targetFqn);
 
@@ -73,17 +63,14 @@ public sealed class PhaseHBridgeReplacementTests
             "the diagnostic must explain why the target is protected");
         error.Message.Should().Contain("Phase = 99",
             "the diagnostic must echo the phase value when the attribute is present");
-        error.Message.Should().Contain("§7.4",
-            "Phase H protected diagnostic must cite MOD_OS_ARCHITECTURE §7.4");
+        error.Message.Should().Contain(Citation);
     }
 
     [Fact]
     public void Mod_WithSystemMissingBridgeAttribute_ProducesProtectedError()
     {
-        // PhaseH_NoBridgeAttributeFixture has no [BridgeImplementation] at all.
-        // Phase H still surfaces ProtectedSystemReplacement (non-bridge kernel
-        // systems are authoritative per LOCKED §7) but the diagnostic must
-        // mention the missing attribute, not a phase value.
+        // A core system that is no bridge is protected as well, and the message says so instead of
+        // naming a phase the system does not have.
         string targetFqn = typeof(PhaseH_NoBridgeAttributeFixture).FullName!;
         LoadedMod mod = MakeMod("com.example.noattr", targetFqn);
 
@@ -102,8 +89,6 @@ public sealed class PhaseHBridgeReplacementTests
     [Fact]
     public void Mod_WithUnknownFqn_ProducesUnknownSystemReplacementError()
     {
-        // No type with this FQN exists in any loaded assembly. Phase H must
-        // surface UnknownSystemReplacement and cite §7.2.
         const string ghostFqn = "DualFrontier.Phase.H.Ghost.DoesNotExistAnywhere";
         LoadedMod mod = MakeMod("com.example.ghost", ghostFqn);
 
@@ -116,18 +101,13 @@ public sealed class PhaseHBridgeReplacementTests
         error.ModId.Should().Be("com.example.ghost");
         error.Message.Should().Contain(ghostFqn,
             "the diagnostic must echo the offending FQN");
-        error.Message.Should().Contain("§7.2",
-            "Phase H unknown-FQN diagnostic must cite MOD_OS_ARCHITECTURE §7.2");
+        error.Message.Should().Contain(Citation);
     }
 
     [Fact]
     public void TwoMods_ReplacingSameFqn_ProducesBridgeReplacementConflictBothSides()
     {
-        // Two mods both list the same Replaceable target. Phase H must report
-        // both with BridgeReplacementConflict, each pointing at the other via
-        // ConflictingModId — symmetric attribution so the UI flags both cards.
-        // Secondary validation (Replaceable check) is suppressed for conflicted
-        // FQNs so the diagnostic stays focused on the conflict.
+        // One error for each side, so that a UI can mark both cards.
         string targetFqn = typeof(PhaseH_ReplaceableBridgeFixture).FullName!;
         LoadedMod a = MakeMod("com.example.a", targetFqn);
         LoadedMod b = MakeMod("com.example.b", targetFqn);
@@ -143,20 +123,17 @@ public sealed class PhaseHBridgeReplacementTests
         ValidationError errA = report.Errors.Single(e => e.ModId == "com.example.a");
         errA.ConflictingModId.Should().Be("com.example.b",
             "A's error must reference B as the conflict partner");
-        errA.Message.Should().Contain("§7.2");
+        errA.Message.Should().Contain(Citation);
 
         ValidationError errB = report.Errors.Single(e => e.ModId == "com.example.b");
         errB.ConflictingModId.Should().Be("com.example.a",
             "B's error must reference A as the conflict partner");
-        errB.Message.Should().Contain("§7.2");
+        errB.Message.Should().Contain(Citation);
     }
 
     [Fact]
     public void Mod_WithEmptyReplaces_PhaseHEarlyOuts()
     {
-        // No mod in the batch declares any replacements. Phase H's early-out
-        // must yield a clean report — exercised here by having a single mod
-        // whose every other phase passes.
         LoadedMod mod = MakeMod("com.example.empty", replaces: null);
 
         ValidationReport report = new ContractValidator().Validate(
@@ -170,9 +147,6 @@ public sealed class PhaseHBridgeReplacementTests
     [Fact]
     public void Mod_WithMultipleReplaces_AllValidatedIndependently()
     {
-        // Single mod replaces three FQNs: one valid, one protected, one
-        // unknown. Phase H reports two errors and lets the valid replacement
-        // through silently — no cross-contamination between entries.
         var manifest = new ModManifest
         {
             Id = "com.example.multi",
@@ -209,9 +183,6 @@ public sealed class PhaseHBridgeReplacementTests
     [Fact]
     public void TwoMods_ReplacingDifferentFqns_NoConflict()
     {
-        // A replaces one Replaceable fixture; B replaces a different one.
-        // Phase H must accept both — only same-FQN duplication triggers a
-        // conflict, never disjoint targets.
         LoadedMod a = MakeMod(
             "com.example.a",
             typeof(PhaseH_ReplaceableBridgeFixture).FullName!);

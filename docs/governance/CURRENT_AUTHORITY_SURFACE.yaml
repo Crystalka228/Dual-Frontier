@@ -52,7 +52,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.1
+  version: 1.2.2
 - register_id: DOC-A-FHE_INTEGRATION_CONTRACT_V2
   path: docs/architecture/FHE_INTEGRATION_CONTRACT.md
   category: A
@@ -64,7 +64,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.0.5
+  version: 1.0.6
 - register_id: DOC-A-FRAMEWORK
   path: docs/governance/FRAMEWORK.md
   category: A
@@ -160,7 +160,7 @@ documents:
   category: A
   tier: 2
   lifecycle: Live
-  version: 1.6.0
+  version: 1.6.1
 - register_id: DOC-A-VULKAN_SUBSTRATE_V2
   path: docs/architecture/VULKAN_SUBSTRATE.md
   category: A
@@ -202,7 +202,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.0.1
+  version: 2.0.2
 - register_id: DOC-B-PIPELINE_METRICS
   path: docs/methodology/PIPELINE_METRICS.md
   category: B
@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.3.6
+  version: 2.4.0
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C

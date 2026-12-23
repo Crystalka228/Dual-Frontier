@@ -8,21 +8,14 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Engine-side implementation of the W1 SDK per-tick context
-/// (<see cref="ISystemContext"/>) and the internal
-/// <see cref="IWriteBatchCapability"/> its write scope delegates to. One instance
-/// per adapted system, REUSED across ticks (no per-tick allocation): world data
-/// is read LIVE from the active <see cref="SystemExecutionContext"/> each call,
-/// so the context is always current without minting a new object per tick.
+/// The <see cref="ISystemContext"/> of one system. It is made once and reused for every tick, so a
+/// tick allocates nothing for it.
 ///
 /// <para>
-/// Reaches the world exactly as <see cref="SystemBase"/> does — through
-/// <see cref="SystemExecutionContext.Current"/> — so out-of-context access fails
-/// loudly. Events route through the owning mod's <see cref="RestrictedModApi"/>
-/// (resolved by mod id), inheriting the live capability gate and unload-time
-/// unsubscribe tracking (W1 decision: wire the existing gate, do not duplicate).
-/// The <c>Core.Interop</c> objects (lease/batch/interned string/composite) are
-/// created here and handed out only through the Contracts-safe wrappers.
+/// The world is that of the <see cref="SystemExecutionContext"/> the caller runs in, and access
+/// outside of one throws. Events go through the API of the mod, which checks the capability and
+/// keeps the subscription for the unload. A mod sees only the wrappers of the Contracts assembly,
+/// never an object of <c>Core.Interop</c>.
 /// </para>
 /// </summary>
 internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
@@ -31,11 +24,16 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     private readonly string _modId;
     private readonly Func<long> _currentTick;
 
+    // Taken once: looked up at each call, a system that outlived its mod would find the API of the
+    // next mod loaded under the id.
+    private readonly RestrictedModApi? _api;
+
     internal SystemContextView(ModRegistry registry, string modId, Func<long> currentTick)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _currentTick = currentTick ?? throw new ArgumentNullException(nameof(currentTick));
+        _api = registry.GetModApi(modId);
     }
 
     private static NativeWorld World
@@ -46,21 +44,15 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
 
     public long CurrentTick => _currentTick();
 
-    // ---- Entity lifecycle (promotes the NativeWorld primitives) ----
+    // ---- Entity lifecycle ----
 
     public EntityId CreateEntity() => World.CreateEntity();
 
     public void DestroyEntity(EntityId id)
     {
-        // PR #49 Codex review (P1). The native side SILENTLY REJECTS a destroy while any span or
-        // write batch is live on the world, but ISystemContext.DestroyEntity promises that liveness
-        // ends at once. A mod iterating its own SpanScope and destroying as it goes would therefore
-        // get a no-op and no diagnostic -- the exact fail-open shape K-L19 exists to prevent.
-        //
-        // The span counter is probeable (df_world_active_span_count), so that case fails LOUDLY
-        // here. Live write BATCHES are not probeable without a new native export, and this wave is
-        // MANAGED-ONLY, so that half stays a documented precondition rather than a guard; the gap
-        // is ledgered rather than papered over.
+        // The kernel refuses a destroy in silence while a span or a write batch is live. Spans can be
+        // counted from here and batches cannot, so for a batch the rule is the caller's to keep
+        // (ISystemContext.DestroyEntity).
         NativeWorld world = World;
         int activeSpans = world.ActiveSpanCount();
         if (activeSpans > 0)
@@ -92,8 +84,8 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     public SpanScope<T> AcquireSpan<T>() where T : unmanaged, IComponent
     {
         SpanLease<T> lease = World.AcquireSpan<T>();
-        // lease.Versions is entity-index-keyed and NOT parallel to Span/Indices;
-        // SpanScope's enumerator does the double indirection (ID-B / К-L22).
+        // Versions is indexed by entity, not in step with Span and Indices; the enumerator of
+        // SpanScope looks it up through the index (K-L22).
         return new SpanScope<T>(lease, lease.Span, lease.Indices, lease.Versions);
     }
 
@@ -128,7 +120,7 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     public bool CompositeClearFor<T>(CompositeHandle<T> composite, EntityId entity) where T : unmanaged
         => World.GetComposite<T>(composite.CompositeId).ClearFor(entity);
 
-    // ---- Presentation (routed through the engine's presentation sink) ----
+    // ---- Presentation ----
 
     public void SetAmbientTint(float r, float g, float b, float strength)
         => _registry.RequirePresentationSink().SetAmbientTint(r, g, b, strength);
@@ -145,18 +137,18 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
     public void HideEntitySprite(EntityId entity)
         => _registry.RequirePresentationSink().HideEntitySprite(entity);
 
-    // ---- Events (routed through the live capability gate) ----
+    // ---- Events ----
 
     public void Publish<T>(T evt) where T : IEvent => RequireApi().Publish(evt);
 
     public void Subscribe<T>(Action<T> handler) where T : IEvent => RequireApi().Subscribe(handler);
 
     private RestrictedModApi RequireApi()
-        => _registry.GetModApi(_modId)
+        => _api
            ?? throw new InvalidOperationException(
                $"ISystemContext events require the mod API for '{_modId}', which is not registered.");
 
-    // ---- IWriteBatchCapability: the engine seam WriteScope delegates to ----
+    // ---- What WriteScope calls ----
 
     bool IWriteBatchCapability.Update<T>(object batch, EntityId entity, T value)
         => ((WriteBatch<T>)batch).Update(entity, value);

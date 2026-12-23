@@ -113,15 +113,15 @@ public sealed class ApplyTransactionTests
     }
 
     /// <summary>
-    /// A seeder writes the world, and the world is not rolled back. The identity rows of the batch
-    /// stay with those writes; without them the written stores would be out of reach of a retry.
+    /// From the first <c>Initialize</c> of its systems on, the code of a batch has the world, and the
+    /// world is not rolled back. The identity rows of the batch stay with what it may have written.
     /// </summary>
     [Theory]
     [InlineData(FailAt.ModInitialize, false)]
     [InlineData(FailAt.GraphBuild, false)]
-    [InlineData(FailAt.SystemInitialize, false)]
+    [InlineData(FailAt.SystemInitialize, true)]
     [InlineData(FailAt.WorldSeeder, true)]
-    public void ComponentRowsAreWithdrawn_UnlessASeederHasStarted(FailAt stage, bool kept)
+    public void ComponentRowsAreWithdrawn_UnlessCodeOfTheBatchHasHadTheWorld(FailAt stage, bool kept)
     {
         using var h = new ApplyHarness();
 
@@ -130,6 +130,144 @@ public sealed class ApplyTransactionTests
         h.World.Registry!
             .IsIdentityRegistered("mod." + Rejected, typeof(RejectedState).FullName!)
             .Should().Be(kept);
+    }
+
+    /// <summary>
+    /// The first system writes the world in its <c>Initialize</c>, and a later one throws. The
+    /// entity stays, so its data has to stay within reach of the next load.
+    /// </summary>
+    [Fact]
+    public void WhatASystemOfARefusedBatchWrote_IsFoundByARetry()
+    {
+        using var h = new ApplyHarness();
+        var seen = new List<int>();
+        h.Apply(h.Add(Rejected, api =>
+        {
+            api.RegisterComponent<RejectedState>();
+            api.RegisterSystem(_ => new WritingInitializeSystem(seen));
+            api.RegisterSystem<ThrowingInitializeSystem>();
+        })).Success.Should().BeFalse();
+        seen.Should().BeEmpty("the first load found nothing and wrote");
+
+        PipelineResult retry = h.Apply(h.Add(Rejected, api =>
+        {
+            api.RegisterComponent<RejectedState>();
+            api.RegisterSystem(_ => new WritingInitializeSystem(seen));
+        }));
+
+        retry.Success.Should().BeTrue(ApplyHarness.Describe(retry));
+        seen.Should().Equal(WritingInitializeSystem.Written);
+    }
+
+    /// <summary>
+    /// The earlier load left its data in the world, and the identity row is the way to it. The
+    /// refused reload did not create that row, so it must not take it along.
+    /// </summary>
+    [Fact]
+    public void ARefusedReload_KeepsTheComponentRowOfTheEarlierLoad()
+    {
+        using var h = new ApplyHarness();
+        h.Apply(h.Add(Rejected, api => api.RegisterComponent<RejectedState>())).Success.Should().BeTrue();
+        h.Pipeline.UnloadMod(Rejected);
+
+        // The component of the first mod is registered before the second one ends the batch.
+        h.Apply(
+            h.Add(Rejected, api => api.RegisterComponent<RejectedState>()),
+            h.Add(Later, _ => throw new InvalidOperationException("deliberate Initialize failure")))
+            .Success.Should().BeFalse();
+
+        h.World.Registry!
+            .IsIdentityRegistered("mod." + Rejected, typeof(RejectedState).FullName!)
+            .Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryStage))]
+    public void ARefusedBatch_NamesEveryModItHeld(FailAt stage)
+    {
+        using var h = new ApplyHarness();
+        string innocent = h.Add(Later, _ => { });
+        string failing = h.Add(Rejected, api => RegisterRejected(api, new Trace(), stage));
+
+        PipelineResult result = h.Apply(innocent, TestModPaths.SharedEvents, failing);
+
+        result.FailedModIds.Should().BeEquivalentTo(Later, "tests.shared.events", Rejected);
+    }
+
+    [Fact]
+    public void ARefusedSharedMod_IsNamed_WithTheModsBesideIt()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string unloadable = mods.Write("tests.apply.unloadable", "regular");
+
+        h.Apply(TestModPaths.BadSharedModWithIMod).FailedModIds
+            .Should().Equal("tests.bad-shared-imod");
+        h.Apply(TestModPaths.BadSharedModWithIMod, h.Add(Later, _ => { }), unloadable).FailedModIds
+            .Should().BeEquivalentTo("tests.bad-shared-imod", Later, unloadable);
+    }
+
+    [Fact]
+    public void ARefusedBatch_KeepsItsWarnings()
+    {
+        using var h = new ApplyHarness();
+        const string absent = "tests.apply.absent";
+        var manifest = new ModManifest
+        {
+            Id = Rejected, Name = Rejected, Version = "1.0.0",
+            Dependencies = new[] { ModDependency.Optional(absent) },
+        };
+
+        PipelineResult result = h.Apply(h.Add(
+            Rejected,
+            _ => throw new InvalidOperationException("deliberate Initialize failure"),
+            manifest: manifest));
+
+        result.Success.Should().BeFalse();
+        result.Warnings.Should().ContainSingle(w => w.ModId == Rejected && w.Message.Contains(absent));
+    }
+
+    /// <summary>
+    /// The unload of a faulted mod comes first and stands. The graph that a refusal puts back is the
+    /// one from after it: the earlier one still holds the systems of the mod that has gone.
+    /// </summary>
+    [Fact]
+    public void ARefusalAfterAFaultDrain_DoesNotBringTheDrainedModBack()
+    {
+        using var h = new ApplyHarness();
+        var trace = new Trace();
+        ApplyIncumbent(h, trace);
+        h.Pipeline.GetFaultHandlerForTests().ReportFault(Incumbent, "deliberate fault");
+
+        ApplyRejected(h, new Trace(), FailAt.ModInitialize).Success.Should().BeFalse();
+        h.Tick();
+
+        trace.Disposed.Should().Be(1, "the drain must have run for this to mean anything");
+        trace.Ticks.Should().Be(0);
+        h.ActiveIds().Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A mod can put a handler on the unloading of its own context, and the handler can throw. That
+    /// is a warning; the other mods still leave, and the id is free for a retry.
+    /// </summary>
+    [Fact]
+    public void AThrowFromTheContextUnload_IsAWarning_AndTheBatchStillLeaves()
+    {
+        using var h = new ApplyHarness();
+        string first = h.Add(Later, _ => { });
+        string failing = h.Add(
+            Rejected, _ => throw new InvalidOperationException("deliberate Initialize failure"));
+        h.Loader.TryGetLoaded(Rejected)!.Context.Unloading +=
+            _ => throw new InvalidOperationException("deliberate unloading failure");
+
+        PipelineResult result = h.Apply(first, failing);
+
+        result.Success.Should().BeFalse();
+        result.Warnings.Should().ContainSingle(w =>
+            w.ModId == Rejected && w.Message.Contains("deliberate unloading failure"));
+        h.Loader.GetLoaded().Should().BeEmpty();
+        ApplyRejected(h, new Trace(), failAt: null).Success.Should().BeTrue();
     }
 
     [Theory]
@@ -437,6 +575,35 @@ public sealed class ApplyTransactionTests
     {
         public void Initialize(ISystemContext context)
             => throw new InvalidOperationException("deliberate system failure");
+        public void Tick(ISystemContext context) { }
+        public void OnDispose() { }
+    }
+
+    /// <summary>
+    /// Reports the values it finds in <c>Initialize</c>, and writes one when there is none.
+    /// </summary>
+    [SystemAccess(reads: new Type[0], writes: new[] { typeof(RejectedState) })]
+    [TickRate(TickRates.REALTIME)]
+    public sealed class WritingInitializeSystem : ISimulationSystem
+    {
+        public const int Written = 7;
+        private readonly List<int> _seen;
+        public WritingInitializeSystem(List<int> seen) => _seen = seen;
+
+        public void Initialize(ISystemContext context)
+        {
+            using (SpanScope<RejectedState> states = context.AcquireSpan<RejectedState>())
+            {
+                foreach (RejectedState state in states.Components)
+                    _seen.Add(state.Value);
+            }
+            if (_seen.Count > 0)
+                return;
+
+            using WriteScope<RejectedState> batch = context.BeginBatch<RejectedState>();
+            batch.Add(context.CreateEntity(), new RejectedState { Value = Written });
+        }
+
         public void Tick(ISystemContext context) { }
         public void OnDispose() { }
     }

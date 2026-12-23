@@ -40,7 +40,7 @@ A practical guide for mod authors: what `IMod`/`IModApi` let you do, what the ma
 
 ## 1. Why contracts, not references
 
-A mod project references one engine project: `DualFrontier.Contracts`. It does not reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — so `using DualFrontier.Core;` does not compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`; `ModLoader.cs:11-13`) and holds in practice: nine of the ten mod projects under `mods/` reference no other engine project; the exception is `dualfrontier.vanilla.scenario`, the product's own composition mod, which also references `Components`, `Systems` and `AI` (MOD_OS_ARCHITECTURE.md §1.4). A mod also references the shared mods it depends on (§9).
+A mod project references one engine project: `DualFrontier.Contracts`. It does not reference `DualFrontier.Core`, `Systems`, `Components`, `Events`, `AI`, or `Application` — so `using DualFrontier.Core;` does not compile. The rule is named in the codebase as **TechArch 11.8** (`mods/DualFrontier.Mod.Example/README.md` §Rules; `ModIsolationException.cs:10`) and holds in practice: nine of the ten mod projects under `mods/` reference no other engine project; the exception is `dualfrontier.vanilla.scenario`, the product's own composition mod, which also references `Components`, `Systems` and `AI` (MOD_OS_ARCHITECTURE.md §1.4). A mod also references the shared mods it depends on (§9).
 
 A mod interacts with the running game exclusively through `IModApi`, handed to it in `IMod.Initialize`. Slower to write than RimWorld-style Harmony patching, but a mod that only calls declared, versioned surface keeps working across core and other-mod updates.
 
@@ -55,7 +55,7 @@ public interface IMod
 }
 ```
 
-`ModLoader.LoadRegularMod` (`ModLoader.cs:64-102`) loads your entry assembly by path, locates the class implementing `IMod` via reflection, constructs it. `Initialize` must return quickly — other mods' loading waits on it; no blocking I/O. `Unload` must release everything your mod holds; see §11.
+`ModLoader.LoadRegularMod` (`ModLoader.cs`) loads your entry assembly by path, locates the class implementing `IMod` via reflection, constructs it. `Initialize` must return quickly — other mods' loading waits on it; no blocking I/O. `Unload` must release everything your mod holds; see §11.
 
 ## 3. `IModApi` — what a mod may do
 
@@ -86,10 +86,12 @@ public interface IModApi
 }
 ```
 
+**Register in `Initialize`, or not at all.** Components, systems and world seeders are accepted while `IMod.Initialize` runs. `Subscribe`, `Publish` and `PublishContract` work until your mod is unloaded, but no longer in `Unload` itself. A call outside its time throws `InvalidOperationException`, which names your mod and the member (MOD_OS_ARCHITECTURE.md §4.1).
+
 Two members need a current-truth correction against the old guide:
 
-- **`Fields`** — doc comment says "null on builds without K9 field storage support." K9 storage itself *is* shipped (`RawTileField<T>`, see [FIELDS](./FIELDS.md)), but the sub-API is gated separately: the sole production construction site, `ModIntegrationPipeline.cs:399`, calls `new RestrictedModApi(mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities)` — no `fieldRegistry` argument. `Fields` is `null` in every mod loaded through the production pipeline today, regardless of K9's storage-layer status. Null-check unconditionally.
-- **`ComputePipelines`** — always `null` (`RestrictedModApi.cs:216`, hardwired). The old guide's "null pre-K9 (lands at G0)" is stale terminology: G0 was superseded by the V substrate (Q-G-2); V0/V1 shipped the kernel-side compute path, but mod-facing registration is Planned — see [ROADMAP](../ROADMAP.md) §Native foundation tracks.
+- **`Fields`** — doc comment says "null on builds without K9 field storage support." K9 storage itself *is* shipped (`RawTileField<T>`, see [FIELDS](./FIELDS.md)), but the sub-API is gated separately: the sole production construction site, `ModIntegrationPipeline.cs`, calls `new RestrictedModApi(mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities)` — no `fieldRegistry` argument. `Fields` is `null` in every mod loaded through the production pipeline today, regardless of K9's storage-layer status. Null-check unconditionally.
+- **`ComputePipelines`** — always `null` (`RestrictedModApi.cs`, hardwired). The old guide's "null pre-K9 (lands at G0)" is stale terminology: G0 was superseded by the V substrate (Q-G-2); V0/V1 shipped the kernel-side compute path, but mod-facing registration is Planned — see [ROADMAP](../ROADMAP.md) §Native foundation tracks.
 
 `Publish`/`Subscribe` are capability-gated: `RestrictedModApi.EnforceCapability` builds the token `{owner}.{publish|subscribe}:{EventType.FullName}`, where the owner is `mod.<id>` of the mod that vends the type and `kernel` when no owner is registered, and requires it in `capabilities.required` (a mod needs none for a type it registered itself) — *unless* the manifest's capability set is empty entirely, in which case the call is allowed with a console warning ("v1 manifests are accepted in a grace period"). Don't rely on the grace period; declare your tokens (§7).
 
@@ -131,7 +133,7 @@ Two rules about the context itself, and they differ:
 
 The old edition of this guide described an `AssemblyLoadContext` that inspects each requested assembly name and explicitly refuses `DualFrontier.Core`/`Systems`/`Components`/`Events`/`Application` by string. **That mechanism does not exist in the current loader.** The whole of `ModLoadContext` (`ModLoadContext.cs:29-54`) is a collectible-ALC constructor plus a two-line `Load` override: if a shared ALC was supplied and already has an assembly of that simple name cached, return it; otherwise return `null` and let the default context resolve it. No blocklist, no name filtering. `SharedAssemblyResolutionTests.ModLoadContext_without_shared_alc_returns_null_for_any_name` pins exactly this: "with no shared ALC supplied, the override must defer all resolution to the default context" — for *any* name.
 
-The real boundary is three-legged: (1) the **compile-time reference surface** (§1) — your project has no reference to `DualFrontier.Core`, so code that needs `World` does not compile; (2) **shared-ALC resolution** for cross-mod types (§9); (3) **internal/sealed types** — `RestrictedModApi` and `ModLoadContext` are both `internal sealed` (`RestrictedModApi.cs:38`, `ModLoadContext.cs:16`), unresolvable and uncastable from a mod. `ModIsolationException.cs:15-20` states the model: "isolation is now enforced at compile time via `[SystemAccess]`, and the `RestrictedModApi` cast-prevention rule is a structural barrier..., not a runtime check." Treat "only reference Contracts" as a hard rule, not a wall the loader enforces for you. The full isolation model is MOD_OS_ARCHITECTURE.md's domain; this section only flags what an author needs to not get wrong.
+The real boundary is three-legged: (1) the **compile-time reference surface** (§1) — your project has no reference to `DualFrontier.Core`, so code that needs `World` does not compile; (2) **shared-ALC resolution** for cross-mod types (§9); (3) **internal/sealed types** — `RestrictedModApi` and `ModLoadContext` are both `internal sealed` (`RestrictedModApi.cs`, `ModLoadContext.cs:16`), unresolvable and uncastable from a mod. `ModIsolationException.cs:15-20` states the model: "isolation is now enforced at compile time via `[SystemAccess]`, and the `RestrictedModApi` cast-prevention rule is a structural barrier..., not a runtime check." Treat "only reference Contracts" as a hard rule, not a wall the loader enforces for you. The full isolation model is MOD_OS_ARCHITECTURE.md's domain; this section only flags what an author needs to not get wrong.
 
 ## 6. `mod.manifest.json` — the real v3 schema
 
@@ -160,13 +162,13 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
-- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`).
+- `id`, `name`, `version`, `author` — required strings (`ReadRequiredString`, `ManifestParser.cs:61-63`; `author` optional, defaults `""`). An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
 - **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — consumed by the legacy Phase-A path, which strips any `^`/`~` prefix (`ContractsVersion.Parse`) and is read as a caret constraint (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current` (`2.2.0`), so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
-- `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs:687-776`).
+- `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs`).
 - `hotReload` — opt-in boolean, defaults `false` (`ManifestParser.cs:72`).
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.cs:274-285`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read at `ManifestParser.cs:345-356`). A missing required dependency blocks loading; a missing optional one does not.
-- `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN in one batch (`ContractValidator.cs:566-667`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
+- `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN, both in the batch or one of them already active; your replacement may write what the bridge writes (`ContractValidator.cs`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
 - `capabilities.required` / `.provided` — validated by `ManifestCapabilities.Parse`; grammar in §7.
 
 No `description` field exists in the parsed schema — `ManifestParser` never reads one. `mods/DualFrontier.Mod.Example/mod.manifest.json` includes it anyway; it is silently ignored.
@@ -201,9 +203,9 @@ The full grammar, tier-capability/bus interaction, and how the kernel's own prov
 
 ## 8. Contract discovery between mods
 
-Mods do not reference each other's assemblies. A mod that wants to expose an API publishes an interface deriving from `IModContract` (a plain marker, `IModContract.cs`) via `api.PublishContract<IVoidMagicContract>(new VoidMagicImpl())`; a consumer retrieves it via `if (api.TryGetContract<IVoidMagicContract>(out var voidMagic)) { /* integrate */ }` — no crash, no hard dependency if the provider isn't loaded. `RestrictedModApi.PublishContract`/`TryGetContract` (`RestrictedModApi.cs:192-200`) proxy straight to `IModContractStore`; when the provider unloads, its contracts are revoked and later `TryGetContract` calls return `false`.
+Mods do not reference each other's assemblies. A mod that wants to expose an API publishes an interface deriving from `IModContract` (a plain marker, `IModContract.cs`) via `api.PublishContract<IVoidMagicContract>(new VoidMagicImpl())`; a consumer retrieves it via `if (api.TryGetContract<IVoidMagicContract>(out var voidMagic)) { /* integrate */ }` — no crash, no hard dependency if the provider isn't loaded. `RestrictedModApi.PublishContract`/`TryGetContract` (`RestrictedModApi.cs`) proxy straight to `IModContractStore`; when the provider unloads, its contracts are revoked and later `TryGetContract` calls return `false`.
 
-`IVoidMagicContract` itself has to live somewhere both mods' ALCs resolve to the *same* `Type` — the shared-mod pattern below. `ContractValidator` Phase E (`ContractValidator.cs:317-374`) actively rejects a regular mod whose own assembly exports a type implementing `IModContract` or `IEvent`, forcing this pattern rather than letting it compile by accident and break under multi-mod loads.
+`IVoidMagicContract` itself has to live somewhere both mods' ALCs resolve to the *same* `Type` — the shared-mod pattern below. `ContractValidator` Phase E (`ContractValidator.cs`) actively rejects a regular mod whose own assembly exports a type implementing `IModContract` or `IEvent`, forcing this pattern rather than letting it compile by accident and break under multi-mod loads.
 
 ## 9. The shared-mod pattern — the only way to share an event type
 
@@ -289,7 +291,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
-| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. |
+| **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. Line numbers into source files that moved are gone; files and members are named. |
 | **1.1.1** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The examples match the present SDK: the shared-event record carries no bus attribute (none exists), the manifest example declares `apiVersion` `^2.0.0` and an owner-namespaced token with its shared dependency, section 3 lists every `IModApi` member and the owner-namespaced gate, sections 1 and 9 state what the shipped projects reference, and section 10 names the shared assembly by its mod id and loads a mod through `rootMods`. |
 | **1.1.0** | 2026-08-20 | **MINOR — W3_WEATHER_SLICE C8.** NEW §3.1 documents `ISystemContext` for mod AUTHORS (the per-tick surface, the W3 entity lifecycle and `SetAmbientTint`, and the hold-the-id / do-not-hold-the-context split). §7 gains the two capability rules W3 made real: declaring ANY token opts a mod into strict enforcement of all of them, and cross-owner tokens name the OWNING shared mod rather than `kernel`, with dependency and capability doing different jobs. §9 records the shipped Weather pair as the copyable reference and the three shape mistakes that break a first attempt (assembly name, `Private=false`, shared-mod session lifetime). EVT-2026-08-20-W3_WEATHER_SLICE. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review corrections (CORPUS_CLOSURE_INVERSION_B, D1 R2-9..R2-14): apiVersion census corrected 7→6-of-7 (Example omits it); v1-field characterization corrected to code truth (parser strips `^`/`~`, gate is floor-within-major — no exact pin); `*Event*` census gains `IEventBus.cs`; fixture anchor `:9`→`:11`; TechArch 11.8 naming anchor `:16-20`→`:10`; §7 regex restored verbatim (both `?:` non-capturing markers). |

@@ -5,7 +5,7 @@ category: A
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 1.6.0
+version: 1.6.1
 first_authored: 2026-07-18
 last_modified: '2026-12-22'
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q2
 title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
 review_cadence: on-change
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.6.0 -> 1.6.1: the remaining getters, the render commands that exist, and no batching helper.'
 reviewer: Crystalka
 ---
 
@@ -85,7 +85,7 @@ NOT ratified; each decision gets its own recon-grounded deliberation at charteri
 | # | Fork | Measured context | Resolves at | Architect lean |
 |---|---|---|---|---|
 | BD-1 | SDK system-contract form | A4 cycle blocks relocation; ModRegistry gates on SystemBase + [SystemAccess] + [TickRate] | W1 ✅ | **RESOLVED W1**: public `ISimulationSystem` (Initialize/Tick/OnDispose, no `float delta` -- SimTick via the context) + capability-scoped `ISystemContext` in Contracts (component access over the measured union, events via the live capability gate, SimTick; NO fields/managed-store/services -- services arrive at construction via `ISystemServices`, fields deferred per N17). Engine-internal `SystemAdapter<T>` (in Application, not Core -- the view needs RestrictedModApi + Core.Interop IVT) wraps to the executor; concrete NativeWorld stays kernel-internal behind opaque-object Contracts handles |
-| BD-2 | Construction/DI model | `Activator.CreateInstance` (ModRegistry.cs:287) forbids ctor dependencies | W1 ✅ | **RESOLVED W1**: `RegisterSystem<T>(Func<ISystemServices,T>)` + parameterless convenience; core + mod construction unified through ModRegistry (GameBootstrap stops hand-instantiating -- the bifurcation dies). Mod-facing IModApi factory overload DEFERRED (N17, no consumer yet) so ContractsVersion stays unchanged |
+| BD-2 | Construction/DI model | `Activator.CreateInstance` (ModRegistry.cs) forbids ctor dependencies | W1 ✅ | **RESOLVED W1**: `RegisterSystem<T>(Func<ISystemServices,T>)` + parameterless convenience; core + mod construction unified through ModRegistry (GameBootstrap stops hand-instantiating -- the bifurcation dies). Mod-facing IModApi factory overload DEFERRED (N17, no consumer yet) so ContractsVersion stays unchanged |
 | BD-3 | Generic event routing | 5 genre buses + IGameServices baked into Contracts/Core; ModBusRouter reflects over IGameServices properties; [SystemAccess] binds `nameof(IGameServices.X)` | W2 ✅ | **RESOLVED W2** (managed scope): the five genre buses + `IGameServices` collapsed to ONE generic `DomainEventBus` (BD-3b), the getters cosmetic bridges over it (`Inventory` and `Pawns` remain; `UnifiedBusParityTests`); the interfaces relocated out of Contracts to `Core.Bus` (BD-3a — ContractsVersion 1→2 MAJOR, a breaking interface removal); mods route by event type to the one dispatch (`ModBusRouter` + the `[EventBus]` attribute deleted; `[SystemAccess]` loses its `bus:` member, F-54); namespaced channel ownership via `KernelCapabilityRegistry.RegisterOwner` (mechanism, see BD-10). The native-facing parts — tier/latency on the event contract, native bus type IDs from a dynamic registry — stay FENCED behind the sovereign native switch, tracked as F-57 |
 | BD-4 | Distribution manifest shape | no config file or loader exists (EAM R13); 6 mods off-solution | W4 | `game.manifest.json`: product id/version, root mod set + constraints, default scenario, asset roots, save namespace, min engine capabilities |
 | BD-5 | Optional modules vs vanilla vs deletion | AI: only Pathfinding consumed (BehaviourTree/Jobs dormant); Persistence + Crypto.Future production-orphaned | W5 | Pathfinding -> L3 module; BehaviourTree/Jobs -> ride their first consumer; Crypto.Future -> deletion candidate; Persistence -> engine-generic core after DTO extraction |

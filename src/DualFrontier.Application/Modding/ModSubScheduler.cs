@@ -5,15 +5,9 @@ using DualFrontier.Core.ECS;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// K10.2 Item 21 — Per-mod sub-scheduler instance (К-L12 separation).
-///
-/// Each mod ALC owns a sub-scheduler tracking the systems registered by
-/// that mod. К10.2 lands the instance ownership + teardown primitive
-/// consumption pattern; detailed mod-system priority arbitration within
-/// mod sub-scheduler stays К8.5 scope (mod authoring practice documentation).
-///
-/// К-L9 «Vanilla = mods» preserved: vanilla mods get a sub-scheduler same as
-/// third-party mods. Registration uniformity preserved через IModApi.
+/// The systems of one mod, so that they can be disposed together when it leaves (K-L12). It
+/// schedules nothing: the systems run in the graph all mods share. The shipped mods have one like
+/// any other (K-L9).
 /// </summary>
 public sealed class ModSubScheduler
 {
@@ -38,20 +32,15 @@ public sealed class ModSubScheduler
     }
 
     /// <summary>
-    /// Called by <see cref="ModRegistry.RemoveSubScheduler"/> consumed at
-    /// Step 3.5 native primitive consumption pattern (per S3-Q1 L3 layering).
-    /// Disposes systems that implement <see cref="IDisposable"/>; clears the
-    /// system list. Native-side teardown is handled by the native primitive
-    /// (Item 32 <c>df_scheduler_unload_mod_native_state</c>) в parallel.
+    /// Disposes every system and forgets it. A throw from one system does not keep the others from
+    /// being disposed.
     /// </summary>
     public void Teardown()
     {
-        // SystemBase.Dispose is internal; DualFrontier.Application has
-        // InternalsVisibleTo access. Calls OnDispose hook on each system.
         foreach (var system in _systems)
         {
             try { system.Dispose(); }
-            catch { /* best-effort per §9.5.1 failure semantics */ }
+            catch { /* the unload goes on (MOD_OS_ARCHITECTURE section 9.4) */ }
         }
         _systems.Clear();
     }

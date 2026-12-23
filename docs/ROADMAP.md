@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The F-97 and F-98 lines say what of those rows is left.'
+last_review_event: 'LEDGER_1 2026-12-23 -- PATCH 2.0.0 -> 2.0.1. The lines of the rows LEDGER_1 closed are gone; those of F-42, F-97 and F-98 say what is left.'
 reviewer: Crystalka
 ---
 
@@ -88,7 +88,7 @@ open. Three questions open the wave:
 3. Whether W5 rewrites only the systems that run today, or every system under `src/`, stubs
    included.
 
-Rows the wave owns or must check: F-78, F-79, F-86, F-91, F-100, F-102, F-103.
+Rows the wave owns or must check: F-42 (the SDK member), F-91, F-100, F-102, F-103, F-104.
 
 ### W6 -- presentation, input, assets
 
@@ -122,7 +122,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - World mutation under parallel dispatch and the empty native graph, designed together with
   GATE-S1: F-61, F-70.
 - K10.4, the TLA+ verification of the native scheduler and bus.
-- The native bus becomes the authority: F-57, with F-62 before it.
+- The native bus becomes the authority: F-57.
 - EQ-c, the cutover gates GATE-S1 to S4 and GATE-B1 to B4
   ([EXECUTION_AUTHORITY_MATRIX](/docs/architecture/EXECUTION_AUTHORITY_MATRIX.md) section 3).
   They cover the dispatch switch, access-set marshalling and the wake wire-up.
@@ -182,7 +182,7 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
-- F-47, F-65, F-94, and with F-47 a rule against `async` in systems
+- A rule against LINQ and `async` in systems
   ([CODING_STANDARDS](/docs/methodology/CODING_STANDARDS.md) section 2.7).
 - The native reentry detector extended to the scheduling-policy and event-type registries
   ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
@@ -215,7 +215,7 @@ Debts that are open in the code, each with the step that pays it.
 - An idle colonist wanders while its job reads `Idle`. W5.
 - The launcher draws no colonist detail and no tick label; the reporter sends only the top skills.
   UI_1.
-- No item is drawn. W6.
+- No item and no obstacle is drawn. W6.
 - Colonists are drawn as generated tiles, not sprites. W6.
 - There is no render command for a projectile or a spell, and no alert, build or inspector UI. W6.
 
@@ -237,10 +237,9 @@ These documents carry their own queue of amendments, in the text before their fi
 - [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md)
 - [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md)
 
-Candidates for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
+Candidate for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
 the code does more than the text says:
 
-- A failed `Commit` leaves the simulation paused and the editing session open.
 - The menu pauses two things, the pipeline's run flag and `GameLoop`; the text names one.
 
 ## Beyond ship

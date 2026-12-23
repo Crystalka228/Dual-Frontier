@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.0.5
+version: 1.0.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-FIELDS
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.0.4 -> 1.0.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'DEVBRIDGE_1 2026-12-23 -- PATCH 1.0.5 -> 1.0.6. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 ---
@@ -77,7 +77,7 @@ A field id is `<mod-namespace>.<field-name>`, e.g. `vanilla.magic.mana`; `<mod-n
 
 Identity is string-, not numeric-, keyed on purpose: component type ids are kernel-local sequential integers assigned by mod-load-order and are **not** stable across a mod reload (a mod reloaded twice could see its field assigned id 7, then 9); string ids are (`world.cpp:576-597`, `FieldRegistry.cs`). PERSISTENCE_SNAPSHOT_CONTRACT.md (AUTHORED draft) PS-7 holds this up as the identity model the rest of the corpus should converge to.
 
-**Registration conflict — corrected.** Two *different* mods cannot collide on an id, but not via a dedicated exception: `RegisterField<T>` rejects any id outside the caller's own namespace before the registry is reached, and manifest `id` is asserted globally unique (MOD_OS_ARCHITECTURE.md §2.2), so no two mods can share a prefix. The only real collision is the *same* mod re-registering its own id with different type/dimensions: `FieldRegistry.Register<T>` (`:42-51`) treats an identical `(id, width, height, type)` re-registration as an idempotent no-op returning the cached handle, and throws `InvalidOperationException` on mismatch — before native is called. Native `World::register_field` enforces the same rule independently (`std::invalid_argument`, `world.cpp:585-593`), caught at the ABI boundary and reported as `0` (`capi.cpp:742-747`).
+**Registration conflict — corrected.** Two *different* mods cannot collide on an id, but not via a dedicated exception: `RegisterField<T>` rejects any id outside the caller's own namespace before the registry is reached, and manifest `id` is asserted globally unique (MOD_OS_ARCHITECTURE.md §2.2), so no two mods can share a prefix. The only real collision is the *same* mod re-registering its own id with different type/dimensions: `FieldRegistry.Register<T>` (`:42-51`) treats an identical `(id, width, height, type)` re-registration as an idempotent no-op returning the cached handle, and throws `InvalidOperationException` on mismatch — before native is called. Native `World::register_field` enforces the same rule independently (`std::invalid_argument`, `world.cpp:585-593`), caught at the ABI boundary and reported as `0` (`capi.cpp`).
 
 MOD_OS_ARCHITECTURE.md §12 lists `FieldRegistrationConflict` only among its "documented-but-reserved" `ValidationErrorKind` names — **not a member of the shipped enum.** The conflict is real and structurally prevented as above; the named exception type does not exist.
 
@@ -89,13 +89,13 @@ Shipped (`tile_field.h`/`.cpp`). Surface: `width()`/`height()`/`cell_size()`; `r
 
 `World` (`world.h`) carries the field registry alongside its component-store map — `stores_` and `fields_: unordered_map<string, unique_ptr<RawTileField>>` (K9) — with `register_field`/`get_field`/`unregister_field`/`field_count` as `World` methods (bodies `world.cpp:576-617`).
 
-**Mutation rejection contract.** While any span is acquired (`active_spans_ > 0`), `write_cell`, `set_conductivity`, `set_storage_flag`, and `swap_buffers` throw `std::logic_error` (`throw_if_spans_active`, `tile_field.cpp:21-26`, checked at `:43,70,87,112`). All twelve `df_world_field_*` C ABI entry points wrap their native call in `catch (...) { return 0; }` (`capi.cpp:737-905`) — the exception never crosses the DLL boundary. Same span/mutation-exclusion discipline K-L7 establishes for components: a span is a read view, mutations are explicit, races are structurally impossible. Compute dispatches are **not** gated by `active_spans_` — a dispatch has its own fence-based sync (§10).
+**Mutation rejection contract.** While any span is acquired (`active_spans_ > 0`), `write_cell`, `set_conductivity`, `set_storage_flag`, and `swap_buffers` throw `std::logic_error` (`throw_if_spans_active`, `tile_field.cpp:21-26`, checked at `:43,70,87,112`). All twelve `df_world_field_*` C ABI entry points wrap their native call in `catch (...) { return 0; }` (`capi.cpp`) — the exception never crosses the DLL boundary. Same span/mutation-exclusion discipline K-L7 establishes for components: a span is a read view, mutations are explicit, races are structurally impossible. Compute dispatches are **not** gated by `active_spans_` — a dispatch has its own fence-based sync (§10).
 
 **Span lifetime.** `acquire_span` returns a pointer to the primary buffer and increments `active_spans_`; valid until `release_span` decrements it or a mutating call throws (fails before any state change, `tile_field.cpp:51-65`). The managed wrapper exposes it read-only (`FieldSpanLease<T>.Span : ReadOnlySpan<T>`, §7). Bulk writes go through compute dispatch, not span mutation.
 
 ## §6 C ABI extension — `df_world_field_*`
 
-Shipped, `df_capi.h:454-523`: `df_world_register_field`, `_field_unregister`, `_read_cell`, `_write_cell`, `_acquire_span`, `_release_span`, `_set_conductivity`, `_get_conductivity`, `_set_storage_flag`, `_get_storage_flag`, `_swap_buffers`, `_count` — twelve entry points, all field-addressed calls taking `df_world_handle world, const char* field_id` plus operation-specific arguments (`df_world_field_count` takes the world handle only), all returning `int32_t` (`float` for the conductivity getter).
+Shipped, `df_capi.h`: `df_world_register_field`, `_field_unregister`, `_read_cell`, `_write_cell`, `_acquire_span`, `_release_span`, `_set_conductivity`, `_get_conductivity`, `_set_storage_flag`, `_get_storage_flag`, `_swap_buffers`, `_count` — twelve entry points, all field-addressed calls taking `df_world_handle world, const char* field_id` plus operation-specific arguments (`df_world_field_count` takes the world handle only), all returning `int32_t` (`float` for the conductivity getter).
 
 **Field id is `const char*`, verified.** The predecessor's own listing already matched this. A numeric `uint32_t field_id` sketch survived only in the superseded predecessor's §3.4 illustrative C ABI block — corrected to the shipped string-id signatures in VULKAN_SUBSTRATE.md §4.3; it never changed the shipped signature, independently confirmed against `df_capi.h` and the managed P/Invoke layer (`NativeMethods.Fields.cs:19-83`, marshalling every field id as a stackalloc'd UTF-8 `byte*`).
 
@@ -105,7 +105,7 @@ Compute-dispatch/pipeline-registration entry points (`df_world_field_dispatch_co
 
 ## §7 Managed bridge — `FieldRegistry` and `FieldHandle<T>`
 
-Shipped (`FieldRegistry.cs`, `FieldHandle.cs`). `FieldRegistry` (per-`NativeWorld`, constructed at `NativeWorld.cs:88,109`, guarded by a plain `lock` since the kernel is single-threaded per K-L7): `Register<T>`, `Get<T>`, `TryGet<T>`, `IsRegistered`, `Unregister` (§9 — no production caller). `FieldHandle<T> : IFieldHandle`: `ReadCell`/`WriteCell`, `AcquireSpan()` → `FieldSpanLease<T>`, `SetConductivity`/`GetConductivity`, `SetStorageFlag`/`GetStorageFlag`, `SwapBuffers()`. **No `DispatchCompute` method exists on this type** — see §10.
+Shipped (`FieldRegistry.cs`, `FieldHandle.cs`). `FieldRegistry` (per-`NativeWorld`, constructed at `NativeWorld.cs`, guarded by a plain `lock` since the kernel is single-threaded per K-L7): `Register<T>`, `Get<T>`, `TryGet<T>`, `IsRegistered`, `Unregister` (§9 — no production caller). `FieldHandle<T> : IFieldHandle`: `ReadCell`/`WriteCell`, `AcquireSpan()` → `FieldSpanLease<T>`, `SetConductivity`/`GetConductivity`, `SetStorageFlag`/`GetStorageFlag`, `SwapBuffers()`. **No `DispatchCompute` method exists on this type** — see §10.
 
 Every field id crosses the ABI as a stackalloc'd or heap UTF-8 buffer (`FieldRegistry.cs:55-64`, every `FieldHandle.cs` method). A non-success native return raises `FieldOperationFailedException` uniformly for out-of-bounds, size mismatch, not-found, and active-span mutation (`FieldHandle.cs:246-249`).
 
@@ -121,7 +121,7 @@ The capability grammar carries **one** shape: `<provider>.field.<verb>:<field-id
 
 **Enforcement is two-point, not three.** The predecessor described a third, load-time `[FieldAccess]` attribute paralleling `[SystemAccess]`; no such attribute exists on disk. Real points: **(1) manifest parse** — every token validated against the regex above (`ManifestCapabilities.Parse`, MOD_OS_ARCHITECTURE.md §2.3 parse-time validation); **(2) runtime, at acquisition** — `RegisterField<T>` requires the caller's own-namespace `field.write` token, `GetField<T>` requires `field.read` against the owning namespace (`RestrictedFieldApi.cs:36-84`), a miss throws `CapabilityViolationException`. Per-cell traffic through an already-acquired handle is **not** re-checked — gated once, at acquisition (MOD_OS_ARCHITECTURE.md §4.3: "no `[FieldAccess]`-style load-time attribute exists").
 
-**Nullability, verified.** `IModApi.Fields` is non-null only when the loader supplies a `FieldRegistry`; production `ModIntegrationPipeline` constructs `RestrictedModApi` without one today, so mods loaded through the live pipeline observe `Fields == null` (MOD_OS_ARCHITECTURE.md §4.3) — the field stack is exercised by tests, not the production mod-load path. `IModApi.ComputePipelines` is unconditionally `null`: hardwired at `RestrictedModApi.cs:216`; `IModComputePipelineApi` has zero implementing types in the solution.
+**Nullability, verified.** `IModApi.Fields` is non-null only when the loader supplies a `FieldRegistry`; production `ModIntegrationPipeline` constructs `RestrictedModApi` without one today, so mods loaded through the live pipeline observe `Fields == null` (MOD_OS_ARCHITECTURE.md §4.3) — the field stack is exercised by tests, not the production mod-load path. `IModApi.ComputePipelines` is unconditionally `null`: hardwired at `RestrictedModApi.cs`; `IModComputePipelineApi` has zero implementing types in the solution.
 
 > **FENCED (target/planned):** a load-time `[FieldAccess]`-equivalent cross-check is not scheduled by name in any reviewed document — unscoped design space, not a near-term commitment.
 
@@ -129,7 +129,7 @@ The capability grammar carries **one** shape: `<provider>.field.<verb>:<field-id
 
 **Designed contract.** A mod registers fields during `IMod.Initialize(api)`; fields persist while loaded; on mod unload the registry deregisters every field the mod owned and native releases the buffers; on shutdown, `World::fields_` releases every field through ordinary C++ destruction. The kernel owns no field itself — "vanilla = mods" means even mana/electricity/water fields belong to vanilla mods.
 
-**Verified wiring — the unload half is not built.** `FieldRegistry.Unregister(string)` (`:104-120`) is exercised only by `FieldRegistryTests.cs:91,102` — no call site exists anywhere in production `src/`. The real §9.4 unload chain, `ModIntegrationPipeline.UnloadMod` (`:561-592`), unsubscribes buses, clears managed component stores, invokes the native per-mod bus/wake cleanup primitive (EVENT_BUS.md), and unloads the ALC — it never touches `FieldRegistry`. A mod's fields remain registered, content intact, straight through an ALC unload.
+**Verified wiring — the unload half is not built.** `FieldRegistry.Unregister(string)` is exercised only by `FieldRegistryTests.cs:91,102` — no call site exists anywhere in production `src/`. The real §9.4 unload chain, `ModIntegrationPipeline.UnloadMod`, unsubscribes buses, clears managed component stores, invokes the native per-mod bus/wake cleanup primitive (EVENT_BUS.md), and unloads the ALC — it never touches `FieldRegistry`. A mod's fields remain registered, content intact, straight through an ALC unload.
 
 **Corollary for reload.** Since nothing clears a field on unload, and `Register<T>` treats an identical re-registration as an idempotent no-op returning the existing handle, a mod reloading with the same field shape does not get a fresh field — `Initialize` re-runs, calls `RegisterField`, and receives the *same* handle over the *same*, still-populated buffer. This is the reverse of "content does not survive reload": content survives *by omission*, not by design — the same shape of gap the corpus documents for mod/engine shutdown generally, not fields-specific.
 
@@ -196,7 +196,8 @@ A correction to a verified code claim (file:line, exception type, wiring state) 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0.5 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
+| 1.0.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §1 names the members of `world.h` without line numbers. |
+| 1.0.5 | 2026-12-22 | **PATCH -- LEDGER_1.** Line numbers into source files that moved are gone; files and members are named. |
 | 1.0.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Section 11 cites `docs/ROADMAP.md`, section V substrate, instead of quoting a status row that the rewrite removed. |
 | 1.0.3 | 2026-12-22 | **PATCH -- REV_5B (CORPUS_REVISION_1).** The sentence on `WriteCommandBuffer` no longer names a module document line that is gone. §3 says that no shipped kernel writes the back buffer. |
 | 1.0.2 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Section 9: field storage goes with the native world, which the shutdown transaction destroys at session exit. |
