@@ -70,13 +70,17 @@ The module documents (`README.md`, `MODULE.md`) sit beside the code they describ
 
 ## Live trackers
 
-- [ROADMAP](/docs/ROADMAP.md): what is closed and what comes next.
+- [ROADMAP](/docs/ROADMAP.md): what comes next, and in which order.
 - [LEDGER](/docs/LEDGER.md): open findings; closed ones are in [LEDGER_ARCHIVE](/docs/LEDGER_ARCHIVE.md).
 - [VANILLA_SEPARATION_MIGRATION_PLAN](/docs/architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md): the waves that move the game out of the engine.
-- [MIGRATION_PROGRESS](/docs/MIGRATION_PROGRESS.md): progress of the native kernel and runtime migration.
 - [K_EXTENSIONS_LEDGER](/docs/architecture/K_EXTENSIONS_LEDGER.md) and
   [K_L14_EVIDENCE_DASHBOARD](/docs/architecture/K_L14_EVIDENCE_DASHBOARD.md): kernel extensions and the evidence for K-L14.
 - [IDEAS_RESERVOIR](/docs/IDEAS_RESERVOIR.md): ideas recorded and not committed to.
+
+## History
+
+- [ROADMAP_HISTORY_REPORT](/docs/reports/ROADMAP_HISTORY_REPORT.md): the finished phases, as ROADMAP told them.
+- [MIGRATION_PROGRESS](/docs/MIGRATION_PROGRESS.md): the kernel and runtime migration tracker, deprecated.
 
 ## The full index
 
@@ -95,10 +99,10 @@ version: Live
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
-next_review_due: 2026-Q3
+next_review_due: 2027-Q3
 title: Dual Frontier documentation guide
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-22
-last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22: rewritten from a hand-kept index into a one-page guide.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: ROADMAP is described as the plan it now is; finished work has its own group.'
 reviewer: Crystalka
 ---

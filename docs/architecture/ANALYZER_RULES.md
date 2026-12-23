@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.3
+version: 1.1.4
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -18,7 +18,7 @@ supersedes:
 last_modified_commit: edb267a
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'PATCH 1.1.2 -> 1.1.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law and its deferred analyzer family carry their current numbers, K-L21 and DFK021. No rule, severity or shipped ID changes.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.3 -> 1.1.4. Citations of finished phases point at the ROADMAP history report. No rule, severity or shipped ID changes.'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -38,7 +38,7 @@ Specifies the shipped Roslyn analyzer rule surface — IDs, namespaces, severiti
 | Scope | The shipped DualFrontier Roslyn analyzer rule surface: rule IDs, namespaces, categories, the per-rule template, severities and suppression law as released at Release 1.0, the deferred-rule registry with named activation gates, and the formal retirement record of the DF_TS analyzer program that never built. |
 | Non-goals | Does not restate К-Lxx invariant canonical text (KERNEL_ARCHITECTURE.md Part 0 and K_CLOSURE_REPORT.md §7 own that). Does not restate DFK-WAIVER pragma syntax as law (CODING_STANDARDS.md §5.3 owns it; this document cites, never restates). Does not schedule new analyzer work (ROADMAP.md «Analyzer track» owns sequencing). Does not adjudicate MOD_OS_ARCHITECTURE.md's own §3.7 (D-2, historically "M3.4") capability-analyzer milestone — that milestone is unrelated to, and unclosed by, this document or either retired predecessor. |
 | Authority domains | The analyzer rule surface (IDs, namespaces, categories, per-rule template) and the severity/suppression law, both as shipped. |
-| Defers to | [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) Part 0 — К-Lxx invariant canonical text · [CODING_STANDARDS.md](../methodology/CODING_STANDARDS.md) §5.3 — the DFK-WAIVER suppression law (cited, not restated) · [ROADMAP.md](../ROADMAP.md) «Analyzer track» — phase history and deferred-rule sequencing · [K_CLOSURE_REPORT.md](./K_CLOSURE_REPORT.md) §7 — historical detection-narrative provenance (pre-rename DF### numbering, superseded by §1 below, retained for lineage) |
+| Defers to | [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) Part 0 — К-Lxx invariant canonical text · [CODING_STANDARDS.md](../methodology/CODING_STANDARDS.md) §5.3 — the DFK-WAIVER suppression law (cited, not restated) · [ROADMAP.md](../ROADMAP.md) «Analyzer track» — deferred-rule sequencing · [ROADMAP_HISTORY_REPORT.md](../reports/ROADMAP_HISTORY_REPORT.md) — the finished phases β/γ/δ · [K_CLOSURE_REPORT.md](./K_CLOSURE_REPORT.md) §7 — historical detection-narrative provenance (pre-rename DF### numbering, superseded by §1 below, retained for lineage) |
 
 ---
 
@@ -168,7 +168,7 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 | DFK019_B | К-L19 hardware-tier runtime capability check | Deferred | Hardware tier expansion cascade — audience-driven (Lesson #N17 Provisional); a single tier (T1, high-end Vulkan 1.3) is the current substrate baseline |
 | DFL025-C | Lesson #25 shell-level filter (`dotnet test --filter "Category!=ReservedStub"`) | Not a Roslyn analyzer — scope exclusion, not a deferral | Closure-protocol tooling, out of this document's scope entirely |
 
-The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L21 LOCK cascade authors it. Full rationale and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track».
+The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L21 LOCK cascade authors it. Sequencing and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track»; the full rationale of each deferral: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md).
 
 *See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is registered as a further К-L21-cascade-scoped DEFERRED candidate, distinct from the 13 rows above (it was never one of the 31 declared IDs; it is new to this document).*
 
@@ -192,7 +192,7 @@ Per the Phase β §8 ratification (2026-07-01; recorded in the KERNEL_ARCHITECTU
 
 The predecessor's per-rule template — one entry per shipped rule, giving the К-L/Lesson invariant reference, category, shipped severity, status, a 3–5 sentence detection narrative, diagnostic message text, example violation patterns, a suppression-policy citation to §3 (never a restatement), and positive/negative test cases — remains the intended shape for detail beyond §1.1's registry table.
 
-> **FENCED (target / planned — not current truth):** per-rule population against this template has not started. Carried forward honestly from the predecessor's "§10 — empty at v0.4.0" note: nothing above should be read as implying per-rule detail pages exist. [ROADMAP.md](../ROADMAP.md) «Analyzer track» owns this as a future item; until it lands, §1.1's registry table is the single populated, current-truth surface for what each rule does.
+> **FENCED (target / planned — not current truth):** per-rule population against this template has not started. Carried forward honestly from the predecessor's "§10 — empty at v0.4.0" note: nothing above should be read as implying per-rule detail pages exist. Nothing schedules it yet; until it lands, §1.1's registry table is the single populated, current-truth surface for what each rule does.
 
 ---
 
@@ -202,7 +202,8 @@ The predecessor's per-rule template — one entry per shipped rule, giving the �
 |---|---|---|
 | [KERNEL_ARCHITECTURE.md](./KERNEL_ARCHITECTURE.md) | defers-to | Part 0 carries the К-Lxx invariant canonical rows every `DFK###` rule encodes 1:1 |
 | [CODING_STANDARDS.md](../methodology/CODING_STANDARDS.md) | defers-to | §5.3 "DFK-WAIVER — the suppression law" — cited in §3, never restated |
-| [ROADMAP.md](../ROADMAP.md) | defers-to | «Analyzer track» owns phase history (β/γ/δ), the Q-L-1 adaptive gate, and every deferred-rule activation trigger in §4 |
+| [ROADMAP.md](../ROADMAP.md) | defers-to | «Analyzer track» owns every deferred-rule activation trigger in §4 |
+| [ROADMAP_HISTORY_REPORT.md](../reports/ROADMAP_HISTORY_REPORT.md) | cites | Phase history (β/γ/δ), the Q-L-1 adaptive gate and the deferral rationale |
 | [K_CLOSURE_REPORT.md](./K_CLOSURE_REPORT.md) | cites | §7 carries the historical pre-rename DF-namespace detection narratives (18 active + 4 reserved); numbering superseded by §1.1 above, kept here for lineage only |
 | [ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md) | cites | §3 C5, §6.1 N-13/N-14, §6.4 N-26 — the findings this document resolves |
 | [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md) | cites | owns its own §3.7 (D-2, historically "M3.4"; `[ModCapabilities]` honesty analyzer) — untouched by this document or by the retirement in §5 |
@@ -216,6 +217,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.4 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** Phase history, the Q-L-1 adaptive gate and the deferral rationale are cited in the ROADMAP history report; ROADMAP keeps sequencing and triggers. Section 7 no longer says that ROADMAP schedules the per-rule detail pages. No rule, severity or shipped ID changes. |
 | 1.1.3 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** Sections 2, 4 and 5 name the Mod API law К-L21 and its reserved analyzer family DFK021, as KERNEL_ARCHITECTURE Part 0 does; К-L20 is the shutdown-quiescence law. No rule, severity or shipped ID changes. |
 | 1.1.2 | 2026-11-22 | **PATCH -- REV_2.** The build-breaking claims are scoped to where the analyzer runs: section 1 and section 3 now say 17 of the 18 rules break the build in the `src/` projects (the analyzer is wired by `src/Directory.Build.props` only, section 1.2), and the section 3 `GlobalSuppressions.cs` bullet says `DF999` enforces the ban at `Warning` in `src/` while outside `src/` the ban is held by review. The section 3 waiver-census bullet states the live pin, 3, instead of 2 (it contradicted section 1.4). Frontmatter: the `special_case_rationale` key is renamed `provenance_note` (the text is provenance for the LOCKED enrollment, not an exemption from any gate). No rule, severity or ID changes. |
 | 1.1.1 | 2026-08-31 | **PATCH -- W4_COMPOSITION_ROOT.** The `DFK005` registry row drops the `GameBootstrap` carve-out the rule no longer carries: the composition root that held it is deleted, and its successor (`EngineComposer`) is deliberately unsuffixed so it needs no exemption. No severity or ID change. |

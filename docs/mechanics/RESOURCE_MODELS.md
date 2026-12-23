@@ -5,7 +5,7 @@ category: J
 tier: 1
 lifecycle: Draft
 owner: Crystalka
-version: 0.1.0
+version: 0.1.2
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -46,7 +46,7 @@ A resource in Dual Frontier is any quantity that one system spends and another t
 > - **Intent model — ammo half.** `AmmoIntent`/`AmmoGranted`/`AmmoRefused` exist as types (`src/DualFrontier.Events/Combat/`), but `InventorySystem` (`src/DualFrontier.Systems/Inventory/InventorySystem.cs`) has **no handler for any of them at all** — not even a stub. Its only wired subscriptions are `ItemAddedEvent`/`ItemRemovedEvent`/`ItemReservedEvent` (`:36-38`), a real, working, and unrelated storage-cache mechanism. The Ammo Intent handshake this document describes is less present in code than the Mana Intent stub.
 > - **Intent model — target request.** The `TargetIntent` / `TargetGranted` / `TargetRefused` trio named in the choice table below does **not exist anywhere in the repository** — re-verified, zero matches for any of the three names.
 > - **Lease model.** The full surface exists on disk as scaffolding: `ManaLeaseRegistry` (`src/DualFrontier.Systems/Magic/Internal/ManaLeaseRegistry.cs`, `internal`) with methods `Open`, `Close`, `DrainTick`, `TryGet`, `ActiveCountForCaster` — **every one throws `NotImplementedException`**; `ManaLease` (`Internal/ManaLease.cs`) is a real record shape (`Id`, `Caster`, `DrainPerTick`, `MinDurationTicks`, `MaxDurationTicks`, `TicksElapsed`, `TotalDrained`) whose only behavior method, `AdvanceTick`, is also a stub (`:91`). `ManaSystem` holds a live `_registry = new ManaLeaseRegistry()` field (`ManaSystem.cs:33`) and declares the right `[SystemAccess]` shape, but every handler that would use it — `OnManaLeaseOpenRequest` (`:96`), `DrainActiveLeases` (`:111`), `OnManaLeaseCloseRequest` (`:130`) — is a stub too. `ManaLeaseOpenRequest`/`Opened`/`Refused`/`Closed`, `RefusalReason`, and `CloseReason` all exist as real event/enum types (`src/DualFrontier.Events/Magic/`).
-> - **Verdict.** "Partially implemented" undersells it in one direction and oversells it in another: the *data shapes* for Intent (mana) and Lease are real and the method surface for Lease is complete, but **zero executable behavior exists for either model** — every handler is a `NotImplementedException` stub, consistent with the `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]` convention used throughout `DualFrontier.Systems`. Forward milestone: [ROADMAP.md](../ROADMAP.md) **M10.A — Vanilla.Magic** (mana/lease side) and **M9 — Vanilla.Combat** (ammo side, currently DEFERRED).
+> - **Verdict.** "Partially implemented" undersells it in one direction and oversells it in another: the *data shapes* for Intent (mana) and Lease are real and the method surface for Lease is complete, but **zero executable behavior exists for either model** — every handler is a `NotImplementedException` stub, consistent with the `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]` convention used throughout `DualFrontier.Systems`. Forward milestone: wave W5 of [VANILLA_SEPARATION_MIGRATION_PLAN](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md), Vanilla.Magic for the mana/lease side and Vanilla.Combat for the ammo side; the former entries M10.A and M9 are in [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md).
 
 ## 1. Two models
 
@@ -119,7 +119,7 @@ In every case, `CloseReason` in the event is meant to name the cause — needed 
 | [COMPOSITE_REQUESTS.md](./COMPOSITE_REQUESTS.md) | cites | An Intent that spans multiple buses at once. |
 | [COMBO_RESOLUTION.md](./COMBO_RESOLUTION.md) | cites | Combining multiple damage intents — a different merge problem over the same Intent primitive. |
 | [GOLEM_OWNERSHIP.md](./GOLEM_OWNERSHIP.md) | cites | A lease-refusal reason (`NoActiveBond`) is keyed to golem-bond state. |
-| [ROADMAP.md](../ROADMAP.md) | cites | M10.A — Vanilla.Magic (mana/lease) and M9 — Vanilla.Combat (ammo, DEFERRED), the forward milestones that would implement this mechanic. |
+| [VANILLA_SEPARATION_MIGRATION_PLAN.md](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md) | cites | Wave W5: Vanilla.Magic (mana/lease) and Vanilla.Combat (ammo), which would implement this mechanic. |
 
 ## Amendment protocol
 
@@ -129,5 +129,6 @@ While Draft, revise freely as the resource-economy design evolves (FRAMEWORK §3
 
 | Version | Date | Change |
 |---|---|---|
+| 0.1.2 | 2026-12-22 | REV_6 (CORPUS_REVISION_1): the forward milestone is cited as wave W5 of the separation plan, the former ROADMAP entry as the history report. No design change. |
 | 0.1.1 | 2026-07-17 | HALT-1-ratified review correction (CORPUS_CLOSURE_INVERSION_B, D1 R4-5): §2 choice-table Target-request cell gains the design-only marker matching the §1 bullet's flag (a table-only reader no longer misses it). |
 | 0.1.0 | 2026-07-15 | Reclassified from Category A (`DOC-A-RESOURCE_MODELS`, now historical) to Category J per FRAMEWORK §3.1; **added the implementation-status banner the predecessor lacked** (session finding N-7), with a per-claim verified status for the Intent and Lease surfaces; engine-law statements (bus mechanics) removed and rerouted to EVENT_BUS.md. |

@@ -32,7 +32,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.3
+  version: 1.1.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -45,7 +45,7 @@ documents:
   last_modified_commit: edb267a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 1.1.2 -> 1.1.3 2026-12-22 (REV_5A (CORPUS_REVISION_1)): the Mod API law and its deferred analyzer family carry their current numbers, K-L21 and DFK021. No rule, severity or shipped ID changes.'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.3 -> 1.1.4. Citations of finished phases point at the ROADMAP history report. No rule, severity or shipped ID changes.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 - register_id: DOC-A-ARCHITECTURE
@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. Section 6 describes the shutdown transaction as built, and the owner table, the fault rules, the verification table and the open questions follow the code.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.0
+  version: 1.1.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. World shutdown is stated as the built transaction, and the fault path, the swapchain protocol, Degraded, the test-coverage table and the open questions follow the code.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -359,7 +359,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -368,7 +368,7 @@ documents:
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.1.1 -> 1.2.0. R9 settled for the session root and the shutdown transaction (session state machine still open); R5/R6 re-read against the one managed DomainEventBus, open target the managed-to-native cutover (F-57); K-L21 for the Mod API law.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.0 -> 1.2.1. The amendment queue is recorded in this document, and the two citations of the finished EQ-b entry point at the ROADMAP history report; P3 of section 4 names KERNEL_ARCHITECTURE Part 0 as the carrier of the K-L texts.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -459,7 +459,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.3
+  version: 1.0.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -469,7 +469,7 @@ documents:
   - DOC-A-FIELDS
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.2 -> 1.0.3: section 2 no longer names a stale line of the Core.Interop module document, which is gone; section 3 says that no shipped kernel writes the back buffer. No lifecycle transition (LOCKED).'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.3 -> 1.0.4. Section 11 cites the ROADMAP section by name instead of quoting a row that is gone.
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-FIELDS (Live → SUPERSEDED) per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; exclusion-not-fallback (session C6) stands.
 - register_id: DOC-A-FRAMEWORK
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.3
+  version: 1.2.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. Section 0 examples in the past tense; the system-id allocation re-anchored to EngineComposer.CreateSession; the CI sentences corrected. No rule changes.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.3
+  version: 1.4.4
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH. Wiring notes, artifact lines, the bootstrap sequence, the ownership paragraph and the dependency facts outside the invariant texts and the summary table now describe EngineSession, one managed bus, an empty native scheduler graph and the csproj files as they are.
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.4.3 -> 1.4.4. The cross-reference table sends the K-series record to the ROADMAP history report.
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -1140,7 +1140,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.1
+  version: 1.0.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1149,7 +1149,7 @@ documents:
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. The four RNG sites and the world-seed source are re-measured; the scope of the RNG rule is unchanged.
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.1 -> 1.0.2. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1229,7 +1229,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.8
+  version: 1.0.9
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1239,7 +1239,7 @@ documents:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.7 -> 1.0.8: section 4.3 says that no buffer swap belongs between diffusion iterations; section 0.2 row L3 counts 31 XCB declarations; section 6.1 gives CPU reference kernels to the diffusion shader only. No lifecycle transition (LOCKED).'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.8 -> 1.0.9: the pointers at forward work name the ROADMAP sections V substrate and UI_1. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1265,7 +1265,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.2.0
+  version: 4.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1273,7 +1273,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 4.1.0 -> 4.2.0 2026-12-22 (REV_4 (CORPUS_REVISION_1)): section 8.4 gives the delegated merge a form, section 8.3 follows, and section 10.1 rule 5 re-points the brief-integration citer at DEVELOPMENT_SYSTEM. Section 8.1 gives the subject of a merge of main; section 9 points at DEVELOPMENT_HYGIENE section 3. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 4.2.0 -> 4.2.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 5.2 cites the ROADMAP history report for the dissolved Phase 6. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1302,7 +1302,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.0.0
+  version: 1.0.1
   first_authored: 2026-12-22
   last_modified: 2026-12-22
   content_language: en
@@ -1310,7 +1310,7 @@ documents:
   title: Development system
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'BORN LOCKED at 1.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the law for how a change to this repository is made. It owns the process rules that had no home and points at every rule that has one.'
+  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.0.0 -> 1.0.1. Section 12 no longer lists the deprecated MIGRATION_PROGRESS as a citer to re-check.
   reviewer: Crystalka
 - register_id: DOC-B-MAXIMUM_ENGINEERING_REFACTOR
   path: docs/methodology/MAXIMUM_ENGINEERING_REFACTOR.md
@@ -1339,7 +1339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.0
+  version: 2.0.1
   first_authored: 2026-07-17
   last_modified: 2026-12-22
   content_language: mixed
@@ -1347,7 +1347,7 @@ documents:
   title: Dual Frontier development methodology
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MAJOR 1.14.4 -> 2.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the document becomes the research narrative of three pipeline eras and process law leaves for DEVELOPMENT_SYSTEM and FRAMEWORK behind pointers under unchanged section numbers and headings, with no lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A07-6
@@ -1424,7 +1424,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.3.4
+  version: 2.3.5
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -1432,7 +1432,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.3.3 -> 2.3.4 2026-12-22 (REV_4 (CORPUS_REVISION_1)): citations of the closure protocol and the brief-integration boundary re-pointed at DEVELOPMENT_SYSTEM and DEVELOPMENT_HYGIENE section 3. Pointer correction only. No lifecycle transition (LOCKED).'
+  last_review_event: 'PATCH 2.3.4 -> 2.3.5 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 1.4 cites the ROADMAP history report for the finished Phase beta. Pointer correction only. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -5778,11 +5778,11 @@ documents:
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
-  next_review_due: 2026-Q3
+  next_review_due: 2027-Q3
   title: Dual Frontier documentation guide
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22: rewritten from a hand-kept index into a one-page guide.'
+  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: ROADMAP is described as the plan it now is; finished work has its own group.'
   reviewer: Crystalka
 - register_id: DOC-G-IDEAS_README
   path: docs/ideas/README.md
@@ -5895,9 +5895,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Combo resolution — damage-merge mechanic design (Category J; reclassified from DOC-A-COMBO_RESOLUTION)
@@ -5916,9 +5916,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.1
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Composite requests — multi-bus transaction mechanic design (Category J; reclassified from DOC-A-COMPOSITE_REQUESTS)
@@ -5957,9 +5957,9 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
-  last_modified: 2026-07-15
+  last_modified: 2026-12-22
   content_language: en
   next_review_due: 2027-07-15
   title: Golem ownership — mage-golem bond mechanic design (Category J; renamed successor of DOC-A-OWNERSHIP_TRANSITION; shipped-claim corrected to stub truth)
@@ -5978,7 +5978,7 @@ documents:
   tier: 1
   lifecycle: Draft
   owner: Crystalka
-  version: 0.1.0
+  version: 0.1.2
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en

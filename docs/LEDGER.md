@@ -25,8 +25,8 @@ it. Category C, Live -- continuously mutable; its integrity is the
 register's two-plane law ([FRAMEWORK](/docs/governance/FRAMEWORK.md) section 14)
 and not a version number. The ledger was seeded on 2026-06-11 and lived in
 [ROADMAP](/docs/ROADMAP.md) until 2026-11-22, when its rows moved here and to
-[LEDGER_ARCHIVE](/docs/LEDGER_ARCHIVE.md) byte-identically; the roadmap and its
-phase history stands in
+[LEDGER_ARCHIVE](/docs/LEDGER_ARCHIVE.md) byte-identically. The
+finished phases that stood beside them are in
 [ROADMAP_HISTORY_REPORT](/docs/reports/ROADMAP_HISTORY_REPORT.md).
 
 A ROW IS READ WHOLE. Every dated append inside a row is evidence, and a cell

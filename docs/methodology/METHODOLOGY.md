@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.0
+version: 2.0.1
 first_authored: 2026-07-17
 last_modified: '2026-12-22'
 content_language: mixed
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Dual Frontier development methodology
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'MAJOR 1.14.4 -> 2.0.0 2026-12-22 (REV_4, CORPUS_REVISION_1): the document becomes the research narrative of three pipeline eras and process law leaves for DEVELOPMENT_SYSTEM and FRAMEWORK behind pointers under unchanged section numbers and headings, with no lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-Q-A07-6
@@ -439,7 +439,7 @@ The principle has been formally invoked at least seven times during the M7 batch
 
 The principle constrains all participants in the pipeline (§2.1): the architect cannot author a brief that references data sources absent from disk; the executor cannot synthesize fields whose backing data is absent from the brief; the QA review at phase closure requires that every artifact be auditable against real existence; the direction owner cannot hide behind «we will fill it later» because the next session in the pipeline will refuse to operate against a stub. Each application of the principle is a moment where one role's output would have introduced a placeholder lie if not constrained.
 
-**Falsifiable claim.** The track record across cycles is the falsifiable signal of whether the principle is load-bearing. As of A'.4.5 closure: seven applications, zero counter-examples — no case where a placeholder was deliberately preserved as a "we will fill it later" stub at either code or documentation layer. Forward target: the count continues to grow without counter-examples through M8–M10. A counter-example — a placeholder that survives a closure review, OR a `.md` file that ships without register entry (and is not in `SCOPE_EXCLUSIONS.yaml`) — would falsify the principle's load-bearing role and would force a methodological retraction.
+**Falsifiable claim.** The track record across cycles is the falsifiable signal of whether the principle is load-bearing. As of A'.4.5 closure: seven applications, zero counter-examples — no case where a placeholder was deliberately preserved as a "we will fill it later" stub at either code or documentation layer. Forward target: the count continues to grow without counter-examples through the vanilla-separation waves W5 to W8, which own what M8 to M10 planned. A counter-example — a placeholder that survives a closure review, OR a `.md` file that ships without register entry (and is not in `SCOPE_EXCLUSIONS.yaml`) — would falsify the principle's load-bearing role and would force a methodological retraction.
 
 ---
 
@@ -536,6 +536,7 @@ At 2026-12-22 the repository is eight months old (first commit 2026-04-20), and 
 | **1.14.3** | 2026-08-20 | **PATCH** — push-policy propagation from `CODING_STANDARDS.md` §8.4 v3.0.0 (§10.1 rule 5). The extended phase-review cycle's direction-owner step read "review the result, push the commits"; under the inverted rule the executor has already pushed its branch and opened the PR, so the owner's step is "review the PR, merge it". Descriptive correction to keep the cycle diagram from contradicting the standing law — no methodology rule changed. |
 | **1.14.4** | 2026-11-22 | **PATCH** -- REV_3 (CORPUS_REVISION_1). The F-ledger left `docs/ROADMAP.md` for `docs/LEDGER.md` (live rows) and `docs/LEDGER_ARCHIVE.md` (CLOSED rows). Section 12.8 (the anti-pattern rule) and section 12.9 step (d) name `docs/LEDGER.md` where they named the ROADMAP section Findings ledger (F-series). The version note of 1.13.0 at the head of the document records that release's text and keeps its wording. Pointer correction; no rule changes. |
 | **2.0.0** | 2026-12-22 | **MAJOR** -- REV_4 (CORPUS_REVISION_1). The pipeline changed configuration on 2026-11-21, and this version records it. The document is now the research narrative of three eras (v1.x, v1.6, v2). Process law left: sections 12.7 and 12.9 for DEVELOPMENT_SYSTEM section 5, section 12.8 for its section 3.3, sections 12.1 to 12.6 for FRAMEWORK. Section 2.4: the no-split claim becomes a hypothesis under test. Section 5.3: the five impossibility claims are kept as v1.6 claims, and v2 makes none of them. Sections 3.2 and 9 state what is not measured. Sections 8.1 and 8.2 describe the Linux host. The version notes left the head of the document for this section, and the rows missing between 1.10 and 1.14.3 were added. Every section number and heading is unchanged; the lesson texts keep their bytes. |
+| **2.0.1** | 2026-12-22 | **PATCH** -- REV_6 (CORPUS_REVISION_1). Section 7.1 names waves W5 to W8 where its forward target named M8 to M10, and the ROADMAP entry of section 11 follows the rewritten file. No claim of the method changes. |
 
 **Transcribed notes.** The head of 1.14.4 also carried notes for versions 1.6 to 1.10, and section 12.7 a rationale for 1.9. The rows above cover them in shorter form, so they are kept here in their own words (section numbers in them are those of their version):
 
@@ -563,7 +564,7 @@ The document is updated after each substantial phase closes. Substantial methodo
 - [MOD_OS_ARCHITECTURE §10](/docs/architecture/MOD_OS_ARCHITECTURE.md) — the isolation model: `SystemExecutionContext`, types of violations, DEBUG vs RELEASE history (absorbed the former ISOLATION document; ratified LOCKED at the corpus-rework closure).
 - [NATIVE_CORE_EXPERIMENT](/docs/reports/NATIVE_CORE_EXPERIMENT.md) — negative result of the C++ core, criterion reframing.
 - [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md) -- the Vulkan substrate (V): rendering and compute.
-- [ROADMAP](/docs/ROADMAP.md) -- phases, tracks and their dependencies.
+- [ROADMAP](/docs/ROADMAP.md) -- what is next: the order of work and the tracks.
 - [FRAMEWORK](../governance/FRAMEWORK.md) -- governance authority over document lifecycle, classification, the register and its gates.
 - [SYNTHESIS_RATIONALE](../governance/SYNTHESIS_RATIONALE.md) — Source-standard provenance for the register synthesis (DO-178C / ISO 9001 / ISO 26262 / IEC 61508 / FDA 21 CFR Part 11; 9 selected + 11 deselected elements).
 - [REGISTER.yaml](../governance/REGISTER.yaml) -- the derived index of the enrolled corpus, regenerated by the governance tool. The source of truth is each document's own frontmatter.

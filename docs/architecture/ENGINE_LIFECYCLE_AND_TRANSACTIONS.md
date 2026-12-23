@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.0
+version: 1.1.1
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- MINOR. World shutdown is stated as the built transaction, and the fault path, the swapchain protocol, Degraded, the test-coverage table and the open questions follow the code.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.1.0 -> 1.1.1. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -22,7 +22,7 @@ provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RA
 
 **The A3 transition contract, plus the fault-and-recovery portion of A8.** One vocabulary for every state transition the engine performs, one law reconciling "atomic" with "best-effort", one fault taxonomy with named owners.
 
-> **Status: RATIFIED-IN-FORCE as a forward contract (EVT-2026-07-17-DRAFTS_RATIFICATION).** The A3+A8 transition/fault contract, produced by the 2026-07-15 architecture decomposition session (report: [ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). Authored against HEAD `6f39903`; code-truth re-verified at HEAD `48983c4`, 2026-07-17 (src/native unchanged). **Fold status:** the §1 commit/reclaim law was **already absorbed** into MOD_OS_ARCHITECTURE §9.1 during the corpus rework (which cites this contract by name); the §2.3 fault-timing and unload-chain reconciliations likewise landed in MOD_OS §9.5/§9.4 (was N-8/N-9). **Forward amendment queue** (folds NOT yet executed — recorded in docs/ROADMAP.md as named work): §3 named state machines (`DesiredState`/`ReclamationState`) → MOD_OS §9.1; §2.5 swapchain transaction → VULKAN_SUBSTRATE; §2.6 shutdown transaction + §4 fault taxonomy / Degraded → MOD_OS §10-family (successor of the retired ISOLATION) or a standalone shutdown-law document. **Conflict carve-out:** of the §6 inventory, conflicts 1/2/6 are RESOLVED in the LOCKED successor; conflicts 3/4/5 remain open — until their named amendments land, the specific LOCKED texts (MOD_OS §9.4 best-effort semantics; §9.6 native quiesce) govern those points.
+> **Status: RATIFIED-IN-FORCE as a forward contract (EVT-2026-07-17-DRAFTS_RATIFICATION).** The A3+A8 transition/fault contract, produced by the 2026-07-15 architecture decomposition session (report: [ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). Authored against HEAD `6f39903`; code-truth re-verified at HEAD `48983c4`, 2026-07-17 (src/native unchanged). **Fold status:** the §1 commit/reclaim law was **already absorbed** into MOD_OS_ARCHITECTURE §9.1 during the corpus rework (which cites this contract by name); the §2.3 fault-timing and unload-chain reconciliations likewise landed in MOD_OS §9.5/§9.4 (was N-8/N-9). **Forward amendment queue** (folds NOT yet executed — recorded here; `docs/ROADMAP.md`, section Pending amendments, points here): §3 named state machines (`DesiredState`/`ReclamationState`) → MOD_OS §9.1; §2.5 swapchain transaction → VULKAN_SUBSTRATE; §2.6 shutdown transaction + §4 fault taxonomy / Degraded → MOD_OS §10-family (successor of the retired ISOLATION) or a standalone shutdown-law document. **Conflict carve-out:** of the §6 inventory, conflicts 1/2/6 are RESOLVED in the LOCKED successor; conflicts 3/4/5 remain open — until their named amendments land, the specific LOCKED texts (MOD_OS §9.4 best-effort semantics; §9.6 native quiesce) govern those points.
 
 Scope: runtime state transitions of the engine process — mod apply/unload/fault, scheduler rebuild, swapchain recreation, world shutdown, save boundary. Register/governance lifecycle transitions (REGISTER.yaml states per FRAMEWORK.md §3.3) live on a different substrate (git) and are out of scope.
 
@@ -292,4 +292,5 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | 1.1.0 | 2026-12-22 | **MINOR -- REV_5A (CORPUS_REVISION_1).** §2.6 states world shutdown as the built transaction (what begins it, what aborts it, what is guaranteed) and points at RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps) for the order. §2.3 and §2.5 state the built fault path and swapchain protocol; §2, §3, §4, §5 and §6 follow them. |

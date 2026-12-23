@@ -147,8 +147,10 @@ Design authority: [VULKAN_SUBSTRATE](/docs/architecture/VULKAN_SUBSTRATE.md). V0
 
 - V2, the wave primitive (section 4.4). Its amendment comes before its code.
 - V close: several fields live together.
+- The layer framework of K-L17 reaches the Launcher path (section 2.6); W6 builds on it.
 - The mod-facing compute surface: `ComputePipelines` returns null, and no production
-  `FieldRegistry` is wired into the pipeline. It waits for a mod that needs it.
+  `FieldRegistry` is wired into the pipeline. The release of a mod's GPU resources at unload comes
+  with it. It waits for a mod that needs it.
 - M-V demonstrations, after that surface and mod content: M-V1 mana, M-V2 electricity, M-V5
   projectile, M-V7 movement, M-V8 local avoidance. M-V7 and M-V8 also wait for V2. A mod that
   spans both tracks carries the compound mark `M-K{N} / M-V`
@@ -175,6 +177,8 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
 - F-47, F-65, F-94.
+- The native reentry detector extended to the scheduling-policy and event-type registries
+  ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
 - M3.4, an analyzer for `[ModCapabilities]` honesty. It waits for the first external mod author.
 - M3.5, `[FieldAccessible]` in the capability registry and a consistency rule for the two
   component storage paths.

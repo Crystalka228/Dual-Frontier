@@ -5,9 +5,9 @@ category: J
 tier: 1
 lifecycle: Draft
 owner: Crystalka
-version: 0.1.0
+version: 0.1.1
 first_authored: 2026-07-15
-last_modified: 2026-07-15
+last_modified: 2026-12-22
 content_language: en
 next_review_due: 2027-07-15
 title: Composite requests — multi-bus transaction mechanic design (Category J; reclassified from DOC-A-COMPOSITE_REQUESTS)
@@ -41,7 +41,7 @@ Game-design rule for actions that must atomically succeed or fail across more th
 
 A one-step Intent solves the problem when exactly one resource on one bus is required. But even a "mana arrow" shot needs two confirmations at once: a bullet on the Inventory bus and mana on the Magic bus. A direct "get both responses and act" approach produces race conditions inside a multithreaded phase. This mechanic's answer is a two-phase collect through a single mediator system.
 
-> **Implementation status (verified at HEAD `35364c2`, 2026-07-15).** This document is **mechanic design, not shipped behavior**. `CompositeResolutionSystem` (`src/DualFrontier.Systems/Combat/CompositeResolutionSystem.cs`) has **six** stub methods, all tagged `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]` and all `throw new NotImplementedException`: `OnCompoundShotIntent` (`:63`), `OnAmmoGranted` (`:79`), `OnAmmoRefused` (`:94`), `OnManaGranted` (`:111`), `OnManaRefused` (`:126`), `TryResolve` (`:145`); `Update` performs no work (`:45-48`). `AmmoRefunded` (§4), `CompoundCraftIntent`, and `CompoundRitualIntent` (§5) do not exist anywhere in the repository (re-verified, zero matches). `CompoundShotIntent`, `ShootGranted`, `ShootRefused`, and `ShotRefusalReason` do exist as plain event/enum types (`src/DualFrontier.Events/Combat/`). `TransactionId` also exists (`src/DualFrontier.Events/Combat/TransactionId.cs:11`) but its own factory is a stub: `TransactionId.New()` throws `NotImplementedException` (`:23`), with a TODO noting the intended implementation is `Interlocked.Increment` on a private field — not yet built. Forward milestone: the original content-roadmap's Phase 4/5 (Combat) scope is now [ROADMAP.md](../ROADMAP.md) **M9 — Vanilla.Combat**, which names this exact mechanic ("the composite shot pattern… `CompoundShotIntent` → `CompositeResolutionSystem` → `ShootGranted`/`ShootRefused` — implemented end-to-end") but is currently marked **DEFERRED** pending the V substrate. `CompositeResolutionSystem`'s `[BridgeImplementation(Phase = 5, …)]` tag (`:31`) uses that same original-content-Phase numbering, not a scheduler `PhaseId` — see [COMBO_RESOLUTION.md](./COMBO_RESOLUTION.md)'s Solution-section phase-numbering footnote for the general caveat.
+> **Implementation status (verified at HEAD `35364c2`, 2026-07-15).** This document is **mechanic design, not shipped behavior**. `CompositeResolutionSystem` (`src/DualFrontier.Systems/Combat/CompositeResolutionSystem.cs`) has **six** stub methods, all tagged `[ReservedStub(ReservedStubPurpose.BuildComposition, …)]` and all `throw new NotImplementedException`: `OnCompoundShotIntent` (`:63`), `OnAmmoGranted` (`:79`), `OnAmmoRefused` (`:94`), `OnManaGranted` (`:111`), `OnManaRefused` (`:126`), `TryResolve` (`:145`); `Update` performs no work (`:45-48`). `AmmoRefunded` (§4), `CompoundCraftIntent`, and `CompoundRitualIntent` (§5) do not exist anywhere in the repository (re-verified, zero matches). `CompoundShotIntent`, `ShootGranted`, `ShootRefused`, and `ShotRefusalReason` do exist as plain event/enum types (`src/DualFrontier.Events/Combat/`). `TransactionId` also exists (`src/DualFrontier.Events/Combat/TransactionId.cs:11`) but its own factory is a stub: `TransactionId.New()` throws `NotImplementedException` (`:23`), with a TODO noting the intended implementation is `Interlocked.Increment` on a private field — not yet built. Forward milestone: the original content-roadmap's Phase 4/5 (Combat) scope is now wave W5 (Vanilla.Combat) of [VANILLA_SEPARATION_MIGRATION_PLAN](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md), whose section "Content carried over from M8 to M10" holds this mechanic. The former M9 entry, which names it ("the composite shot pattern… `CompoundShotIntent` → `CompositeResolutionSystem` → `ShootGranted`/`ShootRefused` — implemented end-to-end"), is in [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md). `CompositeResolutionSystem`'s `[BridgeImplementation(Phase = 5, …)]` tag (`:31`) uses that same original-content-Phase numbering, not a scheduler `PhaseId` — see [COMBO_RESOLUTION.md](./COMBO_RESOLUTION.md)'s Solution-section phase-numbering footnote for the general caveat.
 
 ## 1. Problem
 
@@ -123,7 +123,7 @@ The same pattern of "collect many intents and emit one deterministic result" is 
 | [ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](../architecture/ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) (AUTHORED draft) | defers-to | Canonical engine "transaction"/seven-stage vocabulary (§1); this document's `TransactionId` is a narrower, distinct concept (§3). |
 | [COMBO_RESOLUTION.md](./COMBO_RESOLUTION.md) | cites | Sibling mediator-pattern mechanic — single-target damage merge vs multi-bus transactions. |
 | [RESOURCE_MODELS.md](./RESOURCE_MODELS.md) | cites | Choosing between Intent and Lease for the individual resources a composite request bundles. |
-| [ROADMAP.md](../ROADMAP.md) | cites | M9 — Vanilla.Combat, the forward milestone that would implement this mechanic end-to-end (currently DEFERRED). |
+| [VANILLA_SEPARATION_MIGRATION_PLAN.md](../architecture/VANILLA_SEPARATION_MIGRATION_PLAN.md) | cites | Wave W5 (Vanilla.Combat), the forward wave that would implement this mechanic end-to-end. |
 
 ## Amendment protocol
 
@@ -133,4 +133,5 @@ While Draft, revise freely as the composite-action design evolves (FRAMEWORK §3
 
 | Version | Date | Change |
 |---|---|---|
+| 0.1.1 | 2026-12-22 | REV_6 (CORPUS_REVISION_1): the forward milestone is cited as wave W5 of the separation plan, the former ROADMAP entry as the history report. No design change. |
 | 0.1.0 | 2026-07-15 | Reclassified from Category A (`DOC-A-COMPOSITE_REQUESTS`, now historical) to Category J per FRAMEWORK §3.1; restyled with a re-verified implementation-status banner; "transaction" vocabulary rerouted to ENGINE_LIFECYCLE_AND_TRANSACTIONS.md (AUTHORED draft); TransactionId-assignment ambiguity recorded as an open question (§3). |

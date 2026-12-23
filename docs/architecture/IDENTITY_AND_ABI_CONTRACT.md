@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.3
+version: 1.2.4
 first_authored: 2026-07-15
 last_modified: 2026-12-22
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-22
-last_review_event: 'REV_5A (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. Section 0 examples in the past tense; the system-id allocation re-anchored to EngineComposer.CreateSession; the CI sentences corrected. No rule changes.'
+last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- PATCH 1.2.3 -> 1.2.4. The forward amendment queue no longer says that ROADMAP records it: this document records it.'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -22,7 +22,7 @@ provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RA
 
 > **Document class: RATIFIED — normative law in force (EVT-2026-07-17-DRAFTS_RATIFICATION).** The A5+A6+A8 identity/ABI contract, produced by the Architecture Decomposition & Contracts session 2026-07-15 ([docs/reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md](../reports/ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715.md)). It closes gaps A5 (identity contract) and A6 (C ABI protocol) and supplies the error-taxonomy portion of A8; documents may now cite it as authority. Baseline anchors authored at HEAD `6f39903`; code re-verified unchanged at `48983c4`, doc anchors retargeted to the LOCKED v1.0.0 successors. **Carve-out:** the named LOCKED texts govern their specific points until the §7 forward amendments land; §7 items 1 & 2 were resolved in place by the corpus rework and are recorded closed.
 
-**Forward amendment queue** (recorded in docs/ROADMAP.md; folds NOT executed at ratification):
+**Forward amendment queue** (recorded here; `docs/ROADMAP.md`, section Pending amendments, points here; folds NOT executed at ratification):
 
 | This document's section | Deferred destination |
 |---|---|
@@ -311,4 +311,5 @@ typedef int32_t df_status;
 
 | Version | Date | Change |
 |---|---|---|
+| **1.2.4** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |
 | **1.2.3** | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** The section 0 examples are stated in the past tense; the system-id allocation names `EngineComposer.CreateSession`; the CI sentences say what no CI job does. |
