@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 4.3.2
+version: 4.3.3
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-11-22
 title: Coding standards
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 4.3.1 -> 4.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 4.3.2 -> 4.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -319,8 +319,8 @@ The SDK is pinned: the repo-root `global.json` sets `10.0.405` with
 SDK at or above that floor (`DEVELOPMENT_HYGIENE.md` section 6, environment
 notes, names the installed SDK).
 
-The `src/`-scoped `Directory.Build.props` imports the root, then wires the
-analyzer to all src projects:
+The `Directory.Build.props` of `src/` and that of `mods/` import the root, then wire
+the analyzer to every project below them:
 
 ```xml
 <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
@@ -333,8 +333,7 @@ analyzer to all src projects:
 </ItemGroup>
 ```
 
-Tests and tools projects sit outside `src/` and do not inherit the analyzer
-wiring.
+Projects under `tests/` and `tools/` do not inherit the analyzer wiring.
 
 ### §4.3 — Central Package Management
 
@@ -531,10 +530,9 @@ nothing.
 rule 4 at assembly granularity. The ban holds: no `GlobalSuppressions.cs` exists
 in the tree. The self-policing rule DF999 enforces it at Warning, build-breaking
 under `TreatWarningsAsErrors` (`ANALYZER_RULES.md` section 1.1, rule registry),
-in the `src/` projects only: the analyzer is wired by the `src/`-scoped
-`Directory.Build.props` (section 4.2), so the build checks no file under
-`tests/`, `mods/` or `tools/` against DF999 (it runs there only inside its own
-verifier tests), and the ban there is held by review.
+in the `src/` and `mods/` projects, where the analyzer is wired (section 4.2). The
+build checks no file under `tests/` or `tools/` against DF999 (it runs there only
+inside its own verifier tests), and the ban there is held by review.
 
 ## §6 — Comments & Documentation
 
@@ -835,14 +833,14 @@ and section 4 (tooling reality); test law and the test invocation live in
   (`FRAMEWORK.md` section 14.1); derived files are never hand-edited.
 
 **Analyzer enforcement: live.** The DualFrontier.Analyzers project is wired to
-all src projects (section 4.2) and ships **18 rules** (9 Architecture /
-3 Discipline / 6 NativeBoundary) at the severity each descriptor declares: 12
-Error + 5 Warning -- both build-breaking under `TreatWarningsAsErrors` -- plus
-DFL025_B at descriptor Info (`.editorconfig` `suggestion`, IDE-only).
+all projects under `src/` and `mods/` (section 4.2) and enforces each rule at the
+severity its descriptor declares: Error and Warning break the build under
+`TreatWarningsAsErrors`, and DFL025_B is at descriptor Info (`.editorconfig`
+`suggestion`, IDE-only).
 `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md` record the
 releases, RS release tracking cross-checks them against the descriptors, and the
-root `.editorconfig` restates all 18 severities as
-`dotnet_diagnostic.<ID>.severity` keys. A DFK/DFL/DF999 violation in `src/`
+root `.editorconfig` restates all severities as
+`dotnet_diagnostic.<ID>.severity` keys. A DFK/DFL/DF999 violation there
 therefore fails the build; the rules whose subject is a test method (DFL025_A,
 DFL025_B) reach no real test, because `tests/` is not analyzed (section 5.1).
 Suppression only per the section 5.3 DFK-WAIVER law (census pin: 3). The rule inventory authority is `ANALYZER_RULES.md` section 1.1 (rule
@@ -893,6 +891,7 @@ here **before** the brief locks.
 
 | Version | Date | Change |
 |---|---|---|
+| **4.3.3** | 2026-12-23 | GRAPH_B. Sections 4.2, 5.3 and 9: the analyzer runs over `mods/` too. **PATCH.** |
 | **4.3.2** | 2026-12-23 | DIST_1. **Section 9:** the hosted run draws on the software driver and tests the published game. **PATCH.** |
 | **4.3.1** | 2026-12-23 | LOST_BATCH. **Section 5.2** live pins: `deferred` 63/41 -> 61/40. **PATCH.** |
 | **4.3.0** | 2026-12-23 | IMPROVEMENT_1, accepted by the operator on 2026-12-23. **Section 8.2** a commit body holds no figure that Git shows. **MINOR.** |

@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.3.2
+version: 3.3.3
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 3.3.1 -> 3.3.2 2026-12-23 (DIST_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.3.2 -> 3.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -64,7 +64,7 @@ docs/
   README IDEAS_RESERVOIR MIGRATION_PROGRESS SECRET_SCANNING TRANSLATION_GLOSSARY TRANSLATION_PLAN (.md)
                               the other docs-root documents
 mods/                         the mod projects (Example, Vanilla.*, Weather, Weather.Contracts), all solution
-                              members + Directory.Build.targets
+                              members + Directory.Build.targets, Directory.Build.props (analyzer wiring)
 native/
   DualFrontier.Core.Native/   C++ kernel: CMakeLists.txt, src/, include/, test/;
                               build/ (canonical Ninja tree, git-ignored); build-devbridge/ (the same with
@@ -323,6 +323,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.3.3 (2026-12-23)** -- GRAPH_B. Section 1: `mods/` has a `Directory.Build.props` of its own. **PATCH** per section 8 rule 3.
 - **v3.3.2 (2026-12-23)** -- DIST_1. Sections 2 and 3: which projects the mod tests name, and what a build of one project gives. Sections 1 to 3 name the distribution project and the folder it makes. Section 3: the local chain publishes both folders first. **PATCH** per section 8 rule 3.
 - **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.

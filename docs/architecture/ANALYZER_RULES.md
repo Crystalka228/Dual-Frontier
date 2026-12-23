@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.7
+version: 1.2.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -18,7 +18,7 @@ supersedes:
 last_modified_commit: edb267a
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.1.6 -> 1.1.7. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 1.1.7 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-ANALYZER_RULES and retirement carrier for the DF_TS program (N-13 resolved) per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; family authority as shipped (17 rules; 12 deferred + 1 scope-exclusion; [SystemAccess]-completeness = unassigned-ID DEFERRED candidate, К-L20 scope).
 ---
@@ -44,12 +44,12 @@ Specifies the shipped Roslyn analyzer rule surface — IDs, namespaces, severiti
 
 ## §1 — Shipped surface census (verified on disk)
 
-Ground truth at HEAD `35364c2`, re-verified rule-by-rule this rework by opening every file under `tools/DualFrontier.Analyzers/Rules/`, plus one rule added since: **18 rules carry real detection logic and are enforced** — the 17 at their Release 1.0 severities (11 Error + 5 Warning + `DFL025_B` at descriptor Info, `.editorconfig` `suggestion`, IDE-only) and **DFK022**, added Error-enforcing by ID_B_ENTITY_VERSIONS (2026-08-22) and recorded in `AnalyzerReleases.Unshipped.md` pending its release-tracking transition. 17 of the 18 are build-breaking under `TreatWarningsAsErrors` in the `src/` projects, where the analyzer is wired (§1.2). On-disk layout:
+**20 rules carry real detection logic and are enforced**: those of Release 1.0 at its severities, and `DFK022`, `DFK012_A` and `DFK012_B`, which `AnalyzerReleases.Unshipped.md` holds until the next release roll. All but `DFL025_B` (descriptor Info, `.editorconfig` `suggestion`, IDE-only) break the build under `TreatWarningsAsErrors` in the `src/` and `mods/` projects, where the analyzer is wired (§1.2). On-disk layout:
 
 ```
 tools/DualFrontier.Analyzers/Rules/
-├── Architecture/    (9) DFK003 · DFK003_1 · DFK004 · DFK005 · DFK007 · DFK011 ·
-│                        DFK013 · DFK016 · DFK017
+├── Architecture/    (11) DFK003 · DFK003_1 · DFK004 · DFK005 · DFK007 · DFK011 ·
+│                        DFK012_A · DFK012_B · DFK013 · DFK016 · DFK017
 ├── NativeBoundary/  (6) DFK001 · DFK002 · DFK007_1 · DFK015_1 · DFK019_A ·
 │                        DFK022
 └── Discipline/      (3) DF999 · DFL025_A · DFL025_B
@@ -57,7 +57,7 @@ tools/DualFrontier.Analyzers/Rules/
 
 This document, not scattered mentions elsewhere, is the current-truth surface for analyzer status: `historical/ISOLATION.md:15` still reads "detection logic pending Phase β — see §Enforcement model item 3" (and item 3 itself, dated 2026-06-02, repeats the same claim) — it predates Phase β/γ (2026-07-01) and now understates a reality the *non-authoritative* register standing of the old ANALYZER_RULES.md happened to get right first (session finding N-26); the THREADING successor of this same rework has already corrected its analyzer references (its §8), while `historical/THREADING.md` retains the pre-Phase-β snapshot. Nothing below should be read through those stale lenses.
 
-### §1.1 — Registry (18 rules)
+### §1.1 — Registry (20 rules)
 
 | Rule ID | К-L / Lesson anchor | Intent — verified detection pattern | Severity (Release 1.0) | Status |
 |---|---|---|---|---|
@@ -69,6 +69,8 @@ This document, not scattered mentions elsewhere, is the current-truth surface fo
 | DFK005 | К-L5 | Declarative bootstrap. Flags any managed class named `*Bootstrap` outside the `DualFrontier.Core.Interop` boundary. W4 removed the rule's one name-based carve-out, for a class called `GameBootstrap`: that was the composition root until the boundary cascade dissolved it, and the successor (`EngineComposer`) carries no suffix and needs no exemption. | Error | enforcing |
 | DFK007 | К-L7 | Span protocol. Flags a class field or property typed `SpanLease<T>` — spans are transient per-tick leases, not storage state; struct enumerators holding a lease for iteration lifetime are exempt (their lifetime is bounded by the lease). | Error | enforcing |
 | DFK011 | К-L11 | NativeWorld SSoT. Flags `new ManagedWorld(...)` in any namespace not containing `Test` — `ManagedWorld` is the retired managed backbone, test-fixture-only since the A'.5 K8.3+K8.4 cutover. | Error | enforcing |
+| DFK012_A | К-L12 (declared access) | Undeclared access. In a class with `[SystemAccess]`, flags a call of the component API of `NativeWorld` or `ISystemContext`, or of `SystemBase.ManagedStore`, that reads a component in neither list or writes one that is not in `writes`. Inferred type arguments, helpers, handlers, lambdas, nested types and all parts of a partial class count. A type parameter is skipped, and no other class is followed. | Error | enforcing (unshipped-tracked) |
+| DFK012_B | К-L12 (declared access) | Unused declaration. Flags the `typeof` of an entry that no such call in the class names; an event is named as an event. Silent for a class marked `[BridgeImplementation]` or `[ReservedStub]`, and for an entry in `writes` that is only read, because a change through a handle shows no call. | Warning | enforcing (unshipped-tracked) |
 | DFK013 | К-L13 | Wake-type discipline (efficiency, not correctness). Flags a concrete, non-abstract `SystemBase` subclass carrying none of `[TickRate]` / `[WakeOnEvent]` / `[WakeOnState]` / `[WakeOnInit]` / `[WakeOnExplicit]` / `[WakeOnSlotTransition]`. | Warning | enforcing |
 | DFK016 | К-L16 (retain α — Phase 0 ratified per Q-L-16) | Pipeline depth. Flags an explicit integer literal `1`/`2`/`3` passed as `PipelineSlotInterop.Init(depth:)`'s `depth` argument; a named-constant reference (`.DefaultDepth`/`.MaxDepth`) or an omitted (defaulted) argument is not flagged. | Warning | enforcing |
 | DFK017 | К-L17 | Display composition. Flags a class carrying `[Layer(...)]` that does not derive from the `Layer` base — the alternate-registration-surface bypass; the real hierarchy registers via the base and stays silent. | Error | enforcing |
@@ -80,11 +82,11 @@ This document, not scattered mentions elsewhere, is the current-truth surface fo
 | DFL025_B | Lesson #25 (refined 3rd extension) | Standalone-test Skip discipline. Flags the same touch pattern on a `[Fact]`/`[Theory]` lacking a non-empty `Skip` argument — edge-case discipline, informational only. | Info (`.editorconfig` `suggestion`) | detecting, IDE-only |
 | DF999 | self-policing (Q-L-18 default) | Solution-wide suppression ban. Flags `[assembly: SuppressMessage]` and any file named `GlobalSuppressions.cs`. | Warning | enforcing |
 
-Composition: 9 Architecture + 6 NativeBoundary + 3 Discipline = 18, matching the on-disk tree above exactly. Naming: descriptor ID strings, file names, and class names all use the underscore form for sub-rules and variants — see §2.
+Composition: 11 Architecture + 6 NativeBoundary + 3 Discipline = 20, matching the on-disk tree above exactly. Naming: descriptor ID strings, file names, and class names all use the underscore form for sub-rules and variants — see §2.
 
 ### §1.2 — Wiring truth
 
-`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to every managed project under `src/`: MSBuild gives this file to each project below its directory, so a new one is analyzed without being named:
+`src/Directory.Build.props` adds the analyzer project as a `ProjectReference` with `OutputItemType="Analyzer"` and `ReferenceOutputAssembly="false"` to every managed project under `src/`, and `mods/Directory.Build.props` does the same for every mod: MSBuild gives such a file to each project below its directory, so a new one is analyzed without being named. `tests/` and `tools/` are not analyzed. The analyzer runs in the build and is no part of a published game. The file of `src/`:
 
 ```xml
 <ItemGroup Label="DualFrontier.Analyzers (К-extensions cascade #5)">
@@ -99,7 +101,7 @@ This `src/`-scoped file explicitly imports the repo-root `Directory.Build.props`
 
 ### §1.3 — Tests
 
-`tests/DualFrontier.Analyzers.Tests` carries 21 `.cs` files: 18 per-rule test classes (one per rule, mirrored under `Rules/{Architecture,Discipline,NativeBoundary}/` — `DFK022EntityIdentityTests` added at ID_B with 9 cases), `CensusMetaTests.cs` (repo-discipline meta-tests, §1.4), `HarnessTests.cs` (verifier-scaffolding smoke tests), and the `CSharpAnalyzerVerifier<T>` harness itself (no test methods). A precise re-count at HEAD `35364c2`, counting only genuine attribute lines (a naive grep over-counts by matching `[Theory]` inside an XML-doc comment) finds **57 test methods** — 55 bare `[Fact]`, 1 `[Fact(Skip=...)]`, and 1 `[Theory]` carrying 4 `InlineData` rows (`CensusMetaTests.MarkerFamilyCensus_MatchesPin`) — which xUnit's test explorer expands to **60 executed test cases**. This is close to, but does not exactly reproduce, the predecessor's flat "54 tests" figure; carried forward here as order-of-magnitude verified rather than re-pinned to a number the source doesn't unambiguously yield on its own (the predecessor's count did not specify whether it meant source-level methods or Theory-expanded cases, and the two now differ by several).
+`tests/DualFrontier.Analyzers.Tests` holds one test class for each rule, mirrored under `Rules/{Architecture,Discipline,NativeBoundary}/`, the meta-tests of the repository (§1.4), `HarnessTests.cs` (smoke tests of the verifier) and the `CSharpAnalyzerVerifier<T>` harness.
 
 ### §1.4 — Waiver census
 
@@ -133,7 +135,7 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 
 ## §3 — Severity & suppression law, as shipped
 
-**Three severity tiers exist**, not one. Of the 18 rules: 12 ship `Error` (the correctness-class К-L invariants — storage ownership, span protocol, native-boundary discipline, and К-L22 entity identity), 5 ship `Warning` (the efficiency-class invariants — К-L13 wake discipline, К-L16 pipeline-depth literals, К-L19's static-surface half — plus `DFL025_A` and the `DF999` self-policing rule), and 1 (`DFL025_B`) ships descriptor `Info`, restated by `.editorconfig` as `suggestion` — IDE-only, not build-breaking. `TreatWarningsAsErrors=true` at the repo-root `Directory.Build.props` (inherited by the `src/`-scoped file, §1.2) makes both `Error` and `Warning` diagnostics fail the build of the `src/` projects, the only projects the analyzer is wired into (§1.2): **17 of the 18 rules are build-breaking in the `src/` projects; only `DFL025_B` is not.** DFK022 shipped enforcing rather than detecting-then-promoting: the rule exists because the tree HAD been fabricating versions, and a grace period would have let the census re-grow behind it.
+**Three severity tiers exist**, not one. Of the 20 rules: 13 ship `Error` (the correctness-class К-L invariants — storage ownership, span protocol, native-boundary discipline, declared access, and К-L22 entity identity), 6 ship `Warning` (the efficiency-class invariants — К-L13 wake discipline, К-L16 pipeline-depth literals, К-L19's static-surface half, a declaration nobody uses — plus `DFL025_A` and the `DF999` self-policing rule), and 1 (`DFL025_B`) ships descriptor `Info`, restated by `.editorconfig` as `suggestion` — IDE-only, not build-breaking. `TreatWarningsAsErrors=true` at the repo-root `Directory.Build.props` (inherited by the files of `src/` and `mods/`, §1.2) makes both `Error` and `Warning` diagnostics fail the build of the projects the analyzer is wired into (§1.2): **19 of the 20 rules are build-breaking there; only `DFL025_B` is not.** DFK022 shipped enforcing rather than detecting-then-promoting: the rule exists because the tree HAD been fabricating versions, and a grace period would have let the census re-grow behind it.
 
 **Suppression is sanctioned, not banned.** [CODING_STANDARDS.md](../methodology/CODING_STANDARDS.md) §5.3, "`DFK-WAIVER` — the suppression law," is the standing law this document defers to and does not restate; the operative shape:
 
@@ -141,9 +143,9 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 - **Three allowed reason classes** — false-positive pending a named ROADMAP refinement entry; a sanctioned architectural exception citing a locked decision ID (Q-L-#, К-L#); or generated/interop-mandated code the rule does not meaningfully apply to.
 - **No blanket suppression** — file- or project-scope `<NoWarn>` for any `DFK`/`DFL` diagnostic is forbidden outright (the one root-props `NoWarn` entry, `CS1591`, is an unrelated compiler documentation warning).
 - **Census-tracked** — every waiver is counted by the compiled `CensusMetaTests.DfkWaiverCensus_MatchesPin` meta-test (§1.4); the current pin is 3 (§1.4 lists the sites). No orphan waivers: a citation that doesn't resolve fails review.
-- **`GlobalSuppressions.cs` is banned outright** — `DF999` (§2) detects the ban and enforces it at `Warning` (build-breaking) in the `src/` projects since Release 1.0; outside `src/` the analyzer is not wired and the ban is held by review (`CODING_STANDARDS.md` §5.3).
+- **`GlobalSuppressions.cs` is banned outright** — `DF999` (§2) detects the ban and enforces it at `Warning` (build-breaking) in the `src/` and `mods/` projects; elsewhere the analyzer is not wired and the ban is held by review (`CODING_STANDARDS.md` §5.3).
 
-**RS release-tracking ceremony.** `AnalyzerReleases.Shipped.md` carries a single "Release 1.0" block listing the 17 rules of that release at their shipped severity; `AnalyzerReleases.Unshipped.md` holds `DFK022` until the next release roll. Roslyn's release-tracking analyzer family cross-checks descriptor severity against the `Shipped.md` table mechanically at build time — any future severity change requires a "Changed Rules" ceremony entry in `Shipped.md`, landing in the same commit as the descriptor and `.editorconfig` edits. This is what makes severity drift structurally visible rather than a silent one-line diff.
+**RS release-tracking ceremony.** `AnalyzerReleases.Shipped.md` carries a single "Release 1.0" block listing the 17 rules of that release at their shipped severity; `AnalyzerReleases.Unshipped.md` holds `DFK012_A`, `DFK012_B` and `DFK022` until the next release roll. Roslyn's release-tracking analyzer family cross-checks descriptor severity against the `Shipped.md` table mechanically at build time — any future severity change requires a "Changed Rules" ceremony entry in `Shipped.md`, landing in the same commit as the descriptor and `.editorconfig` edits. This is what makes severity drift structurally visible rather than a silent one-line diff.
 
 **This supersedes the DF_TS family's laws wholesale, not partially.** The retired Draft family (§5) legislated the opposite of every rule above: `TS-D-4` fixed severity at `Error` "from day one, no warning-mode transition period" for every diagnostic in the family; `TS-D-5` forbade suppression outright, including through `[SuppressMessage]`, with no waiver mechanism and no release-tracking ceremony (the family never shipped a `Shipped.md` entry because it never shipped a rule). The shipped DFK/DFL/DF999 regime is not a partial or compromised implementation of those laws — it is a different, separately ratified design (Q-L-3 through Q-L-20, F-12) for which a Warning tier and a cited-waiver mechanism were deliberate choices, not omissions falling short of an unmet target.
 
@@ -151,7 +153,7 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 
 ## §4 — Deferred registry (13 declared, not implemented)
 
-31 rule IDs are declared across the analyzer's history; 18 are enforced (§1). Of the remaining 13, 12 are honestly deferred, each to a named gate, and the 13th (`DFL025-C`) is a scope exclusion, not a deferral — no silent drops (the one true drop, `DFK010`, says so explicitly):
+33 rule IDs are declared across the analyzer's history; 20 are enforced (§1). Of the remaining 13, 12 are honestly deferred, each to a named gate, and the 13th (`DFL025-C`) is a scope exclusion, not a deferral — no silent drops (the one true drop, `DFK010`, says so explicitly):
 
 | Rule | К-L / scope | Disposition | Gate |
 |---|---|---|---|
@@ -170,7 +172,7 @@ Three-tier rule-ID namespace, forward-locked at Brief A'.9.1 batch 1 deliberatio
 
 The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reaching LOCK — pre-emptive enforcement against a moving target is the exact kostyl pattern PA-002 forbids (Q-L-11). Both the `DFC###` namespace and the `DualFrontier.ModSurface` category (§2) activate at that same cascade. `MOD_API_CONTRACT.md` does not exist yet; every reference to it anywhere in the corpus is a forward reference until the К-L21 LOCK cascade authors it. Sequencing and activation triggers: [ROADMAP.md](../ROADMAP.md) «Analyzer track»; the full rationale of each deferral: [ROADMAP_HISTORY_REPORT](../reports/ROADMAP_HISTORY_REPORT.md).
 
-*See also §5 — a `[SystemAccess]`-completeness analyzer, with no rule ID assigned, is planned on its own (ROADMAP, PROJECT_GRAPH stage B) and waits for no lock, distinct from the 13 rows above (it was never one of the 31 declared IDs; it is new to this document).*
+The completeness of `[SystemAccess]` ships as `DFK012_A` and `DFK012_B` (§1.1). The row `DFK012` above is the facade boundary alone; the two are split variants of К-L12, whose base ID stays deferred.
 
 ---
 
@@ -178,7 +180,7 @@ The К-L21 LOCK cascade (7 of the 13 rows) is gated on the Mod API surface reach
 
 Session finding N-13: two disjoint analyzer programs coexisted in the corpus, neither citing the other. The Draft family — `ARCHITECTURE_TYPE_SYSTEM.md` + `MAXIMUM_ENGINEERING_REFACTOR_TRACK_B_ACTIVATION.md` — legislated a composite pilot (`SystemAccessCompletenessAnalyzer` + `ModCapabilitiesHonestyAnalyzer`, diagnostic prefix `DF_TS_`) under `Error`-only severity with no warning tier (`TS-D-4`), an absolute suppression ban (`TS-D-5`), and CI dry-mode-until-repair-pass-closure gating — anchored throughout on `SystemExecutionContext`'s DEBUG runtime guard ("the DEBUG runtime guard remains in place — it is not redundant," ARCHITECTURE_TYPE_SYSTEM.md §2.4). That guard was deleted at the K8.3+K8.4 cutover, A'.5 closure, **2026-05-14** (`SystemExecutionContext.cs`; `SystemAccessAttribute.cs:11-13`; `ISOLATION.md:25` — "deleted in K8.3+K8.4 cutover (A'.5 closure 2026-05-14)"). Both Draft documents' v0.1.1 patch, dated a full month later (2026-06-12), added a reclassification banner but asserted "specification content unchanged" — the patch never noticed its own anchor was gone. No `DF_TS_*` diagnostic and neither analyzer class was ever built anywhere in the tree. The shipped DFK/DFL/DF999 regime (§§1–4) — a Warning tier, cited waivers, no CI at all — supersedes the family wholesale; this document is that supersession, not a reconciliation of the two.
 
-One idea survives the retirement: a `[SystemAccess]`-completeness check — verifying that a `[SystemAccess(reads, writes)]` declaration matches the `GetComponent`/`SetComponent`/`Query` call sites actually present in a system body. It is registered here as **planned**: no rule ID assigned (it was never one of the 31 IDs counted in §4), scheduled in ROADMAP, PROJECT_GRAPH stage B. It does not wait for the К-L21 lock, because the attribute is stable; `[ModCapabilities]` honesty, of the same shape (declaration vs. call-site), does. Re-registering it here replaces three now-dangling references to "the future A'.9 Roslyn analyzer" that this document's retirement makes stale on sight: `historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md:233` ("the future A'.9 Roslyn analyzer to catch undeclared accesses"), `historical/CONTRACTS.md:69` ("the dependency graph + future A'.9 Roslyn analyzer verify that publication targets only that bus" — its successor CONTRACTS.md §6 already replaced the pointer with verified enforcement reality), and `SystemExecutionContext.cs` itself, in the shipped source's own doc comment — the one genuinely live in-code carrier. None of those three sites names a program that exists; this section is where that program's one salvageable idea now lives, named as Planned, not implied as already scheduled.
+One idea survived the retirement: a check that `[SystemAccess(reads, writes)]` matches the calls a system body really makes (`TryGetComponent`, `AcquireSpan`, `BeginBatch` and the rest of the component API). It ships as `DFK012_A` and `DFK012_B` (§1.1). `[ModCapabilities]` honesty, of the same shape (declaration against call site), waits for the К-L21 lock.
 
 ---
 
@@ -217,6 +219,7 @@ Non-semantic v0.x corrections (registry additions, severity corrections already 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-23 | **MINOR -- GRAPH_B.** `DFK012_A` and `DFK012_B` join the registry: a system touches what it declares, and declares what it touches. The analyzer runs over `mods/` too (§1.2, §3). §5: the surviving idea ships. §1.3 names the kinds of tests and counts none. |
 | 1.1.7 | 2026-12-23 | **PATCH -- GRAPH_A.** Section 1 names `src/Directory.Build.props` and its `Import` element where it gave lines the file does not have. Section 1.2: the analyzer runs over every managed project under `src/`; the list, which lacked one, goes. |
 | 1.1.6 | 2026-12-23 | **PATCH -- DIST_1.** §4 and §5: the completeness of `[SystemAccess]` no longer waits for the lock of the Mod API. |
 | 1.1.5 | 2026-12-22 | **PATCH -- LEDGER_1.** The DFK022 row says constant where it said literal, as the code tests it; section 6 follows the lines of `SanctionedInteropSurface.cs` and drops a remark on a comment that is gone. No rule, severity or shipped ID changes. Line numbers into source files that moved are gone; files and members are named. |

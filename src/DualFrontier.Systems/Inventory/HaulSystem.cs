@@ -13,22 +13,17 @@ using DualFrontier.Events.Inventory;
 namespace DualFrontier.Systems.Inventory;
 
 /// <summary>
-/// Phase 4 haul: for each idle pawn, finds a storage with items and a
-/// storage with free space, and "teleports" one stack between them via
-/// Reserve/Remove/Add events. No pathfinding or per-tick travel yet —
-/// real multi-tick hauling arrives in a later phase.
+/// For each idle pawn, finds a storage with items and another with free space and moves one
+/// stack between them as data, through the reserve, remove and add events. No pawn walks.
 /// <para>
-/// Same-tick double-allocation is prevented by an in-call reservation set:
-/// once a pawn picks a (storage, item) pair this tick, subsequent pawns in
-/// the same <c>Update</c> skip it. The reservation set is local to a single
-/// <c>Update</c> invocation — across ticks the persistent reservation table
-/// lives in <c>InventorySystem</c>, populated via deferred
-/// <see cref="ItemReservedEvent"/>.
+/// An <c>Update</c> sees the storages as they stood before it: the events are deferred, and
+/// <c>InventorySystem</c> applies them at the phase boundary. The in-call reservation set keeps
+/// two pawns of one call from taking the same item of the same storage; the reservations that
+/// outlive the call are kept by <c>InventorySystem</c>.
 /// </para>
-/// Phase: 4. Tick: NORMAL.
 /// </summary>
 [SystemAccess(
-    reads:  new[] { typeof(StorageComponent), typeof(PositionComponent), typeof(JobComponent) },
+    reads:  new[] { typeof(StorageComponent), typeof(JobComponent) },
     writes: new Type[0]
 )]
 [TickRate(TickRates.NORMAL)]

@@ -122,7 +122,7 @@ Two rules about the context itself, and they differ:
 | Register a Path α component | Yes | `RegisterComponent<T>()` — `T : unmanaged, IComponent` |
 | Register a Path β component | Yes | `RegisterManagedComponent<T>()` — class + `[ManagedStorage]` |
 | Register a system | Yes | Through `IModApi`; requires `[SystemAccess]` |
-| Touch a component the system did not declare | No | `ISystemContext` throws `CapabilityViolationException`, and the mod is at fault (MOD_OS_ARCHITECTURE.md §10.1). A read needs `reads` or `writes`, a batch needs `writes`; if you change a map, a set or a composite through its handle, declare the component that holds the handle in `writes` |
+| Touch a component the system did not declare | No | `ISystemContext` throws `CapabilityViolationException`, and the mod is at fault (MOD_OS_ARCHITECTURE.md §10.1). A read needs `reads` or `writes`, a batch needs `writes`; if you change a map, a set or a composite through its handle, declare the component that holds the handle in `writes`. List nothing the system does not use: the entry keeps it from running beside others. In this repository the build says both (`DFK012_A`, `DFK012_B`) |
 | Publish / retrieve an inter-mod contract | Yes | `PublishContract`/`TryGetContract` — the only mod-to-mod channel |
 | Register a field | Depends | `IModApi.Fields` — `null` in production today (§3) |
 | Register a compute pipeline | Depends | `IModApi.ComputePipelines` — always `null` today (§3) |

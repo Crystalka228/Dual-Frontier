@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.4
+version: 2.4.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.3 -> 2.4.4 2026-12-23 (GRAPH_A). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.4 -> 2.4.5 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -361,6 +361,8 @@ The meta-test still asserts the exact pin (no direction, as in section 4.1 rule 
 
 ### §4.3 — DFK-WAIVER census
 
+The census covers `src/` and `mods/`, where the analyzer runs.
+
 **Baseline: 0** (2026-06-11). **Current pin: 3** since ID_B_ENTITY_VERSIONS (2026-08-22); it was 2 from the A'.9.1 Phase β triage — the two DFK001 waivers in `src/DualFrontier.Runtime/Graphics/ValidationLayer.cs` (К-L19-sanctioned Vulkan debug-messenger interop) — and ID_B added the third, a DFK022 waiver on `src/DualFrontier.Persistence/Compression/EntityEncoder.cs`'s `DecodeRanges` loop, which decodes persisted INDEX ranges where no world exists to supply a generation; the waiver names the A7 persistence contract as its retirement trigger, so the pin is expected to return to 2. All three are asserted by `CensusMetaTests.DfkWaiverCensus_MatchesPin`. The 2026-06-11 verification record:
 
 - `rg '#pragma warning disable (DFK|DFL|DF9)'` over `.cs` → 0 matches;
@@ -402,7 +404,7 @@ Worked examples from the surveyed tree (real artifacts, all verified on disk 202
 
 К-Lxx invariants split by verification mode, and the split is stated explicitly — no fake coverage claims:
 
-- **Machine-checkable (live since A'.9.1 Phase β/γ):** invariants with a specified analyzer rule in `docs/architecture/ANALYZER_RULES.md` section 1.1 (rule registry). Current truth: every rule in that registry detects and is **enforced at its shipped severity** over `src/` -- Error and Warning fail the build under `TreatWarningsAsErrors`; DFL025_A and DFL025_B, whose subject is a test method, reach no real test (section 5.3 item 2); DFL025_B is IDE-only (descriptor Info / `.editorconfig` `suggestion`). `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md` record the releases; the root `.editorconfig` restates the same severities; per-rule positive/negative verifier tests run in `tests/DualFrontier.Analyzers.Tests` (§3.5, severity-transparent). Meta-test census contracts (§4) are the second machine-checkable channel — the compiled census meta-tests assert the pins from inside the suite.
+- **Machine-checkable (live since A'.9.1 Phase β/γ):** invariants with a specified analyzer rule in `docs/architecture/ANALYZER_RULES.md` section 1.1 (rule registry). Current truth: every rule in that registry detects and is **enforced at its shipped severity** over `src/` and `mods/` -- Error and Warning fail the build under `TreatWarningsAsErrors`; DFL025_A and DFL025_B, whose subject is a test method, reach no real test (section 5.3 item 2); DFL025_B is IDE-only (descriptor Info / `.editorconfig` `suggestion`). `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md` record the releases; the root `.editorconfig` restates the same severities; per-rule positive/negative verifier tests run in `tests/DualFrontier.Analyzers.Tests` (§3.5, severity-transparent). Meta-test census contracts (§4) are the second machine-checkable channel — the compiled census meta-tests assert the pins from inside the suite.
 - **Architect-audited (now):** invariants not machine-checkable are verified by explicit architect audit with recorded evidence. The exemplar is `docs/architecture/K_L14_EVIDENCE_DASHBOARD.md` — К-L14 holds because each verification event is individually recorded with its outcome (including honest soft-halts), not because a test claims it. A document that says an invariant «is enforced» must name either the artifact (rule + verifier test, meta-test, build property) or the audit record; otherwise the claim is removed.
 
 ### §5.3 — The lying-stub law (Lesson #25 / Lesson #N12)
@@ -581,6 +583,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers.
 
 **v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 

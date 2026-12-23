@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.8
+version: 1.4.9
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.4.7 -> 1.4.8. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.4.8 -> 1.4.9. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -268,7 +268,7 @@ Sequential allocation is untouched — vanilla still occupies ids 1–21 in sour
 
 **Implementation artifacts (on disk; dispatch switch pending)**: `native/DualFrontier.Core.Native/src/system_graph.cpp` (static + per-tick Kahn graphs), `wake_registry.cpp`, `scheduling_policies.cpp`, `state_change_filter.cpp` (write-through wake hook), `managed_callback.cpp` (batched-callback ABI), `scheduler_trace.cpp`, `scheduler_intrinsics.cpp`, `thread_pool.cpp`; managed adapter `src/DualFrontier.Application/Scheduler/SchedulerAdapter.cs:22` + `ManagedSystemDispatcher.cs:75` (`[UnmanagedCallersOnly]` `OnBatch`). (Predecessor's `scheduler_native.cpp` / `scheduler_graph.cpp` / `scheduler_runqueue.cpp` / `scheduler_wake.cpp` / `ManagedSchedulerFacade.cs` never existed.)
 
-**DF rule**: **DFK012** — DEFERRED to the К-L21 LOCK cascade; no rule on disk (predecessor "Error, Active" claim withdrawn — Annex A-4). Mechanism detail defers to [SCHEDULER_ARCHITECTURE.md](./SCHEDULER_ARCHITECTURE.md).
+**DF rule**: **DFK012_A** (Error) and **DFK012_B** (Warning), enforcing: declared access. **DFK012**, the facade boundary — DEFERRED to the К-L21 LOCK cascade; no rule on disk (predecessor "Error, Active" claim withdrawn — Annex A-4). Mechanism detail defers to [SCHEDULER_ARCHITECTURE.md](./SCHEDULER_ARCHITECTURE.md).
 
 ### К-L13 — On-demand system activation (five wake types)
 
@@ -482,7 +482,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 | К-L9 | Mod parity («Vanilla = mods») | LOCKED (К0) | DFK009 DEFERRED (К-L21 cascade) |
 | К-L10 | Decision rule (§8 metrics) | LOCKED (К0) | DFK010 PERMANENTLY DROPPED |
 | К-L11 | NativeWorld production backbone | LOCKED (К8.4 v2 / А'.5) | DFK011 Error, enforcing |
-| К-L12 | Full native kernel scheduling | LOCKED (A'.8; AUTHORED К10.1) | DFK012 DEFERRED (К-L21 cascade) |
+| К-L12 | Full native kernel scheduling | LOCKED (A'.8; AUTHORED К10.1) | DFK012_A Error, DFK012_B Warning, enforcing; DFK012 DEFERRED (К-L21 cascade) |
 | К-L13 | On-demand activation (5 wake types) | LOCKED (A'.8; AUTHORED К10.1) | DFK013 Warning, enforcing |
 | К-L14 | Performance derives from cleanness (meta) | LOCKED (A'.8; AUTHORED К10.1) | DFK014 outside Roslyn scope |
 | К-L15 | Native bus authority + three tiers | LOCKED (A'.8; AUTHORED К10.2); sub К-L15.1 | DFK015 DEFERRED (К-L21 cascade) |
@@ -663,6 +663,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.9 | 2026-12-23 | **PATCH -- GRAPH_B.** Part 0, К-L12: the rule line names `DFK012_A` and `DFK012_B`, which hold a system to its declaration. Invariant text UNCHANGED. |
 | 1.4.8 | 2026-12-23 | **PATCH -- GRAPH_A.** Annex A row A-2 names `GameBootstrap` as removed where it gave lines of it. |
 | 1.4.7 | 2026-12-23 | **PATCH -- DIST_1.** Phase N and phase M step 8 say what refuses a start and with which exception; the anchors of K-L19 name members. |
 | 1.4.6 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** Rule 5 says why the development bridge does not touch it; §5 names its header. Invariant text UNCHANGED. §4 lists the assembly of the bridge. |

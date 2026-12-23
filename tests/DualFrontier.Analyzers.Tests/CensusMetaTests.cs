@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Xunit;
@@ -14,11 +15,14 @@ namespace DualFrontier.Analyzers.Tests;
 /// </summary>
 public sealed class CensusMetaTests
 {
-    private static (int sites, int files) Census(Func<string, int> countInFile, Func<string, bool>? fileFilter = null)
+    // Where the analyzer runs (CODING_STANDARDS section 4.2), so where a waiver can stand.
+    private static readonly string[] s_analyzed = ["src", "mods"];
+
+    private static (int sites, int files) Census(Func<string, int> countInFile, Func<string, bool>? fileFilter = null, params string[] folders)
     {
         int sites = 0;
         int files = 0;
-        foreach (string file in RepoTree.TrackedCsFiles("src"))
+        foreach (string file in (folders.Length > 0 ? folders : ["src"]).SelectMany(RepoTree.TrackedCsFiles))
         {
             if (fileFilter is not null && !fileFilter(file))
             {
@@ -70,7 +74,7 @@ public sealed class CensusMetaTests
 
     [Theory]
     [InlineData("stub", @"\bstub\b", true, 37, 17)]
-    [InlineData("deferred", @"\bdeferred\b", true, 61, 40)]
+    [InlineData("deferred", @"\bdeferred\b", true, 62, 41)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
     [InlineData("not yet", "not yet", true, 8, 7)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)
@@ -108,8 +112,8 @@ public sealed class CensusMetaTests
         // '#pragma warning disable DFK/DFL/DF9' pairs with a '// DFK-WAIVER(' marker
         // carrying its CODING_STANDARDS section 5.3 authority citation, so an increase
         // updates this pin and lands with its citation in the same commit.
-        var (disables, _) = Census(text => RegexCount(text, @"#pragma warning disable (DFK|DFL|DF9)", RegexOptions.None));
-        var (markers, _) = Census(text => LiteralCount(text, "// DFK-WAIVER("));
+        var (disables, _) = Census(text => RegexCount(text, @"#pragma warning disable (DFK|DFL|DF9)", RegexOptions.None), folders: s_analyzed);
+        var (markers, _) = Census(text => LiteralCount(text, "// DFK-WAIVER("), folders: s_analyzed);
 
         disables.Should().Be(3, "DFK-WAIVER census pin (TESTING_STRATEGY §4.3) — 2 DFK001 Vulkan-interop waivers + 1 DFK022 persistence-decode waiver");
         markers.Should().Be(disables, "every '#pragma warning disable DFK/DFL/DF9' pairs with a '// DFK-WAIVER(' marker");
@@ -118,11 +122,11 @@ public sealed class CensusMetaTests
     [Fact]
     public void SuppressMessageCensus_IsZero()
     {
-        // TESTING_STRATEGY section 4.3: [SuppressMessage] in src stays at zero; the
+        // TESTING_STRATEGY section 4.3: [SuppressMessage] in analyzed code stays at zero; the
         // paired DFK-WAIVER form above is the only lawful suppression of a DFK/DFL
         // diagnostic (CODING_STANDARDS section 5.3).
-        var (sites, _) = Census(text => LiteralCount(text, "SuppressMessage"));
+        var (sites, _) = Census(text => LiteralCount(text, "SuppressMessage"), folders: s_analyzed);
 
-        sites.Should().Be(0, "no [SuppressMessage] in src (DF999 baseline)");
+        sites.Should().Be(0, "no [SuppressMessage] in analyzed code (DF999 baseline)");
     }
 }

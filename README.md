@@ -114,10 +114,9 @@ properties that make the workload non-trivial:
 - A multithreaded ECS with declarative system access (`[SystemAccess]`).
   `DependencyGraph` builds a Kahn-sorted phase order from the declarations and
   rejects write conflicts and cycles; the systems of one phase run in parallel.
-  Nothing checks a system body against its declaration: the runtime guard was
-  deleted on 2026-05-14, and the analyzer check that would replace it is
-  deferred ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)). All but one of the
-  analyzer rules that do ship break the build of the `src/` projects.
+  A system that touches a component it does not declare does not build in `src/`
+  and `mods/` ([ANALYZER_RULES](/docs/architecture/ANALYZER_RULES.md)), and in a mod
+  built elsewhere it is a contained fault of that mod.
 - Capability-based mod isolation: each mod loads into its own
   `AssemblyLoadContext` and is meant to compile against
   `DualFrontier.Contracts` only. The loader does not enforce that, and one mod

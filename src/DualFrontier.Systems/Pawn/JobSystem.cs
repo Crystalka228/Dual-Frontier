@@ -12,8 +12,7 @@ using DualFrontier.Events.Pawn;
 namespace DualFrontier.Systems.Pawn;
 
 [SystemAccess(
-    reads:  new[] { typeof(NeedsComponent), typeof(SkillsComponent),
-                    typeof(PositionComponent) },
+    reads:  new[] { typeof(NeedsComponent) },
     writes: new[] { typeof(JobComponent) }
 )]
 [TickRate(TickRates.NORMAL)]
@@ -25,14 +24,12 @@ public sealed class JobSystem : SystemBase
     {
         Services.Pawns.Subscribe<NeedsCriticalEvent>(OnNeedsCritical);
 
-        // M8.5 — ConsumeSystem owns the consume decision but cannot write
-        // JobComponent (single-writer invariant). Both events are dispatched
-        // at the phase boundary with this system's captured context, which
-        // permits the JobComponent write.
+        // ConsumeSystem and SleepSystem decide, and this system is the one writer of
+        // JobComponent. Their events are deferred: a handler runs at the phase boundary,
+        // when no system of the phase holds a span.
         Services.Pawns.Subscribe<PawnConsumeTargetEvent>(OnConsumeTarget);
         Services.Pawns.Subscribe<PawnConsumeFinishedEvent>(OnConsumeFinished);
 
-        // M8.6 — SleepSystem mirrors the same pattern for the sleep loop.
         Services.Pawns.Subscribe<PawnSleepTargetEvent>(OnSleepTarget);
         Services.Pawns.Subscribe<PawnSleepFinishedEvent>(OnSleepFinished);
     }
