@@ -84,6 +84,21 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
                 ((IMethodReferenceOperation)operation.Operation).Method, operation.ContainingSymbol, operation.CancellationToken),
             OperationKind.MethodReference);
         context.RegisterOperationAction(
+            operation => Collect(
+                ((IMemberReferenceOperation)operation.Operation).Member, operation.ContainingSymbol, operation.CancellationToken),
+            OperationKind.PropertyReference,
+            OperationKind.FieldReference,
+            OperationKind.EventReference);
+        context.RegisterOperationAction(
+            operation =>
+            {
+                if (((IObjectCreationOperation)operation.Operation).Constructor is { } constructor)
+                {
+                    Collect(constructor, operation.ContainingSymbol, operation.CancellationToken);
+                }
+            },
+            OperationKind.ObjectCreation);
+        context.RegisterOperationAction(
             operation =>
             {
                 var attribute = (IAttributeOperation)operation.Operation;
@@ -110,7 +125,7 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
             foreach ((INamedTypeSymbol system, ITypeOfOperation entry) in entries)
             {
                 if (used.TryGetValue(system, out ConcurrentDictionary<ITypeSymbol, bool>? types)
-                    && types.ContainsKey(entry.TypeOperand))
+                    && (types.ContainsKey(entry.TypeOperand) || types.ContainsKey(entry.TypeOperand.OriginalDefinition)))
                 {
                     continue;
                 }
@@ -126,7 +141,7 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
             }
         });
 
-        void Collect(IMethodSymbol method, ISymbol place, CancellationToken cancellation)
+        void Collect(ISymbol member, ISymbol place, CancellationToken cancellation)
         {
             if (analysis.SystemAround(place, cancellation) is not { } system)
             {
@@ -135,20 +150,29 @@ public sealed class DFK012_BUnusedDeclarationAnalyzer : DiagnosticAnalyzer
 
             // A generic method of the class, or a generic type nested in it, may hand its type argument on
             // to a call that touches the component.
-            if (analysis.AccessOf(method) == SystemAccessAnalysis.Access.None
-                && !SymbolEqualityComparer.Default.Equals(analysis.SystemAround(method.OriginalDefinition, cancellation), system))
+            var method = member as IMethodSymbol;
+            bool touches = method is not null && analysis.AccessOf(method) != SystemAccessAnalysis.Access.None;
+            if (!touches
+                && !SymbolEqualityComparer.Default.Equals(analysis.SystemAround(member.OriginalDefinition, cancellation), system))
             {
                 return;
             }
 
             ConcurrentDictionary<ITypeSymbol, bool> types = used.GetOrAdd(
                 system, static _ => new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default));
-            foreach (ITypeSymbol argument in method.TypeArguments)
+            foreach (ITypeSymbol argument in method?.TypeArguments ?? ImmutableArray<ITypeSymbol>.Empty)
             {
                 types.TryAdd(argument, true);
+
+                // Slot<T> stands for every closed Slot that the attribute declares: which one it is, the call
+                // does not say.
+                if (touches && SystemAccessAnalysis.HoldsTypeParameter(argument, cancellation))
+                {
+                    types.TryAdd(argument.OriginalDefinition, true);
+                }
             }
 
-            foreach (INamedTypeSymbol type in Walk.Chain(method.ContainingType, static type => type.ContainingType, cancellation))
+            foreach (INamedTypeSymbol type in Walk.Chain(member.ContainingType, static type => type.ContainingType, cancellation))
             {
                 foreach (ITypeSymbol argument in type.TypeArguments)
                 {

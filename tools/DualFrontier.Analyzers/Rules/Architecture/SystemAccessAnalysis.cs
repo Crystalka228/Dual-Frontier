@@ -128,7 +128,12 @@ internal sealed class SystemAccessAnalysis
 
     private static IEnumerable<ITypeSymbol> PartsOf(ITypeSymbol type)
     {
-        IEnumerable<ITypeSymbol> parts = type is INamedTypeSymbol named ? named.TypeArguments : [];
+        IEnumerable<ITypeSymbol> parts = type switch
+        {
+            INamedTypeSymbol named => named.TypeArguments,
+            IArrayTypeSymbol array => [array.ElementType],
+            _ => [],
+        };
         return type.ContainingType is { } around ? parts.Append(around) : parts;
     }
 

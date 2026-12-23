@@ -155,6 +155,7 @@ public sealed class DFK012_AUndeclaredAccessTests
                     {
                         context.HasComponent<Slot<T>>(id);
                         context.HasComponent<Slot<Slot<T>>>(id);
+                        context.HasComponent<Box<T[]>>(id);
                         {|DFK012_A:context.HasComponent<Slot<int>>(id)|};
                     }
                 }

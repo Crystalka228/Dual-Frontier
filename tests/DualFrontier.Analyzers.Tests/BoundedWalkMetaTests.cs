@@ -12,9 +12,9 @@ namespace DualFrontier.Analyzers.Tests;
 
 /// <summary>
 /// Holds the rules of the analyzer to <see cref="Walk"/>: outside of it no loop follows links, no work
-/// list is kept and no member calls itself. Such a loop has no limit, and in the compiler that means a build
+/// list is kept, and within one file no method or property calls itself. Such a loop has no limit, and in the compiler that means a build
 /// that hangs or takes all memory. It reads names and shapes and not meaning: it stops the usual forms, and one
-/// hidden on purpose, such as a delegate that calls itself, is for the review.
+/// hidden on purpose, such as a delegate or two files that call each other, is for the review.
 /// </summary>
 public sealed class BoundedWalkMetaTests
 {
@@ -55,6 +55,9 @@ public sealed class BoundedWalkMetaTests
     [InlineData("for (int i = 9; i >= 0; i -= 2) { }")]
     [InlineData("foreach (var x in t.All) { }")]
     [InlineData("K(t); other.M(t);")]
+    [InlineData("for (int i = 0, j = 0; i < 3; i++, j += 2) { }")]
+    [InlineData("foreach (var x in from) for (int i = 0; i < from.Count; i++) to.Add(x);")]
+    [InlineData("} Kind Kind => Kind.A; string Name => t?.Name; bool Is => t is { Is: 1 }; object At => new R(At: 1); void X() {")]
     [InlineData("for (int i = 0; i < a.Length && i < b.Length; i++) { found.Add(a[i]); }")]
     public void TheDetector_PassesALoopWithAnEnd(string body) => Walks(Class(body)).Should().BeEmpty();
 
@@ -90,11 +93,12 @@ public sealed class BoundedWalkMetaTests
         if (loop.Condition is null || loop.Incrementors.Count == 0) return false;
 
         List<string> asked = Names(loop.Condition).ToList();
-        bool moves = loop.Incrementors.All(step => step switch
+        bool moves = loop.Incrementors.All(step => step is not AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression })
+            && loop.Incrementors.Any(step => step switch
         {
             PostfixUnaryExpressionSyntax up => asked.Contains(up.Operand.ToString()),
             PrefixUnaryExpressionSyntax up => asked.Contains(up.Operand.ToString()),
-            AssignmentExpressionSyntax by when !by.IsKind(SyntaxKind.SimpleAssignmentExpression) => asked.Contains(by.Left.ToString()),
+            AssignmentExpressionSyntax by => asked.Contains(by.Left.ToString()),
             _ => false,
         });
         bool grows = loop.Statement.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(call =>
@@ -129,6 +133,9 @@ public sealed class BoundedWalkMetaTests
             if (!uses.TryGetValue(name, out HashSet<string>? used))
                 uses[name] = used = new HashSet<string>(StringComparer.Ordinal);
             used.UnionWith(node.DescendantNodes().OfType<SimpleNameSyntax>()
+                .Where(id => id.Parent is not (MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax)
+                             && !(node is PropertyDeclarationSyntax { Type: var type }
+                                  && (type.Span.Contains(id.Span) || type.ToString() == id.Identifier.Text)))
                 .Where(id => id.Parent is not MemberAccessExpressionSyntax access || access.Expression == id
                              || access.Expression is ThisExpressionSyntax || types.Contains(access.Expression.ToString()))
                 .Select(id => id.Identifier.Text));

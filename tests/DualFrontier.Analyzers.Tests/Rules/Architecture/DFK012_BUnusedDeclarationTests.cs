@@ -58,6 +58,48 @@ public sealed class DFK012_BUnusedDeclarationTests
     public async Task TheManagedStore_TouchesItsComponent()
         => await Check(System("", "new Type[0]", "new[] { typeof(Diary) }", "ManagedStore<Diary>();"));
 
+    /// <summary>A constructor and a property hand the argument on as a method does.</summary>
+    [Theory]
+    [InlineData("_ = new Reader<Position>(context, id);")]
+    [InlineData("_ = Reader<Position>.Any;")]
+    [InlineData("_ = Reader<Position>.Field;")]
+    public async Task AMemberOfAGenericTypeInsideTheClass_TouchesWhatItIsGiven(string use)
+        => await Check($$"""
+            namespace App
+            {
+                [SystemAccess(reads: new[] { typeof(Position), {|DFK012_B:typeof(Needs)|} }, writes: new Type[0])]
+                public sealed class Sys
+                {
+                    private static ISystemContext s_context;
+
+                    public void Tick(ISystemContext context, EntityId id) { {{use}} }
+
+                    private sealed class Reader<T> where T : unmanaged, IComponent
+                    {
+                        public static bool Field = s_context.HasComponent<T>(default);
+                        public Reader(ISystemContext context, EntityId id) => context.HasComponent<T>(id);
+                        public static bool Any => s_context.HasComponent<T>(default);
+                    }
+                }
+            }
+            """);
+
+    [Fact]
+    public async Task AComponentBuiltOnATypeParameter_StandsForEveryClosedOne()
+        => await Check("""
+            namespace App
+            {
+                [SystemAccess(reads: new[] { typeof(Slot<int>), {|DFK012_B:typeof(Box<int>)|} }, writes: new Type[0])]
+                public sealed class Sys
+                {
+                    public void Tick(ISystemContext context, EntityId id) => Look<int>(context, id);
+
+                    private static void Look<T>(ISystemContext context, EntityId id) where T : unmanaged
+                        => context.HasComponent<Slot<T>>(id);
+                }
+            }
+            """);
+
     [Fact]
     public async Task AGenericTypeInsideTheClass_TouchesWhatItIsGiven()
         => await Check("""

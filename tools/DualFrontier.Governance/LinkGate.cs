@@ -48,7 +48,16 @@ public static class LinkGate
         var findings = new List<Finding>();
         foreach (Frontmatter doc in docs.Where(IsInForce))
         {
-            Check(doc.RelPath, tree, findings);
+            try
+            {
+                Check(doc.RelPath, tree, findings);
+            }
+            catch (RegexMatchTimeoutException ex)
+            {
+                throw new TimeoutException(
+                    $"{doc.RelPath}, or a document it links to, holds text the link check cannot read in time: " +
+                    $"the pattern {ex.Pattern} met a line that begins '{ex.Input[..Math.Min(80, ex.Input.Length)]}'", ex);
+            }
         }
 
         return findings;

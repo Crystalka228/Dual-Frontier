@@ -11,6 +11,19 @@ public static class GovernanceCli
 {
     public static int Run(string[] args)
     {
+        try
+        {
+            return Dispatch(args);
+        }
+        catch (TimeoutException ex)
+        {
+            Console.Error.WriteLine($"[governance] {ex.Message}");
+            return 2;
+        }
+    }
+
+    private static int Dispatch(string[] args)
+    {
         string command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
         bool armed = args.Contains("--armed");
 
