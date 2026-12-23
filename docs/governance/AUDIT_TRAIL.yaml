@@ -9156,3 +9156,79 @@ audit_trail:
     - F-81
     - F-98
     - F-106
+- id: EVT-2026-12-23-GRAPH_A
+  date: 2026-12-23
+  event: >-
+    GRAPH_A executed, its map taken back. Rules that were written twice and differed have one home, a
+    mod that lost types no longer passes for a whole one, and a dead link or a line anchor into
+    nothing fails validate. A derived map of the modules was built, measured and removed, because it
+    did not make recon cheaper.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-ANALYZER_RULES
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS
+  - DOC-A-ECS
+  - DOC-A-EVENT_BUS
+  - DOC-A-FIELDS
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-PERSISTENCE_SNAPSHOT_CONTRACT
+  - DOC-A-THREADING
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-A-FRAMEWORK
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-GRAPH_A_BRIEF
+  commits:
+    range: 3ca3e7b..(the closure commit carries this entry)
+    key_commits:
+    - 844443c
+    - 0ebab3b
+    - 4d791a4
+    - 152b1fe
+    - e76ac17
+    - 0fe2830
+    - 33036a1
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: the design with its stop (K-11), one graph with four
+    layers (K-16), the order of the stages (K-17), the merge of that day delegated (K-15). Rulings G-1
+    to G-9 are in the run home.
+
+
+    MEASUREMENT. Twelve questions fixed before the map existed, their 39 facts written down before the
+    first run, six fresh agents of one model and effort, three with the map and three without, over
+    the same code. Mean with the map: 136 thousand tokens, 20 tool calls, 40 files opened, 35 facts.
+    Without: 139 thousand, 24, 40, 36. All three that had the map used it. The condition of K-11 was
+    "clearly cheaper", so stages D2 and D3 went back (0fe2830); the commits of the map, d9a5122 and
+    3fb90e8, stay in the history. Three runs a side and four modules with a block are little: the
+    result holds for this map and this size of the project.
+
+
+    LEDGER. F-109 (fields of a mod) and F-110 (one engine log) enter; F-43, F-57 and F-97 take what the
+    inventory of duplicated rules left to them.
+
+
+    REVIEW. Three lenses. The first two gave 21 findings, all repaired. The third read the repairs and
+    gave six more, repaired as well; the largest: the new text of a fault read the messages of its
+    causes, so a message that throws ended the tick instead of the mod.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0
+    errors; 14 test projects, 2522 total = 2515 passed + 0 failed + 7 skipped; native selftest ALL
+    PASSED; validate --armed exit 0. With the bridge: DevBridge.Tests 118 passed and 4 skipped,
+    Core.Interop.Tests 272 passed. Live, the assembled folder: 3000 ticks, healthy, a clean stop.
+
+
+    FRICTION. The map was built with its gate, its vocabulary and a second round of repairs before it was
+    measured. A cheap prototype put to the same questions would have said the same for a fraction.
+  cross_references:
+    ledger_rows:
+    - F-43
+    - F-57
+    - F-97
+    - F-109
+    - F-110

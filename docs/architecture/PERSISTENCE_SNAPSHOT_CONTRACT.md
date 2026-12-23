@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: AUTHORED
 owner: Crystalka
-version: 0.1.6
+version: 0.1.7
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: post-persistence-milestone closure
 title: Persistence Snapshot Contract — snapshot boundary, inclusion/exclusion, identity serialization law (A7 draft skeleton; invariants only)
 last_modified_commit: 6888246
 review_cadence: on-status-transition
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 0.1.5 -> 0.1.6: a save carries the world seed and the tick, and no RNG stream state. The document stays AUTHORED.'
+last_review_date: 2026-12-23
+last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 0.1.6 -> 0.1.7: the note on the anchors names NavGrid as removed where it gave a line. The document stays AUTHORED.'
 reviewer: Crystalka
 special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 ---
