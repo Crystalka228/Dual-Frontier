@@ -64,9 +64,9 @@ public:
                                 int32_t count) const noexcept;
 
     bool acquire_span(uint32_t type_id, const void** out_dense_ptr,
-                      const int32_t** out_indices_ptr, int32_t* out_count) noexcept;
+                      const int32_t** out_indices_ptr, int32_t* out_count);
 
-    void release_span(uint32_t type_id) noexcept;
+    void release_span(uint32_t type_id);
 
     // Read-only view of versions_ (K-L22), indexed by ENTITY INDEX, not by dense
     // position; out_count is the table size, not entity_count().
@@ -159,10 +159,14 @@ private:
     static constexpr std::size_t kInitialCapacity = 256;
 
     RawComponentStore* get_or_create_store(uint32_t type_id, int32_t size);
+    RawComponentStore* create_store(uint32_t type_id, int32_t size);
     const RawComponentStore* find_store(uint32_t type_id) const noexcept;
 
-    // For WriteBatch: skips the check of active_batches_, since the calling batch
-    // counts there itself, and keeps the check of active_spans_.
+    // For WriteBatch: the store its commands go to. Throws std::logic_error while a
+    // span of that component is open, and std::invalid_argument for another component size. Spans of other components do not matter: the
+    // systems of one phase run in parallel, and each reads and writes its own.
+    RawComponentStore* store_for_batch(uint32_t type_id, int32_t size);
+
     friend class WriteBatch;
     void increment_active_batches() noexcept {
         active_batches_.fetch_add(1, std::memory_order_acq_rel);
@@ -170,10 +174,6 @@ private:
     void decrement_active_batches() noexcept {
         active_batches_.fetch_sub(1, std::memory_order_acq_rel);
     }
-    void add_component_unchecked(EntityId id, uint32_t type_id,
-                                  const void* data, int32_t size);
-    void remove_component_unchecked(EntityId id, uint32_t type_id);
-
     // Version of a slot between destroy_entity and flush_destroyed. The rows of
     // the dead entity still exist, so a span can list its index; if the slot held
     // the successor version, the versions view would hand out a pair that
@@ -194,6 +194,9 @@ private:
     std::vector<EntityId> pending_destroy_;
     std::unordered_map<uint32_t, std::unique_ptr<RawComponentStore>> stores_;
     std::atomic<int32_t> active_spans_{0};
+    // Open spans of components that have no store yet, by component type.
+    std::mutex storeless_spans_mutex_;
+    std::unordered_map<uint32_t, int32_t> storeless_spans_;
     std::atomic<int32_t> active_batches_{0};
     std::atomic<int32_t> active_version_views_{0};
     std::atomic<bool> bootstrapped_{false};
@@ -219,6 +222,9 @@ private:
 //     how many applied.
 //   * cancel drops them.
 //   * the destructor flushes unless one of the two was called.
+//
+// A flush throws std::logic_error, and applies nothing, while a span of the same
+// component is open. The destructor cannot pass that on.
 //
 // While any batch lives, direct mutations of the world throw std::logic_error.
 // Several batches may live at once; their flushes do not block each other.

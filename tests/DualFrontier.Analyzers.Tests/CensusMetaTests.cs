@@ -70,7 +70,7 @@ public sealed class CensusMetaTests
 
     [Theory]
     [InlineData("stub", @"\bstub\b", true, 37, 17)]
-    [InlineData("deferred", @"\bdeferred\b", true, 63, 41)]
+    [InlineData("deferred", @"\bdeferred\b", true, 61, 40)]
     [InlineData("TODO", @"\bTODO\b", false, 132, 51)]
     [InlineData("not yet", "not yet", true, 8, 7)]
     public void MarkerFamilyCensus_MatchesPin(string name, string pattern, bool ignoreCase, int sitePin, int filePin)

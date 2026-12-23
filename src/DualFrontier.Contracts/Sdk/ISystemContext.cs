@@ -23,9 +23,7 @@ namespace DualFrontier.Contracts.Sdk;
 ///
 /// <para>
 /// <b>Deliberate omissions (day one).</b> There is NO field/compute surface and
-/// NO managed-store accessor here: both have zero measured consumers, so they
-/// are deferred rather than speculatively shipped (audience-driven deferral,
-/// Lesson N17). Services are NOT on the per-tick context either — a system
+/// NO managed-store accessor here: nothing would use them. Services are NOT on the per-tick context either — a system
 /// receives its dependencies once at construction via
 /// <see cref="ISystemServices"/>, not per tick. This surface grows only when a
 /// measured consumer appears.
@@ -133,7 +131,8 @@ public interface ISystemContext
     /// <summary>
     /// Begins a scoped write batch for components of type <typeparamref name="T"/>.
     /// Recorded commands apply atomically at <see cref="WriteScope{T}.Flush"/>
-    /// (or on scope dispose). Allocation-free batched write (К-L3.1).
+    /// (or on scope dispose), which throws while a span of <typeparamref name="T"/> is held: read
+    /// first, release the span, then write. Allocation-free batched write (К-L3.1).
     /// </summary>
     WriteScope<T> BeginBatch<T>() where T : unmanaged, IComponent;
 
@@ -186,8 +185,8 @@ public interface ISystemContext
     /// </para>
     ///
     /// <para>
-    /// <b>Planned</b> — the full layer/slot presentation model (BD-9) supersedes
-    /// this single primitive and ABSORBS this member; see ROADMAP.md.
+    /// <b>Planned</b> — the full layer and slot presentation model absorbs this member; see
+    /// ROADMAP.md.
     /// </para>
     /// </summary>
     void SetAmbientTint(float r, float g, float b, float strength);
@@ -197,11 +196,11 @@ public interface ISystemContext
     /// owns what it looks like; a mod says only that something is there and where.
     ///
     /// <para>
-    /// W4. Deliberately phrased in ENGINE vocabulary — an entity and a position — rather than in
+    /// Deliberately phrased in ENGINE vocabulary — an entity and a position — rather than in
     /// the game's. Boundary law B-2 keeps gameplay nouns out of engine assemblies, and a member
     /// called "spawn a pawn" would put one in Contracts, which is the most load-bearing assembly
     /// of all. Like <see cref="SetAmbientTint"/>, these three are single primitives that the
-    /// full layer and slot model (BD-9) supersedes and absorbs.
+    /// full layer and slot model absorbs.
     /// </para>
     /// </summary>
     void ShowEntitySprite(EntityId entity, float x, float y);

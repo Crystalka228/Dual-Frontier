@@ -9034,3 +9034,45 @@ audit_trail:
     ledger_rows:
     - F-77
     - F-106
+- id: EVT-2026-12-23-LOST_BATCH
+  date: 2026-12-23
+  event: >-
+    LOST_BATCH, a small act -- a write batch is refused only by a span of its own component, applies
+    whole or not at all, and says so when refused (F-107); each validation layer writes into its own
+    log (F-108).
+  event_type: amendment_landing
+  documents_affected:
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ECS
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-TESTING_STRATEGY
+  - DOC-C-LEDGER-ARCHIVE
+  commits:
+    range: 1d568af..(the closure commit carries this entry)
+    key_commits:
+    - 8c2bd65
+    - bd8fd57
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: all recommendations accepted, the two repairs come first
+    when the laptop is free, and it is free. The act has no brief (DEVELOPMENT_SYSTEM section 4). No
+    law changes: the read protocol of KERNEL_ARCHITECTURE asked for this behaviour, and three
+    documents that described the wider refusal follow the code.
+
+
+    REVIEW. One lens on correctness and concurrency, nine findings, all repaired before the push. The
+    largest: a span taken before its component had a store could unlock a later span, reachable only
+    through the C ABI. Five mistakes that the first tests let through, and two more, now turn the
+    self-test red.
+
+
+    GATES. Once, over the code commits: build 0 warnings, 0 errors; 13 test projects, 2141 total =
+    2134 passed + 0 failed + 7 skipped; native selftest ALL PASSED; validate --armed exit 0. Live, through the bridge, 5600 ticks: healthy, no mod quarantined, and the needs after 600 ticks are exactly ten steps down.
+
+
+    FRICTION. The first whole chain ran before the review and found a comment pin that had moved;
+    it had to run again after the repairs. Next time the review comes before the chain.
+  cross_references:
+    ledger_rows:
+    - F-107
+    - F-108

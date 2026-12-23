@@ -18,8 +18,8 @@ public sealed class ParallelExecutionTests
     [Fact]
     public void IndependentSystems_ExecuteOnMultipleThreads()
     {
-        if (Environment.ProcessorCount < 2)
-            return; // Test requires multi-core; single-core CI cannot observe parallelism.
+        if (Environment.ProcessorCount < 4)
+            return; // The scheduler keeps two processors free; below four it runs on one thread.
 
         using var nativeWorld = new NativeWorld();
         var a = new ThreadRecorderASystem();
@@ -45,6 +45,38 @@ public sealed class ParallelExecutionTests
 
         allThreads.Count.Should().BeGreaterThanOrEqualTo(
             2, "independent systems in the same phase must fan out to multiple threads");
+    }
+
+    [Fact]
+    public void ASystemWritesWhileAnotherOfItsPhaseReads()
+    {
+        if (Environment.ProcessorCount < 4)
+            return; // The scheduler keeps two processors free, and the two systems have to overlap.
+
+        using var world = new NativeWorld();
+        EntityId entity = world.CreateEntity();
+        world.AddComponent(entity, new ReadComponent { Value = 1 });
+        world.AddComponent(entity, new WrittenComponent { Value = 1 });
+        using var spanHeld = new ManualResetEventSlim();
+        using var batchClosed = new ManualResetEventSlim();
+        var reader = new SpanHolderSystem(spanHeld, batchClosed);
+        var writer = new BatchCloserSystem(entity, spanHeld, batchClosed);
+        var graph = new DependencyGraph();
+        graph.AddSystem(reader);
+        graph.AddSystem(writer);
+        graph.Build();
+        graph.GetPhases().Should().ContainSingle("the declarations do not touch each other");
+        var scheduler = new ParallelSystemScheduler(
+            graph.GetPhases(), new TickScheduler(),
+            new Dictionary<SystemBase, SystemMetadata>(),
+            new NullModFaultSink(),
+            world);
+
+        scheduler.ExecuteTick(0.016f);
+
+        writer.SawTheSpan.Should().BeTrue();
+        reader.SawTheBatch.Should().BeTrue("the batch has to close while the span is held");
+        world.GetComponent<WrittenComponent>(entity).Value.Should().Be(2);
     }
 
     [Fact]
@@ -193,6 +225,44 @@ public sealed class ParallelExecutionTests
             if (_spinMs > 0)
                 Thread.Sleep(_spinMs);
             Interlocked.Increment(ref _completed);
+        }
+    }
+
+    private struct ReadComponent : IComponent
+    {
+        public int Value;
+    }
+
+    private struct WrittenComponent : IComponent
+    {
+        public int Value;
+    }
+
+    [SystemAccess(reads: new[] { typeof(ReadComponent) }, writes: new Type[0])]
+    private sealed class SpanHolderSystem(ManualResetEventSlim spanHeld, ManualResetEventSlim batchClosed) : SystemBase
+    {
+        public bool SawTheBatch { get; private set; }
+
+        public override void Update(float delta)
+        {
+            using SpanLease<ReadComponent> span = NativeWorld.AcquireSpan<ReadComponent>();
+            spanHeld.Set();
+            SawTheBatch = batchClosed.Wait(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    [SystemAccess(reads: new Type[0], writes: new[] { typeof(WrittenComponent) })]
+    private sealed class BatchCloserSystem(
+        EntityId entity, ManualResetEventSlim spanHeld, ManualResetEventSlim batchClosed) : SystemBase
+    {
+        public bool SawTheSpan { get; private set; }
+
+        public override void Update(float delta)
+        {
+            SawTheSpan = spanHeld.Wait(TimeSpan.FromSeconds(10));
+            using (WriteBatch<WrittenComponent> batch = NativeWorld.BeginBatch<WrittenComponent>())
+                batch.Update(entity, new WrittenComponent { Value = 2 });
+            batchClosed.Set();
         }
     }
 

@@ -7,20 +7,9 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Sprite;
 
 /// <summary>
-/// The validation layer writes to the log of the layer created last, so a test that reads a log
-/// runs while no other test does.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ValidationLogCollection
-{
-    public const string Name = "validation log";
-}
-
-/// <summary>
 /// What a failed construction of <see cref="SpriteRenderer"/> leaves on the device. The caller gets
 /// no renderer to dispose, and the validation layer names what is alive when a device goes.
 /// </summary>
-[Collection(ValidationLogCollection.Name)]
 public sealed class SpriteRendererConstructionTests
 {
     // A vertex ring of this many sprites, 80 bytes each, leaves no room in a block of the
