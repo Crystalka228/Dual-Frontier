@@ -59,7 +59,8 @@ internal sealed class ContractValidator
 
         IReadOnlyList<LoadedMod> active = activeMods ?? Array.Empty<LoadedMod>();
 
-        ValidateContractsVersions(mods, errors);
+        ValidateContractsVersions(
+            ManifestsById(mods, sharedMods ?? Array.Empty<LoadedSharedMod>()), errors);
         ValidateWriteWriteConflicts(mods, active, coreSystems, errors);
         ValidateRegularModContractTypes(mods, errors);
         ValidateInterModDependencyVersions(
@@ -89,25 +90,25 @@ internal sealed class ContractValidator
     /// field to change.
     /// </summary>
     private static void ValidateContractsVersions(
-        IReadOnlyList<LoadedMod> mods,
+        Dictionary<string, ModManifest> manifests,
         List<ValidationError> errors)
     {
         ContractsVersion current = ContractsVersion.Current;
 
-        foreach (LoadedMod mod in mods)
+        foreach ((string modId, ModManifest manifest) in manifests)
         {
-            bool byApiVersion = mod.Manifest.ApiVersion is not null;
+            bool byApiVersion = manifest.ApiVersion is not null;
             VersionConstraint constraint;
             try
             {
-                constraint = mod.Manifest.EffectiveApiVersion;
+                constraint = manifest.EffectiveApiVersion;
             }
             catch (FormatException ex)
             {
                 errors.Add(new ValidationError(
-                    mod.ModId,
+                    modId,
                     ValidationErrorKind.IncompatibleContractsVersion,
-                    $"Mod '{mod.ModId}' has invalid requiresContracts: {ex.Message}"));
+                    $"Mod '{modId}' has invalid requiresContracts: {ex.Message}"));
                 continue;
             }
 
@@ -116,16 +117,16 @@ internal sealed class ContractValidator
 
             errors.Add(byApiVersion
                 ? new ValidationError(
-                    mod.ModId,
+                    modId,
                     ValidationErrorKind.IncompatibleVersion,
-                    $"Mod '{mod.ModId}' requires DualFrontier.Contracts " +
+                    $"Mod '{modId}' requires DualFrontier.Contracts " +
                     $"{constraint} but the current build provides {current}. " +
                     "The kernel API constraint must be satisfied at load time " +
                     "(MOD_OS_ARCHITECTURE section 7, three SemVer axes: axis 1).")
                 : new ValidationError(
-                    mod.ModId,
+                    modId,
                     ValidationErrorKind.IncompatibleContractsVersion,
-                    $"Mod '{mod.ModId}' requires DualFrontier.Contracts {constraint.Floor} " +
+                    $"Mod '{modId}' requires DualFrontier.Contracts {constraint.Floor} " +
                     $"but the current build provides {current}."));
         }
     }

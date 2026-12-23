@@ -366,6 +366,11 @@ internal sealed class ModIntegrationPipeline
                 continue;
             }
 
+            // A shared mod that is reused keeps the manifest of its load; the file may say another
+            // thing by now (MOD_OS_ARCHITECTURE section 1.5).
+            if (_loader.TryGetLoadedShared(id) is { } resident)
+                manifest = resident.Manifest;
+
             manifestsById[id] = manifest;
             pathByModId[id] = path;
             if (preloaded is not null)

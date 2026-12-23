@@ -182,7 +182,7 @@ opens the `DFC` namespace and the `DualFrontier.ModSurface` category and writes
 - Ownership symmetry: every `RegisterOwner` of a regular mod has its `RemoveOwner` on every exit.
   Only tests hold it.
 - The B-6 boundary analyzer, which retires the ratchet test.
-- A rule against `async` in systems
+- A rule against LINQ and `async` in systems
   ([CODING_STANDARDS](/docs/methodology/CODING_STANDARDS.md) section 2.7).
 - The native reentry detector extended to the scheduling-policy and event-type registries
   ([TESTING_STRATEGY](/docs/methodology/TESTING_STRATEGY.md) section 2.8).
@@ -237,10 +237,9 @@ These documents carry their own queue of amendments, in the text before their fi
 - [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md)
 - [TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md)
 
-Candidates for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
+Candidate for [MOD_OS_ARCHITECTURE](/docs/architecture/MOD_OS_ARCHITECTURE.md) section 9.2, where
 the code does more than the text says:
 
-- A failed `Commit` leaves the simulation paused and the editing session open.
 - The menu pauses two things, the pipeline's run flag and `GameLoop`; the text names one.
 
 ## Beyond ship

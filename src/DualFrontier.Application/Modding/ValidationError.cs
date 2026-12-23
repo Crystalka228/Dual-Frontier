@@ -3,8 +3,7 @@ using System;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Why a mod, or a whole batch of mods, was refused. The menu chooses its wording and its advice by
-/// this value.
+/// Why a mod, or a whole batch of mods, was refused. The message of the error says the rest.
 /// </summary>
 public enum ValidationErrorKind
 {
@@ -14,8 +13,9 @@ public enum ValidationErrorKind
     IncompatibleContractsVersion,
 
     /// <summary>
-    /// A component type got no native type id. Either its layout differs from the one a live store
-    /// of the same identity was made with, or the world has no component registry.
+    /// A component type got no native type id: its layout differs from the one a live store of the same
+    /// identity was made with, another mod registered the type first, or the world has no component
+    /// registry.
     /// </summary>
     ComponentRegistrationFailed,
 
@@ -26,13 +26,14 @@ public enum ValidationErrorKind
     WriteWriteConflict,
 
     /// <summary>
-    /// The dependencies form a cycle.
+    /// No order exists: the mods depend on each other in a cycle, or the graph of all systems could not
+    /// be built, for a cycle or for a write conflict that only the whole graph shows.
     /// </summary>
     CyclicDependency,
 
     /// <summary>
-    /// Something the mod needs is not there: another mod that is neither in the batch nor loaded, or
-    /// the files of the mod itself.
+    /// Something the load needs is not there or did not work: a mod that is neither in the batch nor
+    /// loaded, the files or the free id of the mod, its <c>Initialize</c>, or a world seeder.
     /// </summary>
     MissingDependency,
 

@@ -23,8 +23,9 @@ namespace DualFrontier.Core.Bus;
 /// <para>
 /// Both maps are keyed by <see cref="Type"/>, and neither keeps a mod's load context alive: the
 /// delivery-mode memory holds its keys weakly, and a key of the subscription map goes with its
-/// last subscriber. A handler that stays subscribed holds its type whatever the key does, so the
-/// unload of a mod removes its subscriptions (MOD_OS_ARCHITECTURE section 9.4, the unload chain).
+/// last subscriber. A handler that stays subscribed holds its type whatever the key does. The
+/// unload of a mod removes what was subscribed through the mod API; what a system subscribed
+/// through <c>SystemBase.Services</c> stays (MOD_OS_ARCHITECTURE section 8.3).
 /// </para>
 /// </summary>
 internal sealed class DomainEventBus

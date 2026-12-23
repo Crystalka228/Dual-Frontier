@@ -22,8 +22,8 @@ are placeholders for later game slices. It is game code that still lives in `src
   their mod leaves the handlers on the bus (F-102).
 - They are mod systems: a throw quarantines the whole scenario mod, and only a line on
   standard error shows it (F-97).
-- `MovementSystem` assumes a 200 by 200 map whatever the manifest says, and draws from its own
-  fixed seed (F-42).
+- `MovementSystem` assumes a 200 by 200 map whatever the manifest says (F-104). Its draws come
+  from `Services.Random`, keyed by the world seed, the system, the tick and the entity.
 - `HaulSystem` moves a stored stack to another storage as data; no pawn walks. With no storage
   seeded, it and `InventorySystem` have nothing to do.
 - State a system keeps in fields lives and dies with the instance.

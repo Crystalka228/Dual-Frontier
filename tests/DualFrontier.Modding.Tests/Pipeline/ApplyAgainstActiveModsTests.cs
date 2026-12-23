@@ -360,4 +360,53 @@ public sealed class ApplyAgainstActiveModsTests
         public void Tick(ISystemContext context) { }
         public void OnDispose() { }
     }
+
+    [Fact]
+    public void WhenTheReplacedBridgeCannotComeBack_TheSystemsThatStayKeepTheirOrder()
+    {
+        const string replacer = "tests.order.replacer";
+        using var h = new ApplyHarness();
+        h.Registry.SetCoreSystems(new SystemBase[] { new ThrowingBridge() });
+        h.Apply(h.Add(replacer, _ => { }, manifest: new ModManifest
+        {
+            Id = replacer, Name = replacer, Version = "1.0.0",
+            Replaces = new[] { typeof(ThrowingBridge).FullName! },
+        })).Success.Should().BeTrue();
+        h.Apply(h.Add("tests.order.pair", api =>
+        {
+            api.RegisterSystem<OrderedReader>();
+            api.RegisterSystem<OrderedWriter>();
+        })).Success.Should().BeTrue();
+
+        h.Pipeline.UnloadMod(replacer).Should().ContainSingle();
+        TickOrder.Clear();
+        h.Tick();
+
+        TickOrder.Should().Equal("writer", "reader");
+    }
+
+    private static readonly List<string> TickOrder = new();
+
+    public struct OrderedComponent : IComponent
+    {
+        public int Value;
+    }
+
+    [SystemAccess(reads: new Type[0], writes: new[] { typeof(OrderedComponent) })]
+    [TickRate(TickRates.REALTIME)]
+    public sealed class OrderedWriter : ISimulationSystem
+    {
+        public void Initialize(ISystemContext context) { }
+        public void Tick(ISystemContext context) => TickOrder.Add("writer");
+        public void OnDispose() { }
+    }
+
+    [SystemAccess(reads: new[] { typeof(OrderedComponent) }, writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    public sealed class OrderedReader : ISimulationSystem
+    {
+        public void Initialize(ISystemContext context) { }
+        public void Tick(ISystemContext context) => TickOrder.Add("reader");
+        public void OnDispose() { }
+    }
 }

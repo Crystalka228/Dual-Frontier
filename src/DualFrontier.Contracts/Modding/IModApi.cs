@@ -91,7 +91,7 @@ public interface IModApi
     bool TryGetContract<T>(out T? contract) where T : class, IModContract;
 
     /// <summary>
-    /// The capabilities the engine provides, in the form in which a manifest declares them.
+    /// Every capability token registered now, those of the loaded mods included.
     /// </summary>
     IReadOnlySet<string> GetKernelCapabilities();
 

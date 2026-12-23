@@ -12,7 +12,7 @@ if(MSVC)
   set(CMAKE_CXX23_EXTENSION_COMPILE_OPTION "-std:c++23preview")
 endif()
 
-# Compute pipelines and their dispatch call Vulkan (VULKAN_SUBSTRATE section 3).
+# Compute pipelines and their dispatch call Vulkan (VULKAN_SUBSTRATE section 4).
 find_package(Vulkan REQUIRED)
 
 if(NOT CMAKE_BUILD_TYPE)

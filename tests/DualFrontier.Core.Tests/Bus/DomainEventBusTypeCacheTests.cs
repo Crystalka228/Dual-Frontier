@@ -25,11 +25,15 @@ public sealed class DomainEventBusTypeCacheTests
     public void PublishAndFlushOfADeferredType_DoNotKeepTheEventTypeAlive()
         => AssertCollectedAfterPublish(deferred: true);
 
-    private static void AssertCollectedAfterPublish(bool deferred)
+    [Fact]
+    public void TheLastUnsubscribe_LetsTheEventTypeGo()
+        => AssertCollectedAfterPublish(deferred: false, subscribeFirst: true);
+
+    private static void AssertCollectedAfterPublish(bool deferred, bool subscribeFirst = false)
     {
         var bus = new DomainEventBus();
 
-        WeakReference eventType = PublishCollectibleEvent(bus, deferred);
+        WeakReference eventType = PublishCollectibleEvent(bus, deferred, subscribeFirst);
         for (int attempt = 0; attempt < 100 && eventType.IsAlive; attempt++)
         {
             GC.Collect();
@@ -37,13 +41,13 @@ public sealed class DomainEventBusTypeCacheTests
         }
 
         eventType.IsAlive.Should().BeFalse(
-            "a publish must not be what keeps a collectible event type alive");
+            "neither a publish nor a subscription that has ended may keep a collectible event type alive");
         GC.KeepAlive(bus);
     }
 
     // A separate frame, so that no local of the test method holds the type.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference PublishCollectibleEvent(DomainEventBus bus, bool deferred)
+    private static WeakReference PublishCollectibleEvent(DomainEventBus bus, bool deferred, bool subscribeFirst)
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName("CollectibleEvent_" + Guid.NewGuid().ToString("N")),
@@ -61,6 +65,13 @@ public sealed class DomainEventBusTypeCacheTests
         }
         Type eventType = builder.CreateType();
 
+        if (subscribeFirst)
+        {
+            typeof(DomainEventBusTypeCacheTests)
+                .GetMethod(nameof(SubscribeAndUnsubscribe), BindingFlags.NonPublic | BindingFlags.Static)!
+                .MakeGenericMethod(eventType).Invoke(null, new object[] { bus });
+        }
+
         MethodInfo publish = typeof(DomainEventBus).GetMethod(nameof(DomainEventBus.Publish))!
             .MakeGenericMethod(eventType);
         object evt = Activator.CreateInstance(eventType)!;
@@ -69,5 +80,12 @@ public sealed class DomainEventBusTypeCacheTests
         bus.FlushDeferred();
 
         return new WeakReference(eventType);
+    }
+
+    private static void SubscribeAndUnsubscribe<T>(DomainEventBus bus) where T : IEvent
+    {
+        Action<T> handler = _ => { };
+        bus.Subscribe(handler);
+        bus.Unsubscribe(handler);
     }
 }

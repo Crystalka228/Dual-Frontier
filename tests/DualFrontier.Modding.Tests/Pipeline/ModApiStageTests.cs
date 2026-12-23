@@ -191,4 +191,86 @@ public sealed class ModApiStageTests
         public void Tick(ISystemContext context) => Ticks++;
         public void OnDispose() { }
     }
+
+    [Fact]
+    public void ASystemThatIsDisposedByTheUnload_AddsNothing()
+    {
+        using var h = new ApplyHarness();
+        SubscribesOnDispose.Handled = 0;
+        h.Apply(h.Add(Keeper, api =>
+        {
+            SubscribesOnDispose.Api = api;
+            api.RegisterSystem<SubscribesOnDispose>();
+        })).Success.Should().BeTrue();
+
+        h.Pipeline.UnloadMod(Keeper);
+        h.Services.Pawns.Publish(new LateSignal());
+
+        SubscribesOnDispose.Handled.Should().Be(0);
+    }
+
+    [Fact]
+    public void AModWhoseInitializeThrew_RegistersNothingMore()
+    {
+        using var h = new ApplyHarness();
+        IModApi? failed = null;
+        Exception? late = null;
+
+        h.Apply(
+            h.Add(Keeper, api =>
+            {
+                failed = api;
+                throw new InvalidOperationException("deliberate failure");
+            }),
+            h.Add(Bystander, _ => late = Record.Exception(() => failed!.RegisterComponent<LateComponent>())));
+
+        late.Should().BeOfType<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void AContextThatOutlivedItsMod_DoesNotReachTheNextLoad()
+    {
+        using var h = new ApplyHarness();
+        int handled = 0;
+        h.Apply(h.Add(Keeper, api => api.RegisterSystem<KeepsItsContext>())).Success.Should().BeTrue();
+        ISystemContext old = KeepsItsContext.Context!;
+        h.Pipeline.UnloadMod(Keeper);
+        h.Apply(h.Add(Keeper, _ => { })).Success.Should().BeTrue();
+
+        Action late = () => old.Subscribe<LateSignal>(_ => handled++);
+
+        late.Should().Throw<InvalidOperationException>();
+        h.Services.Pawns.Publish(new LateSignal());
+        handled.Should().Be(0);
+    }
+
+    public sealed record LateSignal : IEvent;
+
+    public struct LateComponent : IComponent
+    {
+        public int Value;
+    }
+
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    public sealed class SubscribesOnDispose : ISimulationSystem
+    {
+        public static IModApi? Api;
+        public static int Handled;
+
+        public void Initialize(ISystemContext context) { }
+        public void Tick(ISystemContext context) { }
+        public void OnDispose() => Record.Exception(() => Api!.Subscribe<LateSignal>(_ => Handled++));
+    }
+
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    public sealed class KeepsItsContext : ISimulationSystem
+    {
+        public static ISystemContext? Context;
+
+        public void Initialize(ISystemContext context) => Context = context;
+        public void Tick(ISystemContext context) { }
+        public void OnDispose() { }
+    }
 }

@@ -490,7 +490,7 @@ documents:
   last_modified_commit: 7449ba8
   review_cadence: on-change+annual
   last_review_date: 2026-12-22
-  last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): three checks land -- a supplement id resolves a pointer, a supplement path is a file of the repository, the two document dates are YYYY-MM-DD. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
+  last_review_event: 'MINOR 2.3.0 -> 2.4.0 2026-12-22 (LEDGER_1): six checks land; the 2.4.0 row of the history lists them. 14.10 item 8 narrowed, item 10 removed; 4.3 names the superseded K-L6 as having no requirement entry. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A45-X5
@@ -966,7 +966,7 @@ documents:
   tier: 1
   lifecycle: AUTHORED
   owner: Crystalka
-  version: 0.1.5
+  version: 0.1.6
   first_authored: 2026-07-15
   last_modified: 2026-12-22
   content_language: en
@@ -975,7 +975,7 @@ documents:
   last_modified_commit: 6888246
   review_cadence: on-status-transition
   last_review_date: 2026-12-22
-  last_review_event: 'REV_5B (CORPUS_REVISION_1) 2026-12-22 -- PATCH 0.1.4 -> 0.1.5: two passages that quoted the old Persistence README follow the new one. The document stays AUTHORED and is not ratified.'
+  last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 0.1.5 -> 0.1.6: a save carries the world seed and the tick, and no RNG stream state. The document stays AUTHORED.'
   reviewer: Crystalka
   special_case_rationale: 'Tier 1 AUTHORED override (forbidden pair; precedent DOC-A-K_CLOSURE_REPORT): authored-proposal SKELETON of the missing A7 cross-cutting contract per ARCHITECTURE_DECOMPOSITION_CONTRACTS_SESSION_20260715 §7 — invariants and boundaries only; save-system implementation stays deferred to its milestone (that deferral is ratified per MIGRATION_PLAN §8.1). Tier 1 per FRAMEWORK §3.4; AUTHORED because unratified — preamble marks normative-target, NOT current truth; LOCKED docs prevail until ratification per FRAMEWORK §7.'
 - register_id: DOC-A-PHASE_A_PRIME_SEQUENCING
@@ -1158,7 +1158,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 1.6.0
+  version: 1.6.1
   first_authored: 2026-07-18
   last_modified: 2026-12-22
   content_language: en
@@ -1166,7 +1166,7 @@ documents:
   title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
   review_cadence: on-change
   last_review_date: 2026-12-22
-  last_review_event: REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.
+  last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.6.0 -> 1.6.1: the remaining getters, the render commands that exist, and no batching helper.'
   reviewer: Crystalka
 - register_id: DOC-A-VISUAL_ENGINE
   path: docs/architecture/historical/VISUAL_ENGINE.md
@@ -1338,15 +1338,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.1
+  version: 2.0.2
   first_authored: 2026-07-17
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: mixed
   next_review_due: 2027-06-11
   title: Dual Frontier development methodology
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: 'PATCH 2.0.0 -> 2.0.1 2026-12-22 (REV_6 (CORPUS_REVISION_1)): section 7.1 names the waves that replaced M8 to M10, and the ROADMAP entry of the reference list says what ROADMAP now is. No lifecycle transition (LOCKED).'
+  last_review_date: 2026-12-23
+  last_review_event: 'PATCH 2.0.1 -> 2.0.2 2026-12-23 (LEDGER_1): section 5.2 names the workflow that builds the solution and runs the suite. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
   requirements_authored:
   - REQ-Q-A07-6

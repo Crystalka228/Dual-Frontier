@@ -34,7 +34,7 @@ public sealed class StrongTypeContainerMetaTests
             "types of the shared context, which is not collectible (MOD_OS_ARCHITECTURE section 1.4)",
         ["src/DualFrontier.Core/Bus/DomainEventBus.cs: DomainEventBus._handlers"] =
             "a key lives while it has a subscriber, whose delegate holds the type anyway; "
-            + "the unload of a mod removes its subscriptions",
+            + "the unload of a mod removes those made through the mod API",
         ["src/DualFrontier.Contracts/Attributes/SystemAccessAttribute.cs: SystemAccessAttribute.Reads"] =
             "an instance lasts as long as who reflected it; the static that keeps one is stored with the mod's types",
         ["src/DualFrontier.Contracts/Attributes/SystemAccessAttribute.cs: SystemAccessAttribute.Writes"] =
@@ -77,6 +77,7 @@ public sealed class StrongTypeContainerMetaTests
                 Index _derived;
                 Type[] Array { get; }
                 ConditionalWeakTable<Type, string> _weak;
+                ConditionalWeakTable<string, List<Type>> _weakByName;
                 Dictionary<string, int> _strings;
                 Type _one;
             }
@@ -92,6 +93,7 @@ public sealed class StrongTypeContainerMetaTests
             "s.cs: Sample._lazy",
             "s.cs: Sample._aliased",
             "s.cs: Sample._derived",
-            "s.cs: Sample.Array");
+            "s.cs: Sample.Array",
+            "s.cs: Sample._weakByName");
     }
 }

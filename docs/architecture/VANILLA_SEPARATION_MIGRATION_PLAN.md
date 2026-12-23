@@ -5,7 +5,7 @@ category: A
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 1.6.0
+version: 1.6.1
 first_authored: 2026-07-18
 last_modified: '2026-12-22'
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q2
 title: Vanilla Separation Migration Plan -- waves, gates, decision catalog, and the ownership map for dissolving the game-in-engine Domain layer (successor to historical/MIGRATION_PLAN_KERNEL_TO_VANILLA.md)
 review_cadence: on-change
 last_review_date: 2026-12-22
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22 -- MINOR 1.5.2 -> 1.6.0. New section 8 carries the content of M8 to M10 under its waves; the W5 gate is corrected and the order of Combat and Magic is open.'
+last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.6.0 -> 1.6.1: the remaining getters, the render commands that exist, and no batching helper.'
 reviewer: Crystalka
 ---
 

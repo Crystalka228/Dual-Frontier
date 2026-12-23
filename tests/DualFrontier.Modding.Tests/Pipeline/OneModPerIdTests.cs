@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
@@ -214,4 +215,51 @@ public sealed class OneModPerIdTests
     private static IReadOnlyList<string> Tokens(ApplyHarness h)
         => h.Pipeline.GetKernelCapabilitiesForTests().Capabilities
             .OrderBy(t => t, StringComparer.Ordinal).ToList();
+
+    [Fact]
+    public void AReusedSharedMod_IsJudgedByTheManifestOfItsLoad()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string directory = mods.CopyFixture("tests.shared.events");
+        h.Apply(directory).Success.Should().BeTrue();
+
+        WriteSharedManifest(directory, ",\"dependencies\":[{\"id\":\"tests.absent\"}]");
+
+        h.Apply(directory).Success.Should().BeTrue("what changed on disk counts after a restart");
+    }
+
+    [Fact]
+    public void ARefusedSharedMod_StaysRefused_WhenOnlyItsFileIsMended()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string directory = mods.CopyFixture("tests.shared.events");
+        WriteSharedManifest(directory, ",\"dependencies\":[{\"id\":\"tests.absent\"}]");
+        h.Apply(directory).Success.Should().BeFalse();
+
+        WriteSharedManifest(directory, "");
+
+        h.Apply(directory).Success.Should().BeFalse("the loaded manifest still names the absent mod");
+    }
+
+    [Fact]
+    public void TheApiVersionOfASharedMod_IsChecked()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string directory = mods.CopyFixture("tests.shared.events");
+        WriteSharedManifest(directory, ",\"apiVersion\":\"^99.0.0\"");
+
+        PipelineResult result = h.Apply(directory);
+
+        result.Success.Should().BeFalse();
+        result.Errors.Should().ContainSingle().Which.Kind.Should().Be(ValidationErrorKind.IncompatibleVersion);
+    }
+
+    private static void WriteSharedManifest(string directory, string more)
+        => File.WriteAllText(
+            Path.Combine(directory, "mod.manifest.json"),
+            "{\"manifestVersion\":\"3\",\"id\":\"tests.shared.events\",\"name\":\"shared\","
+            + "\"version\":\"1.0.0\",\"kind\":\"shared\"" + more + "}");
 }
