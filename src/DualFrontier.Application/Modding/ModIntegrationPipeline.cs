@@ -523,7 +523,8 @@ internal sealed class ModIntegrationPipeline
         foreach (LoadedMod mod in batch.Mods)
         {
             var api = new RestrictedModApi(
-                mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities);
+                mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities,
+                ownContext: _scheduler.ContextOfMod($"{mod.ModId} (outside its systems)", mod.ModId));
             mod.Api = api;
             _registry.RegisterRestrictedModApi(mod.ModId, api);
 

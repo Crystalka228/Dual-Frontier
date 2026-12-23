@@ -60,6 +60,9 @@ public sealed class SystemExecutionContext
         _managedStorageResolver = managedStorageResolver;
     }
 
+    /// <summary>The owning mod; null for the core.</summary>
+    internal string? ModId => _modId;
+
     /// <summary>The buses, or null when the scheduler was built without them.</summary>
     internal IGameServices? Services => _services;
 

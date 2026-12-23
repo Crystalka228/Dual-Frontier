@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.2 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -339,17 +339,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.3
+  version: 1.2.4
   first_authored: 2026-07-15
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q3
   title: Event buses (authored rework; capacity truths pinned)
   supersedes:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
-  last_review_date: 2026-12-22
-  last_review_event: LEDGER_1 2026-12-22 -- PATCH 1.2.2 -> 1.2.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-23
+  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.3 -> 1.2.4. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.6.1
+  version: 1.7.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- PATCH 1.6.0 -> 1.6.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: MOD_HANDLER_FAULT 2026-12-23 -- MINOR 1.6.1 -> 1.7.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.3.0
+  version: 3.3.1
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: MINOR 3.2.2 -> 3.3.0 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 3.3.0 -> 3.3.1 2026-12-23 (MOD_HANDLER_FAULT). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011

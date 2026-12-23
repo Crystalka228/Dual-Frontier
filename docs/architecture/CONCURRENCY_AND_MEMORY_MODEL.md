@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.2.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.2 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'MOD_HANDLER_FAULT 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -244,7 +244,7 @@ It does not guarantee the following:
 
 - **Native → managed (exists, keep).** No C++ exception crosses the DLL boundary: every `extern "C"` returns a status code or sentinel and swallows via `catch (...)` (KERNEL_ARCHITECTURE §5 (C ABI conventions) — "immutable"; `capi.cpp` throughout, including the targeted `catch (const std::logic_error&)` at `capi.cpp`).
 - **Managed → native (normative, symmetric).** No managed exception may unwind through a reverse-P/Invoke frame: every `[UnmanagedCallersOnly]` entry point (`ManagedSystemDispatcher.OnBatch`, bus drain callbacks) must catch-all and convert to status before returning to native. UB otherwise.
-- **Subscriber fault isolation MUST be symmetric across delivery modes, and is.** Law: each subscriber is isolated in both modes, and a mod-origin fault routes to the `IModFaultSink` in both. `DomainEventBus.DeliverSync` and `InvokeDeferred` both catch per subscriber and route through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported to the `IModFaultSink` and delivery continues, and the mod is quarantined as for a fault in `Update`; a core-origin fault, or one from a subscription that captured no context, is rethrown. Core-origin fault policy is the recorded decision **D2** (ratified 2026-07-18; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`): catch, record with full context (origin, system/subscriber identity, exception) on the existing logging surface — no new sink abstraction — then **rethrow**; fail-fast preserved. A half-executed core handler leaves undefined sim state, so masking it is forbidden. The record is a line on standard error with the stack, in every build and once for each context, and the managed bus keeps no counters (EVENT_BUS §7 (observability)).
+- **Subscriber fault isolation MUST be symmetric across delivery modes, and is.** Law: each subscriber is isolated in both modes, and a mod-origin fault routes to the `IModFaultSink` in both. `DomainEventBus.DeliverSync` and `InvokeDeferred` both catch per subscriber and route through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported to the `IModFaultSink` and delivery continues, and the mod is quarantined as for a fault in `Update`; a core-origin fault, or one from a subscription without a context, is rethrown. A handler that a mod subscribed through its API is never without one (MOD_OS_ARCHITECTURE §4.2). Core-origin fault policy is the recorded decision **D2** (ratified 2026-07-18; `EVT-2026-07-18-EQ_A1_FAULT_SYMMETRY`): catch, record with full context (origin, system/subscriber identity, exception) on the existing logging surface — no new sink abstraction — then **rethrow**; fail-fast preserved. A half-executed core handler leaves undefined sim state, so masking it is forbidden. The record is a line on standard error with the stack, in every build and once for each context, and the managed bus keeps no counters (EVENT_BUS §7 (observability)).
 - **System faults cross at the scheduler under the same policy.** `ParallelSystemScheduler.ExecutePhase` catches around each `Update` and routes through `SystemExecutionContext.RouteFault`: a mod-origin fault is reported and the mod is quarantined (ENGINE_LIFECYCLE_AND_TRANSACTIONS §2.3 (mod fault handling)) while the phase and its flush complete; a core-origin fault is recorded and rethrown.
 - **Native-side subscriber callbacks** are user code on publisher/kernel threads: batched-callback adapters isolate per batch and report status; the Fast tier's ≤1 ms budget stays advisory-monitored (`FastTierContractMonitor`, EVENT_BUS §3/§7) until a fault-handler consumer lands.
 
@@ -286,6 +286,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.1 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §7 says that a handler of a mod always has a context. |
 | 1.2.0 | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** The Vulkan row names the frame capture. Posted work (§1.1, §4 edge 13), two owners of the pause (§2.2, edge 12), the refusal at the shutdown (§6). §1 T8, §2.4 and §5.1: the threads and the lock of the development bridge. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** The ownership table loses the row of the deleted intent batcher and says that `TickScheduler` holds one counter. No rule changes. The thread inventory says that the native pools live only during the bootstrap. §1, §2, §5.1, §6.1 and §7 follow the fault path and the shutdown as built: the `ModFaultLog` thread, the fault state and its leaf locks, one deadline for the fence, and the written core record. §2.2 and §3.4 name the installed graph by its field, `_graph`. The delivery-mode memory of the bus is weak. Line numbers into source files that moved are gone; files and members are named. Section 8 names the workflow that runs the suite. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |

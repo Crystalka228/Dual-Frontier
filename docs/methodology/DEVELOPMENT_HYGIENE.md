@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 3.3.0
+version: 3.3.1
 first_authored: 2026-06-29
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Development hygiene
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'MINOR 3.2.2 -> 3.3.0 2026-12-23 (DEVBRIDGE_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 3.3.0 -> 3.3.1 2026-12-23 (MOD_HANDLER_FAULT). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 risks_referenced:
 - RISK-011
@@ -86,7 +86,7 @@ tools/
 DualFrontier.sln              the managed solution (section 2)
 global.json                   SDK pin (section 6)
 Directory.Build.props         root MSBuild props (TreatWarningsAsErrors=true; CompileShaders target)
-Directory.Build.targets       the library with the development bridge, for a build with DevBridge=true
+Directory.Build.targets       the native library beside the output of a project that carries it (section 3)
 Directory.Packages.props      Central Package Management (single version source)
 game.manifest.json            the product manifest (root mods); the Launcher csproj copies it to its output
 README.md LICENSE .editorconfig .gitattributes .gitignore .gitleaksignore CppProperties.json
@@ -158,7 +158,7 @@ cmake --build native/DualFrontier.Core.Native/build
 - **Ninja is single-config: outputs land at the build ROOT `native/DualFrontier.Core.Native/build/`, with NO `Release/` subdirectory** -- `DualFrontier.Core.Native.so` plus `df_native_selftest`. This is the path the `.so` copy items below point at.
 - The build tree is **generator-specific and not portable**: a `build/` directory configured by one generator refuses reconfiguration by another (`CMakeCache.txt directory ... is different`). A tree from another generator must be deleted, not reconfigured: `rm -rf native/DualFrontier.Core.Native/build`. The directory is git-ignored, so deleting it touches no tracked file. `native/DualFrontier.Core.Native/out/` is git-ignored residue of a Windows-era IDE preset and is not a build tree.
 - Selftest: `./native/DualFrontier.Core.Native/build/df_native_selftest` prints `ALL PASSED` as its last line and exits 0.
-- The Windows arm (the MSVC branch of `CMakeLists.txt`, the `build\Release\*.dll` items of the csproj files) stays in those files; it is neither exercised nor supported on the reference host, and no Windows invocation is law here.
+- The Windows arm (the MSVC branch of `CMakeLists.txt`, the `.dll` lines of `Directory.Build.targets`) stays in those files; it is neither exercised nor supported on the reference host, and no Windows invocation is law here.
 
 **Native kernel with the development bridge** (IDENTITY_AND_ABI_CONTRACT section 3.7), in a tree of its own so that the
 normal one stays as it is:
@@ -190,7 +190,7 @@ native/DualFrontier.Core.Native/build-devbridge/df_native_selftest
   root `Directory.Build.targets` does the rest, for Linux and for the Windows arm, in a normal build and in one with the bridge. The
   carriers: `git grep -l CarriesNativeLibrary -- '*.csproj'`.
 - `DllImport` uses the bare name `"DualFrontier.Core.Native"` (`NativeMethods.cs`), which default .NET probing resolves to `<name>.so` on Linux -- no managed rename is needed.
-- Build the native tree BEFORE the managed solution: a missing library makes the `Exists` guard skip the copy silently, and the failure surfaces as `DllNotFoundException` at test time, not as a build error.
+- Build the native tree BEFORE the managed solution: without the library a normal build copies none and says nothing, and the failure surfaces as `DllNotFoundException` at test time, not as a build error.
 - A git worktree carries none of the git-ignored build outputs. When the worktree's native inputs are identical to the donor checkout's (`git diff --quiet <donor-commit> <worktree-commit> -- native/` exits 0), copy the donor's built `DualFrontier.Core.Native.so` (and `df_native_selftest` where the selftest is to run) into the same relative path of the worktree instead of rebuilding. When they differ -- the work under review changes `native/` -- build the worktree's own native tree with the canonical commands above: a copied library would exercise the donor's code, not the change, and the suite and selftest would pass without testing it. A count taken in a worktree without the library is not a measurement.
 
 **Single project:**
@@ -306,6 +306,7 @@ Tier 1 LOCKED amendment ratification follows FRAMEWORK §7.2 (via the `PROJECT_A
 
 ## Change history
 
+- **v3.3.1 (2026-12-23)** -- MOD_HANDLER_FAULT. Sections 1 and 3 follow the one file that carries the native library. **PATCH** per section 8 rule 3.
 - **v3.3.0 (2026-12-23)** -- DEVBRIDGE_1. Section 3 says how to build the kernel and the solution with the development bridge. Section 2 counts and lists the projects of the bridge; section 3 says what a change to the loop owes it. The map of section 1 names the tools of the bridge. **MINOR** per section 8 rule 3: new tooling.
 - **v3.2.2 (2026-12-22)** -- LEDGER_1. The repository map and section 3 name `.github/workflows/suite.yml`. Section 6: the child builds of a test turn node reuse off themselves. Operator ruling 2026-12-23: the whole chain runs once, at the end of a cascade; before that a commit tests what it touches and its neighbours on a contract. Section 3: one property and one file carry the native library. **PATCH** per section 8 rule 3.
 - **v3.2.1 (2026-12-22)** -- REV_6 (CORPUS_REVISION_1). The root logs of a run in May and the two files of the retired
