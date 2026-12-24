@@ -61,6 +61,55 @@ public sealed class MenuTests
         (await game.EndAsync()).Should().Be(0);
     }
 
+    /// <summary>
+    /// The files change while the game runs, as they do for an author who builds his mod. The new version takes the
+    /// place of the old one and finds the weather that was there; a file that is no assembly changes nothing.
+    /// </summary>
+    [PublishedFact(PublishedKind.WithTheBridge, starts: true)]
+    public async Task Weather_IsRestartedFromAnotherFile_AndARefusedFile_LeavesItRunning()
+    {
+        using var copy = new GameCopy(PublishedKind.WithTheBridge);
+        string folder = Path.Combine(copy.Folder, "mods", "DualFrontier.Mod.Weather");
+        string assembly = Path.Combine(folder, "DualFrontier.Mod.Weather.dll");
+        string manifest = Path.Combine(folder, "mod.manifest.json");
+        await using Game game = await Game.StartAsync(copy);
+        (byte, byte, byte) clearSky = await game.SkyAsync();
+        await game.OpenTheMenuAsync();
+        await game.PressAsync("Space", "Enter");
+        await game.UntilTheLogSaysAsync($"the mods were changed: on: {Weather}");
+        await game.StepAsync(400);
+        (byte, byte, byte) weather = await game.SkyAsync();
+        weather.Should().NotBe(clearSky);
+
+        await game.OpenTheMenuAsync();
+        FrameImage before = await game.PictureAtRestAsync();
+        File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"0.1.0\"", "\"0.1.1\"", StringComparison.Ordinal));
+        // What lies behind the end of an assembly is not read, but the bytes are others.
+        File.WriteAllBytes(assembly, [.. File.ReadAllBytes(assembly), 0]);
+        await game.UntilItLooksOtherThanAsync(before);
+        await game.PressAsync("R", "Enter");
+        await game.UntilTheLogSaysAsync($"the mods were changed: loaded anew: {Weather}");
+
+        (await game.StatusAsync()).Mods.Single(mod => mod.Id == Weather).Version.Should().Be("0.1.1");
+        await game.StepAsync(2);
+        (await game.SkyAsync()).Should().Be(weather, "the new version paints the weather that it finds");
+
+        await game.OpenTheMenuAsync();
+        File.WriteAllText(assembly, "no assembly");
+        await game.PressAsync("R", "Enter");
+        await game.UntilTheLogSaysAsync("a change of the mods was refused: nothing changed");
+
+        // The menu stays open after a refusal.
+        await game.PressAsync("Escape");
+        await game.StepAsync(2);
+        (await game.SkyAsync()).Should().Be(weather);
+        EngineStatus status = await game.StatusAsync();
+        status.Mods.Single(mod => mod.Id == Weather).Version.Should().Be("0.1.1");
+        status.Systems.Should().Contain(system => system.Owner == "mod." + Weather);
+        status.Degraded.Should().BeFalse();
+        (await game.EndAsync()).Should().Be(0);
+    }
+
     [PublishedFact(PublishedKind.WithTheBridge, starts: true)]
     public async Task AModThatBreaks_ShowsItsMark_AndTheMenuItsReason()
     {
@@ -182,6 +231,32 @@ public sealed class MenuTests
                 picture.SavePng(seen);
                 comparison.Difference?.SavePng(Path.ChangeExtension(seen, ".difference.png"));
                 Assert.Fail($"The picture is not that of {reference}: {comparison.Summary}. It is at {seen}");
+            }
+        }
+
+        /// <summary>The picture when two in a row are the same.</summary>
+        public async Task<FrameImage> PictureAtRestAsync()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            FrameImage picture = Value(await _client.CaptureFrameAsync());
+            while (true)
+            {
+                await Task.Delay(100);
+                FrameImage next = Value(await _client.CaptureFrameAsync());
+                if (next.Rgb.AsSpan().SequenceEqual(picture.Rgb))
+                    return next;
+                clock.Elapsed.Should().BeLessThan(Limit, "the menu comes to rest");
+                picture = next;
+            }
+        }
+
+        public async Task UntilItLooksOtherThanAsync(FrameImage before)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            while (Value(await _client.CaptureFrameAsync()).Rgb.AsSpan().SequenceEqual(before.Rgb))
+            {
+                clock.Elapsed.Should().BeLessThan(Limit, "the menu shows what has changed on the disk");
+                await Task.Delay(100);
             }
         }
 

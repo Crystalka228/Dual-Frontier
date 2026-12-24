@@ -3637,7 +3637,7 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.0
   first_authored: 2026-12-24
@@ -5398,14 +5398,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-23
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: DualFrontier.Distribution module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas; the pictures of the mod menu.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2A 2026-12-24: the test of a restart from changed files; the pictures of the mod menu drawn anew.'
 - register_id: DOC-F-MODS
   path: mods/README.md
   project: Dual Frontier
@@ -17022,3 +17022,76 @@ audit_trail:
     - F-115
     - F-116
     - F-117
+- id: EVT-2026-12-24-UI_2A
+  date: 2026-12-24
+  event: UI_1 stage 2, part A executed -- a change of the mods is one transaction. The old version of a mod runs until the new one is proven, and goes on with its state when the new one is refused; the key R and a button restart a mod from the disk, a mark says that a newer version lies there, and each mod says in two languages what it does.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-ROADMAP
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-CONTRACTS_V2
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-SCHEDULER_ARCHITECTURE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-UI_2A_BRIEF
+  - DOC-F-DISTRIBUTION
+  - DOC-F-MODS-WEATHER
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-LAUNCHER-MODMENU
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-A-THREADING_V2
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  commits:
+    range: 65b94a9..(the closure commit carries this entry)
+    key_commits:
+    - 5cb791e
+    - e0601fb
+    - c1fdf95
+    - ef7bd97
+    - 7080abc
+    - 0548a64
+    - 51b23cc
+    - 622971e
+    - 1ede62f
+    - 4ffade1
+    - 6e67dec
+    - 7f6d311
+    - 4551077
+    - dba7f09
+    - c81a18b
+    - b840321
+    - 22b15a5
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-24: what runs is not let go before the new one runs (K-39), built on the exchange that the engine had (K-40), with the architecture documents read first (K-42); the pictures of the menu (K-38, K-53); a description in the manifest (K-30); merging alone on this day (K-47); the stubs go with W5 and their subjects are designed one by one (K-51). Rulings V-12 to V-29 are in the run home.
+
+
+    LAW. Every load of a mod has a number, and contexts, faults, handlers, queued events, contracts and capabilities belong to a load and not to an id. MOD_OS_ARCHITECTURE 1.11.0 holds the order of the transaction, ENGINE_LIFECYCLE_AND_TRANSACTIONS 1.3.0 closes its open question on it.
+
+
+    LEDGER. F-115 closed. F-118 and F-119 enter: the two versions hear each other while one is started, and a core system that comes back keeps its handlers after a refusal. F-58 and F-100 have a dated line.
+
+
+    REVIEW. Two lenses read the design and two the code: twenty-eight findings, all repaired. The core of the transaction held in thousands of random changes; the choice in the menu did not in some worlds, and a reloaded weather mod left the scene clear in a storm. Three more read the repairs, round after round, and gave thirty-seven findings, repaired as well. From them came the largest one: the program ended when a chosen mod lost its folder while the menu read the disk again, a defect that the repairs before had brought in.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 3776 total = 3769 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 125 passed and 4 skipped, Core.Interop.Tests 276 passed.
+
+
+    LIVE. A Debug build on the graphics card, on a virtual display, by the keys: the scenario mod, which carries the whole scene, was restarted at tick 300 and again at tick 600. Fifty colonists and their 255 things kept their places, the picture was back after one tick, the scene went on healthy to tick 603 and stopped cleanly with no warning. In the published folder Weather was restarted from changed files, kept the colour of the sky, and ran on when the next file was no assembly.
+
+
+    FRICTION. The architect took two settled questions for open ones; the documents held the answers. Since then they are searched first, and a knowledge base over them answers before a file is opened.
+  cross_references:
+    ledger_rows:
+    - F-58
+    - F-100
+    - F-115
+    - F-118
+    - F-119

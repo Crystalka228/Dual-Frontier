@@ -7,14 +7,14 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: '2026-12-23'
-last_modified: '2026-12-23'
+last_modified: '2026-12-24'
 content_language: en
 next_review_due: null
 title: DualFrontier.Distribution module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas; the pictures of the mod menu.'
+last_review_date: '2026-12-24'
+last_review_event: 'UI_2A 2026-12-24: the test of a restart from changed files; the pictures of the mod menu drawn anew.'
 ---
 
 # distribution
@@ -78,7 +78,7 @@ The game is `DualFrontier.Launcher` in that folder. Both folders are ignored by 
 | `Published/FolderContentTests` | the exact files (`PublishedFiles.cs` is the list), no part of the bridge in `dist/`, only the optional mods with `hotReload` | the published folders |
 | `Published/OptionalModTests` | Weather goes into the running colony of `dist/` and out of it, and its load context is collected. It composes the engine of the test over the folder and starts no window | `dist/`, the native library |
 | `Published/PlayerStartTests` | a copy of `dist/` outside the repository shows a colony that moves until its window is closed; each of the broken copies says in one line what is missing | `dist/`, Xvfb, the software Vulkan driver |
-| `Published/MenuTests` | in a copy of `dist-devbridge/` the keys switch Weather on in the mod menu, it colours the sky, and they switch it off; a mod that breaks shows its mark and its reason. Three pictures | `dist-devbridge/` and the same |
+| `Published/MenuTests` | in a copy of `dist-devbridge/` the keys switch Weather on in the mod menu, it colours the sky, and they switch it off; it is restarted from changed files and runs on when the next ones are refused; a mod that breaks shows its mark and its reason. Three pictures | `dist-devbridge/` and the same |
 | `Published/PictureTests` | a copy of `dist-devbridge/` after 60 ticks looks like the reference picture and ends cleanly | `dist-devbridge/` and the same |
 
 - **They never publish.** A folder that is missing, of another commit, or older than a changed source proves
