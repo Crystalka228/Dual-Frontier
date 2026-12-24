@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.6
+version: 2.0.7
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 2.0.5 -> 2.0.6. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 2.0.6 -> 2.0.7. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -122,15 +122,15 @@ The world is not thread-safe, except for the string pool and the tables of maps,
 | # | Resource | Owner and creation | Touched by | Released | Failed construction; second | Pinned by |
 |---|---|---|---|---|---|---|
 | R12 | load contexts: collectible per regular mod, one shared | `ModLoader` under the pipeline | main thread | unload 6 and 7 at S4; the shared context never (MOD_OS §5.2) | a failed `Apply` unloads the batch; an unknown id is a no-op | `M73Step7Tests`, `M73Phase2DebtTests`, `ApplyTransactionTests.ARejectedOnDiskMod_ReleasesItsLoadContextAndItsTokens`, `WeatherWaveGateTests.Unload_AfterTicking_ReleasesTheModAlc_TickPathHoldsNoTypeKey`; none at session exit |
-| R17 | mod system instances, `ModSubScheduler` | `ModRegistry`; `RegisterSystem` | the scheduler | removed at unload 3; `OnDispose` runs at unload 3.5 | a rejected batch disposes them like an unload; no-op | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown` |
+| R17 | mod system instances, component claims | the `ModSubScheduler` of the load, kept by `ModRegistry`; `RegisterSystem`, `RegisterComponent` | the scheduler | the unit is closed at unload 3: claims gone, systems in no further graph; `OnDispose` runs at unload 3.5 | a rejected batch disposes them like an unload; no-op, a system is disposed once | `SdkSystem_Unload_FiresOnDispose_ThroughSubSchedulerTeardown`, `ModRegistryUnitsTests` |
 | R7 | domain-bus subscriptions made through `IModApi` or `ISystemContext` | the mod's `RestrictedModApi`; `Subscribe` | publisher and flush threads | unload 1 | a rejected batch drops them; no-op | `UnloadMod_DropsBusSubscriptions_Step1` |
 | R26 | domain-bus subscriptions a `SystemBase` makes itself through `SystemBase.Services`: `NeedsSystem`, `MovementSystem`, `JobSystem`, `InventorySystem` | `DomainEventBus`, by the mod of the captured context | publisher and flush threads | unload 1, `DropHandlersOf` | a refused batch drops them; no-op | `ScenarioUnloadTests`, `HandlersOfAModTests` |
 | R27 | `DevBridgeHost`: the socket and its file, the accept, read and reply threads, the `GCHandle` of the managed table; `LogTee` over `Console` (bridge builds, with the flag) | `Program.Main`; `LauncherDevBridge.Open` after the renderer, before `GameLoop.Start` | its own threads; the sim thread and the main thread run its requests; it borrows the world inside posted work only | `Close`, after the last frame and before S1. The handle goes with the last call that runs | a refused socket throws before a thread exists; no-op | `HostTests`, `BridgeSocketTests`, `ModUnloadTests` |
 | R7 | native-subscription `GCHandle`s | `ManagedBusBridge`; `Subscribe*` | no production subscriber | S5 `Shutdown` | a refused subscription is not tracked; `Shutdown` repeats | none for the handles |
 | R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch drops them; no-op | `ApplyTransactionTests` |
-| R14 | mod contracts | `ModContractStore`; `PublishContract` | mods | unload 2 | revoked by a failed `Apply`; no-op | `UnloadMod_RevokesContracts_Step2` |
+| R14 | mod contracts, each of one load | `ModContractStore`; `PublishContract` | mods | unload 2 | revoked by a failed `Apply`; no-op | `UnloadMod_RevokesContracts_Step2`, `ContractStoreLoadsTests` |
 | R18 | capability-ledger owner rows | the pipeline; at load | `Apply`, capability checks | unload 2.5; shared owners never | removed by rollback; no-op | `WeatherWaveGateTests.OwnershipLifecycle_SharedPersistsAcrossRegularUnload`, `.ValidationFailureRollback_LeavesNoPhantomRegularOwnership` |
-| R19 | per-mod API map, pending world seeders | `ModRegistry` | `Apply`, `ISystemContext` | API at unload 3; seeders run once inside `Apply` | a rejected batch drops both; no-op | `ApplyTransactionTests`, `PendingSeederRollbackTests` |
+| R19 | the API of a load, its queued world seeders | the `ModSubScheduler` of the load | `Apply`, `ISystemContext` | API at unload 3; seeders run once inside `Apply` | a rejected batch drops both; no-op | `ApplyTransactionTests`, `PendingSeederRollbackTests` |
 
 ### §2.4 GPU, window and process
 
@@ -265,6 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. |
 | 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. R10 names what the views are drawn with. Law 2, law 3, R26 and S4: the unload of a mod takes all its handlers off the bus. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |

@@ -7,27 +7,16 @@ using DualFrontier.Contracts.Modding;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Result of loading a single shared mod (MOD_OS_ARCHITECTURE §1.2, §5) —
-/// the manifest, the singleton <see cref="SharedModLoadContext"/> the
-/// assembly is hosted in, the loaded assembly itself, and the list of
-/// public types it exports for use by regular mods.
-///
-/// Shared mods have no <see cref="IMod"/> entry point: they are pure type
-/// vendors. <see cref="LoadedMod"/> is the corresponding record for regular
-/// mods (which do have an entry point).
+/// A shared mod as <see cref="ModLoader.LoadSharedMod"/> loaded it (MOD_OS_ARCHITECTURE section 1.2, load graph
+/// invariants). It has no entry point: it only gives types to other mods. A regular mod, which has one, is a
+/// <see cref="LoadedMod"/>.
 /// </summary>
 /// <param name="ModId">Unique identifier from <see cref="ModManifest.Id"/>.</param>
-/// <param name="Manifest">Parsed manifest metadata; <c>Manifest.Kind</c> equals <see cref="ModKind.Shared"/>.</param>
-/// <param name="Context">
-/// Process-wide shared ALC that owns this assembly. Always the same
-/// instance for every <c>LoadedSharedMod</c> in the session per §5.1.
-/// </param>
-/// <param name="Assembly">The shared mod's loaded assembly.</param>
+/// <param name="Manifest">Parsed manifest metadata; its kind is <see cref="ModKind.Shared"/>.</param>
+/// <param name="Context">The one shared context of the session, the same for every shared mod.</param>
+/// <param name="Assembly">The loaded assembly.</param>
 /// <param name="ExportedTypes">
-/// Public types exported by the assembly (records, classes, interfaces,
-/// enums, structs). Captured for downstream M4.2/M4.3 work
-/// (capability registry refresh, contract type scans); M4.1 does not
-/// consume them.
+/// The public types of the assembly. All of them load, or the mod is refused.
 /// </param>
 internal sealed record LoadedSharedMod(
     string ModId,
@@ -38,4 +27,7 @@ internal sealed record LoadedSharedMod(
 {
     /// <summary>The full path of the file the assembly was read from. The assembly itself does not know it.</summary>
     public string AssemblyPath { get; init; } = string.Empty;
+
+    /// <summary>The files the mod was loaded from; null for a mod that was built in memory.</summary>
+    public ModFileStamp? Files { get; init; }
 }

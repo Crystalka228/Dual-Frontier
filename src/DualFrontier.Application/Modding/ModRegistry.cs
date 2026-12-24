@@ -13,13 +13,13 @@ using DualFrontier.Core.ECS;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Holds what the mods registered through <see cref="RestrictedModApi"/>, by owning mod, next to
-/// the core systems. The dependency graph and the scheduler metadata are built from it, and
-/// <see cref="RemoveMod"/> takes out what one mod put in.
+/// Holds what the mods registered through <see cref="RestrictedModApi"/>, one <see cref="ModSubScheduler"/>
+/// for each load of a mod, next to the core systems. The dependency graph and the scheduler metadata are built
+/// from it.
 ///
 /// <para>
-/// It also resolves a mod id to that mod's API, which is how a system reaches its managed stores
-/// and the capability gate.
+/// A member that takes an id means the unit of the id that is neither hidden nor closed. While a mod is exchanged
+/// there can be two of them, and then only a unit says which load is meant, so a question by id throws.
 /// </para>
 ///
 /// <para>
@@ -29,14 +29,10 @@ namespace DualFrontier.Application.Modding;
 /// </summary>
 internal sealed class ModRegistry : IManagedStorageResolver
 {
-    private readonly Dictionary<Type, string> _componentOwners = new();
     private readonly List<SystemRegistration> _coreSystems = new();
-    private readonly List<SystemRegistration> _modSystems = new();
 
-    private readonly Dictionary<string, RestrictedModApi> _restrictedModApis = new();
-
-    // The sub-scheduler of a mod disposes the mod's systems when it leaves.
-    private readonly Dictionary<string, ModSubScheduler> _modSubSchedulers = new();
+    // In the order they were opened, which is the order of the mods in the graph.
+    private readonly List<ModSubScheduler> _units = new();
 
     private ISystemServices? _systemServices;
     private Func<long> _tickSource = static () => 0L;
@@ -84,30 +80,146 @@ internal sealed class ModRegistry : IManagedStorageResolver
     internal void SetSystemServices(ISystemServices services)
         => _systemServices = services ?? throw new ArgumentNullException(nameof(services));
 
-    private readonly List<(string ModId, Action<ISystemContext> Seed)> _pendingSeeders = new();
+    // ---- Units ----
+
+    /// <summary>
+    /// Opens the unit of a load. A unit of another load of the mod may be there already.
+    /// </summary>
+    internal ModSubScheduler Open(string modId, int load)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        foreach (ModSubScheduler existing in _units)
+        {
+            if (existing.ModId == modId && existing.Load == load)
+            {
+                throw new InvalidOperationException(
+                    $"[MOD REGISTRY ERROR] Load {load} of mod '{modId}' has a unit already.");
+            }
+        }
+
+        var unit = new ModSubScheduler(modId, load);
+        _units.Add(unit);
+        return unit;
+    }
+
+    /// <summary>
+    /// Takes out what the load registered, but its systems: they give no node to a graph from now on and are
+    /// disposed by <see cref="TearDown"/>, before which the unit stays findable for it.
+    /// </summary>
+    internal void Close(ModSubScheduler unit)
+    {
+        if (unit is null) throw new ArgumentNullException(nameof(unit));
+        unit.Close();
+    }
+
+    /// <summary>Disposes the systems of the load and forgets its unit.</summary>
+    internal void TearDown(ModSubScheduler unit)
+    {
+        if (unit is null) throw new ArgumentNullException(nameof(unit));
+        unit.Teardown();
+        _units.Remove(unit);
+    }
+
+    /// <summary>
+    /// Hides a load that is about to leave: it blocks no claim, gives no system to
+    /// <see cref="GetAllSystems"/> and is passed over by the questions by id. Nothing of it is changed.
+    /// </summary>
+    internal void Hide(ModSubScheduler unit)
+    {
+        if (unit is null) throw new ArgumentNullException(nameof(unit));
+        unit.IsHidden = true;
+    }
+
+    /// <summary>Takes <see cref="Hide"/> back: the load stays after all.</summary>
+    internal void Show(ModSubScheduler unit)
+    {
+        if (unit is null) throw new ArgumentNullException(nameof(unit));
+        unit.IsHidden = false;
+    }
+
+    /// <summary>The units that are neither hidden nor closed, in the order they were opened.</summary>
+    internal IReadOnlyList<ModSubScheduler> UnitsInForce()
+    {
+        var inForce = new List<ModSubScheduler>(_units.Count);
+        foreach (ModSubScheduler unit in _units)
+        {
+            if (IsInForce(unit))
+                inForce.Add(unit);
+        }
+        return inForce;
+    }
+
+    private static bool IsInForce(ModSubScheduler unit) => !unit.IsHidden && !unit.IsClosed;
+
+    private ModSubScheduler? UnitOf(string modId)
+    {
+        ModSubScheduler? found = null;
+        foreach (ModSubScheduler unit in _units)
+        {
+            if (unit.ModId != modId || !IsInForce(unit))
+                continue;
+            if (found is not null)
+            {
+                throw new InvalidOperationException(
+                    $"[MOD REGISTRY ERROR] Mod '{modId}' has the loads {found.Load} and {unit.Load} here, and its " +
+                    "id does not say which one is meant: ask by unit.");
+            }
+            found = unit;
+        }
+        return found;
+    }
+
+    private List<ModSubScheduler> EveryUnitOf(string modId)
+    {
+        var units = new List<ModSubScheduler>();
+        foreach (ModSubScheduler unit in _units)
+        {
+            if (unit.ModId == modId)
+                units.Add(unit);
+        }
+        return units;
+    }
+
+    // Nobody would dispose a system that a unit took in behind its teardown.
+    private void RequireOpen(ModSubScheduler unit)
+    {
+        if (unit is null) throw new ArgumentNullException(nameof(unit));
+        if (unit.IsClosed || !_units.Contains(unit))
+        {
+            throw new InvalidOperationException(
+                $"[MOD REGISTRY ERROR] Load {unit.Load} of mod '{unit.ModId}' has left, so nothing can be " +
+                "registered for it.");
+        }
+    }
+
+    // ---- World seeders ----
 
     /// <summary>
     /// Queues a world seeder, to run once after the graph is rebuilt.
     /// <c>ParallelSystemScheduler.RunOutsideGraph</c> says why a seeder is not a system.
     /// </summary>
     internal void RegisterWorldSeeder(string modId, Action<ISystemContext> seed)
+        => RegisterWorldSeeder(GetOrCreateSubScheduler(modId), seed);
+
+    /// <inheritdoc cref="RegisterWorldSeeder(string, Action{ISystemContext})"/>
+    internal void RegisterWorldSeeder(ModSubScheduler unit, Action<ISystemContext> seed)
     {
-        if (modId is null) throw new ArgumentNullException(nameof(modId));
-        if (seed is null) throw new ArgumentNullException(nameof(seed));
-        _pendingSeeders.Add((modId, seed));
+        RequireOpen(unit);
+        unit.AddSeeder(seed);
     }
 
     /// <summary>
-    /// Hands over the queued seeders and empties the queue, so that a seeder runs once however
-    /// many rebuilds follow.
+    /// Hands over the queued seeders of the units in force and empties their queues, so that a seeder runs once
+    /// however many rebuilds follow.
     /// </summary>
     internal IReadOnlyList<(string ModId, Action<ISystemContext> Seed)> TakePendingSeeders()
     {
-        if (_pendingSeeders.Count == 0)
-            return Array.Empty<(string, Action<ISystemContext>)>();
-
-        var taken = _pendingSeeders.ToArray();
-        _pendingSeeders.Clear();
+        var taken = new List<(string ModId, Action<ISystemContext> Seed)>();
+        foreach (ModSubScheduler unit in UnitsInForce())
+        {
+            foreach (Action<ISystemContext> seed in unit.TakeSeeders())
+                taken.Add((unit.ModId, seed));
+        }
         return taken;
     }
 
@@ -117,6 +229,10 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// </summary>
     internal SystemContextView CreateSeederView(string modId)
         => new SystemContextView(this, modId, _tickSource, system: null);
+
+    /// <inheritdoc cref="CreateSeederView(string)"/>
+    internal SystemContextView CreateSeederView(ModSubScheduler unit)
+        => new SystemContextView(this, unit, _tickSource, system: null);
 
     /// <summary>
     /// Installs the scenario of the distribution, which a mod reads through
@@ -181,148 +297,122 @@ internal sealed class ModRegistry : IManagedStorageResolver
 
     private ISystemServices RequireSystemServices()
         => _systemServices ?? throw new InvalidOperationException(
-            "RegisterSystem<T>(factory) requires ISystemServices — call SetSystemServices first.");
+            "RegisterSystem<T>(factory) requires ISystemServices -- call SetSystemServices first.");
+
+    // ---- Components ----
 
     /// <summary>
-    /// Registers a component type as belonging to the given mod. Throws
-    /// <see cref="InvalidOperationException"/> when the component is already
-    /// owned by another mod, naming both parties.
+    /// <see cref="RegisterComponent(ModSubScheduler, Type)"/> for the unit of the id, opened when there is none.
     /// </summary>
-    /// <param name="modId">Identifier of the owning mod.</param>
-    /// <param name="componentType">Concrete component type to register.</param>
     public void RegisterComponent(string modId, Type componentType)
+        => RegisterComponent(GetOrCreateSubScheduler(modId), componentType);
+
+    /// <summary>
+    /// Claims a component type for a load. Another load of the same mod does not stand in the way: one of the two
+    /// is about to leave.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Another mod in force claims the type; both are named.</exception>
+    internal void RegisterComponent(ModSubScheduler unit, Type componentType)
     {
-        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        RequireOpen(unit);
         if (componentType is null) throw new ArgumentNullException(nameof(componentType));
 
-        if (_componentOwners.TryGetValue(componentType, out string? existing))
+        foreach (ModSubScheduler other in _units)
         {
-            throw new InvalidOperationException(
-                $"[MOD REGISTRY ERROR] Component '{componentType.FullName}' " +
-                $"is already registered by mod '{existing}'. Mod '{modId}' cannot claim it.");
+            if (other.ModId != unit.ModId && IsInForce(other) && other.Claims(componentType))
+            {
+                throw new InvalidOperationException(
+                    $"[MOD REGISTRY ERROR] Component '{componentType.FullName}' " +
+                    $"is already registered by mod '{other.ModId}'. Mod '{unit.ModId}' cannot claim it.");
+            }
         }
 
-        _componentOwners[componentType] = modId;
+        unit.AddComponent(componentType);
     }
 
     /// <summary>
-    /// The component types <paramref name="modId"/> has claimed through
-    /// <see cref="RegisterComponent"/>, ordered by <see cref="Type.FullName"/>.
-    ///
-    /// <para>
-    /// The pipeline allocates native component ids in this order, and К-L4 wants that assignment
-    /// deterministic. A dictionary promises no order.
-    /// </para>
-    ///
-    /// <para>
-    /// Unmanaged and managed component types come together; only the unmanaged ones take a native
-    /// id, and the caller selects.
-    /// </para>
+    /// A snapshot of <see cref="ModSubScheduler.ComponentTypes"/> of the unit of the id; empty when there is none.
     /// </summary>
-    /// <param name="modId">Identifier of the owning mod.</param>
     public IReadOnlyList<Type> ComponentTypesOf(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-
-        var claimed = new List<Type>();
-        foreach (KeyValuePair<Type, string> pair in _componentOwners)
-        {
-            if (pair.Value == modId)
-                claimed.Add(pair.Key);
-        }
-
-        claimed.Sort(static (a, b) => string.CompareOrdinal(a.FullName, b.FullName));
-        return claimed;
+        return UnitOf(modId) is { } unit ? new List<Type>(unit.ComponentTypes) : Array.Empty<Type>();
     }
 
+    // ---- Systems ----
+
     /// <summary>
-    /// Registers a system type as belonging to the given mod. The type must
-    /// carry both <see cref="SystemAccessAttribute"/> and
-    /// <see cref="TickRateAttribute"/>; otherwise an
-    /// <see cref="InvalidOperationException"/> with a remediation hint is
-    /// thrown and the mod is considered to have failed initialization.
+    /// <see cref="RegisterSystem(ModSubScheduler, Type)"/> for the unit of the id, opened when there is none.
     /// </summary>
-    /// <param name="modId">Identifier of the owning mod.</param>
-    /// <param name="systemType">Concrete system type to register.</param>
     public void RegisterSystem(string modId, Type systemType)
+        => RegisterSystem(GetOrCreateSubScheduler(modId), systemType);
+
+    /// <summary>
+    /// Constructs a system for a load and takes it in. The type must carry both
+    /// <see cref="SystemAccessAttribute"/> and <see cref="TickRateAttribute"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It carries one of them not, or it is no system.</exception>
+    internal void RegisterSystem(ModSubScheduler unit, Type systemType)
     {
-        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        RequireOpen(unit);
         if (systemType is null) throw new ArgumentNullException(nameof(systemType));
 
         bool isSystemBase = RequireSystemShape(systemType);
 
         RequireSystemDeclarations(systemType);
 
-        SystemBase instance = isSystemBase
+        unit.AddSystem(isSystemBase
             ? CreateSystemInstance(systemType)
-            : CreateContractAdapter(modId, WrapNewInstance(systemType), systemType);
-        AddModSystem(modId, instance);
+            : CreateContractAdapter(unit, WrapNewInstance(systemType), systemType));
     }
 
     /// <summary>
-    /// The registration drives the graph; the sub-scheduler disposes the system when the mod
-    /// leaves. A system in the first alone would never get its <c>OnDispose</c>.
-    /// </summary>
-    private void AddModSystem(string modId, SystemBase instance)
-    {
-        _modSystems.Add(new SystemRegistration(instance, SystemOrigin.Mod, modId));
-        GetOrCreateSubScheduler(modId).AddSystem(instance);
-    }
-
-    /// <summary>
-    /// A snapshot of all registered systems: core first, then the mods', each in registration
+    /// A snapshot of the systems in force: core first, then those of the units in force, each in registration
     /// order, so that equal registrations give an equal graph.
     /// </summary>
-    public IReadOnlyList<SystemRegistration> GetAllSystems()
+    public IReadOnlyList<SystemRegistration> GetAllSystems() => SystemsOf(UnitsInForce());
+
+    /// <summary>
+    /// The core systems, then those of <paramref name="units"/> in the given order. A closed unit gives none. A
+    /// hidden one gives its own: who names a unit means it.
+    /// </summary>
+    internal IReadOnlyList<SystemRegistration> SystemsOf(IReadOnlyList<ModSubScheduler> units)
     {
-        var result = new List<SystemRegistration>(_coreSystems.Count + _modSystems.Count);
-        foreach (SystemRegistration reg in _coreSystems)
-            result.Add(reg);
-        foreach (SystemRegistration reg in _modSystems)
-            result.Add(reg);
+        if (units is null) throw new ArgumentNullException(nameof(units));
+
+        var result = new List<SystemRegistration>(_coreSystems);
+        foreach (ModSubScheduler unit in units)
+        {
+            if (unit.IsClosed)
+                continue;
+            foreach (SystemBase system in unit.Systems)
+                result.Add(new SystemRegistration(system, SystemOrigin.Mod, unit.ModId));
+        }
         return result;
     }
 
+    // ---- By id ----
+
     /// <summary>
-    /// Takes out everything <paramref name="modId"/> registered: its API and managed stores, its
-    /// systems, its component ownership and a seeder still in the queue. Other mods are not
-    /// touched. The systems are not disposed here; <see cref="RemoveSubScheduler"/> does that.
+    /// Closes every unit of <paramref name="modId"/>. The systems are not disposed here;
+    /// <see cref="RemoveSubScheduler"/> does that. Other mods are not touched.
     /// </summary>
     /// <param name="modId">Identifier of the mod to clear.</param>
     public void RemoveMod(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-
-        if (_restrictedModApis.TryGetValue(modId, out RestrictedModApi? api))
-        {
-            api.ClearManagedStores();
-            _restrictedModApis.Remove(modId);
-        }
-
-        _modSystems.RemoveAll(registration => registration.ModId == modId);
-
-        var toRemove = new List<Type>();
-        foreach (KeyValuePair<Type, string> pair in _componentOwners)
-        {
-            if (pair.Value == modId)
-                toRemove.Add(pair.Key);
-        }
-        foreach (Type t in toRemove)
-            _componentOwners.Remove(t);
-
-        // Left in the queue, it would run at the next apply of some other mod.
-        _pendingSeeders.RemoveAll(pending => pending.ModId == modId);
+        foreach (ModSubScheduler unit in EveryUnitOf(modId))
+            Close(unit);
     }
 
     /// <summary>
-    /// Makes a mod's API reachable by mod id. Without it the managed stores of the mod do not
-    /// resolve and its systems can neither publish nor subscribe.
+    /// Makes a mod's API reachable. Without it the managed stores of the mod do not resolve and its systems can
+    /// neither publish nor subscribe.
     /// </summary>
     internal void RegisterRestrictedModApi(string modId, RestrictedModApi api)
     {
-        if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (api is null) throw new ArgumentNullException(nameof(api));
-        _restrictedModApis[modId] = api;
+        GetOrCreateSubScheduler(modId).Api = api;
     }
 
     /// <summary>
@@ -332,57 +422,45 @@ internal sealed class ModRegistry : IManagedStorageResolver
     internal void UnregisterRestrictedModApi(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        _restrictedModApis.Remove(modId);
+        if (UnitOf(modId) is { } unit)
+            unit.Api = null;
     }
 
     /// <summary>
-    /// The sub-scheduler of <paramref name="modId"/>, created on first use. A vanilla mod gets one
-    /// like any other (К-L9).
+    /// The unit of <paramref name="modId"/>, opened as load 0 when there is none. A vanilla mod gets one
+    /// like any other (K-L9).
     /// </summary>
     public ModSubScheduler GetOrCreateSubScheduler(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        if (!_modSubSchedulers.TryGetValue(modId, out ModSubScheduler? sub))
-        {
-            sub = new ModSubScheduler(modId);
-            _modSubSchedulers[modId] = sub;
-        }
-        return sub;
+        return UnitOf(modId) ?? Open(modId, load: 0);
     }
 
     /// <summary>
-    /// The sub-scheduler of <paramref name="modId"/>, or <see langword="null"/> when it has none.
+    /// The unit of <paramref name="modId"/>, or <see langword="null"/> when it has none.
     /// </summary>
     public ModSubScheduler? TryGetSubScheduler(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        return _modSubSchedulers.TryGetValue(modId, out ModSubScheduler? sub) ? sub : null;
+        return UnitOf(modId);
     }
 
     /// <summary>
-    /// Removes the sub-scheduler of <paramref name="modId"/> and disposes its systems. False when
-    /// the mod has none.
+    /// Tears down every unit of <paramref name="modId"/>, closed and hidden ones too. False when the mod has
+    /// none.
     /// </summary>
     public bool RemoveSubScheduler(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        if (_modSubSchedulers.TryGetValue(modId, out ModSubScheduler? sub))
-        {
-            sub.Teardown();
-            _modSubSchedulers.Remove(modId);
-            return true;
-        }
-        return false;
+        List<ModSubScheduler> units = EveryUnitOf(modId);
+        foreach (ModSubScheduler unit in units)
+            TearDown(unit);
+        return units.Count > 0;
     }
 
     /// <inheritdoc />
     public ManagedStore<T>? Resolve<T>(string modId) where T : class, IComponent
-    {
-        if (modId is null) return null;
-        return _restrictedModApis.TryGetValue(modId, out RestrictedModApi? api)
-            ? api.GetManagedStore<T>()
-            : null;
-    }
+        => modId is null ? null : UnitOf(modId)?.Resolve<T>(modId);
 
     /// <summary>
     /// The API of <paramref name="modId"/>, or null when it is not registered.
@@ -390,9 +468,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// under the same capability gate as its mod.
     /// </summary>
     internal RestrictedModApi? GetModApi(string modId)
-        => modId is not null && _restrictedModApis.TryGetValue(modId, out RestrictedModApi? api)
-            ? api
-            : null;
+        => modId is null ? null : UnitOf(modId)?.Api;
 
     /// <summary>
     /// Registers a mod system that <paramref name="factory"/> builds. It is the way for a system
@@ -400,8 +476,12 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// public parameterless constructor.
     /// </summary>
     internal void RegisterSystem<T>(string modId, Func<ISystemServices, T> factory) where T : class
+        => RegisterSystem(GetOrCreateSubScheduler(modId), factory);
+
+    /// <inheritdoc cref="RegisterSystem{T}(string, Func{ISystemServices, T})"/>
+    internal void RegisterSystem<T>(ModSubScheduler unit, Func<ISystemServices, T> factory) where T : class
     {
-        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        RequireOpen(unit);
         if (factory is null) throw new ArgumentNullException(nameof(factory));
 
         Type systemType = typeof(T);
@@ -414,9 +494,9 @@ internal sealed class ModRegistry : IManagedStorageResolver
         SystemBase instance = isSystemBase
             ? built as SystemBase ?? throw new InvalidOperationException(
                 $"[MOD REGISTRY ERROR] The factory for '{systemType.FullName}' returned null.")
-            : CreateContractAdapter(modId, built, systemType);
+            : CreateContractAdapter(unit, built, systemType);
 
-        AddModSystem(modId, instance);
+        unit.AddSystem(instance);
     }
 
     /// <summary>
@@ -464,7 +544,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
     /// Wraps a mod system for the scheduler. The adapter type is generic in the system type, so
     /// that two systems stay two types for the duplicate check of <c>DependencyGraph</c>.
     /// </summary>
-    private SystemBase CreateContractAdapter(string modId, object? sim, Type systemType)
+    private SystemBase CreateContractAdapter(ModSubScheduler unit, object? sim, Type systemType)
     {
         if (sim is not ISimulationSystem)
         {
@@ -474,7 +554,7 @@ internal sealed class ModRegistry : IManagedStorageResolver
         }
 
         Type adapterType = typeof(SystemAdapter<>).MakeGenericType(systemType);
-        return (SystemBase)Activator.CreateInstance(adapterType, sim, this, modId, _tickSource)!;
+        return (SystemBase)Activator.CreateInstance(adapterType, sim, this, unit, _tickSource)!;
     }
 
     /// <summary>

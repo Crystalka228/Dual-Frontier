@@ -1,0 +1,138 @@
+using System;
+using AwesomeAssertions;
+using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
+using Xunit;
+
+namespace DualFrontier.Modding.Tests.Registry;
+
+/// <summary>
+/// While mods are changed, the contracts of a load that leaves stand hidden beside those of what comes. They are
+/// shown again when the change is refused.
+/// </summary>
+public sealed class ContractStoreLoadsTests
+{
+    private const string Out = "tests.contracts.out";
+    private const string In = "tests.contracts.in";
+
+    private readonly ModContractStore _store = new();
+    private readonly Given _old = new(), _new = new();
+
+    [Fact]
+    public void AHiddenEntry_DoesNotBlockAnotherMod_AndIsNotGivenOut()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+
+        _store.Hide(Out, 1);
+
+        _store.TryGet<IGiven>(out IGiven? none).Should().BeFalse();
+        none.Should().BeNull();
+        _store.Publish<IGiven>(In, 2, _new);
+        Answer().Should().BeSameAs(_new);
+    }
+
+    [Fact]
+    public void AnEntryThatIsNotHidden_StillBlocksAnotherMod()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+
+        Action publish = () => _store.Publish<IGiven>(In, 2, _new);
+
+        publish.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*already published by mod '{Out}'. Mod '{In}' cannot overwrite it.");
+        Answer().Should().BeSameAs(_old);
+    }
+
+    [Fact]
+    public void ShownAgain_TheSameObjectAnswers()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(Out, 2, _new);
+        _store.RevokeAll(Out, 2);
+
+        _store.Show(Out, 1);
+
+        Answer().Should().BeSameAs(_old);
+    }
+
+    [Fact]
+    public void RevokingOneLoad_LeavesTheOther()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(Out, 2, _new);
+
+        _store.RevokeAll(Out, 1);
+
+        Answer().Should().BeSameAs(_new);
+        _store.Show(Out, 1);
+        Answer().Should().BeSameAs(_new, "nothing is left to be shown");
+    }
+
+    [Fact]
+    public void RevokingAMod_TakesEveryLoad_AlsoAHiddenOne()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(Out, 2, _new);
+
+        _store.RevokeAll(Out);
+
+        _store.TryGet<IGiven>(out _).Should().BeFalse();
+        _store.Show(Out, 1);
+        _store.TryGet<IGiven>(out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(In)]
+    [InlineData(Out)]
+    public void ShowingBesideAnotherOwner_IsAnError(string newcomer)
+    {
+        _store.Publish<IOther>(Out, 1, _old);
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(newcomer, 2, _new);
+
+        Action show = () => _store.Show(Out, 1);
+
+        show.Should().Throw<InvalidOperationException>().WithMessage($"*{Out}*{newcomer}*load 2*");
+        Answer().Should().BeSameAs(_new);
+        _store.TryGet<IOther>(out _).Should().BeFalse("nothing is shown by halves");
+    }
+
+    /// <summary>The code of a load that leaves can still run, in a handler for one.</summary>
+    [Fact]
+    public void WhatAHiddenLoadPublishes_IsHiddenToo()
+    {
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(In, 2, _new);
+
+        _store.Publish<IGiven>(Out, 1, _old);
+
+        Answer().Should().BeSameAs(_new);
+        _store.RevokeAll(In, 2);
+        _store.TryGet<IGiven>(out _).Should().BeFalse();
+        _store.Show(Out, 1);
+        Answer().Should().BeSameAs(_old);
+    }
+
+    [Fact]
+    public void TheSameLoad_ReplacesItsOwnContract()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Publish<IGiven>(Out, 1, _new);
+
+        Answer().Should().BeSameAs(_new);
+        _store.Hide(Out, 1);
+        _store.TryGet<IGiven>(out _).Should().BeFalse("the first one must not come out from under the second");
+    }
+
+    private IGiven? Answer() => _store.TryGet(out IGiven? contract) ? contract : null;
+
+    public interface IGiven : IModContract { }
+
+    public interface IOther : IModContract { }
+
+    private sealed class Given : IGiven, IOther { }
+}

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
@@ -14,12 +15,21 @@ namespace DualFrontier.Application.Modding;
 /// <see cref="ModLoadContext"/> of its own, so it can be unloaded without a restart. The shared mods
 /// live together in one <see cref="SharedModLoadContext"/> that never unloads
 /// (MOD_OS_ARCHITECTURE section 1.2, load graph invariants).
+///
+/// <para>
+/// While a mod is exchanged, its new version is held apart as the candidate of the id. <see cref="Promote"/> puts
+/// it in the place of the loaded one, which its holder then unloads by reference.
+/// </para>
 /// </summary>
 public sealed class ModLoader
 {
+    private const string ManifestFileName = "mod.manifest.json";
+
     private readonly Dictionary<string, LoadedMod> _loaded = new();
+    private readonly Dictionary<string, LoadedMod> _candidates = new();
     private readonly Dictionary<string, LoadedSharedMod> _sharedLoaded = new();
     private ModFaultHandler? _faultHandler;
+    private int _lastLoad;
 
     /// <summary>
     /// Installs the receiver of <see cref="HandleModFault"/>. Without one, or with null, reports are
@@ -45,18 +55,26 @@ public sealed class ModLoader
     /// The optional dependencies of the mod that are not there. Only a mod that has one may go without
     /// some of its types (MOD_OS_ARCHITECTURE section 5.3, loader rules).
     /// </param>
+    /// <param name="besideTheLoaded">
+    /// The id may be that of a loaded mod: then the new one is held as its candidate. For an id that is not loaded
+    /// it changes nothing.
+    /// </param>
     /// <exception cref="TypeLoadException">Types do not load, and no optional dependency is absent.</exception>
     internal LoadedMod LoadRegularMod(
-        string path, SharedModLoadContext? sharedAlc, IReadOnlyList<string>? absentOptional = null)
+        string path, SharedModLoadContext? sharedAlc, IReadOnlyList<string>? absentOptional = null,
+        bool besideTheLoaded = false)
     {
         if (path is null) throw new ArgumentNullException(nameof(path));
         if (!Directory.Exists(path))
             throw new DirectoryNotFoundException($"Mod directory not found: {path}");
 
-        ModManifest manifest = ReadManifestFromDirectory(path);
-        if (_loaded.ContainsKey(manifest.Id))
+        ModManifest manifest = ReadManifest(path, out string manifestPath, out byte[] manifestBytes);
+        bool isCandidate = besideTheLoaded && _loaded.ContainsKey(manifest.Id);
+        if (!isCandidate && _loaded.ContainsKey(manifest.Id))
             throw new InvalidOperationException(
                 $"Mod '{manifest.Id}' is already loaded.");
+        if (isCandidate)
+            RequireNoCandidate(manifest.Id);
 
         var context = new ModLoadContext(manifest.Id, sharedAlc);
 
@@ -84,8 +102,13 @@ public sealed class ModLoader
         IMod instance = (IMod)Activator.CreateInstance(modType)!;
         IReadOnlyList<Type> declared = SystemTypesAmong(types);
 
-        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared) { LeftOutTypes = leftOut };
-        _loaded[manifest.Id] = loaded;
+        var loaded = new LoadedMod(manifest.Id, manifest, instance, context, declared)
+        {
+            LeftOutTypes = leftOut,
+            Load = ++_lastLoad,
+            Files = StampOf(file, manifestPath, manifestBytes),
+        };
+        (isCandidate ? _candidates : _loaded)[manifest.Id] = loaded;
         return loaded;
     }
 
@@ -105,7 +128,7 @@ public sealed class ModLoader
         if (!Directory.Exists(path))
             throw new DirectoryNotFoundException($"Mod directory not found: {path}");
 
-        ModManifest manifest = ReadManifestFromDirectory(path);
+        ModManifest manifest = ReadManifest(path, out string manifestPath, out byte[] manifestBytes);
 
         // A fault of the caller and not of the mod's author: the pipeline chooses the method by
         // the kind.
@@ -130,7 +153,11 @@ public sealed class ModLoader
         // types, so a part of them is of no use (MOD_OS_ARCHITECTURE section 5.3, loader rules).
         Type[] exported = asm.GetExportedTypes();
 
-        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported) { AssemblyPath = file.Path };
+        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported)
+        {
+            AssemblyPath = file.Path,
+            Files = StampOf(file, manifestPath, manifestBytes),
+        };
         _sharedLoaded[manifest.Id] = loaded;
         return loaded;
     }
@@ -155,17 +182,25 @@ public sealed class ModLoader
             && (typeof(SystemBase).IsAssignableFrom(type) || typeof(ISimulationSystem).IsAssignableFrom(type));
 
     /// <summary>
-    /// Step 6 of the unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain): calls
-    /// <c>IMod.Unload</c> and starts the unload of the context. What the mod registered with the host
-    /// is the caller's to remove, before this call. An unknown id does nothing.
+    /// <see cref="Unload"/> of the loaded mod with this id. An unknown id does nothing.
     /// </summary>
     /// <param name="id">Identifier from <see cref="ModManifest.Id"/>.</param>
     public void UnloadMod(string id)
     {
         if (id is null) throw new ArgumentNullException(nameof(id));
+        if (_loaded.TryGetValue(id, out LoadedMod? mod))
+            Unload(mod);
+    }
 
-        if (!_loaded.TryGetValue(id, out LoadedMod? mod))
-            return;
+    /// <summary>
+    /// Step 6 of the unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain) for this very mod, whether it
+    /// is loaded, a candidate, or replaced by one: calls <c>IMod.Unload</c> and starts the unload of the context.
+    /// What the mod registered with the host is the caller's to remove, before this call. Another mod under the
+    /// same id is not touched.
+    /// </summary>
+    internal void Unload(LoadedMod mod)
+    {
+        if (mod is null) throw new ArgumentNullException(nameof(mod));
 
         try
         {
@@ -178,8 +213,27 @@ public sealed class ModLoader
 
         // Before the context: a handler of its Unloading event can throw, and a mod that stayed in
         // the table would keep its id taken for the rest of the session.
-        _loaded.Remove(id);
+        TakeOut(_loaded, mod);
+        TakeOut(_candidates, mod);
         mod.Context.Unload();
+    }
+
+    private static void TakeOut(Dictionary<string, LoadedMod> table, LoadedMod mod)
+    {
+        if (table.TryGetValue(mod.ModId, out LoadedMod? held) && ReferenceEquals(held, mod))
+            table.Remove(mod.ModId);
+    }
+
+    /// <summary>
+    /// Makes the candidate of the id its loaded mod. The mod that was loaded is not touched, and the loader holds
+    /// it no longer: whoever has it unloads it with <see cref="Unload"/>.
+    /// </summary>
+    internal void Promote(string id)
+    {
+        if (id is null) throw new ArgumentNullException(nameof(id));
+        if (!_candidates.Remove(id, out LoadedMod? candidate))
+            throw new InvalidOperationException($"Mod '{id}' has no candidate to put in its place.");
+        _loaded[id] = candidate;
     }
 
     /// <summary>The ids of the regular mods the loader holds, active or not.</summary>
@@ -195,6 +249,13 @@ public sealed class ModLoader
     internal LoadedMod? TryGetLoaded(string id)
     {
         _loaded.TryGetValue(id, out LoadedMod? mod);
+        return mod;
+    }
+
+    /// <summary>The candidate of this id, or null when there is none.</summary>
+    internal LoadedMod? TryGetCandidate(string id)
+    {
+        _candidates.TryGetValue(id, out LoadedMod? mod);
         return mod;
     }
 
@@ -215,12 +276,42 @@ public sealed class ModLoader
         if (_loaded.ContainsKey(mod.ModId))
             throw new InvalidOperationException(
                 $"Mod '{mod.ModId}' is already registered.");
+        GiveLoadNumber(mod);
         _loaded[mod.ModId] = mod;
     }
 
     /// <summary>
+    /// Test seam: takes in a mod that was built in memory as the candidate of the loaded mod of its id.
+    /// </summary>
+    internal void RegisterCandidate(LoadedMod mod)
+    {
+        if (mod is null) throw new ArgumentNullException(nameof(mod));
+        if (!_loaded.ContainsKey(mod.ModId))
+            throw new InvalidOperationException(
+                $"Mod '{mod.ModId}' is not loaded, so it can have no candidate.");
+        RequireNoCandidate(mod.ModId);
+        GiveLoadNumber(mod);
+        _candidates[mod.ModId] = mod;
+    }
+
+    private void RequireNoCandidate(string id)
+    {
+        if (_candidates.ContainsKey(id))
+            throw new InvalidOperationException($"Mod '{id}' has a candidate already.");
+    }
+
+    // A number the mod brings along counts as given, so that no later load gets it.
+    private void GiveLoadNumber(LoadedMod mod)
+    {
+        if (mod.Load == 0)
+            mod.Load = _lastLoad + 1;
+        _lastLoad = Math.Max(_lastLoad, mod.Load);
+    }
+
+    /// <summary>
     /// Called with the id of the mod after <see cref="HandleModFault"/> has recorded a fault of a mod that is
-    /// loaded, on the thread of the caller. Such a fault passes the scheduler by, so whoever keeps the health of the session hears of it here.
+    /// loaded, on the thread of the caller. Such a fault passes the scheduler by, so whoever keeps the health of
+    /// the session hears of it here.
     /// </summary>
     internal Action<string>? OnModFaultReported { get; set; }
 
@@ -235,7 +326,9 @@ public sealed class ModLoader
         if (exception is null) throw new ArgumentNullException(nameof(exception));
 
         bool isLoaded = _faultHandler?.ReportFault(
-            ModFaultReport.Of(modId, system: null, ModActivity.Other, eventType: null, exception)) ?? true;
+            ModFaultReport.Of(
+                modId, system: null, ModActivity.Other, eventType: null, exception,
+                TryGetLoaded(modId)?.Load ?? 0)) ?? true;
         if (isLoaded)
             OnModFaultReported?.Invoke(modId);
     }
@@ -244,16 +337,25 @@ public sealed class ModLoader
     /// Parses the <c>mod.manifest.json</c> of a mod directory. It loads no assembly, so the pipeline
     /// can judge a batch by its manifests first.
     /// </summary>
-    internal static ModManifest ReadManifestFromDirectory(string path)
+    internal static ModManifest ReadManifestFromDirectory(string path) => ReadManifest(path, out _, out _);
+
+    private static ModManifest ReadManifest(string path, out string manifestPath, out byte[] bytes)
     {
-        string manifestPath = Path.Combine(path, "mod.manifest.json");
+        manifestPath = Path.Combine(path, ManifestFileName);
         if (!File.Exists(manifestPath))
             throw new FileNotFoundException(
-                $"mod.manifest.json not found in '{path}'.", manifestPath);
+                $"{ManifestFileName} not found in '{path}'.", manifestPath);
 
-        string json = File.ReadAllText(manifestPath);
-        return ManifestParser.Parse(json, manifestPath);
+        // Read once, so that the stamp is that of the text which is parsed.
+        bytes = File.ReadAllBytes(manifestPath);
+        using var text = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return ManifestParser.Parse(text.ReadToEnd(), manifestPath);
     }
+
+    private static ModFileStamp StampOf(ModAssemblyFile assembly, string manifestPath, byte[] manifest)
+        => new(
+            assembly.Path, ModFileStamp.HashOf(assembly.Image),
+            Path.GetFullPath(manifestPath), ModFileStamp.HashOf(manifest));
 
     /// <summary>The assembly file of a mod: what its manifest names, else its id.</summary>
     internal static string AssemblyPathOf(string path, ModManifest manifest)

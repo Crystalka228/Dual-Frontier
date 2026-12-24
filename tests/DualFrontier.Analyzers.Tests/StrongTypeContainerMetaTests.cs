@@ -18,12 +18,14 @@ public sealed class StrongTypeContainerMetaTests
 
     private static readonly Dictionary<string, string> Allowed = new(StringComparer.Ordinal)
     {
-        [Modding + "ModRegistry.cs: ModRegistry._componentOwners"] =
-            "RemoveMod drops every type a mod claimed, on unload and on a refused apply",
+        [Modding + "ModSubScheduler.cs: ModSubScheduler._componentTypes"] =
+            "the unit of one load; Close and TearDown drop it",
+        [Modding + "ModSubScheduler.cs: ModSubScheduler.ComponentTypes"] =
+            "the read side of _componentTypes",
         [Modding + "ModContractStore.cs: ModContractStore._entries"] =
             "RevokeAll drops every contract a mod published, on unload and on a refused apply",
         [Modding + "RestrictedModApi.cs: RestrictedModApi._managedStores"] =
-            "the API of one mod owns it, and RemoveMod empties it and drops the API",
+            "the API of one load owns it, and the unit of the load empties it when it is closed",
         [Modding + "ModIntegrationPipeline.cs: ApplyBatch.NewComponentRows"] =
             "lives inside one Apply call",
         [Modding + "ContractValidator.cs: WriteEntry.Writes"] =

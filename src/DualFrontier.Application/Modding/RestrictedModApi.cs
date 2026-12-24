@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
@@ -15,10 +16,10 @@ using DualFrontier.Core.Modding;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// The <see cref="IModApi"/> of one mod. Registrations go to <see cref="ModRegistry"/> and
-/// <see cref="IModContractStore"/>; events go to the managed bus behind the capability gate. The
-/// instance keeps what must be undone when its mod leaves: the subscriptions and the managed
-/// stores.
+/// The <see cref="IModApi"/> of one load of a mod. Registrations go into its unit in
+/// <see cref="ModRegistry"/> and to <see cref="IModContractStore"/>; events go to the managed bus behind the
+/// capability gate. The instance keeps what must be undone when the load leaves: the subscriptions and the
+/// managed stores.
 ///
 /// <para>
 /// A mod cannot cast its <see cref="IModApi"/> to this type, because it cannot name an internal
@@ -30,6 +31,7 @@ internal sealed class RestrictedModApi : IModApi
     private readonly string _modId;
     private readonly ModManifest _manifest;
     private readonly ModRegistry _registry;
+    private readonly ModSubScheduler _unit;
     private readonly IModContractStore _contractStore;
     private readonly IGameServices _services;
     private readonly KernelCapabilityRegistry _kernelCapabilities;
@@ -51,10 +53,14 @@ internal sealed class RestrictedModApi : IModApi
     // Written on the thread of the pipeline, read by any thread that runs code of the mod.
     private volatile Stage _stage = Stage.Registering;
 
-    /// <summary>Creates the API of the mod <paramref name="modId"/>.</summary>
+    /// <summary>
+    /// Creates the API of one load of the mod <paramref name="modId"/>. The caller issues it to the unit
+    /// (<see cref="ModSubScheduler.Api"/>).
+    /// </summary>
     /// <param name="modId">Owner of everything registered through this instance.</param>
     /// <param name="manifest">Its declared capabilities drive the publish and subscribe gate.</param>
     /// <param name="registry">Receives components, systems and world seeders.</param>
+    /// <param name="unit">The unit of the load, open in <paramref name="registry"/>.</param>
     /// <param name="contractStore">Receives published contracts.</param>
     /// <param name="services">Holds the bus that events go to.</param>
     /// <param name="kernelCapabilities">Ledger that says which mod owns an event type.</param>
@@ -68,6 +74,7 @@ internal sealed class RestrictedModApi : IModApi
         string modId,
         ModManifest manifest,
         ModRegistry registry,
+        ModSubScheduler unit,
         IModContractStore contractStore,
         IGameServices services,
         KernelCapabilityRegistry kernelCapabilities,
@@ -78,6 +85,7 @@ internal sealed class RestrictedModApi : IModApi
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _unit = unit ?? throw new ArgumentNullException(nameof(unit));
         _contractStore = contractStore ?? throw new ArgumentNullException(nameof(contractStore));
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _kernelCapabilities = kernelCapabilities ?? throw new ArgumentNullException(nameof(kernelCapabilities));
@@ -87,6 +95,24 @@ internal sealed class RestrictedModApi : IModApi
         _fieldsApi = fieldRegistry is null
             ? null
             : new RestrictedFieldApi(fieldRegistry, _modId, _manifest.Capabilities.Required);
+    }
+
+    /// <summary>The same for the unit of the id, which is opened as load 0 when there is none.</summary>
+    internal RestrictedModApi(
+        string modId,
+        ModManifest manifest,
+        ModRegistry registry,
+        IModContractStore contractStore,
+        IGameServices services,
+        KernelCapabilityRegistry kernelCapabilities,
+        FieldRegistry? fieldRegistry = null,
+        SystemExecutionContext? ownContext = null,
+        EngineLog? log = null)
+        : this(
+            modId, manifest, registry,
+            (registry ?? throw new ArgumentNullException(nameof(registry))).GetOrCreateSubScheduler(modId),
+            contractStore, services, kernelCapabilities, fieldRegistry, ownContext, log)
+    {
     }
 
     /// <summary>
@@ -134,7 +160,7 @@ internal sealed class RestrictedModApi : IModApi
     public void RegisterComponent<T>() where T : unmanaged, IComponent
     {
         RequireRegistering();
-        _registry.RegisterComponent(_modId, typeof(T));
+        _registry.RegisterComponent(_unit, typeof(T));
     }
 
     /// <inheritdoc />
@@ -157,7 +183,7 @@ internal sealed class RestrictedModApi : IModApi
 
         _managedStores[typeof(T)] = new ManagedStore<T>(_modId);
 
-        _registry.RegisterComponent(_modId, typeof(T));
+        _registry.RegisterComponent(_unit, typeof(T));
     }
 
     /// <summary>
@@ -187,21 +213,21 @@ internal sealed class RestrictedModApi : IModApi
     public void RegisterSystem<T>() where T : class
     {
         RequireRegistering();
-        _registry.RegisterSystem(_modId, typeof(T));
+        _registry.RegisterSystem(_unit, typeof(T));
     }
 
     /// <inheritdoc />
     public void RegisterSystem<T>(Func<ISystemServices, T> factory) where T : class
     {
         RequireRegistering();
-        _registry.RegisterSystem(_modId, factory);
+        _registry.RegisterSystem(_unit, factory);
     }
 
     /// <inheritdoc />
     public void RegisterWorldSeeder(Action<ISystemContext> seed)
     {
         RequireRegistering();
-        _registry.RegisterWorldSeeder(_modId, seed);
+        _registry.RegisterWorldSeeder(_unit, seed);
     }
 
     /// <summary>
@@ -218,8 +244,22 @@ internal sealed class RestrictedModApi : IModApi
 
         EnforceCapability("publish", typeof(T));
 
-        ManagedBus.Publish(evt);
+        if (_ownContext is not null && SystemExecutionContext.Current is null && IsQueued(typeof(T)))
+            PublishInOwnContext(evt);
+        else
+            ManagedBus.Publish(evt);
     }
+
+    /// <summary>
+    /// The bus drops a queued event with the load that published it, and learns the load from the context that is
+    /// current. The context is lent to such an event alone: the handlers of any other run inside the call, and one
+    /// that has no context of its own would find itself in that of the publisher.
+    /// </summary>
+    // A method of its own, because the delegate would cost every Publish an allocation.
+    private void PublishInOwnContext<T>(T evt) where T : IEvent => RunAs(_ownContext, () => ManagedBus.Publish(evt));
+
+    private static bool IsQueued(Type eventType)
+        => eventType.IsDefined(typeof(DeferredAttribute), inherit: false);
 
     /// <inheritdoc />
     public void Subscribe<T>(Action<T> handler) where T : IEvent
@@ -231,11 +271,13 @@ internal sealed class RestrictedModApi : IModApi
 
         IEventBus bus = ManagedBus;
 
-        // What runs now may be nothing at all, as in IMod.Initialize, or a system of another mod that
-        // called into this one. The handler is this mod's all the same, and so is its fault.
+        // What runs now may be nothing at all, as in IMod.Initialize, a system of another mod that called into
+        // this one, or another load of this mod. The handler is this load's all the same, and so is its fault.
         SystemExecutionContext? running = SystemExecutionContext.Current;
         SystemExecutionContext? captured =
-            running is null || running.ModId != _modId ? _ownContext ?? running : running;
+            running is null || running.ModId != _modId || running.ModLoad != _unit.Load
+                ? _ownContext ?? running
+                : running;
         Action<T> wrapped = captured is null
             ? handler
             : evt =>
@@ -261,17 +303,20 @@ internal sealed class RestrictedModApi : IModApi
                 }
             };
 
-        SubscribeAs(captured, () => bus.Subscribe(wrapped));
+        RunAs(captured, () => bus.Subscribe(wrapped));
         _subscriptions.Add((bus, () => bus.Unsubscribe(wrapped)));
     }
 
-    /// <summary>The bus notes the context that is current when it takes a handler, so that one is set for the call.</summary>
-    private static void SubscribeAs(SystemExecutionContext? owner, Action subscribe)
+    /// <summary>
+    /// Calls the bus with <paramref name="owner"/> as the current context, because the bus notes the current one as
+    /// the owner of what it is given.
+    /// </summary>
+    private static void RunAs(SystemExecutionContext? owner, Action call)
     {
         SystemExecutionContext? running = SystemExecutionContext.Current;
         if (ReferenceEquals(owner, running))
         {
-            subscribe();
+            call();
             return;
         }
 
@@ -280,7 +325,7 @@ internal sealed class RestrictedModApi : IModApi
         SystemExecutionContext.PushContext(owner!);
         try
         {
-            subscribe();
+            call();
         }
         finally
         {
@@ -295,7 +340,7 @@ internal sealed class RestrictedModApi : IModApi
     {
         if (contract is null) throw new ArgumentNullException(nameof(contract));
         RequireNotReleased();
-        _contractStore.Publish<T>(_modId, contract);
+        _contractStore.Publish<T>(_modId, _unit.Load, contract);
     }
 
     /// <inheritdoc />
@@ -343,7 +388,7 @@ internal sealed class RestrictedModApi : IModApi
     {
         // A mod needs no capability for a type it owns (MOD_OS_ARCHITECTURE section 3.6, hybrid
         // enforcement).
-        if (_kernelCapabilities.Owns($"mod.{_modId}", eventType.FullName!))
+        if (_kernelCapabilities.Owns($"mod.{_modId}", _unit.Load, eventType.FullName!))
             return;
 
         // The token names the owner of the event type. An event type that no mod registered

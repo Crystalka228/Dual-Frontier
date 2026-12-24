@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.2
+version: 1.1.3
 first_authored: 2026-07-15
-last_modified: 2026-12-22
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Scheduler Architecture — К10 substrate model and current/target wiring (authored rework)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-KERNEL_FULL_NATIVE_SCHEDULER
 last_modified_commit: 3993dc9
 review_cadence: on-change+annual
-last_review_date: 2026-12-22
-last_review_event: 'LEDGER_1 2026-12-22 -- PATCH 1.1.1 -> 1.1.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-KERNEL_FULL_NATIVE_SCHEDULER per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE — law/model/wiring distilled; the deliberation record (46 items, Q-N-1..56, predictions, risks) is preserved verbatim in the historical original.
 ---
@@ -213,9 +213,9 @@ The gate set is specified per EXECUTION_AUTHORITY_MATRIX.md §3, cited here beca
 
 ### §4.1 Kernel-space / user-space split
 
-Per К-L12 (KERNEL_ARCHITECTURE.md Part 0), kernel-space (Core) systems belong to the native scheduler; user-space (mod) systems execute managed inside their ALCs, dispatched to as opaque batches. Per К-L9, mods and vanilla register through the same `IModApi` — execution layer is orthogonal to registration uniformity. The registration path: `IModApi.RegisterSystem<T>()` (`src/DualFrontier.Contracts/Modding/IModApi.cs`) → `RestrictedModApi.RegisterSystem` (`src/DualFrontier.Application/Modding/RestrictedModApi.cs`) → `ModRegistry.RegisterSystem(modId, type)` (`src/DualFrontier.Application/Modding/ModRegistry.cs`). Mod systems then enter the (today: managed) phase lists through the pipeline's graph rebuild.
+Per К-L12 (KERNEL_ARCHITECTURE.md Part 0), kernel-space (Core) systems belong to the native scheduler; user-space (mod) systems execute managed inside their ALCs, dispatched to as opaque batches. Per К-L9, mods and vanilla register through the same `IModApi` — execution layer is orthogonal to registration uniformity. The registration path: `IModApi.RegisterSystem<T>()` (`src/DualFrontier.Contracts/Modding/IModApi.cs`) → `RestrictedModApi.RegisterSystem` (`src/DualFrontier.Application/Modding/RestrictedModApi.cs`) → `ModRegistry.RegisterSystem(unit, type)` (`src/DualFrontier.Application/Modding/ModRegistry.cs`). Mod systems then enter the (today: managed) phase lists through the pipeline's graph rebuild.
 
-Each mod ALC owns a `ModSubScheduler` (`src/DualFrontier.Application/Modding/ModSubScheduler.cs`; per-mod instances tracked by `ModRegistry.GetOrCreateSubScheduler`, `ModRegistry.cs`) — the user-space "process scheduler" of the OS metaphor: the kernel dispatches to the mod, not into it. Today the sub-scheduler is a per-mod system roster with teardown; within-mod scheduling policy is the mod's own concern.
+Each load of a mod, and so each mod ALC, has a `ModSubScheduler` of its own (`src/DualFrontier.Application/Modding/ModSubScheduler.cs`; kept by `ModRegistry` in the order they were opened) — the user-space "process scheduler" of the OS metaphor: the kernel dispatches to the mod, not into it. Today the sub-scheduler schedules nothing: it is the unit of the load, with its systems and their teardown, its component claims, its queued seeders and its API (MOD_OS_ARCHITECTURE.md §4.1). The native side knows the mod by its id and not the load; within-mod scheduling policy is the mod's own concern.
 
 ### §4.2 Graph rebuild under quiescence (К-L18)
 
@@ -277,6 +277,7 @@ PATCH for anchor refresh and wiring-truth corrections (every `file:line` claim r
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.3 | 2026-12-24 | **PATCH -- UI_2A.** §4.1: a sub-scheduler is the unit of one load of a mod, and holds all that the load registered. |
 | 1.1.2 | 2026-12-22 | **PATCH -- LEDGER_1.** §2.5 describes the thread pool as built: one user, the bootstrap; no modes; no pool outlives it. Line numbers into source files that moved are gone; files and members are named. |
 | 1.1.1 | 2026-12-22 | **PATCH -- REV_5A (CORPUS_REVISION_1).** §5: the DFK012 deferral names the К-L21 cascade (the Mod API law) and the TLA+ note names the two workflows under `.github/workflows/`, neither of which hosts such a gate. |
 | 1.1.0 | 2026-08-31 | W4_COMPOSITION_ROOT | MINOR — §3.1 re-measured after the boundary cascade. `GameBootstrap` is deleted; every anchor moves to `EngineComposer.cs`. The substantive change is not the rename: the composer passes an EMPTY core set, mod systems reach only the managed plane, and the native scheduler graph is therefore empty in production where it previously held ten edge-free systems. §3.1 says so, GATE-S1 and GATE-S4 are re-read against that, and the interim coexistence rule on dual registration is marked FAILING rather than quietly restated. |

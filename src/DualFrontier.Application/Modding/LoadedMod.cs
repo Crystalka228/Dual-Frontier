@@ -35,4 +35,16 @@ internal sealed record LoadedMod(
     /// parameter of the record, because it does not exist yet when the mod is loaded.
     /// </summary>
     public RestrictedModApi? Api { get; internal set; }
+
+    /// <summary>
+    /// Which load of the mod this is. The loader numbers every load from 1 and gives no number twice, so it tells
+    /// two versions under one id apart. 0 until the loader has the mod.
+    /// </summary>
+    public int Load { get; internal set; }
+
+    /// <summary>What this load has registered; null until the pipeline opens it.</summary>
+    public ModSubScheduler? Unit { get; internal set; }
+
+    /// <summary>The files the mod was loaded from; null for a mod that was built in memory.</summary>
+    public ModFileStamp? Files { get; init; }
 }

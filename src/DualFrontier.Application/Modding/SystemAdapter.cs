@@ -27,10 +27,10 @@ internal sealed class SystemAdapter<TSystem> : SystemBase where TSystem : class,
     private readonly SystemContextView _view;
 
     // Public, because ModRegistry constructs it by reflection.
-    public SystemAdapter(TSystem system, ModRegistry registry, string modId, Func<long> tickSource)
+    public SystemAdapter(TSystem system, ModRegistry registry, ModSubScheduler unit, Func<long> tickSource)
     {
         _system = system ?? throw new ArgumentNullException(nameof(system));
-        _view = new SystemContextView(registry, modId, tickSource, typeof(TSystem));
+        _view = new SystemContextView(registry, unit, tickSource, typeof(TSystem));
     }
 
     internal override SystemAccessAttribute? AccessDeclaration => CachedAccess;

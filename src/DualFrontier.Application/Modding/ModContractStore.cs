@@ -5,41 +5,48 @@ using DualFrontier.Contracts.Modding;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// In-memory implementation of <see cref="IModContractStore"/> backed by a
-/// single dictionary keyed by contract type. Not thread-safe: contracts are
-/// published and consumed during <c>IMod.Initialize</c> which runs on the
-/// menu thread; runtime systems never mutate the store.
+/// The <see cref="IModContractStore"/> of a session. It is not thread-safe: it is for <c>IMod.Initialize</c>,
+/// which runs on the thread that changes the mods, and no system changes it while it runs.
 /// </summary>
 internal sealed class ModContractStore : IModContractStore
 {
-    private readonly Dictionary<Type, (string ModId, object Contract)> _entries = new();
+    private readonly Dictionary<Type, List<Entry>> _entries = new();
+    private readonly HashSet<(string ModId, int Load)> _hidden = new();
 
     /// <inheritdoc />
-    public void Publish<T>(string modId, T contract) where T : IModContract
+    public void Publish<T>(string modId, T contract) where T : IModContract => Publish(modId, load: 0, contract);
+
+    /// <inheritdoc />
+    public void Publish<T>(string modId, int load, T contract) where T : IModContract
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (contract is null) throw new ArgumentNullException(nameof(contract));
 
         Type key = typeof(T);
-        if (_entries.TryGetValue(key, out (string OwnerId, object _) existing)
-            && existing.OwnerId != modId)
+        var entry = new Entry(modId, load, contract);
+        if (!_entries.TryGetValue(key, out List<Entry>? entries))
         {
-            // One contract type, one owner. Otherwise consumers cannot tell
-            // whose implementation they received.
-            throw new InvalidOperationException(
-                $"[CONTRACT STORE ERROR] Contract '{key.FullName}' is already " +
-                $"published by mod '{existing.OwnerId}'. Mod '{modId}' cannot overwrite it.");
+            _entries[key] = new List<Entry> { entry };
+            return;
         }
 
-        _entries[key] = (modId, contract);
+        if (!IsHidden(entry) && Answering(entries) is { } existing && !existing.IsOf(modId, load))
+        {
+            throw new InvalidOperationException(
+                $"[CONTRACT STORE ERROR] Contract '{key.FullName}' is already " +
+                $"published by mod '{existing.ModId}'. Mod '{modId}' cannot overwrite it.");
+        }
+
+        entries.RemoveAll(own => own.IsOf(modId, load));
+        entries.Add(entry);
     }
 
     /// <inheritdoc />
     public bool TryGet<T>(out T? contract) where T : class, IModContract
     {
-        if (_entries.TryGetValue(typeof(T), out (string _, object Value) entry))
+        if (_entries.TryGetValue(typeof(T), out List<Entry>? entries) && Answering(entries) is { } entry)
         {
-            contract = (T)entry.Value;
+            contract = (T)entry.Contract;
             return true;
         }
 
@@ -51,14 +58,81 @@ internal sealed class ModContractStore : IModContractStore
     public void RevokeAll(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
+        Drop(entry => entry.ModId == modId);
+        _hidden.RemoveWhere(hidden => hidden.ModId == modId);
+    }
 
-        var toRemove = new List<Type>();
-        foreach (KeyValuePair<Type, (string Owner, object _)> pair in _entries)
+    /// <inheritdoc />
+    public void RevokeAll(string modId, int load)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        Drop(entry => entry.IsOf(modId, load));
+        _hidden.Remove((modId, load));
+    }
+
+    /// <inheritdoc />
+    public void Hide(string modId, int load)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        _hidden.Add((modId, load));
+    }
+
+    /// <inheritdoc />
+    public void Show(string modId, int load)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        if (!_hidden.Contains((modId, load))) return;
+
+        foreach (KeyValuePair<Type, List<Entry>> pair in _entries)
         {
-            if (pair.Value.Owner == modId)
-                toRemove.Add(pair.Key);
+            if (Answering(pair.Value) is { } answering && HasOneOf(pair.Value, modId, load))
+            {
+                throw new InvalidOperationException(
+                    $"[CONTRACT STORE ERROR] Contract '{pair.Key.FullName}' of mod '{modId}' cannot be shown again " +
+                    $"while the one of mod '{answering.ModId}' (load {answering.Load}) answers: revoke that one first.");
+            }
         }
-        foreach (Type key in toRemove)
+        _hidden.Remove((modId, load));
+    }
+
+    private bool IsHidden(Entry entry) => _hidden.Contains((entry.ModId, entry.Load));
+
+    private Entry? Answering(List<Entry> entries)
+    {
+        foreach (Entry entry in entries)
+        {
+            if (!IsHidden(entry))
+                return entry;
+        }
+        return null;
+    }
+
+    private static bool HasOneOf(List<Entry> entries, string modId, int load)
+    {
+        foreach (Entry entry in entries)
+        {
+            if (entry.IsOf(modId, load))
+                return true;
+        }
+        return false;
+    }
+
+    // A key goes with its last entry: it is a type of a mod and would hold the load context.
+    private void Drop(Predicate<Entry> leaves)
+    {
+        var emptied = new List<Type>();
+        foreach (KeyValuePair<Type, List<Entry>> pair in _entries)
+        {
+            pair.Value.RemoveAll(leaves);
+            if (pair.Value.Count == 0)
+                emptied.Add(pair.Key);
+        }
+        foreach (Type key in emptied)
             _entries.Remove(key);
+    }
+
+    private sealed record Entry(string ModId, int Load, object Contract)
+    {
+        public bool IsOf(string modId, int load) => ModId == modId && Load == load;
     }
 }

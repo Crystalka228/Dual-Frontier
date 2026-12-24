@@ -41,6 +41,16 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   batch does not bring them back.
 - A batch is validated together with the active mods. A dependency may be active already, and a mod
   that is active cannot be applied again.
+- Every load of a mod has a unit of its own (`ModSubScheduler`): its systems, component claims, queued
+  seeders and API (section 4.1 of the same law). The registry, the contract store and the capability ledger
+  can hold two loads of one mod and hide the one that is to leave; the bus tells them apart and hides none.
+  The loader numbers the loads and can hold a new version beside the loaded one. The pipeline does not use
+  this: it opens each unit as load 0.
+- `ModRegistry` by id means the one unit that is neither hidden nor closed, and refuses the question when
+  there are two. `RemoveMod` and `RemoveSubScheduler` take every unit of the id.
+- A unit closes before it is torn down: closing takes out what the load registered, and teardown runs
+  `OnDispose` of its systems, once.
+- `ModFileStamp` holds the hashes of the bytes that were loaded, not of what lies on the disk now.
 - One id names one mod, across regular and shared mods, because the component identities and the
   unload know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
@@ -93,12 +103,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: null
 title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data; the screen that opens it; one set of rules for manifests, asked before anything is unloaded.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24: one unit for each load of a mod; the stamp of its files.'
 ---
