@@ -89,19 +89,53 @@ public sealed class ReloadKeyTests
         new ModWords(list, English).NoRestartOf(list.Items[0]).Should().Be(English[MenuText.ReloadNotWhileRunning]);
     }
 
-    [Fact]
-    public void AModThatOneWhichMayNotRestartHolds_SaysSo()
+    [Theory]
+    [InlineData("en", "The mod Sleepers needs it, and that one cannot be restarted while the scene runs.")]
+    [InlineData("ru", "Он нужен моду Sleepers, а тот нельзя перезапустить, пока сцена работает.")]
+    public void AModThatIsOff_AndNamedByOneWhichMayNotRestart_SaysSo(string language, string why)
     {
         MenuHarness mods = Scenes.Game();
-        mods.Start(
-            Scenes.Manifest("tests.beds", "Beds"),
-            Scenes.Manifest("tests.user", "Sleepers", hotReload: false, needs: ModDependency.Required("tests.beds")));
+        mods.Start(Scenes.Manifest("tests.user", "Sleepers", hotReload: false, needs: ModDependency.Optional("tests.beds")));
+        mods.Put(Scenes.Manifest("tests.beds", "Beds"));
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods, Of(language))).GoTo("tests.beds");
+
+        screen.Selected.Mod!.CanToggle.Should().BeFalse();
+        screen.Picture.Details!.Boxes.Should().ContainSingle(box => box.Weight == DetailsWeight.Reasons)
+            .Which.Sentences.Should().Equal(why);
+    }
+
+    /// <summary>
+    /// The mod restarts only because of the one that is turned on. Its new version is broken, and the advice has to
+    /// hold for it too: R leaves it as it runs, and the other one off.
+    /// </summary>
+    [Fact]
+    public void ARefusedRestart_ThatCameWithAModTurnedOn_IsTakenBackByR()
+    {
+        ModManifest user = Scenes.Manifest("tests.user", "Sleepers", needs: ModDependency.Optional("tests.beds"));
+        MenuHarness mods = Scenes.Game();
+        mods.Start(user);
+        mods.Put(Scenes.Manifest("tests.beds", "Beds"));
+        mods.PutVersion(user, _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'"));
         using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods));
 
-        screen.GoTo("tests.beds").Press(Key.R);
+        screen.GoTo("tests.beds").Press(Key.Space).Press(Key.Enter).FinishCommit().GoTo("tests.user");
+
+        screen.Selected.IsRefusedRestart.Should().BeTrue();
+        screen.Picture.FooterSecond.Should().Be(English[MenuText.RestartRefusedAdvice]);
+        screen.Press(Key.R).Picture.Phase.Should().Be(MenuPhase.Choosing, "what goes with a mark that is taken away needs no question");
+        screen.Mods.Row("tests.user").Change.Should().Be(ModChange.None);
+        screen.Mods.Row("tests.beds").Change.Should().Be(ModChange.None);
+    }
+
+    [Theory]
+    [InlineData("en", "The mod Sleepers needs it, and that one cannot be restarted while the scene runs.")]
+    [InlineData("ru", "Он нужен моду Sleepers, а тот нельзя перезапустить, пока сцена работает.")]
+    public void AModThatOneWhichMayNotRestartHolds_SaysSo(string language, string why)
+    {
+        using ScreenHarness screen = Scenes.All["restart-held-by-another"](Of(language));
 
         screen.Picture.RestartWorks.Should().BeFalse();
-        screen.Picture.FooterSecond.Should().Be(English.With(MenuText.NeededByLocked, "Sleepers"));
+        screen.Picture.FooterSecond.Should().Be(why);
         screen.Picture.Plan.Should().BeEmpty();
     }
 
@@ -223,30 +257,115 @@ public sealed class ReloadKeyTests
         }
     }
 
-    [Fact]
-    public void ARefusedRestart_LeavesTheOldVersionRunning_AndSaysSo()
+    /// <summary>The mod runs, so its row says so; the box, the footer and the advice speak of the restart.</summary>
+    [Theory]
+    [InlineData(
+        "en", "running", "The restart was refused", "Nothing was changed", "Example Mod runs on in the version from before.",
+        "Mend the mod and apply again, or press R to leave it as it is.")]
+    [InlineData(
+        "ru", "работает", "Перезапуск отклонён", "Ничего не изменено", "Example Mod продолжает работать в прежней версии.",
+        "Исправьте мод и примените снова или нажмите R, чтобы оставить как есть.")]
+    public void ARefusedRestart_LeavesTheOldVersionRunning_AndSaysSo(
+        string language, string running, string boxTitle, string nothingChanged, string runsOn, string advice)
     {
-        using ScreenHarness screen = Scenes.All["refused-reload"](Language.English);
+        using ScreenHarness screen = Scenes.All["refused-reload"](Of(language));
 
         screen.Screen.IsOpen.Should().BeTrue(screen.Log);
         screen.Selected.Key.Should().Be(Scenes.Broken);
-        screen.Selected.Tag.Should().Be("will restart", "the mark stays for the next try");
+        screen.Selected.State.Should().Be(running);
+        screen.Selected.StateTone.Should().Be(Tone.Good);
+        screen.Selected.Mod!.Change.Should().Be(ModChange.Reload, "the mark stays for the next try");
         screen.Mods.Engine.ActiveIds().Should().Contain(Scenes.Broken);
-        screen.Draw().Texts.Should().Contain(
-            ["Nothing was changed", "Example Mod runs on in the version from before.", English[MenuText.RefusedAdvice]]);
-        screen.Picture.Details!.Boxes[0].Title.Should().Be("Nothing was changed", "the mod runs, so it was not turned on anew");
-        screen.Read().Should().NotContain("Already turned off").And.NotContain("Turned off");
+        screen.Picture.Details!.Boxes[0].Title.Should().Be(boxTitle);
+        screen.Draw().Texts.Should().Contain([nothingChanged, runsOn, advice]);
+
+        // What the advice says can be done.
+        screen.Press(Key.R);
+
+        screen.Selected.Mod!.Change.Should().Be(ModChange.None);
+        screen.Picture.Plan.Should().BeEmpty();
+        screen.Read().Should().NotContain(advice);
     }
 
-    [Fact]
-    public void ARefusalAfterTheStartOfTheNewVersion_SaysThatTheWorldKeepsWhatItWrote()
+    [Theory]
+    [InlineData(
+        "en", "The mods are as before", "Nothing was changed",
+        "The new version had already started. What it wrote into the world stays. Start the scene again for a clean world.")]
+    [InlineData(
+        "ru", "Моды остались прежними", "Ничего не изменено",
+        "Новая версия уже успела запуститься. То, что она записала в мир, осталось. Запустите сцену заново, чтобы мир был чистым.")]
+    public void ARefusalAfterTheStartOfTheNewVersion_SaysThatTheWorldKeepsWhatItWrote(
+        string language, string asBefore, string nothingChanged, string worldWritten)
     {
-        using ScreenHarness screen = Scenes.All["refused-reload-after-a-start"](Language.English);
+        using ScreenHarness screen = Scenes.All["refused-reload-after-a-start"](Of(language));
 
-        screen.Picture.FooterSecond.Should().Be(
-            "The new version had already started. What it wrote into the world stays. Start the scene again for a clean world.");
+        screen.Picture.FooterSecond.Should().Be(worldWritten);
+        screen.Draw().Texts.Should().Contain([asBefore, worldWritten]).And.NotContain(nothingChanged);
 
-        using ScreenHarness earlier = Scenes.All["refused-reload"](Language.English);
-        earlier.Read().Should().NotContain("had already started");
+        using ScreenHarness earlier = Scenes.All["refused-reload"](Of(language));
+        earlier.Read().Should().NotContain(worldWritten).And.NotContain(asBefore);
     }
+
+    /// <summary>A mod that did not run before has no old and no new version.</summary>
+    [Theory]
+    [InlineData(
+        "en", "refused", "The mod was not turned on", "The mods are as before", "Nothing was changed",
+        "The mod had already started. What it wrote into the world stays. Start the scene again for a clean world.",
+        "Turn off the refused mods and apply again, or press Esc to go back to the scene.")]
+    [InlineData(
+        "ru", "отказ", "Мод не включён", "Моды остались прежними", "Ничего не изменено",
+        "Мод уже успел запуститься. То, что он записал в мир, осталось. Запустите сцену заново, чтобы мир был чистым.",
+        "Выключите отклонённые моды и примените снова или нажмите Esc, чтобы вернуться в сцену.")]
+    public void ARefusedSwitchOn_KeepsItsWords_AndSpeaksOfTheModWhenItHadStarted(
+        string language, string refused, string boxTitle, string asBefore, string nothingChanged, string worldWritten, string advice)
+    {
+        using ScreenHarness screen = Scenes.All["refused-after-a-start"](Of(language));
+
+        screen.Selected.State.Should().Be(refused);
+        screen.Picture.Details!.Boxes[0].Title.Should().Be(boxTitle);
+        screen.Draw().Texts.Should().Contain([asBefore, worldWritten]).And.NotContain(nothingChanged);
+
+        using ScreenHarness earlier = Scenes.All["refused"](Of(language));
+        earlier.Draw().Texts.Should().Contain([nothingChanged, advice]).And.NotContain(asBefore);
+    }
+
+    /// <summary>With a mod that was to be turned on among the refused, the words for that one stand.</summary>
+    [Fact]
+    public void ARestartRefusedBesideASwitchOn_IsSpokenOfAsTheSwitchOn()
+    {
+        using ScreenHarness screen = Scenes.Open(new ScreenHarness(Scenes.Game()));
+        screen.GoTo(Scenes.Broken).Press(Key.R).GoTo(Scenes.Weather).Press(Key.Space);
+        CommitResult refusal = Refusal(Scenes.Broken, Scenes.Weather);
+        MenuList list = MenuList.Of(screen.Mods.Controller.GetEditableState(), [], refusal, English);
+
+        list.Items[list.IndexOf(Scenes.Broken)].State.Should().Be("running");
+        list.Items[list.IndexOf(Scenes.Weather)].State.Should().Be("refused");
+        ChangeWords.AdviceAfter(refusal, list, English).Should().StartWith("Turn off the refused mods");
+        ChangeWords.WorldWrittenAfter(list, English).Should().StartWith("The mod had already started.");
+
+        list = MenuList.Of(screen.Mods.Controller.GetEditableState(), [], Refusal(Scenes.Broken), English);
+        ChangeWords.WorldWrittenAfter(list, English).Should().StartWith("The new version had already started.");
+
+        // What has been turned off all the same is said before what the world may hold.
+        var drained = Refusal(Scenes.Weather) with { NewlyInactiveModIds = [Scenes.Broken], WorldMayHaveChanged = true };
+        ChangeWords.Refused(drained, list, English)[0].Text.Should().Be("Not all changes were accepted");
+    }
+
+    /// <summary>A mod at fault does not run on, and R has no mark to take from it.</summary>
+    [Fact]
+    public void AModAtFault_WhoseRestartIsRefused_IsNotCalledRunning()
+    {
+        using ScreenHarness screen = Scenes.All["at-fault"](Language.English);
+        screen.Press(Key.Space).Selected.Mod!.Change.Should().Be(ModChange.Reload);
+        CommitResult refusal = Refusal(Scenes.Broken);
+        MenuList list = MenuList.Of(screen.Mods.Controller.GetEditableState(), [], refusal, English);
+
+        list.Items[list.IndexOf(Scenes.Broken)].State.Should().Be("refused");
+        ChangeWords.AdviceAfter(refusal, list, English).Should().StartWith("Turn off the refused mods");
+    }
+
+    private static CommitResult Refusal(params string[] modIds) => new(
+        false, [.. modIds.Select(id => new ValidationError(id, ValidationErrorKind.MissingDependency, "it threw"))], [], [], []);
+
+    private static Language Of(string code) => code == "ru" ? Language.Russian : Language.English;
 }

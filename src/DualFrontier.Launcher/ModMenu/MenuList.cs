@@ -150,7 +150,9 @@ internal sealed class MenuList
     private static MenuItem ItemOf(EditableModInfo mod, ValidationError? refusal, MenuTexts texts)
     {
         bool isBroken = mod is { IsCurrentlyActive: true, Fault.IsCounted: true };
-        (MenuText state, Tone tone) = (refusal is not null, isBroken, mod.IsCurrentlyActive) switch
+        // A mod that runs and is well goes on running when its restart is refused, and the row says what it does.
+        bool runsOn = mod.IsCurrentlyActive && !isBroken;
+        (MenuText state, Tone tone) = (refusal is not null && !runsOn, isBroken, mod.IsCurrentlyActive) switch
         {
             (true, _, _) => (MenuText.StateRefused, Tone.Bad),
             (_, true, _) => (MenuText.StateBroken, Tone.Bad),

@@ -80,12 +80,15 @@ internal static class EnglishTexts
         [MenuText.ReloadTogether] = "{2} uses {1}, so it restarts too.|{2} use {1}, so they restart too.",
         [MenuText.ChoiceLasts] = "The choice lasts until the program is closed.",
         [MenuText.NothingChanged] = "Nothing was changed",
+        [MenuText.ModsAsBefore] = "The mods are as before",
         [MenuText.RefusedInPart] = "Not all changes were accepted",
         [MenuText.AlreadyOff] = "Already turned off: {1}|Already turned off: {1}",
         [MenuText.AlreadyOffCount] = "Already turned off: {0} mod|Already turned off: {0} mods",
         [MenuText.RefusedAdvice] = "Turn off the refused mods and apply again, or press Esc to go back to the scene.",
+        [MenuText.RestartRefusedAdvice] = "Mend the mod and apply again, or press R to leave it as it is.",
         [MenuText.OldVersionRunsOn] = "{1} runs on in the version from before.|{1} run on in the versions from before.",
         [MenuText.WorldWasWritten] = "The new version had already started. What it wrote into the world stays. Start the scene again for a clean world.",
+        [MenuText.WorldWasWrittenByNewMod] = "The mod had already started. What it wrote into the world stays. Start the scene again for a clean world.",
 
         // The steps of a commit, with the name of the mod.
         [MenuText.StepUnloading] = "Turning off {0}",
@@ -136,6 +139,7 @@ internal static class EnglishTexts
         [MenuText.AsksTooMuch] = "It asks for something that neither the engine nor the mods it needs can give. Tell its author.",
         [MenuText.LibraryThatRuns] = "Its description is wrong: it is a library and wants to run by itself. Tell its author.",
         [MenuText.NeededByLocked] = "The mod {0} needs it, and that one cannot be turned off while the scene runs.",
+        [MenuText.NeededByLockedForRestart] = "The mod {0} needs it, and that one cannot be restarted while the scene runs.",
         [MenuText.ReloadNotWhileRunning] = "It cannot be restarted while the scene runs. It is loaded anew when the scene starts again.",
         [MenuText.IsRepeated] = "This mod is in the folder mods several times. Keep one folder and delete the others.",
         [MenuText.IsGone] = "Its folder is no longer there, so it could not be turned on again. Put the folder back and open this window again.",
@@ -153,6 +157,7 @@ internal static class EnglishTexts
 
         // Why a mod was refused, and what the player can do.
         [MenuText.NotTurnedOn] = "The mod was not turned on",
+        [MenuText.RestartRefused] = "The restart was refused",
         [MenuText.RefusedForAnother] = "The reason is the mod {0}.",
         [MenuText.RefusedVersion] = "The versions do not fit together. Get a version of the mod that fits.",
         [MenuText.RefusedFile] = "A file of it is missing or damaged. Install the mod anew.",

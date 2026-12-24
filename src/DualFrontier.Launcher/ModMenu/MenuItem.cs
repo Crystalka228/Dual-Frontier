@@ -45,6 +45,9 @@ internal sealed class MenuItem
 
     public bool IsRefused => Refusal is not null;
 
+    /// <summary>Whether what was refused is its restart: it runs and is well, and keeps the mark for the next try.</summary>
+    public bool IsRefusedRestart => IsRefused && Mod is { Reload: not null, Change: ModChange.Reload };
+
     /// <summary>Whether it is loaded and at fault.</summary>
     public bool IsBroken => Mod is { IsCurrentlyActive: true, Fault.IsCounted: true };
 

@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using DualFrontier.Core.Interop.DevBridge;
@@ -58,6 +61,87 @@ public sealed class RunTests
         ToolReply reply = (await mcp.StartGameAsync(new { build = "debug" })).Reply;
 
         reply.First.Should().StartWith("WRONG USE: --launcher names a Launcher and a build chooses one");
+    }
+
+    // Without a Launcher in the folder it is run in, the server looks from the folder of its own files. This one runs
+    // from a copy inside a repository of the test's own, which holds a Release build and no other, so that what the
+    // repository of the tests has built plays no part.
+    [UnixFact]
+    public async Task GameStart_WithABuildThatIsNotThere_IsRefused()
+    {
+        using TempDirectory repository = new();
+        string release = repository.File(Path.Combine("src", "DualFrontier.Launcher", "bin", "Release", "net10.0"));
+        Directory.CreateDirectory(release);
+        File.WriteAllText(Path.Combine(release, "DualFrontier.Launcher.dll"), "");
+        string server = Directory.CreateDirectory(repository.File("server")).FullName;
+        foreach (string file in Directory.GetFiles(AppContext.BaseDirectory)
+                     .Where(f => Path.GetExtension(f) is ".dll" or ".json"))
+        {
+            File.Copy(file, Path.Combine(server, Path.GetFileName(file)));
+        }
+
+        string reply = await AskOnceAsync(server, repository.Path, "game_start", new JsonObject { ["build"] = "debug" });
+
+        reply.Should().StartWith("WRONG USE: there is no Debug build of the Launcher");
+    }
+
+    // The harness starts the server from the folder of the tests; this is one call of one from another folder.
+    private static async Task<string> AskOnceAsync(string server, string workingDirectory, string tool, JsonObject arguments)
+    {
+        ProcessStartInfo start = new(DotnetHost.Path)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            WorkingDirectory = workingDirectory,
+        };
+        start.ArgumentList.Add(Path.Combine(server, "DualFrontier.DevBridge.Mcp.dll"));
+        start.ArgumentList.Add("--state");
+        start.ArgumentList.Add(Path.Combine(workingDirectory, "state"));
+        start.Environment.Remove(LauncherLocator.Variable);
+        using Process process = Process.Start(start)!;
+        try
+        {
+            foreach (JsonObject message in (JsonObject[])
+                     [
+                         new()
+                         {
+                             ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "initialize",
+                             ["params"] = new JsonObject
+                             {
+                                 ["protocolVersion"] = "2025-06-18", ["capabilities"] = new JsonObject(),
+                                 ["clientInfo"] = new JsonObject { ["name"] = "test", ["version"] = "1" },
+                             },
+                         },
+                         new() { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" },
+                         new()
+                         {
+                             ["jsonrpc"] = "2.0", ["id"] = 2, ["method"] = "tools/call",
+                             ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments },
+                         },
+                     ])
+            {
+                await process.StandardInput.WriteLineAsync(message.ToJsonString());
+            }
+
+            await process.StandardInput.FlushAsync();
+            for (int line = 0; line < 100; line++)
+            {
+                string read = await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(3))
+                    ?? throw new InvalidOperationException("the server ended before it answered the call");
+                JsonNode message = JsonNode.Parse(read)!;
+                if (message["id"]?.GetValue<int>() == 2)
+                {
+                    return message["result"]!["content"]![0]!["text"]!.GetValue<string>();
+                }
+            }
+
+            throw new InvalidOperationException("the server did not answer the call");
+        }
+        finally
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(1));
+        }
     }
 
     [UnixFact]

@@ -62,6 +62,10 @@ done, and the mark that a mod has stopped.
   A refused one leaves the menu open at the first mod that was refused. What ran goes on running, but for the mods at
   fault: the footer names what is off and which mods run on in the version from before, above what Apply would do now,
   and the notice says what is off again when the player leaves.
+- A refused restart is not a refused switch-on. The row of a mod that runs on still says that it runs, the box says
+  that the restart was refused, and the advice names R, which takes the mark away. When new code had already started,
+  the footer says that the mods are as before and does not say that nothing was changed, because the world may hold
+  what that code wrote.
 - An error of the pipeline can name a mod that is no part of the change. It stands at the mods that the commit was to
   bring in and that need that one: they are what the player can turn off again.
 - When a question has gone, the buttons and the keys that press them rest for a moment (`ButtonsRest`): the second half

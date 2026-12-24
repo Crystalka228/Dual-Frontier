@@ -79,12 +79,15 @@ internal enum MenuText
     ReloadTogether,
     ChoiceLasts,
     NothingChanged,
+    ModsAsBefore,
     RefusedInPart,
     AlreadyOff,
     AlreadyOffCount,
     RefusedAdvice,
+    RestartRefusedAdvice,
     OldVersionRunsOn,
     WorldWasWritten,
+    WorldWasWrittenByNewMod,
 
     // The steps of a commit, with the name of the mod.
     StepUnloading,
@@ -135,6 +138,7 @@ internal enum MenuText
     AsksTooMuch,
     LibraryThatRuns,
     NeededByLocked,
+    NeededByLockedForRestart,
     ReloadNotWhileRunning,
     IsRepeated,
     IsGone,
@@ -152,6 +156,7 @@ internal enum MenuText
 
     // Why a mod was refused, and what the player can do.
     NotTurnedOn,
+    RestartRefused,
     RefusedForAnother,
     RefusedVersion,
     RefusedFile,

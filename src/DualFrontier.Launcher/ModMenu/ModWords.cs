@@ -62,8 +62,13 @@ internal sealed class ModWords
     }
 
     /// <summary>One obstacle to a restart as a sentence.</summary>
-    internal string SentenceOfRestart(SwitchObstacle obstacle, EditableModInfo mod)
-        => obstacle.Kind == SwitchObstacleKind.NeedsRestart ? _texts[MenuText.ReloadNotWhileRunning] : SentenceOf(obstacle, mod);
+    internal string SentenceOfRestart(SwitchObstacle obstacle, EditableModInfo mod) => obstacle.Kind switch
+    {
+        SwitchObstacleKind.NeedsRestart => _texts[MenuText.ReloadNotWhileRunning],
+        SwitchObstacleKind.NeededByMod
+            => _texts.With(MenuText.NeededByLockedForRestart, _list.NameOf(obstacle.OtherModId!)),
+        _ => SentenceOf(obstacle, mod),
+    };
 
     /// <summary>One obstacle as a sentence.</summary>
     internal string SentenceOf(SwitchObstacle obstacle, EditableModInfo mod)
@@ -86,7 +91,8 @@ internal sealed class ModWords
             case SwitchObstacleKind.NeedsOtherVersion:
                 return _texts.With(MenuText.NeedsOtherVersion, other, VersionIn(obstacle.Version!), VersionOf(obstacle.OtherModId!));
             case SwitchObstacleKind.NeededByMod:
-                return _texts.With(MenuText.NeededByLocked, other);
+                // One that is off is held by a mod that would have to restart with it.
+                return _texts.With(mod.IsPendingActive ? MenuText.NeededByLocked : MenuText.NeededByLockedForRestart, other);
             case SwitchObstacleKind.RepeatedId:
                 return _texts[MenuText.IsRepeated];
             case SwitchObstacleKind.NeedsOtherEngine:
@@ -195,8 +201,8 @@ internal sealed class ModWords
         IReadOnlyList<string> sentences = error.ModId == mod.ModId
             ? [SentenceOf(error)]
             : [_texts.With(MenuText.RefusedForAnother, _list.NameOf(error.ModId)), SentenceOf(error)];
-        // A mod that runs already was to be restarted, and goes on as it was.
-        MenuText title = mod.IsCurrentlyActive ? MenuText.NothingChanged : MenuText.NotTurnedOn;
+        // A mod that is loaded already was to be restarted.
+        MenuText title = mod.IsCurrentlyActive ? MenuText.RestartRefused : MenuText.NotTurnedOn;
         return new DetailsBox(Tone.Bad, _texts[title], sentences, error.Message);
     }
 

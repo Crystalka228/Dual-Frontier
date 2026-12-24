@@ -80,12 +80,15 @@ internal static class RussianTexts
         [MenuText.ReloadTogether] = "{2} использует {1} и тоже перезапустится.|{2} используют {1} и тоже перезапустятся.|{2} используют {1} и тоже перезапустятся.",
         [MenuText.ChoiceLasts] = "Выбор действует до закрытия программы.",
         [MenuText.NothingChanged] = "Ничего не изменено",
+        [MenuText.ModsAsBefore] = "Моды остались прежними",
         [MenuText.RefusedInPart] = "Приняты не все изменения",
         [MenuText.AlreadyOff] = "Уже выключен: {1}|Уже выключены: {1}|Уже выключены: {1}",
         [MenuText.AlreadyOffCount] = "Уже выключен {0} мод|Уже выключены {0} мода|Уже выключено {0} модов",
         [MenuText.RefusedAdvice] = "Выключите отклонённые моды и примените снова или нажмите Esc, чтобы вернуться в сцену.",
+        [MenuText.RestartRefusedAdvice] = "Исправьте мод и примените снова или нажмите R, чтобы оставить как есть.",
         [MenuText.OldVersionRunsOn] = "{1} продолжает работать в прежней версии.|{1} продолжают работать в прежних версиях.|{1} продолжают работать в прежних версиях.",
         [MenuText.WorldWasWritten] = "Новая версия уже успела запуститься. То, что она записала в мир, осталось. Запустите сцену заново, чтобы мир был чистым.",
+        [MenuText.WorldWasWrittenByNewMod] = "Мод уже успел запуститься. То, что он записал в мир, осталось. Запустите сцену заново, чтобы мир был чистым.",
 
         // The steps of a commit, with the name of the mod.
         [MenuText.StepUnloading] = "Выключаем {0}",
@@ -136,6 +139,7 @@ internal static class RussianTexts
         [MenuText.AsksTooMuch] = "Ему нужно то, чего не дают ни движок, ни моды, от которых он зависит. Сообщите автору мода.",
         [MenuText.LibraryThatRuns] = "Его описание неверно: это библиотека, а она хочет работать сама. Сообщите автору мода.",
         [MenuText.NeededByLocked] = "Он нужен моду {0}, а тот нельзя выключить, пока сцена работает.",
+        [MenuText.NeededByLockedForRestart] = "Он нужен моду {0}, а тот нельзя перезапустить, пока сцена работает.",
         [MenuText.ReloadNotWhileRunning] = "Его нельзя перезапустить, пока сцена работает. Он загрузится заново при новом запуске сцены.",
         [MenuText.IsRepeated] = "Этот мод лежит в папке mods несколько раз. Оставьте одну папку, а остальные удалите.",
         [MenuText.IsGone] = "Его папки больше нет, поэтому включить его снова не получится. Верните папку на место и откройте это окно снова.",
@@ -153,6 +157,7 @@ internal static class RussianTexts
 
         // Why a mod was refused, and what the player can do.
         [MenuText.NotTurnedOn] = "Мод не включён",
+        [MenuText.RestartRefused] = "Перезапуск отклонён",
         [MenuText.RefusedForAnother] = "Причина в моде {0}.",
         [MenuText.RefusedVersion] = "Версии не подходят друг к другу. Найдите подходящую версию мода.",
         [MenuText.RefusedFile] = "Не хватает его файла, или файл повреждён. Поставьте мод заново.",

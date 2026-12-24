@@ -148,7 +148,7 @@ public sealed class MenuTextsTests
         {
             MenuTexts texts = MenuTexts.In(language);
             foreach (MenuText text in new[]
-                { MenuText.ReloadNotWhileRunning, MenuText.StartAnew, MenuText.LeavesAtFault, MenuText.NeededByLocked })
+                { MenuText.ReloadNotWhileRunning, MenuText.StartAnew, MenuText.LeavesAtFault, MenuText.NeededByLockedForRestart })
             {
                 ScreenHarness.Fonts.Measure(texts.With(text, Name), MenuStyle.FooterSecond)
                     .Should().BeLessThanOrEqualTo(MenuLayout.FooterTextWidth, $"{language} {text}");
@@ -197,10 +197,10 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Footer, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.NothingChanges, MenuText.On, MenuText.Off, MenuText.OffBroken, MenuText.Reload, MenuText.OnCount, MenuText.OffCount,
             MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.ReloadTogether,
-            MenuText.NothingChanged, MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount, MenuText.OldVersionRunsOn);
+            MenuText.NothingChanged, MenuText.ModsAsBefore, MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount, MenuText.OldVersionRunsOn);
         Add(MenuStyle.FooterSecond, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.HowToAdd, MenuText.OnTogether, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf,
-            MenuText.ReloadKeepsWorld, MenuText.WorldWasWritten);
+            MenuText.ReloadKeepsWorld, MenuText.RestartRefusedAdvice, MenuText.WorldWasWritten, MenuText.WorldWasWrittenByNewMod);
         // It stands in the footer too, which is wider.
         Add(MenuStyle.FooterSecond, Card, 1, [], MenuText.ChoiceLasts);
         Add(MenuStyle.Footer, footer, 1, [Name],
@@ -216,11 +216,12 @@ public sealed class MenuTextsTests
             MenuText.ForOtherEngine, MenuText.IsOtherVersion, MenuText.IsInACircle, MenuText.ChangesTheSame, MenuText.AsksTooMuch,
             MenuText.LibraryThatRuns);
         Add(MenuStyle.BoxTitle, Box, 1, [9_999_999_999],
-            MenuText.WhyNotOn, MenuText.WhyNotOff, MenuText.StoppedAt, MenuText.WasStoppedAt, MenuText.NotTurnedOn, MenuText.Notes,
+            MenuText.WhyNotOn, MenuText.WhyNotOff, MenuText.StoppedAt, MenuText.WasStoppedAt, MenuText.NotTurnedOn, MenuText.RestartRefused, MenuText.Notes,
             MenuText.CannotBeRead, MenuText.SeveralTimes);
         Add(MenuStyle.Sentence, Box, 4, [Name, "10.20.30 or newer (10.x)", "10.20.30"],
             MenuText.PartOfTheGame, MenuText.SharedBase, MenuText.NeedsRestart, MenuText.BackAfterRestart, MenuText.LeavesAtFault,
-            MenuText.NeedsAbsentMod, MenuText.NeedsLockedMod, MenuText.NeedsOtherVersion, MenuText.NeededByLocked, MenuText.IsRepeated,
+            MenuText.NeedsAbsentMod, MenuText.NeedsLockedMod, MenuText.NeedsOtherVersion, MenuText.NeededByLocked,
+            MenuText.NeededByLockedForRestart, MenuText.IsRepeated,
             MenuText.IsGone, MenuText.BrokeInUpdate, MenuText.BrokeInHandler, MenuText.BrokeElsewhere, MenuText.BrokeOutside,
             MenuText.GoesOnWithout, MenuText.OthersMayFail, MenuText.StartAnew, MenuText.RefusedVersion, MenuText.RefusedFile,
             MenuText.RefusedThrew, MenuText.RefusedConflict, MenuText.RefusedConflictWithGame, MenuText.RefusedCycle, MenuText.RefusedData,

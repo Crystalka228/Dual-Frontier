@@ -816,7 +816,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             _picture.Refusal = ChangeWords.Refused(refusal, _picture.List, _texts);
             // That the world holds what the refused version wrote goes before the advice: no new choice takes it back.
             _picture.FooterSecond ??= refusal.WorldMayHaveChanged
-                ? _texts[MenuText.WorldWasWritten]
+                ? ChangeWords.WorldWrittenAfter(_picture.List, _texts)
                 : ChangeWords.AdviceAfter(refusal, _picture.List, _texts);
         }
         if (_picture.PrimaryWorks)

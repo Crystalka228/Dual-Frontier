@@ -42,12 +42,14 @@ internal static class ChangeWords
 
     /// <summary>
     /// What has become of a refused commit: whether anything of it was done, which mods are off by it, and which run on
-    /// in the version they were to be loaded anew from. A refusal turns off nothing but the mods at fault.
+    /// in the version they were to be loaded anew from. A refusal turns off nothing but the mods at fault. When new code
+    /// had already started, the world can hold what it wrote, so only the mods are said to be as they were.
     /// </summary>
     public static IReadOnlyList<ChangeClause> Refused(CommitResult result, MenuList list, MenuTexts texts)
     {
-        bool hasTurnedNothingOff = result.NewlyInactiveModIds.Count == 0;
-        string what = texts[hasTurnedNothingOff ? MenuText.NothingChanged : MenuText.RefusedInPart];
+        MenuText title = result.NewlyInactiveModIds.Count > 0 ? MenuText.RefusedInPart
+            : result.WorldMayHaveChanged ? MenuText.ModsAsBefore : MenuText.NothingChanged;
+        string what = texts[title];
         var clauses = new List<ChangeClause> { new(Tone.Bad, what, what) };
         Add(clauses, Tone.Warning, list.NamesOf(result.NewlyInactiveModIds), MenuText.AlreadyOff, MenuText.AlreadyOffCount, texts);
 
@@ -70,21 +72,40 @@ internal static class ChangeWords
     }
 
     /// <summary>
-    /// What the player can do after a refused commit: turn off the mods that were refused. When no mod of the list is
-    /// one, there is nothing to undo, and it is the reason itself, for which only the footer has a place then; null when
-    /// nobody has given one.
+    /// What the player can do after a refused commit: turn off the refused mods, or, when all of them run and were to be
+    /// restarted, leave them as they are. When no mod of the list is one, there is nothing to undo, and it is the reason
+    /// itself, for which only the footer has a place then; null when nobody has given one.
     /// </summary>
     public static string? AdviceAfter(CommitResult refusal, MenuList list, MenuTexts texts)
     {
+        bool refusesARestart = false;
         foreach (MenuItem item in list.Items)
         {
-            if (item.IsRefused)
+            if (item.IsRefusedRestart)
+                refusesARestart = true;
+            else if (item.IsRefused)
                 return texts[MenuText.RefusedAdvice];
         }
+        if (refusesARestart)
+            return texts[MenuText.RestartRefusedAdvice];
         if (refusal.Errors.Count == 0)
             return null;
         ValidationError error = refusal.Errors[0];
         return $"{list.NameOf(error.ModId)}. {new ModWords(list, texts).SentenceOf(error)}";
+    }
+
+    /// <summary>
+    /// That the world holds what refused code wrote into it. A mod that was to be restarted had a new version; one that
+    /// was to be turned on had none, and is spoken of as the mod.
+    /// </summary>
+    public static string WorldWrittenAfter(MenuList list, MenuTexts texts)
+    {
+        foreach (MenuItem item in list.Items)
+        {
+            if (item.IsRefused && item.Mod is { IsCurrentlyActive: false })
+                return texts[MenuText.WorldWasWrittenByNewMod];
+        }
+        return texts[MenuText.WorldWasWritten];
     }
 
     /// <summary>

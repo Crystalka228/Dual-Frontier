@@ -70,6 +70,8 @@ internal static class Scenes
                 language, _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'")),
             ["refused-reload-after-a-start"] = language => RefusedReload(
                 language, api => api.RegisterWorldSeeder(_ => throw new InvalidOperationException("the world has no bed yet"))),
+            ["refused-after-a-start"] = RefusedAfterAStart,
+            ["restart-held-by-another"] = RestartHeldByAnother,
             ["described"] = Described,
             ["mark-of-a-fault"] = language => new ScreenHarness(WithAFault(Game(), "deliberate fault"), language).Frame(),
             ["mark-of-several-faults"] = language =>
@@ -179,6 +181,26 @@ internal static class Scenes
         MenuHarness mods = Game();
         mods.PutVersion(Manifest(Broken, "Example Mod"), newVersion);
         return Open(new ScreenHarness(mods, language)).GoTo(Broken).Press(Key.R).Press(Key.Enter).FinishCommit();
+    }
+
+    // The mod that is turned on starts, and breaks when it adds its own to the world.
+    private static ScreenHarness RefusedAfterAStart(Language language)
+    {
+        MenuHarness mods = Game();
+        mods.Put(
+            Manifest("tests.bad", "Better Beds"),
+            api => api.RegisterWorldSeeder(_ => throw new InvalidOperationException("the world has no bed yet")));
+        return Open(new ScreenHarness(mods, language)).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+    }
+
+    // The mod that uses the beds may not restart, so they may not either.
+    private static ScreenHarness RestartHeldByAnother(Language language)
+    {
+        MenuHarness mods = Game();
+        mods.Start(
+            Manifest("tests.beds", "Beds"),
+            Manifest("tests.user", "Sleepers", hotReload: false, needs: ModDependency.Required("tests.beds")));
+        return Open(new ScreenHarness(mods, language)).GoTo("tests.beds").Press(Key.R);
     }
 
     private static ScreenHarness Described(Language language)
