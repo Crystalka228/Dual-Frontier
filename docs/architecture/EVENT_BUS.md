@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.6
+version: 1.2.7
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Event buses (authored rework; capacity truths pinned)
 supersedes:
 - DOC-A-EVENT_BUS
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 1.2.5 -> 1.2.6. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.2.6 -> 1.2.7. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 ---
@@ -56,7 +56,7 @@ Today there is **one `DomainEventBus`** (`src/DualFrontier.Core/Bus/GameServices
 - **`[Deferred]`.** `Publish` enqueues onto a `ConcurrentQueue<DeferredItem>` instead. Delivery happens at the next `FlushDeferred()` call — in production, the sole call site is `ParallelSystemScheduler.cs`, immediately after the phase's `Parallel.ForEach` barrier. `DeathEvent` is `[Deferred]` so every parallel system has finished reading `HealthComponent` first; the Inventory mutation flow (`ItemAddedEvent`/`ItemRemovedEvent`/`ItemReservedEvent`) works the same way.
 - **`[Immediate]`.** The attribute exists (`ImmediateAttribute.cs`), and the bus does not read it: an event that carries it is delivered like one without. No production event type carries it. It is a declared, unused escape hatch, functionally equal to default synchronous delivery.
 
-Delivery mechanics: `Subscribe<T>` captures the calling `SystemExecutionContext` alongside the handler (delegate-value-equality dedupe, since a method-group handler allocates a fresh delegate per conversion). `FlushDeferred` drains a snapshot of the queue; for each event, each subscriber's *captured* context is re-pushed for the handler's duration and popped in `finally` (`InvokeDeferred`) — the handler runs under its own system's identity, not the publisher's. That is why a publisher with `writes: []` can publish `[Deferred] ItemRemovedEvent` and the mutation happens in `InventorySystem`'s own context one phase later. Re-entrancy is bounded: a `[Deferred]` event published from inside a deferred handler delivers on the *next* flush, not the current one.
+Delivery mechanics: `Subscribe<T>` captures the calling `SystemExecutionContext` alongside the handler (delegate-value-equality dedupe within one load of one mod, since a method-group handler allocates a fresh delegate per conversion; the same static handler of two loads is two subscriptions, and `Unsubscribe` takes the one of the load that calls it, else one of another owner, and never the one of another load of the same mod). `FlushDeferred` drains a snapshot of the queue; for each event, each subscriber's *captured* context is re-pushed for the handler's duration and popped in `finally` (`InvokeDeferred`) — the handler runs under its own system's identity, not the publisher's. That is why a publisher with `writes: []` can publish `[Deferred] ItemRemovedEvent` and the mutation happens in `InventorySystem`'s own context one phase later. Re-entrancy is bounded: a `[Deferred]` event published from inside a deferred handler delivers on the *next* flush, not the current one. A queued event keeps the mod and the load of the context it was published in. `DropHandlersOf(modId, load)` and `DropDeferredOf(modId, load)` take what one load left on the bus; the second one needs a stopped simulation, and an event published in no context belongs to nobody and stays. The unload of a mod uses the form by id (§10).
 
 ## §3 The native three-tier bus (К-L15)
 
@@ -158,6 +158,7 @@ A correction to a verified code claim (file:line, default value, call-site count
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.7 | 2026-12-24 | **PATCH -- UI_2A.** §2: two loads of one mod are two subscribers, a queued event knows its publisher, and both can be dropped by load. |
 | 1.2.6 | 2026-12-23 | **PATCH -- UI_1.** §5: the mod menu shows a contained fault. §10: the unload of a mod takes all its handlers off the bus. |
 | 1.2.5 | 2026-12-23 | **PATCH -- GRAPH_A.** §2: the bus does not read `[Immediate]`. |
 | 1.2.4 | 2026-12-23 | **PATCH -- MOD_HANDLER_FAULT.** §5 says that a handler of a mod always has a context. |

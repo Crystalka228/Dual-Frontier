@@ -46,7 +46,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.2.6
+  version: 1.2.7
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
   path: docs/architecture/EXECUTION_AUTHORITY_MATRIX.md
   category: A

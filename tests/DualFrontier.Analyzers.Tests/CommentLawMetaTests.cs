@@ -30,7 +30,7 @@ public sealed class CommentLawMetaTests
         { ("commit hash", "tests"), (0, 0) },
         { ("decision record", "src"), (53, 34) },
         { ("decision record", "tests"), (34, 19) },
-        { ("ledger row", "src"), (8, 6) },
+        { ("ledger row", "src"), (7, 5) },
         { ("ledger row", "tests"), (12, 10) },
         { ("lesson", "src"), (5, 5) },
         { ("lesson", "tests"), (7, 5) },

@@ -24,7 +24,7 @@ namespace DualFrontier.Core.Bus;
 /// Both maps are keyed by <see cref="Type"/>, and neither keeps a mod's load context alive: the
 /// delivery-mode memory holds its keys weakly, and a key of the subscription map goes with its
 /// last subscriber. A handler that stays subscribed holds its type whatever the key does, so the
-/// unload of a mod takes all its handlers out (<see cref="DropHandlersOf"/>).
+/// unload of a mod takes all its handlers out (<see cref="DropHandlersOf(string)"/>).
 /// </para>
 /// </summary>
 internal sealed class DomainEventBus
@@ -35,8 +35,9 @@ internal sealed class DomainEventBus
     private readonly ConcurrentQueue<DeferredItem> _deferred = new();
 
     /// <summary>
-    /// Subscribes a handler. A handler that is subscribed already, compared by target and method, is
-    /// not added again.
+    /// Subscribes a handler. A handler that the same load of the same mod has subscribed already, compared by
+    /// target and method, is not added again. Another load is another subscriber even when target and method are
+    /// equal, as they are for a static method: each load must keep its handler when the other one leaves.
     /// </summary>
     public void Subscribe<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
@@ -62,7 +63,7 @@ internal sealed class DomainEventBus
                 for (int i = 0; i < list.Count; i++)
                 {
                     // Equals and not ReferenceEquals: every use of a method name makes a new delegate.
-                    if (list[i].Original.Equals(handler))
+                    if (list[i].Original.Equals(handler) && AreOfOneLoad(list[i].CapturedContext, captured))
                         return;
                 }
                 list.Add(sub);
@@ -73,7 +74,9 @@ internal sealed class DomainEventBus
 
     /// <summary>
     /// Removes a handler, compared by target and method. A handler that is not subscribed is not an
-    /// error.
+    /// error. Of equal ones the one of the load that runs goes first. One of another owner goes too, because a
+    /// synchronous handler that takes itself off runs in the context of the publisher. One of another load of the
+    /// mod that runs stays: that load has not asked for it.
     /// </summary>
     public void Unsubscribe<TEvent>(Action<TEvent> handler) where TEvent : IEvent
     {
@@ -82,39 +85,51 @@ internal sealed class DomainEventBus
         if (!_handlers.TryGetValue(eventType, out List<Subscription>? list))
             return;
 
+        SystemExecutionContext? running = SystemExecutionContext.Current;
         lock (list)
         {
+            int found = -1;
             for (int i = list.Count - 1; i >= 0; i--)
             {
-                if (list[i].Original.Equals(handler))
+                if (!list[i].Original.Equals(handler))
+                    continue;
+
+                SystemExecutionContext? owner = list[i].CapturedContext;
+                if (AreOfOneLoad(owner, running))
                 {
-                    list.RemoveAt(i);
+                    found = i;
                     break;
                 }
+                if (found < 0 && !AreOfOneMod(owner, running))
+                    found = i;
             }
+            if (found >= 0)
+                list.RemoveAt(found);
 
             ForgetIfEmpty(eventType, list);
         }
     }
 
     /// <summary>
-    /// Removes every handler that was subscribed in a context of the mod, whichever way it came, and returns how
-    /// many there were. A system that subscribes through <c>SystemBase.Services</c> leaves no other record.
+    /// Removes every handler that was subscribed in a context of the mod, of whichever load and whichever way it
+    /// came, and returns how many there were. A system that subscribes through <c>SystemBase.Services</c> leaves
+    /// no other record.
     /// </summary>
     public int DropHandlersOf(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        int dropped = 0;
-        foreach (KeyValuePair<Type, List<Subscription>> entry in _handlers)
-        {
-            lock (entry.Value)
-            {
-                dropped += entry.Value.RemoveAll(
-                    sub => string.Equals(sub.CapturedContext?.ModId, modId, StringComparison.Ordinal));
-                ForgetIfEmpty(entry.Key, entry.Value);
-            }
-        }
-        return dropped;
+        return DropHandlers(sub => string.Equals(sub.CapturedContext?.ModId, modId, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The same for one load of the mod. The handlers of its other loads stay.
+    /// </summary>
+    public int DropHandlersOf(string modId, int modLoad)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        return DropHandlers(sub => sub.CapturedContext is { } owner
+            && owner.ModLoad == modLoad
+            && string.Equals(owner.ModId, modId, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -127,7 +142,8 @@ internal sealed class DomainEventBus
 
         if (GetDeliveryMode(eventType) == DeliveryMode.Deferred)
         {
-            _deferred.Enqueue(new DeferredItem(eventType, evt));
+            SystemExecutionContext? publisher = SystemExecutionContext.Current;
+            _deferred.Enqueue(new DeferredItem(eventType, evt, publisher?.ModId, publisher?.ModLoad ?? 0));
             return;
         }
 
@@ -142,13 +158,15 @@ internal sealed class DomainEventBus
     {
         if (_deferred.IsEmpty) return;
 
-        var batch = new List<DeferredItem>();
+        // Without the publisher, which the delivery does not ask for: this list is made in every phase that has
+        // events.
+        var batch = new List<(Type EventType, IEvent Evt)>();
         while (_deferred.TryDequeue(out DeferredItem item))
-            batch.Add(item);
+            batch.Add((item.EventType, item.Evt));
 
-        foreach (DeferredItem item in batch)
+        foreach ((Type eventType, IEvent evt) in batch)
         {
-            if (!_handlers.TryGetValue(item.EventType, out List<Subscription>? list))
+            if (!_handlers.TryGetValue(eventType, out List<Subscription>? list))
                 continue;
 
             Subscription[] snapshot;
@@ -156,7 +174,7 @@ internal sealed class DomainEventBus
                 snapshot = list.ToArray();
 
             foreach (Subscription sub in snapshot)
-                InvokeDeferred(sub, item.Evt);
+                InvokeDeferred(sub, evt);
         }
     }
 
@@ -177,6 +195,48 @@ internal sealed class DomainEventBus
     {
         int dropped = 0;
         while (_deferred.TryDequeue(out _)) dropped++;
+        return dropped;
+    }
+
+    /// <summary>
+    /// Drops the queued events that one load of a mod published and returns how many there were. The others keep
+    /// their order. The caller has stopped the simulation: an event that is published meanwhile would come
+    /// between them. An event that was published in no context belongs to nobody and stays.
+    /// </summary>
+    public int DropDeferredOf(string modId, int modLoad)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+
+        // Once around the queue: what stays goes to its end again.
+        int dropped = 0;
+        for (int left = _deferred.Count; left > 0 && _deferred.TryDequeue(out DeferredItem item); left--)
+        {
+            if (item.ModLoad == modLoad && string.Equals(item.ModId, modId, StringComparison.Ordinal))
+                dropped++;
+            else
+                _deferred.Enqueue(item);
+        }
+        return dropped;
+    }
+
+    // No context and a context of the core are one owner: neither has a mod.
+    private static bool AreOfOneMod(SystemExecutionContext? one, SystemExecutionContext? other)
+        => string.Equals(one?.ModId, other?.ModId, StringComparison.Ordinal);
+
+    private static bool AreOfOneLoad(SystemExecutionContext? one, SystemExecutionContext? other)
+        => (one?.ModLoad ?? 0) == (other?.ModLoad ?? 0) && AreOfOneMod(one, other);
+
+    private int DropHandlers(Predicate<Subscription> leaves)
+    {
+        int dropped = 0;
+        foreach (KeyValuePair<Type, List<Subscription>> entry in _handlers)
+        {
+            lock (entry.Value)
+            {
+                dropped += entry.Value.RemoveAll(leaves);
+                ForgetIfEmpty(entry.Key, entry.Value);
+            }
+        }
         return dropped;
     }
 
@@ -262,7 +322,7 @@ internal sealed class DomainEventBus
         Deferred,
     }
 
-    private readonly record struct DeferredItem(Type EventType, IEvent Evt);
+    private readonly record struct DeferredItem(Type EventType, IEvent Evt, string? ModId, int ModLoad);
 
     private sealed record Subscription(
         Delegate Original,

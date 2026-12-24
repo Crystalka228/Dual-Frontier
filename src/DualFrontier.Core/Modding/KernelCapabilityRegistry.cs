@@ -15,8 +15,14 @@ namespace DualFrontier.Core.Modding;
 /// the kernel, because the engine owns no component or event type.
 ///
 /// <para>
-/// An owner needs no capability for a type it registered itself (<see cref="Owns"/>); the declared
-/// capabilities of a manifest are for the types of others.
+/// An owner needs no capability for a type it registered itself (<see cref="Owns(string, int, string)"/>); the
+/// declared capabilities of a manifest are for the types of others.
+/// </para>
+///
+/// <para>
+/// The rows are kept for each owner and load, because two loads of a mod stand side by side while it is
+/// exchanged. A load that is about to leave is hidden (<see cref="Hide"/>): it is kept whole and answers nobody
+/// but itself.
 /// </para>
 ///
 /// <para>
@@ -27,24 +33,20 @@ namespace DualFrontier.Core.Modding;
 /// </summary>
 internal sealed class KernelCapabilityRegistry
 {
+    // The tokens of every row that is not hidden. Loads of one owner have tokens in common, so it is counted
+    // anew when a row leaves and not reduced by the tokens of that row.
     private readonly HashSet<string> _capabilities = new(StringComparer.Ordinal);
 
-    // Owner namespace ("kernel" | "mod.<modId>") -> the FQNs that owner registered.
-    private readonly Dictionary<string, HashSet<string>> _ownedByOwner =
-        new(StringComparer.Ordinal);
-
-    // Owner namespace -> the tokens its registration added, for RemoveOwner. A search by prefix would
-    // take more: "mod.a" is a prefix of "mod.ab".
-    private readonly Dictionary<string, HashSet<string>> _tokensByOwner =
-        new(StringComparer.Ordinal);
+    // Owner namespace ("kernel" | "mod.<modId>") -> its rows, one for each load.
+    private readonly Dictionary<string, List<Row>> _rowsByOwner = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The tokens of all owners.
+    /// The tokens of all owners, without those of hidden loads.
     /// </summary>
     public IReadOnlySet<string> Capabilities => _capabilities;
 
     /// <summary>
-    /// Returns <see langword="true"/> when the given token is registered by some owner.
+    /// Returns <see langword="true"/> when the given token is registered by some owner and not hidden.
     /// </summary>
     public bool Provides(string token) => _capabilities.Contains(token);
 
@@ -57,81 +59,153 @@ internal sealed class KernelCapabilityRegistry
         => token.StartsWith("kernel.", StringComparison.Ordinal) && _capabilities.Contains(token);
 
     /// <summary>
+    /// <see cref="RegisterOwner(string, int, Assembly)"/> for an owner that is loaded once: the kernel, a shared
+    /// mod. It is load 0.
+    /// </summary>
+    public void RegisterOwner(string ownerNamespace, Assembly assembly) => RegisterOwner(ownerNamespace, 0, assembly);
+
+    /// <summary>
     /// Registers, under <paramref name="ownerNamespace"/> (e.g. <c>"kernel"</c> or
-    /// <c>"mod.&lt;modId&gt;"</c>), the capability tokens for every public, concrete
+    /// <c>"mod.&lt;modId&gt;"</c>) and its load, the capability tokens for every public, concrete
     /// <see cref="IEvent"/> / <c>[ModAccessible]</c> <see cref="IComponent"/> / <c>[Layer]</c>
     /// type in <paramref name="assembly"/>, and records ownership of each such FQN for
     /// self-access. Generic and nested types (FQN containing <c>`</c> or <c>+</c>) are
     /// passed over, and so is a type that does not load. A second registration of the same assembly
-    /// under the same owner changes nothing.
+    /// under the same owner and load changes nothing.
     /// </summary>
-    public void RegisterOwner(string ownerNamespace, Assembly assembly)
+    public void RegisterOwner(string ownerNamespace, int load, Assembly assembly)
     {
         if (ownerNamespace is null) throw new ArgumentNullException(nameof(ownerNamespace));
         if (assembly is null) throw new ArgumentNullException(nameof(assembly));
 
-        HashSet<string> owned = _ownedByOwner.TryGetValue(ownerNamespace, out HashSet<string>? set)
-            ? set
-            : _ownedByOwner[ownerNamespace] = new HashSet<string>(StringComparer.Ordinal);
+        Row? row = RowOf(ownerNamespace, load);
+        if (row is null)
+        {
+            row = new Row(load);
+            if (!_rowsByOwner.TryGetValue(ownerNamespace, out List<Row>? rows))
+                _rowsByOwner[ownerNamespace] = rows = new List<Row>();
+            rows.Add(row);
+        }
 
-        HashSet<string> tokens = _tokensByOwner.TryGetValue(ownerNamespace, out HashSet<string>? tset)
-            ? tset
-            : _tokensByOwner[ownerNamespace] = new HashSet<string>(StringComparer.Ordinal);
-
-        ScanAssembly(assembly, ownerNamespace, owned, tokens);
+        ScanAssembly(assembly, ownerNamespace, row);
     }
 
     /// <summary>
-    /// Removes the tokens and the ownership records of <paramref name="ownerNamespace"/>. An owner that
-    /// never registered is not an error. It is for regular mods only: the types of a shared mod stay
+    /// Removes the tokens and the ownership records of every load of <paramref name="ownerNamespace"/>. An owner
+    /// that never registered is not an error. It is for regular mods only: the types of a shared mod stay
     /// loaded, and without their owner the ledger would be wrong about them.
     /// </summary>
     public void RemoveOwner(string ownerNamespace)
     {
         if (ownerNamespace is null) throw new ArgumentNullException(nameof(ownerNamespace));
 
-        if (_tokensByOwner.TryGetValue(ownerNamespace, out HashSet<string>? tokens))
-        {
-            foreach (string token in tokens)
-                _capabilities.Remove(token);
-            _tokensByOwner.Remove(ownerNamespace);
-        }
-
-        _ownedByOwner.Remove(ownerNamespace);
+        if (_rowsByOwner.Remove(ownerNamespace))
+            CollectCapabilities();
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> when <paramref name="ownerNamespace"/> registered
-    /// <paramref name="fqn"/> -- the self-access predicate. The capability gate consults this
-    /// before requiring a declared token: an owner is auto-granted its own registered types.
+    /// The same for one load of the owner. Its other loads keep theirs.
     /// </summary>
-    public bool Owns(string ownerNamespace, string fqn)
-        => _ownedByOwner.TryGetValue(ownerNamespace, out HashSet<string>? owned)
-           && owned.Contains(fqn);
+    public void RemoveOwner(string ownerNamespace, int load)
+    {
+        if (RowOf(ownerNamespace, load) is not { } row) return;
+
+        List<Row> rows = _rowsByOwner[ownerNamespace];
+        rows.Remove(row);
+        if (rows.Count == 0)
+            _rowsByOwner.Remove(ownerNamespace);
+        CollectCapabilities();
+    }
 
     /// <summary>
-    /// Returns the owner namespace that registered <paramref name="fqn"/>, or
+    /// Hides a load that is about to leave: from now on it neither provides a token nor counts as the owner of a
+    /// type, so that what comes in its place is judged without it. A load that is not there is not an error.
+    /// </summary>
+    public void Hide(string ownerNamespace, int load) => SetHidden(ownerNamespace, load, true);
+
+    /// <summary>
+    /// Takes <see cref="Hide"/> back: the load stays after all and answers as before.
+    /// </summary>
+    public void Show(string ownerNamespace, int load) => SetHidden(ownerNamespace, load, false);
+
+    /// <summary>
+    /// Returns <see langword="true"/> when a load of <paramref name="ownerNamespace"/> that is not hidden
+    /// registered <paramref name="fqn"/>.
+    /// </summary>
+    public bool Owns(string ownerNamespace, string fqn)
+        => _rowsByOwner.TryGetValue(ownerNamespace, out List<Row>? rows) && AnyShownOwns(rows, fqn);
+
+    /// <summary>
+    /// Returns <see langword="true"/> when that load of <paramref name="ownerNamespace"/> registered
+    /// <paramref name="fqn"/> -- the self-access predicate. The capability gate consults this
+    /// before requiring a declared token: an owner is auto-granted its own registered types. A hidden load is
+    /// granted them too, because its code can still run until it is released.
+    /// </summary>
+    public bool Owns(string ownerNamespace, int load, string fqn)
+        => RowOf(ownerNamespace, load) is { } row && row.Owned.Contains(fqn);
+
+    /// <summary>
+    /// Returns the owner namespace that registered <paramref name="fqn"/> in a load that is not hidden, or
     /// <see langword="null"/> when no owner did. A token is built from it: the text of a token or of an id
     /// does not say where the owner ends.
     /// </summary>
     public string? OwnerOf(string fqn)
     {
-        foreach (KeyValuePair<string, HashSet<string>> entry in _ownedByOwner)
-            if (entry.Value.Contains(fqn))
+        foreach (KeyValuePair<string, List<Row>> entry in _rowsByOwner)
+            if (AnyShownOwns(entry.Value, fqn))
                 return entry.Key;
         return null;
     }
 
-    /// <summary>
-    /// The one place where a token enters, so that <see cref="RemoveOwner"/> finds all of them.
-    /// </summary>
-    private void AddToken(HashSet<string> tokens, string token)
+    private static bool AnyShownOwns(List<Row> rows, string fqn)
     {
-        _capabilities.Add(token);
-        tokens.Add(token);
+        foreach (Row row in rows)
+            if (!row.Hidden && row.Owned.Contains(fqn))
+                return true;
+        return false;
     }
 
-    private void ScanAssembly(Assembly assembly, string owner, HashSet<string> owned, HashSet<string> tokens)
+    private Row? RowOf(string ownerNamespace, int load)
+    {
+        if (ownerNamespace is null) throw new ArgumentNullException(nameof(ownerNamespace));
+
+        if (_rowsByOwner.TryGetValue(ownerNamespace, out List<Row>? rows))
+        {
+            foreach (Row row in rows)
+                if (row.Load == load)
+                    return row;
+        }
+        return null;
+    }
+
+    private void SetHidden(string ownerNamespace, int load, bool hidden)
+    {
+        if (RowOf(ownerNamespace, load) is not { } row || row.Hidden == hidden) return;
+
+        row.Hidden = hidden;
+        CollectCapabilities();
+    }
+
+    private void CollectCapabilities()
+    {
+        _capabilities.Clear();
+        foreach (List<Row> rows in _rowsByOwner.Values)
+            foreach (Row row in rows)
+                if (!row.Hidden)
+                    _capabilities.UnionWith(row.Tokens);
+    }
+
+    /// <summary>
+    /// The one place where a token enters, so that its row knows all of them.
+    /// </summary>
+    private void AddToken(Row row, string token)
+    {
+        row.Tokens.Add(token);
+        if (!row.Hidden)
+            _capabilities.Add(token);
+    }
+
+    private void ScanAssembly(Assembly assembly, string owner, Row row)
     {
         foreach (Type type in LoadableTypes.Of(assembly))
         {
@@ -155,18 +229,18 @@ internal sealed class KernelCapabilityRegistry
                 switch (tier)
                 {
                     case BusTier.Fast:
-                        AddToken(tokens, $"{owner}.fast.publish:{fqn}");
-                        AddToken(tokens, $"{owner}.fast.subscribe:{fqn}");
+                        AddToken(row, $"{owner}.fast.publish:{fqn}");
+                        AddToken(row, $"{owner}.fast.subscribe:{fqn}");
                         break;
                     case BusTier.Normal:
-                        AddToken(tokens, $"{owner}.normal.publish:{fqn}");
-                        AddToken(tokens, $"{owner}.normal.subscribe:{fqn}");
-                        AddToken(tokens, $"{owner}.publish:{fqn}");
-                        AddToken(tokens, $"{owner}.subscribe:{fqn}");
+                        AddToken(row, $"{owner}.normal.publish:{fqn}");
+                        AddToken(row, $"{owner}.normal.subscribe:{fqn}");
+                        AddToken(row, $"{owner}.publish:{fqn}");
+                        AddToken(row, $"{owner}.subscribe:{fqn}");
                         break;
                     case BusTier.Background:
-                        AddToken(tokens, $"{owner}.background.publish:{fqn}");
-                        AddToken(tokens, $"{owner}.background.subscribe:{fqn}");
+                        AddToken(row, $"{owner}.background.publish:{fqn}");
+                        AddToken(row, $"{owner}.background.subscribe:{fqn}");
                         break;
                 }
 
@@ -181,8 +255,8 @@ internal sealed class KernelCapabilityRegistry
                     type.GetCustomAttribute<ModAccessibleAttribute>();
                 if (attr is not null)
                 {
-                    if (attr.Read) { AddToken(tokens, $"{owner}.read:{fqn}"); registered = true; }
-                    if (attr.Write) { AddToken(tokens, $"{owner}.write:{fqn}"); registered = true; }
+                    if (attr.Read) { AddToken(row, $"{owner}.read:{fqn}"); registered = true; }
+                    if (attr.Write) { AddToken(row, $"{owner}.write:{fqn}"); registered = true; }
                 }
             }
 
@@ -194,11 +268,11 @@ internal sealed class KernelCapabilityRegistry
                 switch (layerAttr.LayerType)
                 {
                     case LayerType.Intent:
-                        AddToken(tokens, $"{owner}.layer.intent:{fqn}");
+                        AddToken(row, $"{owner}.layer.intent:{fqn}");
                         registered = true;
                         break;
                     case LayerType.CombatFeedback:
-                        AddToken(tokens, $"{owner}.layer.combat_feedback:{fqn}");
+                        AddToken(row, $"{owner}.layer.combat_feedback:{fqn}");
                         registered = true;
                         break;
                     case LayerType.SimState:
@@ -210,7 +284,20 @@ internal sealed class KernelCapabilityRegistry
             }
 
             if (registered)
-                owned.Add(fqn);
+                row.Owned.Add(fqn);
         }
+    }
+
+    /// <summary>What one load of an owner registered.</summary>
+    private sealed class Row(int load)
+    {
+        public int Load { get; } = load;
+
+        public bool Hidden { get; set; }
+
+        /// <summary>The full names of its types.</summary>
+        public HashSet<string> Owned { get; } = new(StringComparer.Ordinal);
+
+        public HashSet<string> Tokens { get; } = new(StringComparer.Ordinal);
     }
 }

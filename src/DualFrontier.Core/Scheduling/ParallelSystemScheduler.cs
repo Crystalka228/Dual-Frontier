@@ -150,8 +150,9 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
                     string owner = graph.Metadata.TryGetValue(system, out SystemMetadata? meta) && meta.ModId is not null
                         ? $"mod '{meta.ModId}'"
                         : "core";
-                    throw new InvalidOperationException(
-                        $"System '{system.GetType()}' ({owner}) threw during Initialize: {ExceptionText.Describe(ex)}", ex);
+                    throw new SystemInitializeException(
+                        $"System '{system.GetType()}' ({owner}) threw during Initialize: {ExceptionText.Describe(ex)}",
+                        system.ReportedName, meta?.ModId, meta?.ModLoad ?? 0, ex);
                 }
                 finally
                 {
@@ -272,12 +273,19 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
     ///
     /// <para>A throw from <paramref name="body"/> reaches the caller.</para>
     /// </summary>
-    internal void RunOutsideGraph(string name, SystemOrigin origin, string? modId, Action body)
+    /// <param name="name">Names the code in a fault report.</param>
+    /// <param name="origin">Decides what a fault does that a handler subscribed by the code has later.</param>
+    /// <param name="modId">The owning mod; null for the core.</param>
+    /// <param name="body">The code to run.</param>
+    /// <param name="modLoad">Which load of the mod the code belongs to.</param>
+    /// <param name="stores">Finds the managed stores of that load; null leaves the question to the resolver of the scheduler.</param>
+    internal void RunOutsideGraph(
+        string name, SystemOrigin origin, string? modId, Action body, int modLoad = 0, IManagedStorageResolver? stores = null)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (body is null) throw new ArgumentNullException(nameof(body));
 
-        SystemExecutionContext.PushContext(NewContext(name, origin, modId));
+        SystemExecutionContext.PushContext(NewContext(name, origin, modId, modLoad, stores));
         try
         {
             body();
@@ -302,22 +310,32 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
 
         SystemOrigin origin = SystemOrigin.Core;
         string? modId = null;
+        int modLoad = 0;
+        IManagedStorageResolver? stores = null;
         if (metadata.TryGetValue(system, out SystemMetadata? meta))
         {
             origin = meta.Origin;
             modId = meta.ModId;
+            modLoad = meta.ModLoad;
+            stores = meta.Stores;
         }
 
-        return NewContext(system.ReportedName, origin, modId);
+        return NewContext(system.ReportedName, origin, modId, modLoad, stores);
     }
 
     /// <summary>
     /// A context of a mod for its code that no system runs, such as a handler it subscribed while it was
     /// initialized. A fault of that code quarantines the mod like one of its systems.
     /// </summary>
-    internal SystemExecutionContext ContextOfMod(string name, string modId)
-        => NewContext(name, SystemOrigin.Mod, modId);
+    /// <param name="name">Names the code in a fault report.</param>
+    /// <param name="modId">The mod.</param>
+    /// <param name="modLoad">Which load of the mod the code belongs to.</param>
+    /// <param name="stores">Finds the managed stores of that load; null leaves the question to the resolver of the scheduler.</param>
+    internal SystemExecutionContext ContextOfMod(
+        string name, string modId, int modLoad = 0, IManagedStorageResolver? stores = null)
+        => NewContext(name, SystemOrigin.Mod, modId, modLoad, stores);
 
-    private SystemExecutionContext NewContext(string name, SystemOrigin origin, string? modId)
-        => new(name, origin, modId, this, _nativeWorld, _services, _managedStorageResolver);
+    private SystemExecutionContext NewContext(
+        string name, SystemOrigin origin, string? modId, int modLoad, IManagedStorageResolver? stores)
+        => new(name, origin, modId, this, _nativeWorld, _services, stores ?? _managedStorageResolver, modLoad);
 }

@@ -41,8 +41,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   batch does not bring them back.
 - A batch is validated together with the active mods. A dependency may be active already, and a mod
   that is active cannot be applied again.
-- One id names one mod, across regular and shared mods, because the capability ledger and the unload
-  know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
+- One id names one mod, across regular and shared mods, because the component identities and the
+  unload know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
   both, and `ModMenuController.DiscoveryProblems` names them, as it names a manifest that cannot be read.
 - `ManifestParser` refuses an id that no dependency could name (small letters, digits and dots, at least one
