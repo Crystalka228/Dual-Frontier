@@ -104,6 +104,33 @@ public sealed class ReloadKeyTests
             .Which.Sentences.Should().Equal(why);
     }
 
+    [Theory]
+    [InlineData("en", "Sleepers uses Beds, so it restarts too.", "Beds needs Wood, so it turns on too.")]
+    [InlineData("ru", "Sleepers использует Beds и тоже перезапустится.", "Вместе с модом Beds включится Wood: он ему нужен.")]
+    public void AModTurnedOn_SaysOfARunningOneThatItRestarts_AndOnlyOfAnotherThatItTurnsOn(
+        string language, string alone, string besideOneTurnedOn)
+    {
+        Turned(needsWood: false).Should().Be(alone);
+        Turned(needsWood: true).Should().Be(besideOneTurnedOn);
+
+        string? Turned(bool needsWood)
+        {
+            MenuHarness mods = Scenes.Game();
+            mods.Start(Scenes.Manifest("tests.user", "Sleepers", needs: ModDependency.Optional("tests.beds")));
+            mods.Put(Scenes.Manifest("tests.wood", "Wood"));
+            mods.Put(needsWood
+                ? Scenes.Manifest("tests.beds", "Beds", needs: ModDependency.Required("tests.wood"))
+                : Scenes.Manifest("tests.beds", "Beds"));
+            using ScreenHarness screen = Scenes.Open(new ScreenHarness(mods, Of(language)));
+
+            screen.GoTo("tests.beds").Press(Key.Space);
+
+            screen.Mods.Row("tests.user").Change.Should().Be(ModChange.Reload);
+            screen.Picture.Plan.Should().Contain(clause => clause.Text.Contains("Sleepers"), "the plan names each mod that restarts");
+            return screen.Picture.FooterSecond;
+        }
+    }
+
     /// <summary>
     /// The mod restarts only because of the one that is turned on. Its new version is broken, and the advice has to
     /// hold for it too: R leaves it as it runs, and the other one off.

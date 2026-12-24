@@ -476,8 +476,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         else if (result == ToggleResult.NeedsOthers)
         {
             _mods.Toggle(mod.ModId, withOthers: true);
-            IReadOnlyList<string> others = _picture.List.NamesOf(mod.Switch.Others);
-            Changed(_texts.Counted(MenuText.OnTogether, others.Count, item.Name, _texts.List(others)));
+            Changed(WhatComesWith(item, mod.Switch.Others));
         }
         else if (result == ToggleResult.Toggled)
         {
@@ -487,6 +486,22 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         {
             Say(_texts[MenuText.SeeTheReason]);
         }
+    }
+
+    // A running mod among the others restarts and does not turn on. The plan above names it, so this line says it only
+    // when no mod turns on beside.
+    private string WhatComesWith(MenuItem item, IReadOnlyList<string> others)
+    {
+        var turnedOn = new List<string>();
+        foreach (string modId in others)
+        {
+            if (_picture.List.Items[_picture.List.IndexOf(modId)].Mod is not { IsPendingActive: true })
+                turnedOn.Add(modId);
+        }
+        (MenuText text, IReadOnlyList<string> along) = turnedOn.Count > 0
+            ? (MenuText.OnTogether, turnedOn)
+            : (MenuText.ReloadTogether, others);
+        return _texts.Counted(text, along.Count, item.Name, _texts.List(_picture.List.NamesOf(along)));
     }
 
     // The key R and the button below the details. It marks, and Apply is what restarts.
