@@ -140,7 +140,7 @@ public sealed class OneModPerIdTests
 
         PipelineResult other = h.Apply(mods.CopyFixture(SharedEventsId));
         other.Success.Should().BeFalse("its types would silently be those of the first one");
-        ApplyHarness.Describe(other).Should().Contain(resident.Assembly.Location);
+        ApplyHarness.Describe(other).Should().Contain(System.IO.Path.Combine(TestModPaths.SharedEvents, SharedEventsId + ".dll"));
     }
 
     /// <summary>Which of the two comes first makes no difference: neither gets in.</summary>

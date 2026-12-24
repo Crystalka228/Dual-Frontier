@@ -66,9 +66,10 @@ public sealed class ModLoader
             throw new FileNotFoundException(
                 $"Mod '{manifest.Id}' entry assembly not found: {assemblyPath}");
 
-        Assembly asm = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+        ModAssemblyFile file = ModAssemblyFile.Read(assemblyPath);
+        Assembly asm = file.LoadInto(context);
 
-        string? leftOut = LoadableTypes.LeftOutOf(asm);
+        string? leftOut = LoadableTypes.LeftOutOf(asm, file.Image);
         if (leftOut is not null && absentOptional is not { Count: > 0 })
             throw new TypeLoadException(
                 $"Mod '{manifest.Id}' has types in '{assemblyPath}' that do not load: {leftOut}");
@@ -122,13 +123,14 @@ public sealed class ModLoader
             throw new FileNotFoundException(
                 $"Shared mod '{manifest.Id}' assembly not found: {assemblyPath}");
 
-        Assembly asm = sharedAlc.LoadSharedAssembly(Path.GetFullPath(assemblyPath));
+        ModAssemblyFile file = ModAssemblyFile.Read(assemblyPath);
+        Assembly asm = sharedAlc.LoadSharedAssembly(file);
 
         // It throws when one of them does not load. That is wanted: other mods compile against these
         // types, so a part of them is of no use (MOD_OS_ARCHITECTURE section 5.3, loader rules).
         Type[] exported = asm.GetExportedTypes();
 
-        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported);
+        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported) { AssemblyPath = file.Path };
         _sharedLoaded[manifest.Id] = loaded;
         return loaded;
     }

@@ -6,13 +6,14 @@ using System.Threading;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Loop;
 using DualFrontier.Core.Diagnostics;
+using DualFrontier.Modding.Tests.Menu;
 using DualFrontier.Runtime.Graphics;
 
 namespace DualFrontier.Modding.Tests.Loop;
 
 /// <summary>
-/// The entry point of this assembly, for the tests of what a game still says when it ends in a bad way. The test
-/// host does not call it.
+/// The entry point of this assembly, for the tests of what a game still says when it ends in a bad way, and for
+/// <see cref="ChangedModFiles"/>. The test host does not call it.
 /// </summary>
 internal static class DyingGame
 {
@@ -25,6 +26,9 @@ internal static class DyingGame
 
     private static int Main(string[] args)
     {
+        if (args is [ChangedModFiles.Command, var when, var how])
+            return ChangedModFiles.Run(when, how);
+
         Console.SetError(new SlowConsole(Console.Error));
         switch (args.Length == 1 ? args[0] : "")
         {

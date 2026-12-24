@@ -50,6 +50,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - A regular mod with types that do not load is refused, and the error names them. Only with an absent optional
   dependency is it loaded without them, with a warning; the loader, the validator and the ledger then pass them
   over alike (`LoadableTypes`). A shared mod is refused for an exported type that does not load.
+- The assemblies of mods are loaded from memory (`ModAssemblyFile`), never by path: a mapped file that somebody
+  writes over ends the process. So `Assembly.Location` of a mod is empty, and what needs the place asks the loader.
 - `ManifestJson.cs` is also compiled into the build tool `DualFrontier.Mod.ManifestRewriter`.
 - A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
   accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).

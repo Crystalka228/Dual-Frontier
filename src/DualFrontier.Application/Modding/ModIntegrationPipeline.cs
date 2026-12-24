@@ -727,13 +727,13 @@ internal sealed class ModIntegrationPipeline
         LoadedSharedMod? shared = _loader.TryGetLoadedShared(id);
         if (shared is null || (kind == ModKind.Shared && IsLoadedFrom(shared, path)))
             return null;
-        return $"the shared mod '{shared.Assembly.Location}', which stays loaded until the game is " +
+        return $"the shared mod '{shared.AssemblyPath}', which stays loaded until the game is " +
             "restarted";
     }
 
     private static bool IsLoadedFrom(LoadedSharedMod shared, string directory)
         => string.Equals(
-            Path.GetDirectoryName(shared.Assembly.Location),
+            Path.GetDirectoryName(shared.AssemblyPath),
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 

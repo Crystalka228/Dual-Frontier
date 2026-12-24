@@ -77,7 +77,7 @@ What is open or deferred is in [docs/ROADMAP.md](../ROADMAP.md); the closed mile
 
 ### §1.2 Load graph invariants
 
-- The shared ALC is created once per pipeline instance and never unloaded during the session (`isCollectible: false`, name `"shared"` — `SharedModLoadContext.cs:31-34`; owned singleton at `ModIntegrationPipeline.cs`).
+- The shared ALC is created once per pipeline instance and never unloaded during the session (`isCollectible: false`, name `"shared"` — `SharedModLoadContext`; owned singleton at `ModIntegrationPipeline.cs`).
 - Each regular mod gets its own ALC with `IsCollectible = true` (`ModLoadContext.cs:29-33`), allowing unload.
 - A regular mod's ALC may resolve types from the shared ALC, never from another regular ALC (§1.3).
 - Cycles between regular mods are forbidden; cycles among shared mods are forbidden (D-5, §5.5). Both are rejected before any assembly load (`ModIntegrationPipeline.cs`).
@@ -85,13 +85,15 @@ What is open or deferred is in [docs/ROADMAP.md](../ROADMAP.md); the closed mile
 
 ### §1.3 What the mod ALC actually does — resolution semantics
 
-Code truth (`ModLoadContext.Load`, `ModLoadContext.cs:45-54`):
+Code truth (`ModLoadContext.Load`):
 
 1. If the requested simple name is cached in the shared ALC, return that assembly — this preserves cross-mod type identity (§5).
 2. Otherwise return `null`, which hands resolution to the runtime's default logic — in practice the **Default ALC**, where `DualFrontier.Contracts` (and the rest of the engine) is loaded.
-3. The mod's own assemblies, loaded via `LoadFromAssemblyPath` (`ModLoader.cs`), stay inside the private context — isolated from other mods and collectible on unload.
+3. The mod's own assembly stays inside the private context — isolated from other mods and collectible on unload. A mod has no private dependencies: an assembly that lies beside it is not looked for, and a mod that needs one is refused with its name.
 
-`SharedModLoadContext.Load` behaves the same way for shared mods: cached shared assemblies resolve locally; everything else — notably `DualFrontier.Contracts` — falls through to the Default ALC (`SharedModLoadContext.cs:84-92`). Duplicate simple names are rejected at shared load time (`SharedModLoadContext.cs:59-61`).
+**The runtime gets the bytes of a mod and never its path** (`ModAssemblyFile`), for regular and shared mods alike. The file is read once and closed; symbols of the same build that lie beside it as a `.pdb` are read with it, so that a stack trace has the lines. A file given by path would stay mapped while anything of the mod lives: a new version copied over it would end the process, and one that replaces it would not be seen. So the files of a mod may change at any time, and the version that lies there is the one that runs after the next switch or reload. A file that is not whole yet is refused. For a shared mod the next start of the game is what brings a new version (§5.2). The price is that `Assembly.Location` of a mod is empty; the loader knows the place (`LoadedSharedMod.AssemblyPath`). `ChangedModFilesTests` plays the cases in a process of their own.
+
+`SharedModLoadContext.Load` behaves the same way for shared mods: cached shared assemblies resolve locally; everything else — notably `DualFrontier.Contracts` — falls through to the Default ALC. A second assembly of a simple name is rejected at shared load time (`SharedModLoadContext.LoadSharedAssembly`), also when the first one belongs to a mod that was refused then: nothing leaves this context, so a shared mod that is mended after a refused load comes in after a restart, and the error says so.
 
 ### §1.4 The boundary statement (definitive; replaces the predecessor "refusal list")
 
@@ -397,7 +399,7 @@ Without a shared `AssemblyLoadContext`, two mods that both reference a third ass
 
 ### §5.2 The shared ALC
 
-One process-wide `AssemblyLoadContext` named `"shared"`, `IsCollectible = false`, owned by the pipeline and reused across every `Apply` (`SharedModLoadContext.cs:21-34`; `ModIntegrationPipeline.cs`). `LoadSharedAssembly` indexes each shared assembly by simple name and rejects duplicates (`SharedModLoadContext.cs:50-65`); resolution consults the cache and otherwise defers to the runtime (§1.3).
+One process-wide `AssemblyLoadContext` named `"shared"`, `IsCollectible = false`, owned by the pipeline and reused across every `Apply` (`SharedModLoadContext`; `ModIntegrationPipeline.cs`). `LoadSharedAssembly` indexes each shared assembly by simple name and rejects duplicates; resolution consults the cache and otherwise defers to the runtime (§1.3).
 
 ### §5.3 Loader rules
 
@@ -800,7 +802,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
-| **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. §9.7: the optional mods of the distribution keep `hotReload: true`. §9.2, §9.5, §10.3 and §11.3: F10 opens the menu, and the game shows a fault by a mark and in the menu. §2.2 and §2.3: a version that cannot be read makes the manifest unreadable. §2.3, §8.2 to §8.5 and §9.2: what the manifests show is judged before anything is unloaded or loaded, and mods leave by their dependencies. §9.4: an unload takes every handler of the mod off the bus. §9.5: a fault after the unload. §9.2, §9.5 and §9.7: what the menu says after a refusal, when the mark of a fault goes, and how a mod comes back. §9.6: the menu path waits for the tick and does not ask about the pipeline slots. §9.2: the optional dependency that gives a required capability. |
+| **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. §9.7: the optional mods of the distribution keep `hotReload: true`. §9.2, §9.5, §10.3 and §11.3: F10 opens the menu, and the game shows a fault by a mark and in the menu. §2.2 and §2.3: a version that cannot be read makes the manifest unreadable. §2.3, §8.2 to §8.5 and §9.2: what the manifests show is judged before anything is unloaded or loaded, and mods leave by their dependencies. §9.4: an unload takes every handler of the mod off the bus. §9.5: a fault after the unload. §9.2, §9.5 and §9.7: what the menu says after a refusal, when the mark of a fault goes, and how a mod comes back. §9.6: the menu path waits for the tick and does not ask about the pipeline slots. §9.2: the optional dependency that gives a required capability. §1.3: the assemblies of mods are loaded from memory, so their files may change while the game runs. |
 | **1.9.0** | 2026-12-23 | **MINOR -- GRAPH_B.** §10.1: a system of a mod is refused a component it does not declare; what that check does not see. §11: the row for it. §10.1 and §10.4: the build checks the same over `src/` and `mods/` (`DFK012_A`, `DFK012_B`). §10.1: the limits that come from threads; the context of a seeder ends with the seeding. |
 | **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. §5.3: a regular mod with types that do not load is refused unless an optional dependency is absent, and then a warning names them; a shared mod holds no `IMod`, exported or not. §9.5: the fault text gives the causes. |
 | **1.7.1** | 2026-12-23 | **PATCH -- DIST_1.** §12 names the flag `FileAtFault` of a validation error. |
