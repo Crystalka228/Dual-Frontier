@@ -4,7 +4,10 @@
   "name": "Dual Frontier Example Mod",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
-  "description": "Reference mod showing the IMod + IModApi pattern and the W1 SDK contract (ISimulationSystem + ISystemContext). See docs/MODDING.md.",
+  "description": {
+    "en": "An example for authors of mods. It shows how a mod is built and changes nothing in the scene.",
+    "ru": "Пример для авторов модов. Показывает, как устроен мод, и ничего не меняет в сцене."
+  },
   "entryAssembly": "DualFrontier.Mod.Example.dll",
   "entryType": "DualFrontier.Mod.Example.ExampleMod",
   "dependencies": []

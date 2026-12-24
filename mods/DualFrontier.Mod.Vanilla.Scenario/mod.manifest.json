@@ -4,6 +4,10 @@
   "name": "Vanilla Scenario",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
+  "description": {
+    "en": "Builds the test scene: the map, the colonists, their things, and the rules they live by.",
+    "ru": "Строит тестовую сцену: карту, колонистов, их вещи и правила, по которым они живут."
+  },
   "kind": "regular",
   "apiVersion": "^2.0.0",
   "entryAssembly": "DualFrontier.Mod.Vanilla.Scenario.dll",

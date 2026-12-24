@@ -245,17 +245,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.2.4
+  version: 2.3.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
   supersedes:
   - DOC-A-CONTRACTS
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 2.2.3 -> 2.2.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2A 2026-12-24 -- MINOR 2.2.4 -> 2.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 - register_id: DOC-A-ECS
@@ -821,9 +821,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.5
+  version: 1.2.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -831,8 +831,8 @@ documents:
   - DOC-A-MODDING
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -869,9 +869,9 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.10.0
+  version: 1.11.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Mod OS Architecture (authored rework; merges MOD_PIPELINE + ISOLATION — one unload chain, one fault timing, one capability grammar)
@@ -880,8 +880,8 @@ documents:
   - DOC-A-MOD_PIPELINE
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- MINOR 1.9.0 -> 1.10.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2A 2026-12-24 -- MINOR 1.10.0 -> 1.11.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1460,13 +1460,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 closed; F-113 to F-117 enter.'
-  last_review_date: 2026-12-23
+  last_review_event: 'UI_2A 2026-12-24: F-115 says what is left of it.'
+  last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
   path: docs/LEDGER_ARCHIVE.md

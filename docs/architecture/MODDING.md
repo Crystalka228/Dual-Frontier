@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.5
+version: 1.2.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-MODDING
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -147,6 +147,7 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 {
   "manifestVersion": "3", "id": "com.example.voidmagic", "name": "Void Magic",
   "version": "1.2.0", "author": "Example Modder", "kind": "regular",
+  "description": { "en": "Adds the magic of the void.", "de": "Bringt die Magie der Leere." },
   "apiVersion": "^2.0.0",
   "entryAssembly": "VoidMagic.dll", "entryType": "VoidMagic.VoidMagicMod",
   "hotReload": true,
@@ -165,6 +166,7 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
 - `id`, `name`, `version`, `author` — required strings (`ManifestParser.ReadRequiredString`; `author` optional, defaults `""`). The `version` is three numbers, `MAJOR.MINOR.PATCH`; any other text is refused, such as `1.0` or `1.0.0-beta`. An `id` consists of small letters, digits and dots, with at least one dot; any other is refused. An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
+- `description` — optional: what your mod does, in a sentence or two for a player. Write one text for every language, or an object with a text for each language as above. A language is written like `en`, `ru` or `pt-BR`; who asks for one you did not write gets your English text. Any other form makes the manifest unreadable (MOD_OS_ARCHITECTURE.md §2.2). The mods under `mods/` carry one.
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
 - **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — read as a caret constraint, written with a `^` or without one (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current`, so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs`).
@@ -172,8 +174,6 @@ Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.ReadDependencies`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read by `ManifestParser.ReadDependencyObject`). A missing required dependency blocks loading; a missing optional one does not. Types of your mod that do not load are left out while an optional dependency is absent, and a warning names them; otherwise your mod is refused for them (MOD_OS_ARCHITECTURE.md section 5.3).
 - `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN, both in the batch or one of them already active; your replacement may write what the bridge writes (`ContractValidator.cs`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
 - `capabilities.required` / `.provided` — validated by `ManifestCapabilities.Parse`; grammar in §7.
-
-No `description` field exists in the parsed schema — `ManifestParser` never reads one. `mods/DualFrontier.Mod.Example/mod.manifest.json` includes it anyway; it is silently ignored.
 
 ## 7. Capability grammar
 
@@ -295,6 +295,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. |
 | **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |

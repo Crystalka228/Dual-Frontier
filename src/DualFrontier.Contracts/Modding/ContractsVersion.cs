@@ -15,7 +15,7 @@ public readonly struct ContractsVersion : IEquatable<ContractsVersion>
     /// Version of this build of the contracts assembly. It is raised by hand; which change raises which
     /// component is said in CONTRACTS section 4 (contract evolution).
     /// </summary>
-    public static readonly ContractsVersion Current = new(2, 2, 1);
+    public static readonly ContractsVersion Current = new(2, 3, 0);
 
     /// <summary>
     /// Major component: bumped on breaking changes.

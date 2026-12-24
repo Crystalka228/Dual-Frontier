@@ -7,13 +7,13 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-11-22
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q2
 title: Findings ledger -- live rows
 review_cadence: on-closure+quarterly
-last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 closed; F-113 to F-117 enter.'
-last_review_date: 2026-12-23
+last_review_event: 'UI_2A 2026-12-24: F-115 says what is left of it.'
+last_review_date: 2026-12-24
 reviewer: Crystalka
 ---
 
@@ -82,6 +82,6 @@ State: OPEN / CLOSED / ACCEPTED-NO-ACTION. THE STATE CELL IS READ BY ITS LEADING
 | F-112 | **The handler of a synchronous event writes its component while another system of the phase reads it.** An event without `[Deferred]` is delivered inside `Publish`, on the thread of the publisher, and the graph arranges phases for the system and not for its handlers. Measured with three test systems whose declarations are all right: the handler of a system of the first phase wrote while a system of the second read. No live case: the handlers of the two synchronous events that systems of the game subscribe to, `NeedsCriticalEvent` and `WeatherChangedEvent`, touch no component | S3 | OPEN | A rule: a handler that calls the component API needs an event with `[Deferred]`; the analyzer sees both. Until then MOD_OS_ARCHITECTURE section 10.1 tells the author. Before W5. Owner: architect |
 | F-113 | **A choice of mods and the fault of a mod do not last over a restart, and a mod has no log of its own.** The mod menu switches mods for the running game only, because nothing keeps a setting; a mod that broke starts again with the next game, and what it logs stands among the lines of all others | S3 | OPEN | With the settings of the player, a file outside the folder of the game; the menu says until then that a choice lasts until the game is closed. Stage 2 of UI_1 or after it. Owner: architect |
 | F-114 | **A system that threw in `OnInitialize` counts as initialized.** `SystemBase` marks a system before `OnInitialize` has run, so one that threw there once is installed half-initialized at the next rebuild. By reading; no such system ships | S4 | OPEN | From row F-102. It goes with the class at W5, or before it with a mark that is set after the call. Owner: architect |
-| F-115 | **A mod cannot say what it does.** The manifest holds name, version and author and no description, so the mod menu shows the state of a mod and not its purpose | S3 | OPEN | A field `description` with a text for each language, read by the menu. It changes the manifest, so it waits for the word of the operator. Owner: operator |
+| F-115 | **A mod cannot say what it does.** The manifest holds name, version and author and no description, so the mod menu shows the state of a mod and not its purpose | S3 | OPEN | A field `description` with a text for each language, read by the menu. It changes the manifest, so it waits for the word of the operator. Owner: operator **UI_2A (2026-12-24):** the word is given; the manifest holds `description` (MOD_OS_ARCHITECTURE section 2.2) and every shipped mod has a text in English and Russian. Left: the menu does not show it. Owner: architect |
 | F-116 | **The game has not been tried on a real desktop since it takes input, and never on Windows.** Every run draws on a virtual display. On a desktop: a window manager that takes F10, Alt+Tab, a resize by hand, a scaled display. The code for Windows compiles and its tables are tested; nobody has started the game there | S3 | OPEN | The desktop on Linux: the operator tries the mod menu there. Windows is no priority (operator, 2026-12-23): it is built and tried when it is needed. Owner: operator |
 | F-117 | **The assemblies of the game itself stay mapped while it runs.** The runtime loads them by path, so a new version of the game that is copied over a running one can end the process, as it did for the files of a mod until those were loaded from bytes in `029b2266`. Not measured for the game itself. A shared mod is free on the disk as well, but its new version runs only after a restart, by law | S4 | OPEN | An installer or a launcher that asks for the game to be closed; a sentence in the text beside the game until then. Owner: architect |

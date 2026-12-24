@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.10.0
+version: 1.11.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Mod OS Architecture (authored rework; merges MOD_PIPELINE + ISOLATION — one unload chain, one fault timing, one capability grammar)
@@ -16,8 +16,8 @@ supersedes:
 - DOC-A-MOD_PIPELINE
 - DOC-A-ISOLATION
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 1.9.0 -> 1.10.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.10.0 -> 1.11.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 ---
@@ -133,6 +133,7 @@ The manifest schema is **strict v3**: every `mod.manifest.json` must declare `"m
   "name": "Vanilla Combat",
   "version": "1.0.0",
   "author": "Dual Frontier Team",
+  "description": { "en": "Weapons, armour and wounds.", "de": "Waffen, Panzer und Wunden." },
   "kind": "regular",
   "apiVersion": "^2.0.0",
   "entryAssembly": "DualFrontier.Mod.Vanilla.Combat.dll",
@@ -175,6 +176,7 @@ Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contrac
 | `name` | string | yes | — | Human-readable. |
 | `version` | string (SemVer) | yes | — | Mod self-version, strict `MAJOR.MINOR.PATCH` (axis 2, §7.2). The parser refuses any other text. |
 | `author` | string | no | `""` | Free-form. |
+| `description` | string, or object with a string for each language | no | none | What the mod does, for a player; `ModManifest.Description` (`ModDescription`). One text is for every language. In an object each member is a language, two or three small letters and any number of parts such as `-BR` or `-Hans`, and its text; of a language written twice the first counts. An empty object, a blank text and `null` mean none. Any other kind of value, a member whose value is no string and a member whose name is no language make the manifest unreadable. `ModDescription.In` gives the text of a language, else the one text, else the English one, else that of the first language in ordinal order. The length is not limited. |
 | `kind` | enum | no | `"regular"` | `regular` or `shared`; unknown values rejected (`ManifestParser.ReadKind`). |
 | `apiVersion` | string (SemVer, optional `^`) | no | — | Compatibility constraint against `ContractsVersion.Current`. When absent, `ModManifest.EffectiveApiVersion` reads `requiresContractsVersion` as a caret constraint, and Phase A applies that. |
 | `requiresContractsVersion` | string (SemVer) | no | `"2.0.0"` | v1-era field retained solely as the `apiVersion` fallback (`ManifestParser.Parse`): a version with or without a caret. The parser refuses any other text, also beside an `apiVersion`. New manifests should declare `apiVersion`. |
@@ -187,7 +189,7 @@ Field names below are the parsed truth (`ModManifest`, `src/DualFrontier.Contrac
 
 ### §2.3 Validation — parse time vs batch time
 
-**Parse time** (`ManifestParser.Parse`; any failure throws `InvalidOperationException` naming the manifest path): the strict-v3 gate; `id`/`name`/`version` present and non-empty; `id` and every dependency id a legal mod id (§2.2); `version` parses as a version; `apiVersion`, `requiresContractsVersion` and object-form dependency `version`s parse as `VersionConstraint` (`^`-caret or exact; tilde rejected with a directive to use caret — `VersionConstraint.Parse`); `kind` is `regular` or `shared`; dependency array unmixed; every capability token matches the §3.2 grammar. Discovery turns every such failure into a problem with its reason (`ModDiscoveryProblem`), so the mod menu meets no manifest that cannot be read.
+**Parse time** (`ManifestParser.Parse`; any failure throws `InvalidOperationException` naming the manifest path): the strict-v3 gate; `id`/`name`/`version` present and non-empty; `id` and every dependency id a legal mod id (§2.2); `version` parses as a version; `apiVersion`, `requiresContractsVersion` and object-form dependency `version`s parse as `VersionConstraint` (`^`-caret or exact; tilde rejected with a directive to use caret — `VersionConstraint.Parse`); `kind` is `regular` or `shared`; a `description` has one of its forms (§2.2); dependency array unmixed; every capability token matches the §3.2 grammar. Discovery turns every such failure into a problem with its reason (`ModDiscoveryProblem`), so the mod menu meets no manifest that cannot be read.
 
 **Batch time** (`ContractValidator.Validate` — `ContractValidator.cs`; produces typed `ValidationError`s per §12): Phase A kernel API version compatibility, Phase B write-write conflicts, Phase E contract-type placement per D-4, Phase C capability resolution against kernel + listed dependencies, Phase D `[ModCapabilities]` cross-check, Phase G inter-mod dependency versions, Phase H `replaces` validation including the cross-batch conflict check, Phase F shared-mod compliance including the empty-entry-point rule. Additionally the pipeline itself performs shared- and regular-mod cycle detection and dependency-presence checks before any assembly loads (§8.2 steps [0.5]/[0.6]). Everything among this that manifests alone show (phases A, G, the conflict part of H, the manifest part of F, the certain part of C for regular mods, cycles, presence) is one set of rules, `ManifestRules`. The mod menu asks it before it offers a change, and the pipeline before it unloads or loads anything.
 
@@ -469,7 +471,7 @@ Implicit replacement was rejected in Phase 0: a user investigating "why is comba
 | 2 — Mod self | `version` | identity, reload lineage, save records | Exact value (not a constraint) |
 | 3 — Inter-mod | `dependencies[i].version` | "does my dependency fit?" | Exact or Caret |
 
-**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.2.1` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ModManifest.EffectiveApiVersion` with `IsSatisfiedBy`: `ApiVersion` when it is present, else `requiresContractsVersion` read as a caret constraint. The error kind says which field was at fault (`IncompatibleVersion` or `IncompatibleContractsVersion`).
+**Axis 1.** The version of `DualFrontier.Contracts`, existing as `ContractsVersion.Current` — currently `2.3.0` (`ContractsVersion.cs`). Bumped manually: Major for breaking changes to `IModApi`/manifest schema/attribute set/public Contracts signatures; Minor for additive changes; Patch for fixes that do not touch the public surface. Phase A checks `ModManifest.EffectiveApiVersion` with `IsSatisfiedBy`: `ApiVersion` when it is present, else `requiresContractsVersion` read as a caret constraint. The error kind says which field was at fault (`IncompatibleVersion` or `IncompatibleContractsVersion`).
 
 **Axis 2.** Used for hot-reload lineage (downgrade warns, equal re-applies, higher proceeds), user-visible identity in the menu, and save records `(modId, modVersion)` (§9.8).
 
@@ -802,6 +804,7 @@ This document changes by ratified amendment per [FRAMEWORK.md](../governance/FRA
 
 | Version | Date | Change |
 |---|---|---|
+| **1.11.0** | 2026-12-24 | **MINOR -- UI_2A.** §2.1 to §2.3 and §7: a manifest may say what the mod does (`description`, one text or one for each language); Contracts 2.3.0. |
 | **1.10.0** | 2026-12-23 | **MINOR -- UI_1.** §9.2 to §9.5 and §9.7: the menu waits for the tick, a commit runs in steps between frames, a reload is asked for by name, a fault is data, and a commit takes out the mods at fault. The menu takes out neither a root mod nor a loaded shared one. §8.2 and §8.4 follow. §9.7: the optional mods of the distribution keep `hotReload: true`. §9.2, §9.5, §10.3 and §11.3: F10 opens the menu, and the game shows a fault by a mark and in the menu. §2.2 and §2.3: a version that cannot be read makes the manifest unreadable. §2.3, §8.2 to §8.5 and §9.2: what the manifests show is judged before anything is unloaded or loaded, and mods leave by their dependencies. §9.4: an unload takes every handler of the mod off the bus. §9.5: a fault after the unload. §9.2, §9.5 and §9.7: what the menu says after a refusal, when the mark of a fault goes, and how a mod comes back. §9.6: the menu path waits for the tick and does not ask about the pipeline slots. §9.2: the optional dependency that gives a required capability. §1.3: the assemblies of mods are loaded from memory, so their files may change while the game runs. |
 | **1.9.0** | 2026-12-23 | **MINOR -- GRAPH_B.** §10.1: a system of a mod is refused a component it does not declare; what that check does not see. §11: the row for it. §10.1 and §10.4: the build checks the same over `src/` and `mods/` (`DFK012_A`, `DFK012_B`). §10.1: the limits that come from threads; the context of a seeder ends with the seeding. |
 | **1.8.0** | 2026-12-23 | **MINOR -- GRAPH_A.** §2.2 and §2.3: what a legal mod id is. §4.3: the registry says who owns a field. §5.3: types built on an absent optional mod. §7: the form of a version. §9.2: a repeated id in the menu. Accepted by the operator on 2026-12-23. §5.3: a regular mod with types that do not load is refused unless an optional dependency is absent, and then a warning names them; a shared mod holds no `IMod`, exported or not. §9.5: the fault text gives the causes. |

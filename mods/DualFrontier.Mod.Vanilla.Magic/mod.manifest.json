@@ -4,6 +4,10 @@
   "name": "Vanilla Magic",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
+  "description": {
+    "en": "A place for magic. It holds nothing yet.",
+    "ru": "Место для магии. Пока в нём ничего нет."
+  },
   "kind": "regular",
   "apiVersion": "^2.0.0",
   "entryAssembly": "DualFrontier.Mod.Vanilla.Magic.dll",
