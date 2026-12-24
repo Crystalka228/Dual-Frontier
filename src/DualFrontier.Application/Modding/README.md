@@ -27,8 +27,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   runs whole.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
   `ManifestRules`). For a switch an optional dependency counts as needed when it is the one that gives a
-  capability the mod requires; a reload takes along every running mod that names the reloaded one, because each can
-  hold what it gave. `ModChoice` keeps the marks of the player apart from those that came along, so that taking one
+  capability the mod requires. Whenever a mod is loaded, put in or reloaded, every running mod that names it is loaded
+  anew with it, because each can hold what the version before gave; one that may not reload is an obstacle.
+  `ModChoice` keeps the marks of the player apart from those that came along, so that taking one
   away takes along only what came with it. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
   batch again, and names a mod that it cannot load by its path; `CommitResult` names it by its id.
 - The pipeline judges the manifests before it unloads or loads anything, by the same rules. So a refusal that can
@@ -76,6 +77,10 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   thread that draws. Another manifest is a newer version by itself, also without the assembly of before. All questions
   to the disk go through `IModFiles`, so a test can count them. An open menu that
   sees no change allocates nothing.
+- An open menu reads the mods folder again when `DiskVersions.Revision` moves and after a refused commit, and at no
+  other time. `ModChoice.Refresh` keeps what the player has chosen: what a new version needs joins the choice, a mod
+  that runs well loses at most its mark, and only one that does not run and cannot come in leaves. A mod that was to
+  be reloaded and has no folder any more refuses the commit, because it would be taken out for nothing.
 - One id names one mod, across regular and shared mods, because a dependency, a capability and the identity of a
   component name a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without

@@ -274,6 +274,70 @@ public sealed class FaultAndReloadTests
         menu.Controller.Commit().NewlyActiveModIds.Should().Equal(Mod);
     }
 
+    /// <summary>
+    /// The provider faults while the new version of its user starts, and only a restart brings it back. The new version
+    /// cannot come in without it; the one that runs has done without it since then, and goes on.
+    /// </summary>
+    [Fact]
+    public void AReloadWhoseProviderCannotComeBack_LosesItsMark_AndTheModStays()
+    {
+        using var menu = new MenuHarness();
+        StartWithAProviderThatFaultsWhileAnotherModStarts(menu, providerCanComeBack: false);
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Mod).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.Commit().Success.Should().BeFalse();
+
+        menu.Engine.Pipeline.GetModsAtFault().Should().Equal(Other);
+        menu.Row(Mod).Change.Should().Be(ModChange.None);
+        menu.Row(Mod).IsPendingActive.Should().BeTrue();
+        menu.Row(Other).Change.Should().Be(ModChange.TakeOut);
+        CommitResult next = menu.Controller.Commit();
+        next.Success.Should().BeTrue();
+        next.NewlyInactiveModIds.Should().Equal(Other);
+        menu.Engine.ActiveIds().Should().Equal(Mod);
+    }
+
+    /// <summary>A provider that can come back stays chosen, and then the next commit loads it anew with those that hold it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AModThatFaultsInARefusedCommit_ComesBackWithThoseThatNameIt_OrNotAtAll(bool theyMayBeReloaded)
+    {
+        const string New = "tests.fault.new";
+        using var menu = new MenuHarness();
+        StartWithAProviderThatFaultsWhileAnotherModStarts(menu, providerCanComeBack: true, theyMayBeReloaded);
+        menu.Put(MenuHarness.Manifest(New), FaultsTheProviderAndThrows);
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(New).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.Commit().Success.Should().BeFalse();
+
+        menu.Engine.Pipeline.GetModsAtFault().Should().Equal(Other);
+        menu.Row(New).Change.Should().Be(ModChange.PutIn);
+        menu.Row(Other).Change.Should().Be(theyMayBeReloaded ? ModChange.Reload : ModChange.TakeOut);
+        menu.Row(Mod).Change.Should().Be(theyMayBeReloaded ? ModChange.Reload : ModChange.None);
+    }
+
+    private static void StartWithAProviderThatFaultsWhileAnotherModStarts(
+        MenuHarness menu, bool providerCanComeBack, bool userMayBeReloaded = true)
+    {
+        ModManifest user = MenuHarness.Manifest(Mod, userMayBeReloaded, needs: ModDependency.Required(Other));
+        menu.Put(
+            MenuHarness.Manifest(Other, providerCanComeBack),
+            api => api.Subscribe<Signal>(_ => throw new InvalidOperationException("deliberate handler fault")));
+        menu.Put(user);
+        menu.Engine.Apply(Other, Mod).Success.Should().BeTrue();
+        if (userMayBeReloaded)
+            menu.PutVersion(user, FaultsTheProviderAndThrows);
+    }
+
+    private static void FaultsTheProviderAndThrows(IModApi api)
+    {
+        api.Publish(new Signal());
+        throw new InvalidOperationException("deliberate failure");
+    }
+
     public static TheoryData<Exception> DiskFailures => new()
     {
         new IOException("the disk is gone"),

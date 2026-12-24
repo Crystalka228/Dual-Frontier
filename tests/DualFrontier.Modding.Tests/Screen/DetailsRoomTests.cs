@@ -23,6 +23,7 @@ namespace DualFrontier.Modding.Tests.Screen;
 public sealed class DetailsRoomTests
 {
     private const string Subject = "tests.subject";
+    private const string User = "tests.user";
 
     private static readonly (uint, uint)[] Windows = [(1280, 720), (1024, 768), (1920, 1080)];
     private static readonly string LongName = string.Join(' ', Enumerable.Repeat("Unusually Long Name", 6));
@@ -258,7 +259,11 @@ public sealed class DetailsRoomTests
         ];
         ScreenHarness screen = Scenes.Open(new ScreenHarness(mods, language, world == "at fault 0" ? [] : warnings));
         if (world == "a refused mod is needed by a locked one")
-            screen.GoTo(Subject).Press(Key.Space).Press(Key.Enter).FinishCommit().Selected.IsRefused.Should().BeTrue();
+        {
+            screen.GoTo(User).Press(Key.R).Press(Key.Enter).Frame(1f).Press(Key.Enter).FinishCommit().GoTo(Subject);
+            (screen.Selected.IsRefused, screen.Selected.Mod!.Fault is not null, screen.Selected.Mod.CanToggle)
+                .Should().Be((true, true, false), "this world is about all three at once");
+        }
         return screen;
     }
 
@@ -305,14 +310,15 @@ public sealed class DetailsRoomTests
         return mods;
     }
 
-    // It broke, was to be restarted, and could not be loaded: a refusal, the fault before it, and a reason. The disk of
-    // the test holds its code for one load.
+    // It broke, was to come back for a mod that the player restarts, and could not be loaded: a refusal, the fault
+    // before it, and a reason, because the other mod is a part of the game and is never taken out. The disk of the test
+    // holds its code for one load.
     private static MenuHarness NeededByALockedOne()
     {
-        MenuHarness mods = Scenes.Game();
+        var mods = new MenuHarness(User);
         mods.Start(
             Scenes.Manifest(Subject, LongName, author: LongName),
-            Scenes.Manifest("tests.user", $"User {LongName}", hotReload: false, needs: ModDependency.Required(Subject)));
+            Scenes.Manifest(User, $"User {LongName}", needs: ModDependency.Required(Subject)));
         Break(mods, Scenes.LongText);
         return mods;
     }

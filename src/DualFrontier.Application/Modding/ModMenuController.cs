@@ -42,7 +42,8 @@ internal enum ModMenuState
 ///
 /// <para>
 /// While the player chooses, it looks whether other bytes lie on the disk than a loaded mod runs from
-/// (<see cref="DiskVersions"/>), and the row of such a mod says so.
+/// (<see cref="DiskVersions"/>), and the row of such a mod says so. When that changes, and after a refused commit, the
+/// mods folder is read again, because a new version can need other mods. The choice stays.
 /// </para>
 ///
 /// <para>
@@ -74,7 +75,7 @@ internal sealed class ModMenuController
     internal Action? OnEditingEnded { get; set; }
 
     /// <param name="pipeline">Changes the mod set.</param>
-    /// <param name="discoverer">Looks at the disk when a session begins.</param>
+    /// <param name="discoverer">Reads the mods folder, never while no session is open.</param>
     /// <param name="hold">Holds the simulation; null when there is none.</param>
     /// <param name="rootMods">The mods the distribution names, which cannot be taken out.</param>
     /// <param name="clock">Times the looks at the disk; the clock of the system when null.</param>
@@ -115,7 +116,7 @@ internal sealed class ModMenuController
     /// that cannot be read. Empty without a session.
     /// </summary>
     public IReadOnlyList<ModDiscoveryProblem> DiscoveryProblems
-        => _choice?.Problems ?? Array.Empty<ModDiscoveryProblem>();
+        => _choice?.Discovery.Problems ?? Array.Empty<ModDiscoveryProblem>();
 
     /// <summary>Where the commit is; null when none runs.</summary>
     public CommitProgress? Progress => _commit?.Progress;
@@ -282,8 +283,9 @@ internal sealed class ModMenuController
     }
 
     /// <summary>
-    /// Ends everything that is under way, for the shutdown: what a commit had begun to load leaves again. The
-    /// simulation has ended by then, so it is not let go, and no session opens any more. Returns what went wrong.
+    /// Ends everything that is under way, for the shutdown. A commit that has not exchanged the mods yet takes back
+    /// what it had begun to load; one that has still releases the old versions. The simulation has ended by then, so it
+    /// is not let go, and no session opens any more. Returns what went wrong.
     /// </summary>
     internal IReadOnlyList<ValidationWarning> Abandon()
     {
@@ -332,8 +334,24 @@ internal sealed class ModMenuController
     {
         long before = _versions.Revision;
         _versions.Look();
-        if (_versions.Revision != before)
-            Revision++;
+        if (_versions.Revision == before)
+            return;
+        ReadTheFolderAgain(afterRefusal: false);
+        Revision++;
+    }
+
+    private void ReadTheFolderAgain(bool afterRefusal)
+    {
+        ModDiscovery discovery = _choice!.Discovery;
+        try
+        {
+            discovery = _discoverer.Discover();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The session goes on with what it knows; the commit reads the manifests once more.
+        }
+        _choice.Refresh(discovery, afterRefusal);
     }
 
     private bool Advance(CommitRun run)
@@ -370,8 +388,9 @@ internal sealed class ModMenuController
         }
 
         // A refused commit takes the mods at fault out all the same. With the old picture the next commit would take
-        // one of them for active and not load it, and the mark of its files would stay.
-        _choice!.Refresh();
+        // one of them for active and not load it, and the mark of its files would stay. The disk can have been the
+        // reason of the refusal.
+        ReadTheFolderAgain(afterRefusal: true);
         WatchTheLoaded();
         Enter(ModMenuState.Editing);
     }

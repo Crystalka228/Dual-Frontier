@@ -166,6 +166,27 @@ public sealed class EarlyRefusalTests
         second.UnloadedAtFault.Should().Equal(AtFault);
     }
 
+    /// <summary>The same when only its folder is gone: the next commit warns of the one and does not ask for the other.</summary>
+    [Fact]
+    public void WhatNeedsAModThatIsNotOnTheDiskAnyMore_LeavesTheChoiceToo()
+    {
+        using var menu = new DiskMenu();
+        menu.Start(MenuHarness.Manifest(AtFault));
+        menu.Put(MenuHarness.Manifest(In, needs: ModDependency.Required(AtFault)));
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(In).Should().Be(ToggleResult.Toggled);
+        menu.Fault(AtFault);
+        menu.Delete(AtFault);
+        menu.Controller.Commit().Success.Should().BeFalse();
+
+        menu.Row(In).Change.Should().Be(ModChange.None);
+        CommitResult second = menu.Controller.Commit();
+
+        second.Success.Should().BeTrue();
+        second.UnloadedAtFault.Should().Equal(AtFault);
+        second.Warnings.Should().ContainSingle().Which.ModId.Should().Be(AtFault);
+    }
+
     /// <summary>Such a fault has no unload that would end it, and it would keep the mark on the screen for ever.</summary>
     [Fact]
     public void ACommit_EndsTheFaultOfAModThatIsNotActive()

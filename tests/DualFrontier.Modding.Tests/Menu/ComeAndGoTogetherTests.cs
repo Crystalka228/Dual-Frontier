@@ -113,7 +113,10 @@ public sealed class ComeAndGoTogetherTests
         menu.Engine.ActiveIds().Should().Equal(One);
     }
 
-    /// <summary>The same for the provider: chosen again and dropped again, it leaves the others where they were.</summary>
+    /// <summary>
+    /// The same for the provider: chosen again it takes along the mod that holds something of it, and dropped again it
+    /// leaves the others where they were.
+    /// </summary>
     [Fact]
     public void AProviderAtFault_ThatIsChosenAndDroppedAgain_TakesNobodyAlong()
     {
@@ -121,7 +124,8 @@ public sealed class ComeAndGoTogetherTests
         menu.Start(MenuHarness.Manifest(Library), MenuHarness.Manifest(One, needs: ModDependency.Required(Library)));
         menu.Fault(Library);
         menu.Controller.BeginEditing();
-        menu.Controller.Toggle(Library).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Toggle(Library, withOthers: true).Should().Be(ToggleResult.Toggled);
+        menu.Row(One).Change.Should().Be(ModChange.Reload);
 
         menu.Row(Library).Switch.Others.Should().BeEmpty();
         menu.Controller.Toggle(Library);
@@ -170,8 +174,8 @@ public sealed class ComeAndGoTogetherTests
     }
 
     /// <summary>
-    /// A provider that came back after a fault was loaded behind the mods that need it, and it still has to leave
-    /// behind them.
+    /// A provider can be loaded behind the mods that need it, when the start does it and not the menu. It still has to
+    /// leave behind them.
     /// </summary>
     [Fact]
     public void AProviderThatCameBack_StillLeavesAfterTheModsThatNeedIt()
@@ -185,12 +189,10 @@ public sealed class ComeAndGoTogetherTests
         menu.Controller.BeginEditing();
         menu.Controller.Commit().UnloadedAtFault.Should().Equal(Library);
         menu.PutCode(MenuHarness.Manifest(Library));
-        menu.Controller.BeginEditing();
-        menu.Controller.Toggle(Library);
-        menu.Controller.Commit().Success.Should().BeTrue();
+        menu.Engine.Pipeline.Pause();
+        menu.Engine.Apply(Library).Success.Should().BeTrue();
         menu.Engine.ActiveIds().Should().Equal(One, Two, Library);
 
-        menu.Engine.Pipeline.Pause();
         menu.Engine.Pipeline.InOrderOfLeaving([Library, One, Two]).Should().Equal(Two, One, Library);
         menu.Controller.BeginEditing();
         menu.Controller.Toggle(Two);

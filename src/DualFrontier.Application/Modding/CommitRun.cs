@@ -20,6 +20,7 @@ internal sealed class CommitRun
 {
     private readonly ModIntegrationPipeline _pipeline;
     private readonly List<ValidationWarning> _warnings = new();
+    private readonly List<ValidationError> _notOnDisk = new();
     private readonly int _total;
     private IEnumerator<ModChangeStep>? _steps;
     private ModIntegrationPipeline.ApplyRun? _apply;
@@ -30,7 +31,7 @@ internal sealed class CommitRun
     {
         _pipeline = pipeline;
         IReadOnlyList<string> leaving = choice.Leaving();
-        IReadOnlyList<string> arriving = choice.Arriving(_warnings);
+        IReadOnlyList<string> arriving = choice.Arriving(_warnings, _notOnDisk);
         _total = leaving.Count + arriving.Count;
         _steps = Steps(choice, leaving, arriving);
     }
@@ -85,7 +86,8 @@ internal sealed class CommitRun
         ModChoice choice, IReadOnlyList<string> leaving, IReadOnlyList<string> arriving)
     {
         // The disk can have changed since the choice was made, and a mod at fault that has left does not come back.
-        IReadOnlyList<ValidationError> known = _pipeline.JudgeBatch(leaving, arriving);
+        var known = new List<ValidationError>(_notOnDisk);
+        known.AddRange(_pipeline.JudgeBatch(leaving, arriving));
         if (known.Count > 0)
         {
             Result = new CommitResult(

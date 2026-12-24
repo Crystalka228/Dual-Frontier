@@ -34,7 +34,9 @@ public enum ToggleResult
     /// <summary>The mod does not go together with this engine or with the mods that are chosen.</summary>
     RejectedDoesNotFit,
 
-    /// <summary>Another mod needs this one and cannot be taken out.</summary>
+    /// <summary>
+    /// Another mod needs this one and cannot be taken out, or runs, names this one and cannot be loaded anew with it.
+    /// </summary>
     RejectedNeededByMod,
 
     /// <summary>The mod is no longer on the disk, so it cannot be loaded again.</summary>

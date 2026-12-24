@@ -73,6 +73,48 @@ public sealed class CommitRefusalTests
         h.ActiveIds().Should().BeEmpty();
     }
 
+    /// <summary>
+    /// A commit that only takes out is no apply, so nothing refuses it (MOD_OS_ARCHITECTURE section 9.2, hot reload
+    /// through the menu). Otherwise the player could never take out a mod whose replaced core system is broken.
+    /// </summary>
+    [Fact]
+    public void AModLeaves_AlsoWhenTheCoreSystemItReplacedCannotComeBack()
+    {
+        using var h = new ApplyHarness();
+        h.Registry.SetCoreSystems([new ApplyAgainstActiveModsTests.ThrowingBridge()]);
+        var replacing = new ModManifest
+        {
+            Id = TakenOut, Name = TakenOut, Version = "1.0.0", HotReload = true,
+            Replaces = [typeof(ApplyAgainstActiveModsTests.ThrowingBridge).FullName!],
+        };
+        h.Apply(h.Add(TakenOut, _ => { }, manifest: replacing)).Success.Should().BeTrue();
+        var controller = new ModMenuController(h.Pipeline, new Mods(TakenOut));
+        controller.BeginEditing();
+        controller.Toggle(TakenOut).Should().Be(ToggleResult.Toggled);
+
+        CommitResult result = controller.Commit();
+
+        result.Success.Should().BeTrue();
+        result.NewlyInactiveModIds.Should().Equal(TakenOut);
+        h.ActiveIds().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ACommitThatIsGivenUp_SaysWhatWentWrong()
+    {
+        using var h = new ApplyHarness(new ApplyHarnessOptions { RevokingContractsFails = true });
+        h.Add(Failing, _ => { }, manifest: Mods.Manifest(Failing));
+        var controller = new ModMenuController(h.Pipeline, new Mods(Failing));
+        controller.BeginEditing();
+        controller.Toggle(Failing);
+        controller.BeginCommit();
+        for (int frame = 0; frame < 20 && controller.Progress?.Step.Stage != ModChangeStage.Scheduling; frame++)
+            controller.Update();
+        controller.Progress!.Value.Step.Stage.Should().Be(ModChangeStage.Scheduling, "the mod has started and is not in yet");
+
+        controller.Abandon().Should().Contain(warning => warning.Kind == ValidationWarningKind.UnloadIncomplete);
+    }
+
     private sealed class Mods : IModDiscoverer
     {
         private readonly string[] _ids;
