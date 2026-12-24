@@ -14,7 +14,7 @@ internal sealed class ModContractStore : IModContractStore
     private readonly HashSet<(string ModId, int Load)> _hidden = new();
     private long _published;
 
-    // What was published behind this mark came while loads were hidden.
+    // What was published behind this mark came with the last change of the mods that began, or since.
     private long _publishedBeforeTheHiding;
 
     /// <inheritdoc />
@@ -27,22 +27,24 @@ internal sealed class ModContractStore : IModContractStore
         if (contract is null) throw new ArgumentNullException(nameof(contract));
 
         Type key = typeof(T);
-        var entry = new Entry(modId, load, contract, ++_published);
         if (!_entries.TryGetValue(key, out List<Entry>? entries))
         {
-            _entries[key] = new List<Entry> { entry };
+            _entries[key] = new List<Entry> { new(modId, load, contract, ++_published) };
             return;
         }
 
-        if (!IsHidden(entry) && Answering(entries) is { } existing && !existing.IsOf(modId, load))
+        if (!_hidden.Contains((modId, load)) && Answering(entries) is { } existing && !existing.IsOf(modId, load))
         {
             throw new InvalidOperationException(
                 $"[CONTRACT STORE ERROR] Contract '{key.FullName}' is already " +
                 $"published by mod '{existing.ModId}'. Mod '{modId}' cannot overwrite it.");
         }
 
-        entries.RemoveAll(own => own.IsOf(modId, load));
-        entries.Add(entry);
+        int own = entries.FindIndex(entry => entry.IsOf(modId, load));
+        if (own >= 0)
+            entries[own] = entries[own] with { Contract = contract };
+        else
+            entries.Add(new Entry(modId, load, contract, ++_published));
     }
 
     /// <inheritdoc />
@@ -88,11 +90,12 @@ internal sealed class ModContractStore : IModContractStore
     }
 
     /// <inheritdoc />
+    public void BeginHiding() => _publishedBeforeTheHiding = _published;
+
+    /// <inheritdoc />
     public void Hide(string modId, int load)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        if (_hidden.Count == 0)
-            _publishedBeforeTheHiding = _published;
         _hidden.Add((modId, load));
     }
 
@@ -161,7 +164,7 @@ internal sealed class ModContractStore : IModContractStore
             _entries.Remove(key);
     }
 
-    // The number grows with each publish.
+    // The number grows with each publish of a new entry. A load that replaces its own keeps it.
     private sealed record Entry(string ModId, int Load, object Contract, long Number)
     {
         public bool IsOf(string modId, int load) => ModId == modId && Load == load;

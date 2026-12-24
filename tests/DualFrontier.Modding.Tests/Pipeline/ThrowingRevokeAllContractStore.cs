@@ -28,6 +28,8 @@ internal sealed class ThrowingRevokeAllContractStore : IModContractStore
 
     public void RevokeAll(string modId, int load) => throw CannotRevoke();
 
+    public void BeginHiding() => _inner.BeginHiding();
+
     public void Hide(string modId, int load) => _inner.Hide(modId, load);
 
     public void Show(string modId, int load) => _inner.Show(modId, load);

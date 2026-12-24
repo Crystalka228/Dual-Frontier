@@ -122,6 +122,9 @@ internal sealed class ModIntegrationPipeline
     private readonly VResourceCleanup _vResourceCleanup = new();
     private readonly ComponentTypeRegistry? _componentRegistry;
 
+    // The mods that have left and may still be held by one that runs. The question for the memory of a mod cleans it.
+    private readonly List<LeftMod> _left = new();
+
     // Replaced as a whole by the commit of an apply, so that nobody sees half of it.
     private List<LoadedMod> _activeMods = new();
 
@@ -675,8 +678,8 @@ internal sealed class ModIntegrationPipeline
 
     /// <summary>
     /// The second part of an apply: releases what the commit has replaced or taken out, then waits for the memory of
-    /// all that left, but not of a mod that one which stays still needs. A refused apply has only the mods at fault
-    /// to wait for.
+    /// all that left, but not of a mod that is held by right (<see cref="IsHeldByRight"/>). A refused apply has only
+    /// the mods at fault to wait for.
     /// </summary>
     private IEnumerator<ModChangeStep> RunReleaseStages(ApplyRun run)
     {
@@ -688,14 +691,14 @@ internal sealed class ModIntegrationPipeline
 
         foreach ((string modId, WeakReference context) in run.ReleasedContexts)
         {
-            if (IsNeededByOneThatStayed(modId, run.Decided!.LoadedModIds))
+            if (IsHeldByRight(modId, run.Decided!.LoadedModIds))
                 continue;
             foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
                 yield return step;
         }
         foreach ((string modId, WeakReference context) in run.DrainedContexts)
         {
-            if (IsNeededByOneThatStayed(modId, run.Decided!.LoadedModIds))
+            if (IsHeldByRight(modId, run.Decided!.LoadedModIds))
                 continue;
             foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
                 yield return step;
@@ -709,6 +712,7 @@ internal sealed class ModIntegrationPipeline
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void HideThoseThatLeave(IReadOnlyCollection<string> leaving, ApplyBatch batch)
     {
+        _contractStore.BeginHiding();
         foreach (string modId in InOrderOfLeaving(leaving))
         {
             LoadedMod mod = FindActiveMod(modId)!;
@@ -805,20 +809,56 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Whether an active mod names <paramref name="modId"/>, which has left, among its dependencies. Such a mod holds
-    /// by right what that one gave it, so the memory comes back only when it leaves too, and nothing has leaked.
+    /// Whether an active mod names <paramref name="modId"/>, which has left, among its dependencies, directly or
+    /// through a mod that has left too and is still in memory. The active mod holds by right what it was given, and
+    /// with it what the giver had from others. So the memory comes back only when it leaves too, and nothing has
+    /// leaked. Every other mod that has left is forgotten here.
     /// </summary>
     /// <param name="modId">The mod that has left.</param>
     /// <param name="arrived">The mods that came with the same change. They never met the one that has left.</param>
-    private bool IsNeededByOneThatStayed(string modId, IReadOnlyList<string> arrived)
+    private bool IsHeldByRight(string modId, IReadOnlyList<string> arrived)
     {
+        var needed = new HashSet<string>(StringComparer.Ordinal);
         foreach (LoadedMod mod in _activeMods)
         {
-            if (DependsOn(mod.Manifest, modId) && !Contains(arrived, mod.ModId))
-                return true;
+            if (!Contains(arrived, mod.ModId))
+                needed.UnionWith(NeedsOf(mod.Manifest));
         }
-        return false;
+
+        // Each round but the last takes at least one mod off the list.
+        var held = new List<LeftMod>();
+        bool hasGrown = true;
+        while (hasGrown)
+        {
+            hasGrown = false;
+            for (int i = _left.Count - 1; i >= 0; i--)
+            {
+                LeftMod left = _left[i];
+                if (!needed.Contains(left.ModId))
+                    continue;
+                _left.RemoveAt(i);
+                if (!left.Context.IsAlive)
+                    continue;
+                held.Add(left);
+                needed.UnionWith(left.Needs);
+                hasGrown = true;
+            }
+        }
+        _left.Clear();
+        _left.AddRange(held);
+        return needed.Contains(modId);
     }
+
+    private static string[] NeedsOf(ModManifest manifest)
+    {
+        var needs = new string[manifest.Dependencies.Count];
+        for (int i = 0; i < needs.Length; i++)
+            needs[i] = manifest.Dependencies[i].ModId;
+        return needs;
+    }
+
+    /// <summary>What is kept of a mod that has left: words, and a reference that does not hold it.</summary>
+    private readonly record struct LeftMod(string ModId, string[] Needs, WeakReference Context);
 
     private static bool Contains(IReadOnlyList<string> modIds, string modId)
     {
@@ -1256,7 +1296,7 @@ internal sealed class ModIntegrationPipeline
         LoadedMod mod = run.Leaving[0];
         run.Leaving.RemoveAt(0);
         run.Released.Add(mod.ModId);
-        run.ReleasedContexts.Add((mod.ModId, CaptureAlcWeakReference(mod)));
+        run.ReleasedContexts.Add((mod.ModId, NoteThatItLeaves(mod)));
 
         Departure departure = DepartureOf(mod, "an earlier version of ", run.Warnings);
         ReleaseRegistrations(mod, departure);
@@ -1337,8 +1377,8 @@ internal sealed class ModIntegrationPipeline
     /// <summary>
     /// The unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain) for a mod that leaves without a
     /// successor. Its step 7 asks whether the collector has released the load context, and warns when it has not
-    /// within the timeout, which means that something still refers to the mod. It is left out while an active mod
-    /// needs this one, because that mod does so by right.
+    /// within the timeout, which means that something still refers to the mod. It is left out for a mod that is held
+    /// by right (<see cref="IsHeldByRight"/>).
     /// </summary>
     private IEnumerable<ModChangeStep> UnloadSteps(string modId, List<ValidationWarning> warnings)
     {
@@ -1353,7 +1393,7 @@ internal sealed class ModIntegrationPipeline
         // well: a host can have reported a fault of it.
         ForgetFault(modId, warnings);
 
-        if (alcRef is null || IsNeededByOneThatStayed(modId, Array.Empty<string>()))
+        if (alcRef is null || IsHeldByRight(modId, Array.Empty<string>()))
             yield break;
 
         foreach (ModChangeStep step in WaitForMemory(modId, alcRef, warnings))
@@ -1472,7 +1512,7 @@ internal sealed class ModIntegrationPipeline
 
         UnloadCode(mod, departure);
 
-        WeakReference alcRef = CaptureAlcWeakReference(mod);
+        WeakReference alcRef = NoteThatItLeaves(mod);
         _activeMods.Remove(mod);
         _faultHandler.EndFaultsOf(modId, mod.Load, keepRecord: true);
 
@@ -1728,11 +1768,16 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Not inlined, so that the context appears in no frame that lives through step 7.
+    /// Notes a mod for <see cref="IsHeldByRight"/> and gives the reference that step 7 asks. Not inlined, so that the
+    /// context appears in no frame that lives through step 7.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference CaptureAlcWeakReference(LoadedMod mod)
-        => new WeakReference(mod.Context);
+    private WeakReference NoteThatItLeaves(LoadedMod mod)
+    {
+        var context = new WeakReference(mod.Context);
+        _left.Add(new LeftMod(mod.ModId, NeedsOf(mod.Manifest), context));
+        return context;
+    }
 
     /// <summary>Test seam: the fault handler, to report a fault without causing one.</summary>
     internal ModFaultHandler GetFaultHandlerForTests() => _faultHandler;

@@ -39,7 +39,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 8.3).
 - Nobody waits for the memory of a mod that has left while an active mod still names it as a dependency, because that
-  one holds its objects by right. Mods that came with the same change do not count: they never met it.
+  one holds its objects by right. The same goes for what it names through a mod that has left and is still in memory;
+  the pipeline keeps the ids and a weak reference of such a mod. Mods that came with the same change do not count:
+  they never met it.
 - What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
   and its seeders wrote together with the component ids of that data (`WorldMayHaveChanged`), and events it had
   already published synchronously. What it had queued is dropped.
@@ -94,7 +96,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   writes over ends the process. So `Assembly.Location` of a mod is empty, and what needs the place asks the loader.
 - `ManifestJson.cs` is also compiled into the build tool `DualFrontier.Mod.ManifestRewriter`.
 - A mod registers while its `Initialize` runs. After its release, before the first unload step, its API
-  accepts nothing more, so `IMod.Unload` cannot put anything back (section 4.1).
+  accepts nothing more; what its last code puts on the bus past it is dropped behind it (section 4.1).
 - `FailedModIds` lists the whole refused batch. `Errors` says which mod is at fault.
   `ValidationError.FileAtFault` marks what a file causes: missing, unreadable, no assembly, a version that
   does not fit, an absent dependency. The kind does not say it, and what is not marked is a defect. A game

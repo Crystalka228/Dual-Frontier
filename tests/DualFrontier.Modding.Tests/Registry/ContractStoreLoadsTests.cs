@@ -148,6 +148,7 @@ public sealed class ContractStoreLoadsTests
     public void AHiddenLoadThatAsks_IsGivenNothingThatCameSince()
     {
         _store.Publish<IOther>("tests.contracts.other", 4, _old);
+        _store.BeginHiding();
         _store.Hide(Out, 1);
         _store.Publish<IGiven>(In, 2, _new);
 
@@ -160,8 +161,38 @@ public sealed class ContractStoreLoadsTests
         _store.Show(Out, 1);
         _store.Show(Out, 5);
         AnswerFor(Out, 1).Should().BeSameAs(_new, "it is hidden no more");
+        _store.BeginHiding();
         _store.Hide(Out, 1);
         AnswerFor(Out, 1).Should().BeSameAs(_new, "for the next change it is one that was there before");
+    }
+
+    /// <summary>A mod that stays may publish its contract again in a handler, while others change.</summary>
+    [Fact]
+    public void AHiddenLoadThatAsks_StillFindsAModThatPublishesItsContractAgain()
+    {
+        _store.Publish<IGiven>(In, 1, _old);
+        _store.BeginHiding();
+        _store.Hide(Out, 2);
+
+        _store.Publish<IGiven>(In, 1, _new);
+
+        AnswerFor(Out, 2).Should().BeSameAs(_new);
+        Answer().Should().BeSameAs(_new);
+    }
+
+    /// <summary>A load that could not be shown again stays hidden for good, and the next change is one of its own.</summary>
+    [Fact]
+    public void ALoadThatStaysHidden_DoesNotHideFromALaterChangeWhatWasThereBeforeIt()
+    {
+        _store.BeginHiding();
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(In, 2, _new);
+
+        _store.BeginHiding();
+        _store.Hide("tests.contracts.other", 3);
+
+        AnswerFor("tests.contracts.other", 3).Should().BeSameAs(_new);
+        AnswerFor(Out, 1).Should().BeSameAs(_new);
     }
 
     private IGiven? AnswerFor(string modId, int load)

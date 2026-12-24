@@ -24,6 +24,7 @@ public sealed class LeavingModsTests
     private const string In = "tests.leaving.in";
     private const string Library = "tests.leaving.library";
     private const string One = "tests.leaving.one";
+    private const string Middle = "tests.leaving.middle";
 
     private static readonly string TokenType = typeof(M72UnloadTestEvent).FullName!;
 
@@ -256,6 +257,38 @@ public sealed class LeavingModsTests
         contract!.Of.Should().Be(Library);
     }
 
+    /// <summary>
+    /// A mod that stays publishes its own contract when it finds none, and so the one that runs on cannot be shown
+    /// again. That is the end of that change: a later one hides anew, and the contracts from before it are found.
+    /// </summary>
+    [Fact]
+    public void AfterAModCouldNotBeShownAgain_TheNextChangeStillFindsWhatWasThereBeforeIt()
+    {
+        using var h = new ApplyHarness();
+        MustApply(
+            h, h.Add(Library, api => api.PublishContract(new Contract(Library))),
+            h.Add(One, api => api.Subscribe<Ping>(_ =>
+            {
+                if (!api.TryGetContract(out Contract? _))
+                    api.PublishContract(new Contract(One));
+            })));
+        h.AddVersion(Library, api =>
+        {
+            api.Publish(new Ping());
+            throw new InvalidOperationException("deliberate Initialize failure");
+        });
+        h.Exchange([Library], Library).Warnings.Should().ContainSingle(warning => warning.Message.Contains("not given out any more"));
+        MustApply(h, h.Add(In, api => api.PublishContract(new OtherContract())));
+        bool? found = null;
+        MustApply(h, h.Add(Out, api => api.Subscribe<Ping>(_ => found = api.TryGetContract(out OtherContract? _))));
+        h.AddVersion(Out, api => api.Publish(new Ping()));
+
+        PipelineResult result = h.Exchange([Out], Out);
+
+        result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+        found.Should().BeTrue("the mod that gives it was there before this change");
+    }
+
     // ---- A mod at fault ----
 
     /// <summary>
@@ -321,14 +354,16 @@ public sealed class LeavingModsTests
     /// when that mod leaves.
     /// </summary>
     [Theory]
-    [InlineData(WayOut.AtFaultBesideAModThatComesIn)]
-    [InlineData(WayOut.AtFaultWithNothingThatComesIn)]
-    [InlineData(WayOut.AnUnload)]
-    [InlineData(WayOut.WellBesideAModThatComesIn)]
-    public void AModThatAStayingModNeeds_IsNotWaitedFor_AndComesBackWithThatOne(WayOut way)
+    [InlineData(WayOut.AtFaultBesideAModThatComesIn, false)]
+    [InlineData(WayOut.AtFaultWithNothingThatComesIn, false)]
+    [InlineData(WayOut.AnUnload, false)]
+    [InlineData(WayOut.WellBesideAModThatComesIn, false)]
+    [InlineData(WayOut.AnUnload, true)]
+    [InlineData(WayOut.WellBesideAModThatComesIn, true)]
+    public void AModThatAStayingModNeeds_IsNotWaitedFor_AndComesBackWithThatOne(WayOut way, bool isOptional)
     {
         using var h = new ApplyHarness();
-        WeakReference library = StartALibraryAndOneThatHoldsIt(h, new List<string>());
+        WeakReference library = StartALibraryAndOneThatHoldsIt(h, new List<string>(), isOptional: isOptional);
         WeakReference one = ContextOf(h, One);
         if (way is WayOut.AtFaultBesideAModThatComesIn or WayOut.AtFaultWithNothingThatComesIn)
             h.Faults.ReportFault(Faults.Report(Library, "deliberate fault"));
@@ -357,6 +392,133 @@ public sealed class LeavingModsTests
         h.Pipeline.UnloadMod(One).Should().BeEmpty();
         one.IsAlive.Should().BeFalse();
         ModUnloadAssertions.AssertAlcReleasedWithin(library, context: "the library, once nobody holds it");
+    }
+
+    public enum WayOfTwo
+    {
+        OneByOne,
+        BothBesideAModThatComesIn,
+        TheMiddleAtFault,
+        TheLibraryAtFault,
+    }
+
+    /// <summary>
+    /// The mod that stays holds an object of the middle one, and that object uses one of the library. It names the
+    /// middle one alone, and still holds both by right, in whichever order they leave.
+    /// </summary>
+    [Theory]
+    [InlineData(WayOfTwo.OneByOne)]
+    [InlineData(WayOfTwo.BothBesideAModThatComesIn)]
+    [InlineData(WayOfTwo.TheMiddleAtFault)]
+    [InlineData(WayOfTwo.TheLibraryAtFault)]
+    public void ALibraryHeldThroughAModThatHasLeft_IsNotWaitedFor_AndComesBackWithTheOneThatStays(WayOfTwo way)
+    {
+        using var h = new ApplyHarness();
+        (WeakReference library, WeakReference middle) = StartAChainOfThree(h);
+        var steps = new List<(ModChangeStage, string?)>();
+        var warnings = new List<ValidationWarning>();
+
+        if (way == WayOfTwo.OneByOne)
+        {
+            Unload(h, Middle, steps, warnings);
+            Unload(h, Library, steps, warnings);
+        }
+        else
+        {
+            string? atFault = way switch
+            {
+                WayOfTwo.TheMiddleAtFault => Middle,
+                WayOfTwo.TheLibraryAtFault => Library,
+                _ => null,
+            };
+            if (atFault is not null)
+                h.Faults.ReportFault(Faults.Report(atFault, "deliberate fault"));
+            PipelineResult result = Exchange(h, steps, [h.Add(In, _ => { })], [Middle, Library]);
+            result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+            warnings.AddRange(result.Warnings);
+        }
+
+        h.ActiveIds().Should().Contain(One).And.NotContain([Middle, Library]);
+        steps.Should().NotContain([(ModChangeStage.WaitingForMemory, Middle), (ModChangeStage.WaitingForMemory, Library)]);
+        warnings.Should().BeEmpty();
+        (library.IsAlive, middle.IsAlive).Should().Be((true, true), "the one that stays has to hold them for this to mean anything");
+
+        h.Pipeline.UnloadMod(One).Should().BeEmpty();
+        ModUnloadAssertions.AssertAlcReleasedWithin(middle, context: "the middle one, once nobody holds it");
+        ModUnloadAssertions.AssertAlcReleasedWithin(library, context: "the library, once nobody holds it");
+    }
+
+    /// <summary>
+    /// Somebody who is no mod holds the middle one, so it stays in memory when the last mod that named it has left.
+    /// From then on it holds nothing by right, and a new version of it does not change that.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnceNoActiveModNamesTheMiddleOne_TheLibraryIsWaitedFor(bool middleComesBack)
+    {
+        using var h = new ApplyHarness();
+        (_, WeakReference middle) = StartAChainOfThree(h);
+        object? leaked = middle.Target;
+        var steps = new List<(ModChangeStage, string?)>();
+        var warnings = new List<ValidationWarning>();
+        Unload(h, Middle, steps, warnings);
+        Unload(h, One, steps, warnings);
+        if (middleComesBack)
+            MustApply(h, h.Add(Middle, _ => { }), h.Add(One, _ => { }, manifest: Manifest(One, ModDependency.Optional(Middle))));
+        steps.Clear();
+
+        Unload(h, Library, steps, warnings);
+
+        steps.Should().Contain((ModChangeStage.WaitingForMemory, Library));
+        GC.KeepAlive(leaked);
+    }
+
+    /// <summary>The one that stays names the middle one and holds nothing of it, so that one is out of memory.</summary>
+    [Fact]
+    public void OnceTheMiddleOneIsOutOfMemory_TheLibraryIsWaitedFor()
+    {
+        using var h = new ApplyHarness();
+        (_, WeakReference middle) = StartAChainOfThree(h, holdsIt: false);
+        var steps = new List<(ModChangeStage, string?)>();
+        var warnings = new List<ValidationWarning>();
+        Unload(h, Middle, steps, warnings);
+        ModUnloadAssertions.AssertAlcReleasedWithin(middle, context: "the middle one, which nobody holds");
+
+        Unload(h, Library, steps, warnings);
+
+        steps.Should().Contain((ModChangeStage.WaitingForMemory, Library));
+    }
+
+    /// <summary>
+    /// The new version of the dependent names the library too, and it never met the one that has left. So what still
+    /// holds that one is a leak, and the author hears of it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALeakOfAModThatIsExchangedWithItsDependent_IsTold(bool leaks)
+    {
+        using var h = new ApplyHarness();
+        ModManifest needsLibrary = Manifest(One, ModDependency.Required(Library));
+        MustApply(h, h.Add(Library, _ => { }), h.Add(One, _ => { }, manifest: needsLibrary));
+        object? leaked = leaks ? ContextOf(h, Library).Target : null;
+        h.AddVersion(Library, _ => { });
+        h.AddVersion(One, _ => { }, manifest: needsLibrary);
+
+        PipelineResult result = h.Exchange([Library, One], One, Library);
+
+        result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+        if (leaks)
+        {
+            result.Warnings.Should().ContainSingle(
+                warning => warning.ModId == Library && warning.Kind == ValidationWarningKind.MemoryNotReleased);
+        }
+        else
+        {
+            result.Warnings.Should().BeEmpty();
+        }
+        GC.KeepAlive(leaked);
     }
 
     /// <summary>
@@ -435,15 +597,52 @@ public sealed class LeavingModsTests
     // In a frame of its own, so that the test holds nothing of the two.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference StartALibraryAndOneThatHoldsIt(
-        ApplyHarness h, List<string> left, bool needsIt = true, bool holdsIt = true)
+        ApplyHarness h, List<string> left, bool needsIt = true, bool holdsIt = true, bool isOptional = false)
     {
         MustApply(h, h.Add(Library, _ => { }, unload: () => left.Add(Library)));
         object context = h.Pipeline.GetActiveModForTests(Library)!.Context;
         object? held = holdsIt ? context : null;
         MustApply(h, h.Add(
             One, _ => GC.KeepAlive(held), unload: () => left.Add(One),
-            manifest: needsIt ? Manifest(One, ModDependency.Required(Library)) : null));
+            manifest: needsIt
+                ? Manifest(One, isOptional ? ModDependency.Optional(Library) : ModDependency.Required(Library))
+                : null));
         return new WeakReference(context);
+    }
+
+    /// <summary>
+    /// The middle one needs the library and gives a contract that uses an object of it; the one that stays holds the
+    /// contract and names the middle one alone.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Library, WeakReference Middle) StartAChainOfThree(ApplyHarness h, bool holdsIt = true)
+    {
+        MustApply(h, h.Add(Library, _ => { }));
+        WeakReference library = ContextOf(h, Library);
+        MustApply(h, h.Add(
+            Middle, api => api.PublishContract(new ContractThatUses(library.Target!, h.Loader.TryGetLoaded(Middle)!.Context)),
+            manifest: Manifest(Middle, ModDependency.Required(Library))));
+        ContractThatUses? held = null;
+        MustApply(h, h.Add(
+            One, api =>
+            {
+                if (holdsIt)
+                    api.TryGetContract(out held);
+            }, unload: () => GC.KeepAlive(held),
+            manifest: Manifest(One, ModDependency.Optional(Middle))));
+        return (library, ContextOf(h, Middle));
+    }
+
+    // Gives up at the first wait: that it begins is what the tests ask.
+    private static void Unload(
+        ApplyHarness h, string modId, List<(ModChangeStage, string?)> steps, List<ValidationWarning> warnings)
+    {
+        foreach (ModChangeStep step in h.Pipeline.UnloadInSteps(modId, warnings))
+        {
+            steps.Add((step.Stage, step.ModId));
+            if (step.Stage == ModChangeStage.WaitingForMemory)
+                break;
+        }
     }
 
     private static PipelineResult Exchange(
@@ -461,6 +660,8 @@ public sealed class LeavingModsTests
     private sealed record Contract(string Of) : IModContract;
 
     private sealed record OtherContract : IModContract;
+
+    private sealed record ContractThatUses(object OfTheLibrary, object OfItsOwn) : IModContract;
 
     private sealed record Ping : IEvent;
 

@@ -268,7 +268,7 @@ Current truth: every rule in the `ANALYZER_RULES.md` section 1.1 registry carrie
 
 ### §3.7 — Stress and extreme
 
-Heavy tests are partitioned by xUnit traits so default runs stay fast and closure runs stay complete. Measured trait census (54a9577; instrument: attribute applications, `rg -n '^\s*\[(.*, *)?Trait\("Category", ?"<v>"\)' tests --type cs`):
+Heavy tests are partitioned by xUnit traits so default runs stay fast and closure runs stay complete. Measured trait census (7f6d3110; instrument: attribute applications, `rg -n '^\s*\[(.*, *)?Trait\("Category", ?"<v>"\)' tests --type cs`):
 
 | Trait value | Applications | Where |
 |---|---:|---|

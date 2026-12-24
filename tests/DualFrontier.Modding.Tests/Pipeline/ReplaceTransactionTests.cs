@@ -753,8 +753,17 @@ public sealed class ReplaceTransactionTests
         warnings.Should().HaveCount(2).And.OnlyContain(
             warning => warning.ModId == Mod && warning.Kind == ValidationWarningKind.UnloadIncomplete
                 && warning.Message.Contains($"mod '{Mod}'"));
-        warnings[0].Message.Should().Contain(nameof(ThrowsInItsLastCode)).And.Contain("deliberate OnDispose failure");
-        warnings[1].Message.Should().Contain("IMod.Unload").And.Contain("deliberate Unload failure");
+        string kindOfThrow = typeof(InvalidOperationException).FullName!;
+        warnings[0].Message.Should().Contain(nameof(ThrowsInItsLastCode)).And.Contain($"{kindOfThrow}: deliberate OnDispose failure");
+        warnings[1].Message.Should().Contain("IMod.Unload").And.Contain($"{kindOfThrow}: deliberate Unload failure");
+        string whichOne = way switch
+        {
+            WayOut.TheReleaseBehindACommit => "an earlier version of ",
+            WayOut.TheDiscardOfARefusedVersion => "a refused version of ",
+            _ => "",
+        };
+        warnings.Should().OnlyContain(
+            warning => warning.Message.Contains($" of {whichOne}mod '{Mod}' threw"), "another version may run on");
         (trace.Disposed, othersDisposed).Should().Be((1, 1));
     }
 

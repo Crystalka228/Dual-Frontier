@@ -19,7 +19,8 @@ internal interface IModContractStore
     void Publish<T>(string modId, T contract) where T : IModContract;
 
     /// <summary>
-    /// Publishes a contract for one load of a mod. What the same load has published under the type is replaced.
+    /// Publishes a contract for one load of a mod. What the same load has published under the type is replaced,
+    /// and whoever would get the old one gets the new one.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Another mod, or another load of the mod, that is not hidden has an entry of the type.
@@ -47,6 +48,13 @@ internal interface IModContractStore
 
     /// <summary>The same for one load. The entries of the others stay.</summary>
     void RevokeAll(string modId, int load);
+
+    /// <summary>
+    /// Says that a change of the mods begins: what a load publishes anew from here on came with it, and a hidden load is
+    /// not given that. Whoever hides calls it once for a change, before the first <see cref="Hide"/>. The store cannot
+    /// tell by itself where a change begins, because a load whose <see cref="Show"/> has failed is hidden still.
+    /// </summary>
+    void BeginHiding();
 
     /// <summary>
     /// Hides a load that is about to leave. What it still publishes is hidden too.

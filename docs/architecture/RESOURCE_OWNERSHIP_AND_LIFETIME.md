@@ -212,7 +212,7 @@ Some releases cannot complete synchronously. The law separates two states: a res
 
 | Resource | Logically released when | Physically reclaimed when | Reported |
 |---|---|---|---|
-| regular-mod load context | unload 1-6 done and the mod is out of the active set, whatever the assembly did | the `WeakReference` dies under the GC pump, 100 x 100 ms | a `ModUnloadTimeout` warning; a per-mod record is a target |
+| regular-mod load context | unload 1-6 done and the mod is out of the active set, whatever the assembly did | the `WeakReference` dies under the GC pump, 100 x 100 ms | a `ModUnloadTimeout` warning; nothing for a mod that one which stays still needs (MOD_OS_ARCHITECTURE §9.4, step 7); a per-mod record is a target |
 | the mod's native bus subscriptions | unload 3.5 is accepted | in the same call; a К-L18 refusal leaves residue | warnings on refusal |
 | GPU mod resources | unload 3.6, a placeholder today | target: after the fences complete (VULKAN_SUBSTRATE) | - |
 
@@ -265,7 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. R7, R8, R12, R14, R17, R18, R26, S4 and §4.2: an old version is released behind the commit of its exchange, by load, and its queued events with it. R14: which loads a hidden contract still answers. |
+| 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. R7, R8, R12, R14, R17, R18, R26, S4 and §4.2: an old version is released behind the commit of its exchange, by load, and its queued events with it. R14: which loads a hidden contract still answers. §5: which mod's memory nobody waits for. |
 | 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. R10 names what the views are drawn with. Law 2, law 3, R26 and S4: the unload of a mod takes all its handlers off the bus. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |
