@@ -345,7 +345,7 @@ internal sealed class RestrictedModApi : IModApi
 
     /// <inheritdoc />
     public bool TryGetContract<T>(out T? contract) where T : class, IModContract
-        => _contractStore.TryGet<T>(out contract);
+        => _contractStore.TryGet<T>(_modId, _unit.Load, out contract);
 
     /// <inheritdoc />
     public IReadOnlySet<string> GetKernelCapabilities() => _kernelCapabilities.Capabilities;

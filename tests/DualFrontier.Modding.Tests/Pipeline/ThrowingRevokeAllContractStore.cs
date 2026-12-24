@@ -21,6 +21,9 @@ internal sealed class ThrowingRevokeAllContractStore : IModContractStore
     public bool TryGet<T>(out T? contract) where T : class, IModContract
         => _inner.TryGet<T>(out contract);
 
+    public bool TryGet<T>(string modId, int load, out T? contract) where T : class, IModContract
+        => _inner.TryGet<T>(modId, load, out contract);
+
     public void RevokeAll(string modId) => throw CannotRevoke();
 
     public void RevokeAll(string modId, int load) => throw CannotRevoke();

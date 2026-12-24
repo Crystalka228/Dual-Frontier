@@ -54,6 +54,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - Every load of a mod has a unit of its own (`ModSubScheduler`): its systems, component claims, queued
   seeders and API (section 4.1 of the same law). The registry, the contract store and the capability ledger
   can hold two loads of one mod and hide the one that is to leave; the bus tells them apart and hides none.
+  A question to the contract store names the load that asks: a hidden one still runs, and gets what was there before the change.
   The loader numbers the loads and holds a new version beside the loaded one until the commit. Load 0 is a shared
   mod, or a mod of a test that nobody has numbered.
 - The four ways out of a mod (unload, drain at fault, release behind a commit, discard of a refused batch) share

@@ -27,9 +27,17 @@ internal interface IModContractStore
     void Publish<T>(string modId, int load, T contract) where T : IModContract;
 
     /// <summary>
-    /// Gives the contract of the type, or false and null when no load that is not hidden has published one.
+    /// Gives the contract of the type, or false and null when no load that is not hidden has published one. It is the
+    /// question of whoever is no load of a mod.
     /// </summary>
     bool TryGet<T>(out T? contract) where T : class, IModContract;
+
+    /// <summary>
+    /// The same for a load of a mod that asks. One that is hidden runs on beside the loads that come, and it may run
+    /// on for good: it gets what it would have got before they came, from another hidden load too, and nothing of
+    /// theirs.
+    /// </summary>
+    bool TryGet<T>(string modId, int load, out T? contract) where T : class, IModContract;
 
     /// <summary>
     /// Drops the contracts of every load of the mod. They hold its load context, so this comes before the unload

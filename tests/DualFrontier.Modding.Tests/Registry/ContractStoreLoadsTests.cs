@@ -128,6 +128,45 @@ public sealed class ContractStoreLoadsTests
         _store.TryGet<IGiven>(out _).Should().BeFalse("the first one must not come out from under the second");
     }
 
+    /// <summary>It runs beside what comes, and after a refusal it runs on.</summary>
+    [Fact]
+    public void AHiddenLoadThatAsks_GetsTheHiddenEntry_AndEveryOtherTheOneInForce()
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.Hide(Out, 1);
+        _store.Hide(In, 2);
+        _store.Publish<IGiven>(Out, 3, _new);
+
+        AnswerFor(Out, 1).Should().BeSameAs(_old);
+        AnswerFor(In, 2).Should().BeSameAs(_old, "it is that of another load that is hidden");
+        AnswerFor(Out, 3).Should().BeSameAs(_new);
+        AnswerFor("tests.contracts.other", 4).Should().BeSameAs(_new);
+        Answer().Should().BeSameAs(_new);
+    }
+
+    [Fact]
+    public void AHiddenLoadThatAsks_IsGivenNothingThatCameSince()
+    {
+        _store.Publish<IOther>("tests.contracts.other", 4, _old);
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(In, 2, _new);
+
+        AnswerFor(Out, 1).Should().BeNull();
+        _store.TryGet(Out, 1, out IOther? other).Should().BeTrue("a mod that stays was there before");
+        other.Should().BeSameAs(_old);
+
+        _store.Hide(Out, 5);
+        AnswerFor(Out, 5).Should().BeNull("the change is still the same one");
+        _store.Show(Out, 1);
+        _store.Show(Out, 5);
+        AnswerFor(Out, 1).Should().BeSameAs(_new, "it is hidden no more");
+        _store.Hide(Out, 1);
+        AnswerFor(Out, 1).Should().BeSameAs(_new, "for the next change it is one that was there before");
+    }
+
+    private IGiven? AnswerFor(string modId, int load)
+        => _store.TryGet(modId, load, out IGiven? contract) ? contract : null;
+
     private IGiven? Answer() => _store.TryGet(out IGiven? contract) ? contract : null;
 
     public interface IGiven : IModContract { }

@@ -128,7 +128,7 @@ The world is not thread-safe, except for the string pool and the tables of maps,
 | R27 | `DevBridgeHost`: the socket and its file, the accept, read and reply threads, the `GCHandle` of the managed table; `LogTee` over `Console` (bridge builds, with the flag) | `Program.Main`; `LauncherDevBridge.Open` after the renderer, before `GameLoop.Start` | its own threads; the sim thread and the main thread run its requests; it borrows the world inside posted work only | `Close`, after the last frame and before S1. The handle goes with the last call that runs | a refused socket throws before a thread exists; no-op | `HostTests`, `BridgeSocketTests`, `ModUnloadTests` |
 | R7 | native-subscription `GCHandle`s | `ManagedBusBridge`; `Subscribe*` | no production subscriber | S5 `Shutdown` | a refused subscription is not tracked; `Shutdown` repeats | none for the handles |
 | R13 | Path β `ManagedStore<T>` | `RestrictedModApi`; `RegisterManagedComponent` | that mod's systems | unload 3 | a rejected batch drops them; no-op | `ApplyTransactionTests` |
-| R14 | mod contracts, each of one load | `ModContractStore`; `PublishContract` | mods | unload 2; hidden while the mod is to leave | revoked by a failed `Apply`, which shows the hidden ones again; no-op | `UnloadMod_RevokesContracts_Step2`, `ContractStoreLoadsTests` |
+| R14 | mod contracts, each of one load | `ModContractStore`; `PublishContract` | mods | unload 2; hidden while the mod is to leave, but for the loads that leave with it | revoked by a failed `Apply`, which shows the hidden ones again; no-op | `UnloadMod_RevokesContracts_Step2`, `ContractStoreLoadsTests` |
 | R18 | capability-ledger owner rows, each of one load | the pipeline; at load | `Apply`, capability checks | unload 2.5; hidden while the mod is to leave; shared owners never | removed by rollback, which shows the hidden ones again; no-op | `WeatherWaveGateTests.OwnershipLifecycle_SharedPersistsAcrossRegularUnload`, `.ValidationFailureRollback_LeavesNoPhantomRegularOwnership` |
 | R19 | the API of a load, its queued world seeders | the `ModSubScheduler` of the load | `Apply`, `ISystemContext` | API at unload 3; seeders run once inside `Apply` | a rejected batch drops both; no-op | `ApplyTransactionTests`, `PendingSeederRollbackTests` |
 
@@ -265,7 +265,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
-| 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. R7, R8, R12, R14, R17, R18, R26, S4 and §4.2: an old version is released behind the commit of its exchange, by load, and its queued events with it. |
+| 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. R7, R8, R12, R14, R17, R18, R26, S4 and §4.2: an old version is released behind the commit of its exchange, by load, and its queued events with it. R14: which loads a hidden contract still answers. |
 | 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. R10 names what the views are drawn with. Law 2, law 3, R26 and S4: the unload of a mod takes all its handlers off the bus. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |
 | 2.0.4 | 2026-12-23 | **PATCH -- DIST_1.** §2, §4.1 and §4.2: `Main` releases by name and not by `using`; a refused start has an order. |

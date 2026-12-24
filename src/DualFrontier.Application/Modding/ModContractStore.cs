@@ -12,6 +12,10 @@ internal sealed class ModContractStore : IModContractStore
 {
     private readonly Dictionary<Type, List<Entry>> _entries = new();
     private readonly HashSet<(string ModId, int Load)> _hidden = new();
+    private long _published;
+
+    // What was published behind this mark came while loads were hidden.
+    private long _publishedBeforeTheHiding;
 
     /// <inheritdoc />
     public void Publish<T>(string modId, T contract) where T : IModContract => Publish(modId, load: 0, contract);
@@ -23,7 +27,7 @@ internal sealed class ModContractStore : IModContractStore
         if (contract is null) throw new ArgumentNullException(nameof(contract));
 
         Type key = typeof(T);
-        var entry = new Entry(modId, load, contract);
+        var entry = new Entry(modId, load, contract, ++_published);
         if (!_entries.TryGetValue(key, out List<Entry>? entries))
         {
             _entries[key] = new List<Entry> { entry };
@@ -55,6 +59,19 @@ internal sealed class ModContractStore : IModContractStore
     }
 
     /// <inheritdoc />
+    public bool TryGet<T>(string modId, int load, out T? contract) where T : class, IModContract
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        if (!_hidden.Contains((modId, load)))
+            return TryGet(out contract);
+
+        contract = _entries.TryGetValue(typeof(T), out List<Entry>? entries)
+            ? (T?)AnsweringTheHidden(entries)?.Contract
+            : null;
+        return contract is not null;
+    }
+
+    /// <inheritdoc />
     public void RevokeAll(string modId)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
@@ -74,6 +91,8 @@ internal sealed class ModContractStore : IModContractStore
     public void Hide(string modId, int load)
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
+        if (_hidden.Count == 0)
+            _publishedBeforeTheHiding = _published;
         _hidden.Add((modId, load));
     }
 
@@ -107,6 +126,17 @@ internal sealed class ModContractStore : IModContractStore
         return null;
     }
 
+    // A load that is not hidden can be one that stays or one that comes, and only the first was there before.
+    private Entry? AnsweringTheHidden(List<Entry> entries)
+    {
+        foreach (Entry entry in entries)
+        {
+            if (IsHidden(entry))
+                return entry;
+        }
+        return Answering(entries) is { } answering && answering.Number <= _publishedBeforeTheHiding ? answering : null;
+    }
+
     private static bool HasOneOf(List<Entry> entries, string modId, int load)
     {
         foreach (Entry entry in entries)
@@ -131,7 +161,8 @@ internal sealed class ModContractStore : IModContractStore
             _entries.Remove(key);
     }
 
-    private sealed record Entry(string ModId, int Load, object Contract)
+    // The number grows with each publish.
+    private sealed record Entry(string ModId, int Load, object Contract, long Number)
     {
         public bool IsOf(string modId, int load) => ModId == modId && Load == load;
     }
