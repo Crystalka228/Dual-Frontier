@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'GRAPH_B 2026-12-23: F-111 and F-112 enter; F-43 takes a stale native library, F-61 the state of the declarations.'
+  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 closed; F-113 to F-117 enter.'
   last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1482,8 +1482,8 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; F-36 received.'
-  last_review_date: 2026-12-22
+  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 received.'
+  last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
   path: docs/MIGRATION_PROGRESS.md
@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.4.0
+  version: 2.5.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.
+  last_review_event: UI_1 2026-12-23 -- MINOR 2.4.0 -> 2.5.0. Stage 1 of UI_1 is done; stage 2 is the main menu with the asset baker.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -3622,7 +3622,7 @@ documents:
   project: Dual Frontier
   category: D
   tier: 3
-  lifecycle: Draft
+  lifecycle: EXECUTED
   owner: Volodymyr (Crystalka)
   version: 1.0
   first_authored: 2026-12-23
@@ -16924,3 +16924,86 @@ audit_trail:
     - F-61
     - F-111
     - F-112
+- id: EVT-2026-12-23-UI_1
+  date: 2026-12-23
+  event: UI_1 stage 1 executed -- the mod menu. F10 opens it over the running game, in Russian and English, for keyboard and mouse; it shows the state of each mod, switches those that can be switched, gives a reason for each that cannot, and shows which mod broke and why.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-ROADMAP
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-UI_1_BRIEF
+  - DOC-F-DISTRIBUTION
+  - DOC-F-MODS
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-MODS-WEATHER
+  - DOC-F-MODS-WEATHER-CONTRACTS
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-DEVBRIDGE
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-LAUNCHER-MODMENU
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-F-TOOLS-FONT_ATLAS
+  - DOC-G-README
+  commits:
+    range: b81b6cc..(the closure commit carries this entry)
+    key_commits:
+    - 481cf26
+    - a9967b9
+    - dad3bac
+    - 3ca524e
+    - 1933f8f
+    - b183c92
+    - c0c0281
+    - c36580f
+    - 2101a50
+    - 029b226
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: fonts under open licences, two languages, two stages, a look in blue (K-21, K-23); the graphics placed over the stages (K-22, K-24); contracts and modules, with capabilities on demand (K-25); Weather shipped and switched off (K-26); large cascades in Workflow mode after their design (K-27). Merging alone through 2026-12-24 (K-24). Windows is no priority (K-28). Rulings U-1 to U-24 are in the run home.
+
+
+    MEASUREMENT. A prototype came before the brief. The menu at rest adds a tenth of a millisecond to a frame at the most and allocates nothing; closed it draws nothing, and the first picture of the game is the one of before, byte for byte. The longest frame during a commit is ten milliseconds. The sprites are recorded in about half the time, because memory is mapped once.
+
+
+    LEDGER. F-97, F-102 and F-110 closed. F-113 to F-117 enter: what does not last over a restart, a system that counts as initialized too early, no description of a mod, no run on a real desktop, and the files of the game itself, which stay mapped while it runs.
+
+
+    REVIEW. Three lenses over the engine, the screen and the law gave twenty-eight findings, all repaired. The largest: the menu offered changes that the pipeline refused after it had unloaded others, and a reason could vanish from a card that was too small. A fourth read the repairs and gave six more, repaired as well. From it came the largest repair: a file of a mod that was written over while the game ran ended the process.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 3276 total = 3269 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 125 passed and 4 skipped, Core.Interop.Tests 276 passed. Live, the assembled folder on the graphics card: Weather switched on by the keyboard and off by the mouse, 2500 ticks, healthy, a clean stop; the first picture the same as before the cascade.
+
+
+    FRICTION. The hosted list of expected skips names tests by name, so renaming one would have failed the run; it was found by reading. A helper of the cascade before had set two versions back.
+  cross_references:
+    ledger_rows:
+    - F-97
+    - F-102
+    - F-110
+    - F-113
+    - F-114
+    - F-115
+    - F-116
+    - F-117
