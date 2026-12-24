@@ -125,6 +125,53 @@ public sealed class DetailsRoomTests
                 drawn.Style == MenuStyle.Verbatim && drawn.Colour == MenuStyle.Middle && drawn.Shown is { Length: > 0 });
     }
 
+    /// <summary>
+    /// What has happened to the mod is shortened after the reasons, and by whole paragraphs. The room that this leaves
+    /// belongs to the reasons again.
+    /// </summary>
+    [Fact]
+    public void AReasonIsLeftOut_OnlyWhereItHasNoRoom()
+    {
+        var painter = new DetailsPainter();
+        int leftOutSomewhere = 0;
+        for (int paragraphs = 1; paragraphs <= 6; paragraphs++)
+        {
+            for (int words = 5; words <= 60; words += 5)
+            {
+                for (int count = 2; count <= 12; count++)
+                {
+                    string[] reasons = [.. Enumerable.Range(1, count).Select(i => $"Reason {i}.")];
+                    var canvas = new RecordingCanvas(ScreenHarness.Fonts);
+                    painter.Draw(canvas, new MenuDetails("Name", "id", [Told(paragraphs, words), Reasons(reasons)], []));
+
+                    string[] drawn = [.. canvas.All.Where(one => one.Shown is not null).Select(one => one.Shown!)];
+                    int leftOut = reasons.Except(drawn).Count();
+                    float free = MenuLayout.Details.Bottom - canvas.All.Max(one => one.Area.Bottom);
+                    string what = $"{paragraphs} of {words} words before {count} reasons: {leftOut} are left out, {free} is free";
+                    free.Should().BeGreaterThanOrEqualTo(0f, what);
+                    if (leftOut == 0)
+                        continue;
+                    leftOutSomewhere++;
+                    leftOut.Should().BeGreaterThan(1, what + ", and the count takes as much room as one of them");
+                    free.Should().BeLessThan(24f, what);
+                }
+            }
+        }
+        leftOutSomewhere.Should().BeGreaterThan(20);
+
+        static DetailsBox Told(int paragraphs, int words)
+            => new(Tone.Bad, "What happened", [.. Enumerable.Range(0, paragraphs).Select(i => $"{i} " + string.Join(' ', Enumerable.Repeat("word", words)))])
+            {
+                Weight = DetailsWeight.News,
+            };
+
+        static DetailsBox Reasons(string[] sentences) => new(Tone.Warning, "Why not", sentences)
+        {
+            Weight = DetailsWeight.Reasons,
+            More = [.. Enumerable.Range(1, sentences.Length).Select(i => $"and {i} more")],
+        };
+    }
+
     private static void TheRestIsCounted(ScreenHarness screen, DetailsBox reasons, string[] drawn, string what)
     {
         int shown = reasons.Sentences.Count(sentence => drawn.Contains(FirstLineOf(sentence)));

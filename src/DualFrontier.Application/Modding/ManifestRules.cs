@@ -35,7 +35,8 @@ internal static class ManifestRules
         CheckReplacements(arriving, staying, errors);
         foreach ((string modId, ModManifest manifest) in arriving)
         {
-            CheckCapabilities(modId, manifest, id => arriving.GetValueOrDefault(id) ?? staying.GetValueOrDefault(id), ledger, errors);
+            if (HasToBeGivenItsCapabilities(manifest))
+                CheckCapabilities(modId, manifest, id => arriving.GetValueOrDefault(id) ?? staying.GetValueOrDefault(id), ledger, errors);
             if (manifest.Kind == ModKind.Shared)
                 CheckSharedMod(modId, manifest, errors);
         }
@@ -214,6 +215,20 @@ internal static class ManifestRules
         }
     }
 
+    /// <summary>A shared mod runs no code that could use a capability, so nobody asks what it requires.</summary>
+    public static bool HasToBeGivenItsCapabilities(ModManifest manifest) => manifest.Kind == ModKind.Regular;
+
+    /// <summary>
+    /// Whether a mod can be the one that gives a capability, as far as its manifest shows: it declares it, or the
+    /// token is named after it. Without a manifest only the name counts.
+    /// </summary>
+    public static bool CanGive(string modId, ModManifest? provider, string token)
+        => IsNamedAfter(token, modId) || provider?.Capabilities.ProvidesCapability(token) == true;
+
+    /// <summary>Whether a token begins with the id of the mod.</summary>
+    public static bool IsNamedAfter(string token, string modId)
+        => token.StartsWith($"mod.{modId}.", StringComparison.Ordinal);
+
     /// <summary>The error of a capability that nobody provides, whoever finds it.</summary>
     public static ValidationError MissingCapability(string modId, string token) => new(
         modId,
@@ -315,9 +330,7 @@ internal static class ManifestRules
         {
             foreach (ModDependency dep in manifest.Dependencies)
             {
-                if (findProvider(dep.ModId) is { } provider
-                    && (provider.Capabilities.ProvidesCapability(token)
-                        || token.StartsWith($"mod.{dep.ModId}.", StringComparison.Ordinal)))
+                if (findProvider(dep.ModId) is { } provider && CanGive(dep.ModId, provider, token))
                     return true;
             }
             return false;

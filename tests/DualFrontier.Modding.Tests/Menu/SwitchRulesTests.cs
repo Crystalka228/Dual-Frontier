@@ -1,8 +1,10 @@
 using System.Linq;
+using System.IO;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Modding.Tests.Weather;
+using DualFrontier.Modding.Tests.Pipeline;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Menu;
@@ -45,6 +47,31 @@ public sealed class SwitchRulesTests
         row.Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsRestart));
         row.Reload!.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsRestart));
         menu.Controller.Reload(Mod).Should().Be(ToggleResult.RejectedHotReloadDisabled);
+    }
+
+    /// <summary>One id names one mod, and the one that is loaded came from the folder where it lay then.</summary>
+    [Fact]
+    public void ALibraryThatStayedLoaded_AndLiesInAnotherFolderNow_NeedsARestart()
+    {
+        const string Library = "tests.moved.library", Broken = "tests.moved.broken";
+        using var menu = new DiskMenu();
+        ModManifest library = MenuHarness.Manifest(Library, kind: ModKind.Shared);
+        menu.Put(library);
+
+        // Without a class to start it, it refuses the batch, and the library stays loaded and is not active.
+        Directory.CreateDirectory(menu.PathOf(Broken));
+        new WrittenAssembly(Broken).SaveTo(menu.PathOf(Broken));
+        menu.Put(MenuHarness.Manifest(Broken, needs: ModDependency.Required(Library)));
+        menu.Engine.Apply(menu.PathOf(Library), menu.PathOf(Broken)).Success.Should().BeFalse();
+        menu.Controller.BeginEditing();
+        menu.Row(Library).CanToggle.Should().BeTrue("it lies where it was loaded from");
+        menu.Controller.Cancel();
+
+        Directory.Move(menu.PathOf(Library), menu.PathOf("tests.elsewhere"));
+        menu.Controller.BeginEditing();
+
+        menu.Row(Library).Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsRestart));
+        menu.Engine.Apply(menu.PathOf("tests.elsewhere")).Success.Should().BeFalse("the menu says what the pipeline would do");
     }
 
     /// <summary>

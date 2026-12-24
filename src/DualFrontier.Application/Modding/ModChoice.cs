@@ -255,7 +255,7 @@ internal sealed class ModChoice
             obstacles.Add(new SwitchObstacle(SwitchObstacleKind.SharedBase));
             foreach (string user in _loadOrder)
             {
-                if (_wish.Chosen.Contains(user) && Needs(_active[user], modId))
+                if (_wish.Chosen.Contains(user) && Needs(_active[user], modId, _wish))
                     obstacles.Add(new SwitchObstacle(SwitchObstacleKind.NeededByMod, user));
             }
         }
@@ -390,10 +390,11 @@ internal sealed class ModChoice
     private void BringWhatItNeeds(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         bool asksForAll = IsLoadedAnew(modId, wish);
-        foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
+        ModManifest manifest = ManifestOf(modId, wish)!;
+        foreach (ModDependency needed in manifest.Dependencies)
         {
             string id = needed.ModId;
-            if (needed.IsOptional || _shared.ContainsKey(id) || wish.Chosen.Contains(id))
+            if (IsIn(id, wish) || !IsNeeded(manifest, needed, wish))
                 continue;
             if (!asksForAll && !IsWell(id))
                 continue;
@@ -505,7 +506,9 @@ internal sealed class ModChoice
             case ValidationErrorKind.BridgeReplacementConflict:
                 return new SwitchObstacle(SwitchObstacleKind.ReplacesTheSame, other);
             case ValidationErrorKind.MissingCapability:
-                return new SwitchObstacle(SwitchObstacleKind.NeedsCapability);
+                return AbsentGiverFor(ManifestOf(modId, wish)!, wish) is { } giver
+                    ? new SwitchObstacle(SwitchObstacleKind.NeedsMod, giver)
+                    : new SwitchObstacle(SwitchObstacleKind.NeedsCapability);
             default:
                 return new SwitchObstacle(SwitchObstacleKind.LibraryWithCode);
         }
@@ -516,9 +519,10 @@ internal sealed class ModChoice
     {
         if (wish.Reload.Contains(other))
             return new SwitchObstacle(SwitchObstacleKind.NeededByMod, other);
-        foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
+        ModManifest manifest = ManifestOf(modId, wish)!;
+        foreach (ModDependency needed in manifest.Dependencies)
         {
-            if (!needed.IsOptional && LeadsTo(needed.ModId, other, wish, ofOneKind: false))
+            if (IsNeeded(manifest, needed, wish) && LeadsTo(needed.ModId, other, wish, ofOneKind: false))
                 return new SwitchObstacle(SwitchObstacleKind.NeedsMod, needed.ModId);
         }
         return new SwitchObstacle(SwitchObstacleKind.NeedsMod, other);
@@ -660,18 +664,70 @@ internal sealed class ModChoice
 
     // A mod that stays as it is has done without a provider that is at fault or gone.
     private bool IsBoundTo(string modId, string provider, Wish wish)
-        => Needs(ManifestOf(modId, wish), provider) && (IsLoadedAnew(modId, wish) || IsWell(provider));
+        => Needs(ManifestOf(modId, wish), provider, wish) && (IsLoadedAnew(modId, wish) || IsWell(provider));
 
-    private static bool Needs(ModManifest? manifest, string modId)
+    private bool Needs(ModManifest? manifest, string modId, Wish wish)
     {
         if (manifest is null)
             return false;
         foreach (ModDependency needed in manifest.Dependencies)
         {
-            if (!needed.IsOptional && string.Equals(needed.ModId, modId, StringComparison.Ordinal))
+            if (string.Equals(needed.ModId, modId, StringComparison.Ordinal) && IsNeeded(manifest, needed, wish))
                 return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Whether the mod cannot come in without the dependency. That holds for an optional one too when it is the one
+    /// that gives a capability the mod requires (<see cref="ManifestRules.CanGive"/>).
+    /// </summary>
+    private bool IsNeeded(ModManifest manifest, ModDependency dependency, Wish wish)
+    {
+        if (!dependency.IsOptional)
+            return true;
+        if (!ManifestRules.HasToBeGivenItsCapabilities(manifest))
+            return false;
+        foreach (string token in manifest.Capabilities.Required)
+        {
+            if (GiverOf(manifest, token, wish) == dependency.ModId)
+                return true;
+        }
+        return false;
+    }
+
+    // The mod that would give a capability and is not in the choice; null when each one is in or has nobody to give it.
+    private string? AbsentGiverFor(ModManifest manifest, Wish wish)
+    {
+        foreach (string token in manifest.Capabilities.Required)
+        {
+            if (GiverOf(manifest, token, wish) is { } giver && !IsIn(giver, wish))
+                return giver;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The dependency that gives the mod a capability; null when none can. One id can begin another, so the longest
+    /// that fits the token owns it. Among those that only declare it, one that is in anyway comes first.
+    /// </summary>
+    private string? GiverOf(ModManifest manifest, string token, Wish wish)
+    {
+        string? giver = null;
+        var best = (OwnedBy: -1, IsRequired: false, IsIn: false);
+        foreach (ModDependency dependency in manifest.Dependencies)
+        {
+            string id = dependency.ModId;
+            bool isOwner = ManifestRules.IsNamedAfter(token, id);
+            if (!isOwner && !ManifestRules.CanGive(id, ManifestOf(id, wish), token))
+                continue;
+            var rank = (OwnedBy: isOwner ? id.Length : 0, IsRequired: !dependency.IsOptional, IsIn: IsIn(id, wish));
+            if (rank.CompareTo(best) <= 0)
+                continue;
+            best = rank;
+            giver = id;
+        }
+        return giver;
     }
 
     /// <summary>The choice itself, apart from what is loaded, so that a change can be tried on a copy.</summary>

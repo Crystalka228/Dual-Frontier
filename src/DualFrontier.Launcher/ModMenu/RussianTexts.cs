@@ -163,7 +163,7 @@ internal static class RussianTexts
 
         // A folder that holds no mod the game can load.
         [MenuText.CannotBeRead] = "Мод не удалось прочитать",
-        [MenuText.CannotBeReadAdvice] = "Его описание mod.manifest.json повреждено. Поставьте мод заново или удалите его папку.",
+        [MenuText.CannotBeReadAdvice] = "Его описание mod.manifest.json повреждено. Поставьте мод заново, удалите его папку или сообщите автору мода.",
         [MenuText.SeveralTimes] = "Один мод лежит несколько раз",
         [MenuText.SeveralTimesAdvice] = "Ни один из них не загрузится. Оставьте одну папку, а остальные удалите.",
 

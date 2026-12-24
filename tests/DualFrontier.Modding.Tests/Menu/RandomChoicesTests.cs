@@ -25,6 +25,9 @@ public sealed class RandomChoicesTests
     private static readonly string[] Shared = ["tests.s.a", "tests.s.b"];
     private static readonly string[] All = [.. Regular, .. Shared];
 
+    // No assembly here has a type that could stand behind it, so a manifest has to declare it.
+    private const string OfNobody = "kernel.publish:Some.Event";
+
     // Of the player and of the engine, and not of the mods among each other.
     private static readonly SwitchObstacleKind[] OtherReasons =
     [
@@ -35,6 +38,7 @@ public sealed class RandomChoicesTests
     private readonly HashSet<SwitchObstacleKind> _met = new();
     private int _changes;
     private int _refusals;
+    private int _broughtByACapability;
 
     [Fact]
     public void WhatTheMenuOffers_ThePipelineTakes_AndNothingElse()
@@ -46,7 +50,9 @@ public sealed class RandomChoicesTests
         [
             SwitchObstacleKind.NeedsMod, SwitchObstacleKind.NeedsOtherVersion, SwitchObstacleKind.NotTheVersionNeeded,
             SwitchObstacleKind.NeedsOtherEngine, SwitchObstacleKind.InACircle, SwitchObstacleKind.ReplacesTheSame,
+            SwitchObstacleKind.NeedsCapability,
         ]);
+        _broughtByACapability.Should().BeGreaterThan(Sequences / 4);
         _met.Should().Contain(OtherReasons);
         _changes.Should().BeGreaterThan(Sequences);
         _refusals.Should().BeGreaterThan(Sequences / 4);
@@ -116,8 +122,22 @@ public sealed class RandomChoicesTests
             ApiVersion = random.Next(12) == 0 ? VersionConstraint.Parse("^99.0.0") : null,
             Replaces = !shared && random.Next(5) == 0 ? [typeof(ApplyAgainstActiveModsTests.Bridge).FullName!] : [],
             Dependencies = needs,
+            Capabilities = AnyCapabilities(modId, shared, needs, random),
         };
     }
+
+    // Each regular mod gives a capability of its own, and some give one that is not named after them.
+    private static ManifestCapabilities AnyCapabilities(string modId, bool shared, List<ModDependency> needs, Random random)
+    {
+        var required = needs.Where(needed => (shared || Regular.Contains(needed.ModId)) && random.Next(100) < 40)
+            .Select(needed => OwnOf(needed.ModId)).ToList();
+        if (random.Next(5) == 0)
+            required.Add(OfNobody);
+        List<string> provided = shared ? [] : random.Next(3) == 0 ? [OwnOf(modId), OfNobody] : [OwnOf(modId)];
+        return ManifestCapabilities.Parse(required, provided);
+    }
+
+    private static string OwnOf(string modId) => $"mod.{modId}.publish:Some.Event";
 
     private static void BetweenSessions(DiskMenu menu, Random random, List<string> done)
     {
@@ -184,6 +204,8 @@ public sealed class RandomChoicesTests
                 continue;
             Choice after = now.With(row.ModId, out bool isComplete);
             row.CanToggle.Should().Be(isComplete && after.IsSound(), $"{because}; with it: {after.Describe()}");
+            if (row.CanToggle && row.Switch.Others.Any(other => row.Manifest.Dependencies.Any(needed => needed.ModId == other && needed.IsOptional)))
+                _broughtByACapability++;
             if (row.CanToggle)
                 row.Switch.Others.Should().BeEquivalentTo(after.Chosen.Except(now.Chosen).Where(id => id != row.ModId), because);
         }
@@ -237,12 +259,24 @@ public sealed class RandomChoicesTests
                 foreach (ModDependency needed in ManifestOf(next).Dependencies)
                 {
                     bool wasTakenOut = Running.ContainsKey(needed.ModId) && !Broken.Contains(needed.ModId);
-                    if (!needed.IsOptional && (IsLoadedAnew(next) || wasTakenOut))
+                    if ((!needed.IsOptional || after.OnlyItGives(needed.ModId, next)) && (IsLoadedAnew(next) || wasTakenOut))
                         bring.Enqueue(needed.ModId);
                 }
             }
             return after;
         }
+
+        // Of several that could give it, one that has to be there goes first, then one that is, then the first in the list.
+        private bool OnlyItGives(string giver, string modId)
+        {
+            ModManifest manifest = ManifestOf(modId);
+            return manifest.Kind == ModKind.Regular && manifest.Capabilities.Required.Any(token => manifest.Dependencies
+                .Where(needed => Gives(needed.ModId, token))
+                .OrderBy(needed => needed.IsOptional ? Chosen.Contains(needed.ModId) ? 1 : 2 : 0)
+                .FirstOrDefault()?.ModId == giver);
+        }
+
+        private bool Gives(string modId, string token) => ManifestOf(modId).Capabilities.ProvidesCapability(token);
 
         /// <summary>Whether the mods that come in go together with the engine, with each other and with those that stay.</summary>
         public bool IsSound()
@@ -255,7 +289,10 @@ public sealed class RandomChoicesTests
                 || version.IsSatisfiedBy(ContractsVersion.Parse(ManifestOf(needed.ModId).Version))));
             bool oneReplacer = arriving.All(id => ManifestOf(id).Replaces.Count == 0
                 || Chosen.Count(other => ManifestOf(other).Replaces.Count > 0) == 1);
-            return engineFits && versionsFit && oneReplacer && arriving.All(id => !LeadsBack(id, id, []));
+            bool allIsGiven = arriving.Where(id => ManifestOf(id).Kind == ModKind.Regular).All(id =>
+                ManifestOf(id).Capabilities.Required.All(token => ManifestOf(id).Dependencies.Any(needed =>
+                    Chosen.Contains(needed.ModId) && Gives(needed.ModId, token))));
+            return engineFits && versionsFit && oneReplacer && allIsGiven && arriving.All(id => !LeadsBack(id, id, []));
         }
 
         private bool LeadsBack(string from, string to, HashSet<string> asked)
@@ -264,7 +301,7 @@ public sealed class RandomChoicesTests
                 && (needed.ModId == to || (asked.Add(needed.ModId) && LeadsBack(needed.ModId, to, asked))));
 
         public string Describe() => string.Join("; ", Chosen.Select(id =>
-            $"{id} {ManifestOf(id).Version}{(IsLoadedAnew(id) ? " anew" : "")} needs {string.Join(", ", ManifestOf(id).Dependencies)}"));
+            $"{id} {ManifestOf(id).Version}{(IsLoadedAnew(id) ? " anew" : "")} needs {string.Join(", ", ManifestOf(id).Dependencies)}, {ManifestOf(id).Capabilities}"));
 
         private ModManifest ManifestOf(string modId) => IsLoadedAnew(modId) ? OnDisk[modId] : Running[modId];
     }

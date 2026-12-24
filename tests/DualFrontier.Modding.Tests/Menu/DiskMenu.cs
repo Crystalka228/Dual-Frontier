@@ -47,6 +47,7 @@ internal sealed class DiskMenu : IDisposable
             hotReload = manifest.HotReload,
             apiVersion = manifest.ApiVersion?.ToString(),
             replaces = manifest.Replaces,
+            capabilities = new { required = manifest.Capabilities.Required, provided = manifest.Capabilities.Provided },
             dependencies = manifest.Dependencies.Select(needed => new
             {
                 id = needed.ModId, version = needed.Version?.ToString(), optional = needed.IsOptional,

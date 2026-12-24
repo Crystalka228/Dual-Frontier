@@ -163,7 +163,7 @@ internal static class EnglishTexts
 
         // A folder that holds no mod the game can load.
         [MenuText.CannotBeRead] = "The mod cannot be read",
-        [MenuText.CannotBeReadAdvice] = "Its description mod.manifest.json is damaged. Install the mod anew or delete its folder.",
+        [MenuText.CannotBeReadAdvice] = "Its description mod.manifest.json is damaged. Install the mod anew, delete its folder, or tell its author.",
         [MenuText.SeveralTimes] = "One mod is there several times",
         [MenuText.SeveralTimesAdvice] = "None of them is loaded. Keep one folder and delete the others.",
 

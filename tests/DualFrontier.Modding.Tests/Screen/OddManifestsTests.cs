@@ -91,6 +91,15 @@ public sealed class OddManifestsTests : IDisposable
         });
     }
 
+    /// <summary>To install it anew helps only against a damaged file. A mistake in it only its author can mend.</summary>
+    [Fact]
+    public void TheAdvice_NamesTheAuthorToo()
+    {
+        Write(Odd, "version", "\"1.0\"");
+        InTheMenu(screen => screen.GoTo(Path.Combine(_folder.Path, Odd)).Read().Should().Contain(
+            screen.Texts.Language == Language.Russian ? "сообщите автору" : "tell its author"));
+    }
+
     /// <summary>It names the field, so that the author finds it.</summary>
     [Theory]
     [InlineData("version", "abc")]

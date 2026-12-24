@@ -292,6 +292,34 @@ public sealed class ModMenuInputTests
         }
     }
 
+    /// <summary>Another row ends the question too, and the buttons change as much as after an answer.</summary>
+    [Theory]
+    [InlineData(Key.Escape)]
+    [InlineData(Key.F10)]
+    [InlineData(null)]
+    public void RightAfterAnotherRowEndedTheQuestion_NothingIsPressedEither(Key? key)
+    {
+        using ScreenHarness screen = Scenes.All["question-about-others"](Language.English);
+        screen.Press(Key.Down).Picture.Phase.Should().Be(MenuPhase.Choosing);
+
+        Act();
+        screen.Frame(0.2f);
+        Act();
+        screen.Screen.IsOpen.Should().BeTrue();
+
+        screen.Frame(0.2f);
+        Act();
+        screen.Screen.IsOpen.Should().BeFalse("now it does something");
+
+        void Act()
+        {
+            if (key is { } pressed)
+                screen.Press(pressed);
+            else
+                screen.Click(MenuLayout.Secondary);
+        }
+    }
+
     [Fact]
     public void TheAnswerToTurnThemOffTogether_GivenTwice_DoesNotApplyIt()
     {

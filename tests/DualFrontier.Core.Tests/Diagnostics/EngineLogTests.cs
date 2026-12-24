@@ -235,6 +235,48 @@ public sealed class EngineLogTests
         (mods.Length + lost).Should().Be(Lines, "every line is out or counted");
     }
 
+    /// <summary>
+    /// The engine goes first only when there is no time for all. The output holds the lines until the process waits at
+    /// its end, and then takes them at once. A loaded machine can be too slow for that, so there are several tries.
+    /// </summary>
+    [Fact]
+    public void AtTheEnd_AQuickReaderGetsEverythingInItsOrder()
+    {
+        const int Lines = 2 * EngineLog.KeptAtTheEnd;
+        string[] expected = [.. Enumerable.Range(1, Lines).Select(i => $"[INFO][a.mod] line {i}"), "[ERROR][engine] why it ends"];
+        Enumerable.Range(0, 5).Any(_ => Ends().SequenceEqual(expected)).Should().BeTrue();
+
+        static string[] Ends()
+        {
+            var both = new HeldUntilWaitedFor(Thread.CurrentThread);
+            var log = new EngineLog(() => both, () => both);
+            for (int i = 1; i <= Lines; i++)
+                log.Write(EngineLogLevel.Info, "a.mod", $"line {i}", stream: EngineLogStream.Output);
+            log.Write(EngineLogLevel.Error, "engine", "why it ends");
+            both.TheEndBegins();
+            log.FlushBeforeTheEnd().Should().BeTrue();
+            return both.Taken;
+        }
+    }
+
+    /// <summary>Whoever reads the engine has to learn how much of the other stream is gone, the line that is stuck included.</summary>
+    [Fact]
+    public void WhatWaitsForAStuckOutput_IsCounted()
+    {
+        const int Behind = 7;
+        using var pipe = new UnreadPipe();
+        var log = new EngineLog(() => pipe, () => _console);
+        log.Write(EngineLogLevel.Info, "a.mod", "stuck", stream: EngineLogStream.Output);
+        pipe.WaitUntilEntered(Patience);
+        for (int i = 0; i < Behind; i++)
+            log.Write(EngineLogLevel.Info, "a.mod", "behind it", stream: EngineLogStream.Output);
+        log.Write(EngineLogLevel.Error, "engine", "heard");
+
+        SpinWait.SpinUntil(() => _console.ToString().Contains("heard"), Patience).Should().BeTrue();
+
+        Written()[0].Should().StartWith($"[WARNING][log] {Behind + 1} lines before this one are lost");
+    }
+
     /// <summary>What a screen or a tick would pay for each line, when nobody reads: one wait, until a line is out again.</summary>
     [Fact]
     public void AfterAWaitInVain_TheNextLineThatGetsOut_MakesAFlushWaitAgain()
@@ -385,6 +427,34 @@ public sealed class EngineLogTests
         }
 
         protected override void Dispose(bool disposing) => _read.Set();
+    }
+
+    /// <summary>A stream that takes nothing until a thread has begun to wait.</summary>
+    private sealed class HeldUntilWaitedFor(Thread waits) : TextWriter
+    {
+        private readonly List<string> _taken = new();
+        private volatile bool _endBegins;
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public string[] Taken
+        {
+            get
+            {
+                lock (_taken)
+                    return _taken.ToArray();
+            }
+        }
+
+        public void TheEndBegins() => _endBegins = true;
+
+        public override void WriteLine(string? value)
+        {
+            if (!_endBegins || Taken.Length == 0)
+                SpinWait.SpinUntil(() => _endBegins && (waits.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0, Patience);
+            lock (_taken)
+                _taken.Add(value!);
+        }
     }
 
     /// <summary>A pipe whose reader takes its time for each line.</summary>

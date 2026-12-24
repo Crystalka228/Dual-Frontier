@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Core;
@@ -56,6 +59,43 @@ public sealed class HandlersOfAModTests : IDisposable
 
         _heard.Should().Equal("second load");
     }
+
+    /// <summary>
+    /// Without a handler the bus must forget the event as well: its type belongs to the mod and would hold the load
+    /// context for the rest of the game.
+    /// </summary>
+    [Fact]
+    public void AnEventOfTheMod_IsNotHeldAfterItsLastHandlerLeft()
+    {
+        WeakReference type = SubscribeToAnEventOfItsOwn("a.mod");
+
+        _bus.DropHandlersOf("a.mod").Should().Be(1);
+
+        for (int i = 0; i < 50 && type.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        type.IsAlive.Should().BeFalse();
+        GC.KeepAlive(_bus);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference SubscribeToAnEventOfItsOwn(string modId)
+    {
+        Type ofTheMod = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(modId), AssemblyBuilderAccess.RunAndCollect)
+            .DefineDynamicModule(modId)
+            .DefineType("OfTheMod", TypeAttributes.Public, typeof(object), [typeof(IEvent)])
+            .CreateType();
+        SystemExecutionContext.PushContext(new SystemExecutionContext(
+            "a system", SystemOrigin.Mod, modId, new NullModFaultSink(), _world));
+        GetType().GetMethod(nameof(SubscribeTo), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(ofTheMod).Invoke(null, [_bus]);
+        SystemExecutionContext.PopContext();
+        return new WeakReference(ofTheMod);
+    }
+
+    private static void SubscribeTo<TEvent>(DomainEventBus bus) where TEvent : IEvent => bus.Subscribe<TEvent>(_ => { });
 
     private void Subscribe(string? modId, string name)
     {

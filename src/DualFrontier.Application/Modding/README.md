@@ -26,9 +26,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   can do it. While one in steps runs, every other is refused. A step is not bounded: the code of a mod in it
   runs whole.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
-  `ManifestRules`). It gives the obstacles as data
-  (`SwitchObstacle`), for a screen in any language. The pipeline judges the batch again, and names a mod that it cannot
-  load by its path; `CommitResult` names it by its id.
+  `ManifestRules`). An optional dependency counts as needed when it is the one that gives a capability the mod
+  requires. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
+  batch again, and names a mod that it cannot load by its path; `CommitResult` names it by its id.
 - The pipeline judges the manifests before it unloads or loads anything, by the same rules. So a refusal that can
   be known leaves everything as it was, the mods at fault included.
 - `Apply` is one transaction. A batch that fails at any stage, a throwing system `Initialize` or
