@@ -486,6 +486,26 @@ public sealed class CliTruthTests
     }
 
     [UnixFact]
+    public async Task TheHelp_NamesTheBuildsTheCommandTakes_AndNoOther()
+    {
+        using CliHarness cli = new();
+
+        string help = (await cli.RunAsync("--help")).Output;
+
+        help.Should().Contain("[--build debug|release]")
+            .And.Contain("The mods of the scene can be restarted in a Debug build only.");
+        // Nothing is built in this directory, so each word the help names gets as far as the search.
+        foreach (string build in (string[])["debug", "release"])
+        {
+            (await FirstAsync(cli, 2, "start", "--build", build)).Should()
+                .StartWith("WRONG USE: there is no ").And.Contain(" build of the Launcher");
+        }
+
+        (await FirstAsync(cli, 2, "start", "--build", "profile")).Should()
+            .Be("WRONG USE: a build is Debug or Release, not \"profile\"");
+    }
+
+    [UnixFact]
     public async Task AMissingDisplayServer_IsNamed()
     {
         using CliHarness cli = new() { Alter = options => options with { DisplayCommand = ["no-such-Xvfb"] } };

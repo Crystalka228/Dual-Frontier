@@ -1,4 +1,5 @@
 using DualFrontier.DevBridge.Client;
+using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Verdicts;
 
 namespace DualFrontier.DevBridge.Cli;
@@ -11,7 +12,8 @@ internal static class Help
         df-devbridge stands for: dotnet tools/DualFrontier.DevBridge.Cli/bin/Release/net10.0/DualFrontier.DevBridge.Cli.dll
 
         COMMANDS
-          start [--paused] [--gpu] [--launcher PATH] [--expect-failure CODE[:TEXT]] [--start-timeout SECONDS]
+          start [--paused] [--gpu] [--build debug|release] [--launcher PATH] [--expect-failure CODE[:TEXT]]
+                [--start-timeout SECONDS]
                                    start the game and keep it running between calls
           status                   tick, pause, health, mods, systems
           shot [--out FILE.png]    a picture of the window
@@ -48,8 +50,10 @@ internal static class Help
           --wait SECONDS           how long to wait for the engine to take and answer a request
 
         The Launcher is looked for in src/DualFrontier.Launcher/bin of the repository around the current
-        directory; --launcher or DF_LAUNCHER names another. It must be built with the bridge
+        directory, the Release build first; --build takes the one build it names. --launcher or DF_LAUNCHER
+        names another Launcher and cannot stand beside --build. It must be built with the bridge
         (-p:DevBridge=true). DF_DEVBRIDGE_STATE names the state directory.
+        {LauncherLocator.RestartNote}
 
         VERDICT, always the first line, and the exit code
           AS INTENDED        0

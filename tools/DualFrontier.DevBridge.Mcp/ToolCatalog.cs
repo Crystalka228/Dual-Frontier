@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DualFrontier.DevBridge.Client;
+using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Verdicts;
 using ModelContextProtocol.Protocol;
 
@@ -27,6 +28,9 @@ internal static class ToolCatalog
             [],
             ("paused", Flag("Start paused at tick 0, so that nothing moves until sim_step or sim_pause. Default true.")),
             ("gpu", Flag("Draw on the real graphics card. Default false: the software driver, which gives equal pictures.")),
+            ("build", Text(
+                "debug or release: start that build of the Launcher only. Default: release, and debug where there " +
+                $"is no release build. {LauncherLocator.RestartNote}")),
             ("expect_failure", Text(
                 "Announce the one failure the run is meant to show, as code or code:text (the text must occur in " +
                 "what is seen of it: the mod and its message, the picture's name, for a crash the exit code or the " +

@@ -14,9 +14,10 @@ internal sealed partial class CliApp
 {
     private async Task<Outcome> StartAsync()
     {
-        _args.Allow(0, 0, "paused", "gpu", "launcher", "expect-failure", "start-timeout");
+        _args.Allow(0, 0, "paused", "gpu", "launcher", "build", "expect-failure", "start-timeout");
         FailureExpectation? expected = FailureExpectation.Parse(_args.Value("expect-failure"));
         int? startTimeout = _args.Int("start-timeout", Limits.Seconds);
+        string? build = LauncherLocator.Configuration(_args.Value("build"));
         DevBridgeClientOptions clientOptions = ClientOptions();
         RunStore store = Store();
 
@@ -29,7 +30,12 @@ internal sealed partial class CliApp
                 : $"the last run was never closed (run {old.RunDirectory}); `stop` gives its verdict");
         }
 
-        string? launcher = LauncherLocator.Find(_args.Value("launcher"), _context.CurrentDirectory);
+        string? launcher = LauncherLocator.Find(_args.Value("launcher"), _context.CurrentDirectory, build);
+        if (launcher is null && build is not null)
+        {
+            return Outcome.Wrong(LauncherLocator.NotBuilt(build));
+        }
+
         if (launcher is null && _args.Value("launcher") is string missing)
         {
             return Outcome.Wrong(LauncherLocator.Missing(missing));
@@ -92,7 +98,7 @@ internal sealed partial class CliApp
             return new Outcome
             {
                 Verdict = tracked.Started(sim),
-                Text = ReplyText.Of(engine, run, options.UseGpu),
+                Text = ReplyText.Of(engine, run, options.UseGpu) + (launcher is null ? "" : $"\nlauncher: {launcher}"),
                 Result = new JsonObject
                 {
                     ["pid"] = engine.ProcessId,
@@ -100,6 +106,7 @@ internal sealed partial class CliApp
                     ["display"] = run.DisplayNumber,
                     ["nativeProvider"] = engine.HasNativeProvider,
                     ["run"] = run.Directory,
+                    ["launcher"] = launcher,
                     ["tick"] = sim?.Tick,
                 },
             };

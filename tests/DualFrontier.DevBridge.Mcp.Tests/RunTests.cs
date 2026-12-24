@@ -22,6 +22,63 @@ public sealed class RunTests
     }
 
     [UnixFact]
+    public async Task GameStart_TakesTheBuild()
+    {
+        using McpHarness mcp = new() { ScriptedEngine = false };
+        foreach (string configuration in (string[])["Release", "Debug"])
+        {
+            string directory = mcp.At(Path.Combine("src", "DualFrontier.Launcher", "bin", configuration, "net10.0"));
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "DualFrontier.Launcher.dll"), "");
+        }
+
+        await mcp.StartServerAsync();
+
+        // A Launcher without the bridge is refused by its path, which shows the one that was chosen.
+        foreach ((object arguments, string configuration) in new (object, string)[]
+                 {
+                     (new { build = "debug" }, "Debug"),
+                     (new { build = "RELEASE" }, "Release"),
+                     (new { }, "Release"),
+                 })
+        {
+            ToolReply reply = (await mcp.StartGameAsync(arguments)).Reply;
+            reply.First.Should().StartWith("WRONG USE: the Launcher at ").And.Contain($"/bin/{configuration}/net10.0/")
+                .And.Contain("without the development bridge");
+        }
+    }
+
+    [UnixFact]
+    public async Task GameStart_WithABuildBesideTheServersLauncher_IsRefused()
+    {
+        using McpHarness mcp = new() { ScriptedEngine = false };
+        File.WriteAllText(mcp.At("DualFrontier.Launcher.dll"), "");
+        await mcp.StartServerAsync("--launcher", mcp.At("DualFrontier.Launcher.dll"));
+
+        ToolReply reply = (await mcp.StartGameAsync(new { build = "debug" })).Reply;
+
+        reply.First.Should().StartWith("WRONG USE: --launcher names a Launcher and a build chooses one");
+    }
+
+    [UnixFact]
+    public async Task GameStart_NamesTheLauncherItStarted()
+    {
+        using McpHarness mcp = new() { ScriptedEngine = false, ServeSocket = false };
+        string directory = mcp.At(Path.Combine("src", "DualFrontier.Launcher", "bin", "Debug", "net10.0"));
+        Directory.CreateDirectory(directory);
+        string dll = Path.Combine(directory, "DualFrontier.Launcher.dll");
+        File.WriteAllText(dll, "");
+        File.WriteAllText(Path.ChangeExtension(dll, ".deps.json"), "{\"DualFrontier.DevBridge/1.0.0\":{}}");
+        await mcp.StartServerAsync();
+
+        // The file is no program, so the engine ends at once: the answer still says which one it was.
+        ToolReply reply = (await mcp.StartGameAsync(new { build = "debug" })).Reply;
+
+        reply.First.Should().StartWith("BREAKAGE: ");
+        reply.Text.Should().Contain($"launcher: {dll}");
+    }
+
+    [UnixFact]
     public async Task AWholeRun_AnswersEveryTool_AndEndsAsIntended()
     {
         using McpHarness mcp = new();

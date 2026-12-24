@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -21,6 +23,29 @@ public sealed class ServerTruthTests
     private static string VerdictOf(McpHarness mcp, string session)
         => File.ReadAllText(Path.Combine(mcp.State, "runs", session, "verdict.txt"));
 
+
+    [UnixFact]
+    public async Task TheCatalogue_NamesTheBuildsTheToolTakes_AndNoOther()
+    {
+        using McpHarness mcp = new();
+        await mcp.StartServerAsync();
+
+        JsonNode listed = await mcp.RequestAsync("tools/list", new JsonObject());
+        JsonNode start = listed["result"]!["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == "game_start")!;
+        JsonNode build = start["inputSchema"]!["properties"]!["build"]!;
+
+        build["type"]!.GetValue<string>().Should().Be("string");
+        build["description"]!.GetValue<string>().Should().Contain("debug").And.Contain("release")
+            .And.Contain("The mods of the scene can be restarted in a Debug build only.");
+        (await mcp.StartGameAsync(new { build = "profile" })).Reply.First.Should()
+            .Be("WRONG USE: a build is Debug or Release, not \"profile\"");
+        foreach (string word in (string[])["debug", "release"])
+        {
+            (string session, ToolReply reply) = await mcp.StartGameAsync(new { build = word });
+            reply.First.Should().StartWith("AS INTENDED: ");
+            await mcp.CallAsync("game_stop", new { session });
+        }
+    }
 
     [UnixFact]
     public async Task ASecondFailureOfTheAnnouncedKind_IsABreakage_ThereAndAtTheStop()

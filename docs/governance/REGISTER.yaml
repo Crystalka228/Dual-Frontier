@@ -5911,13 +5911,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-23
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2A 2026-12-24: a start can name the build, and says which Launcher it took.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-FONT_ATLAS
   path: tools/font-atlas/MODULE.md
