@@ -140,21 +140,33 @@ public sealed class MenuTextsTests
     public void TheLanguage_IsTheNamedOne_OrThatOfTheSystem(string? named, string system, string expected)
         => Launcher.ModMenu.Languages.Choose(named, CultureInfo.GetCultureInfo(system)).ToString().Should().Be(expected);
 
-    /// <summary>What the key R answers with stands in one line of the footer.</summary>
+    /// <summary>What the key R answers with, and what stands in the way of a chosen load, stand in one line of the footer.</summary>
     [Fact]
-    public void WhyThereIsNoRestart_FitsTheFooter()
+    public void AReasonThatTheFooterGives_FitsIt()
     {
         foreach (Language language in ScreenHarness.Languages)
         {
             MenuTexts texts = MenuTexts.In(language);
             foreach (MenuText text in new[]
-                { MenuText.ReloadNotWhileRunning, MenuText.StartAnew, MenuText.LeavesAtFault, MenuText.NeededByLockedForRestart })
             {
-                ScreenHarness.Fonts.Measure(texts.With(text, Name), MenuStyle.FooterSecond)
+                MenuText.ReloadNotWhileRunning, MenuText.StartAnew, MenuText.LeavesAtFault, MenuText.NeededByLockedForRestart,
+                MenuText.NeededByChosenForNewVersion, MenuText.NeededByChosenAsItIs, MenuText.NeededByOneThatCannotCome,
+                MenuText.NeedsAbsentMod, MenuText.NeedsAbsentMods, MenuText.NeedsLockedMod, MenuText.NeedsModThatIsOff, MenuText.NeedsOtherVersion,
+                MenuText.ForOtherEngine, MenuText.IsOtherVersion, MenuText.IsInACircle, MenuText.ChangesTheSame, MenuText.AsksTooMuch,
+                MenuText.LibraryThatRuns, MenuText.IsRepeated, MenuText.IsGone, MenuText.OnAfterRestart, MenuText.BackAfterRestart,
+            })
+            {
+                Width(texts.With(text, Name, "10.20.30 or newer (10.x)", "10.20.30"))
                     .Should().BeLessThanOrEqualTo(MenuLayout.FooterTextWidth, $"{language} {text}");
             }
+
+            // When no row can hold the reason of a refusal, the footer names the mod before it.
+            foreach (MenuText text in new[] { MenuText.NeedsAbsentMod, MenuText.NeedsModThatIsOff, MenuText.RefusedNeedsModNowOn, MenuText.RefusedFile })
+                Width($"{Name}. {texts.With(text, Name)}").Should().BeLessThanOrEqualTo(MenuLayout.FooterTextWidth, $"{language} {text}");
         }
     }
+
+    private static float Width(string text) => ScreenHarness.Fonts.Measure(text, MenuStyle.FooterSecond);
 
     private static int LinesOf(string text, Place place) => place.Lines == 1
         ? ScreenHarness.Fonts.Measure(text, place.Style) <= place.Width ? 1 : 2
@@ -196,11 +208,12 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Button, MenuLayout.Restart.Width - 36f - 8f, 1, [], MenuText.ReloadButton, MenuText.ReloadButtonUndo);
         Add(MenuStyle.Footer, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.NothingChanges, MenuText.On, MenuText.Off, MenuText.OffBroken, MenuText.Reload, MenuText.OnCount, MenuText.OffCount,
-            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.ReloadTogether,
+            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.ReloadTogether, MenuText.OnTogether,
             MenuText.NothingChanged, MenuText.ModsAsBefore, MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount, MenuText.OldVersionRunsOn);
         Add(MenuStyle.FooterSecond, footer, 1, [2, Name, $"{Name}, {Name}"],
-            MenuText.HowToAdd, MenuText.OnTogether, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf,
-            MenuText.ReloadKeepsWorld, MenuText.RestartRefusedAdvice, MenuText.WorldWasWritten, MenuText.WorldWasWrittenByNewMod);
+            MenuText.HowToAdd, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf,
+            MenuText.ReloadKeepsWorld, MenuText.RestartRefusedAdvice, MenuText.RestartRefusedLockedAdvice, MenuText.WorldWasWritten,
+            MenuText.WorldWasWrittenByNewMod, MenuText.WorldWasWrittenByNewCode);
         // It stands in the footer too, which is wider.
         Add(MenuStyle.FooterSecond, Card, 1, [], MenuText.ChoiceLasts);
         Add(MenuStyle.Footer, footer, 1, [Name],
@@ -221,7 +234,8 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Sentence, Box, 4, [Name, "10.20.30 or newer (10.x)", "10.20.30"],
             MenuText.PartOfTheGame, MenuText.SharedBase, MenuText.NeedsRestart, MenuText.BackAfterRestart, MenuText.LeavesAtFault,
             MenuText.NeedsAbsentMod, MenuText.NeedsLockedMod, MenuText.NeedsOtherVersion, MenuText.NeededByLocked,
-            MenuText.NeededByLockedForRestart, MenuText.IsRepeated,
+            MenuText.NeededByLockedForRestart, MenuText.NeededByChosenForNewVersion, MenuText.NeededByChosenAsItIs,
+            MenuText.NeededByOneThatCannotCome, MenuText.NeedsModThatIsOff, MenuText.RefusedNeedsModNowOn, MenuText.IsRepeated,
             MenuText.IsGone, MenuText.BrokeInUpdate, MenuText.BrokeInHandler, MenuText.BrokeElsewhere, MenuText.BrokeOutside,
             MenuText.GoesOnWithout, MenuText.OthersMayFail, MenuText.StartAnew, MenuText.RefusedVersion, MenuText.RefusedFile,
             MenuText.RefusedThrew, MenuText.RefusedConflict, MenuText.RefusedConflictWithGame, MenuText.RefusedCycle, MenuText.RefusedData,

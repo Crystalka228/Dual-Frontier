@@ -92,8 +92,9 @@ internal sealed class MenuList
 
     /// <summary>
     /// The errors of a refused commit, each at a mod that the commit was to bring in, because that is what the player can
-    /// take back. An error can name another mod, which runs already: then it stands at those that need that mod,
-    /// and when none does and nothing else is said, at all of them.
+    /// take back. An error can name another one: then it stands at those that need that mod. When it names no mod, and
+    /// nothing else is said, nobody knows better and it stands at all of them. But the others are not to blame for a mod
+    /// that the commit does not bring in any more.
     /// </summary>
     private static Dictionary<string, ValidationError> RefusalsOf(IReadOnlyList<EditableModInfo> mods, CommitResult? refusal)
     {
@@ -102,10 +103,13 @@ internal sealed class MenuList
             return refusals;
 
         var manifests = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
+        var running = new HashSet<string>(StringComparer.Ordinal);
         var coming = new List<string>();
         foreach (EditableModInfo mod in mods)
         {
             manifests[mod.ModId] = mod.Manifest;
+            if (mod.IsCurrentlyActive)
+                running.Add(mod.ModId);
             if (mod.IsPendingActive && mod.Change != ModChange.None)
                 coming.Add(mod.ModId);
         }
@@ -126,12 +130,26 @@ internal sealed class MenuList
                     refusals.TryAdd(modId, error);
             }
         }
-        if (refusals.Count == 0 && elsewhere.Count > 0)
+        if (refusals.Count == 0 && elsewhere.Find(error => !IsOfAnotherMod(error)) is { } ofNobody)
         {
             foreach (string modId in coming)
-                refusals.Add(modId, elsewhere[0]);
+                refusals.Add(modId, ofNobody);
         }
         return refusals;
+
+        // One whose folder is gone has no row; then the file at fault is a file of that one. A mod that runs and needs
+        // one of those that come can be refused for what they bring.
+        bool IsOfAnotherMod(ValidationError error)
+        {
+            if (!manifests.ContainsKey(error.ModId))
+                return error.FileAtFault;
+            foreach (string modId in coming)
+            {
+                if (running.Contains(error.ModId) && Needs(error.ModId, modId, manifests, new HashSet<string>(StringComparer.Ordinal)))
+                    return false;
+            }
+            return true;
+        }
     }
 
     private static bool Needs(

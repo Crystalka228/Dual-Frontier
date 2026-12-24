@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Application.Modding;
@@ -56,4 +58,11 @@ internal sealed record EditableModInfo(
     /// (<see cref="DiskVersions"/>). It can turn true while a session is open.
     /// </summary>
     public bool NewVersionOnDisk { get; init; }
+
+    /// <summary>
+    /// What stands in the way of the load that is chosen: the commit is to put the mod in or to load it anew, and what
+    /// lies on the disk now forbids it. Empty as a rule, because nothing is offered that cannot be; the disk can change
+    /// behind the choice.
+    /// </summary>
+    public IReadOnlyList<SwitchObstacle> LoadObstacles { get; init; } = Array.Empty<SwitchObstacle>();
 }

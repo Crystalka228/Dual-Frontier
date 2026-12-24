@@ -25,6 +25,7 @@ internal sealed class ScreenHarness : IDisposable
 
     private readonly StringWriter _log = new();
     private readonly EngineLog _engineLog;
+    private DiskMenu? _disk;
 
     /// <param name="mods">The mods and the disk; the harness disposes them.</param>
     /// <param name="language">What the menu speaks.</param>
@@ -45,6 +46,10 @@ internal sealed class ScreenHarness : IDisposable
                 warnings ?? [], _engineLog),
             Texts, () => UiViewport.Fit(Window.Width, Window.Height), transitions);
     }
+
+    /// <summary>The menu over real folders; the harness disposes them.</summary>
+    internal static ScreenHarness Over(DiskMenu disk, Language language = Language.English)
+        => new(new MenuHarness(), language, controller: disk.Controller) { _disk = disk };
 
     internal static UiFonts Fonts { get; } = UiFonts.Load(Path.Combine(Repository.Root, "assets", "fonts", "ui.dfatlas"));
 
@@ -153,7 +158,11 @@ internal sealed class ScreenHarness : IDisposable
     /// <summary>What a player reads. The lines of a paragraph stand in one, as he reads them.</summary>
     internal string Read() => string.Join(' ', Draw().Texts);
 
-    public void Dispose() => Mods.Dispose();
+    public void Dispose()
+    {
+        Mods.Dispose();
+        _disk?.Dispose();
+    }
 
     private static (float X, float Y) MiddleOf(UiRect area) => (area.Left + area.Width / 2f, area.Top + area.Height / 2f);
 

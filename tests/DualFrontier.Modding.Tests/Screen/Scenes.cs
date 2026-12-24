@@ -66,6 +66,8 @@ internal static class Scenes
             ["marked-for-restart"] = MarkedForRestart,
             ["new-version"] = NewVersion,
             ["question-about-restart"] = QuestionAboutRestart,
+            ["question-about-restart-that-turns-on"] = QuestionAboutRestartThatTurnsOn,
+            ["chosen-and-forbidden-since"] = ChosenAndForbiddenSince,
             ["refused-reload"] = language => RefusedReload(
                 language, _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'")),
             ["refused-reload-after-a-start"] = language => RefusedReload(
@@ -173,6 +175,29 @@ internal static class Scenes
             Manifest("tests.beds", "Beds and Chairs"),
             Manifest("tests.user", "A Mod for More Beds", needs: ModDependency.Required("tests.beds")));
         return Open(new ScreenHarness(mods, language)).GoTo("tests.beds").Press(Key.R);
+    }
+
+    // The new version needs a mod that is off, and another one that runs uses the beds.
+    private static ScreenHarness QuestionAboutRestartThatTurnsOn(Language language)
+    {
+        var disk = new DiskMenu();
+        disk.Start(
+            Manifest("tests.beds", "Beds"),
+            Manifest("tests.user", "Sleepers", needs: ModDependency.Required("tests.beds")));
+        disk.Put(Manifest("tests.wood", "Wood"));
+        disk.Put(Manifest("tests.beds", "Beds", version: "0.2.0", needs: ModDependency.Required("tests.wood")));
+        return Open(ScreenHarness.Over(disk, language)).GoTo("tests.beds").Press(Key.R);
+    }
+
+    // The author has built again behind the mark, and the menu has seen it.
+    private static ScreenHarness ChosenAndForbiddenSince(Language language)
+    {
+        var disk = new DiskMenu();
+        disk.Start(Manifest("tests.beds", "Beds and Chairs"));
+        ScreenHarness screen = Open(ScreenHarness.Over(disk, language)).GoTo("tests.beds").Press(Key.R);
+        disk.Put(Manifest("tests.beds", "Beds and Chairs", version: "0.2.0", needs: ModDependency.Required("tests.wood")));
+        disk.Rounds(2);
+        return screen.Frame();
     }
 
     // The example runs, its new version on the disk does not get as far as the old one.

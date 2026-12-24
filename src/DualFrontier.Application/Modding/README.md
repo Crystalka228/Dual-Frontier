@@ -26,7 +26,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   can do it. While one in steps runs, every other is refused. A step is not bounded: the code of a mod in it
   runs whole.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
-  `ManifestRules`). For a switch an optional dependency counts as needed when it is the one that gives a
+  `ManifestRules`). While one change is tried, it remembers the mods that cannot come in: asked for on every way that
+  leads to them, they would double the work with each mod. For a switch an optional dependency counts as needed when it is the one that gives a
   capability the mod requires. Whenever a mod is loaded, put in or reloaded, every running mod that names it is loaded
   anew with it, because each can hold what the version before gave; one that may not reload is an obstacle.
   `ModChoice` keeps the marks of the player apart from those that came along, so that taking one
@@ -80,8 +81,11 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   to the disk go through `IModFiles`, so a test can count them. An open menu that
   sees no change allocates nothing.
 - An open menu reads the mods folder again when `DiskVersions.Revision` moves and after a refused commit, and at no
-  other time. `ModChoice.Refresh` keeps what the player has chosen: what a new version needs joins the choice, a mod
-  that runs well loses at most its mark, and only one that does not run and cannot come in leaves. A mod that was to
+  other time. `ModChoice.Refresh` keeps what the player has chosen: what a new version needs joins the choice, but
+  for a running mod that the player has taken out; a mod that runs well loses at most its mark, and keeps it when the
+  version that runs would go on without what it needs; only one that does not run and cannot come in leaves. What the
+  disk forbids since stands in `EditableModInfo.LoadObstacles`, which is empty as a rule. A chosen mod whose folder is
+  gone for a while has no row and stays chosen; when it is back, the running mods that name it are marked with it again. A mod that was to
   be reloaded and has no folder any more refuses the commit, because it would be taken out for nothing.
 - One id names one mod, across regular and shared mods, because a dependency, a capability and the identity of a
   component name a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.

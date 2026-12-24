@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
@@ -15,7 +16,8 @@ namespace DualFrontier.Modding.Tests.Menu;
 /// only possible reason for a refusal, but for a mod whose code is broken: that one throws when it starts, which no
 /// manifest shows, and then all stays as it was. The rules stand here a second time, in the plainest form, because the
 /// two sides share their code. Mods fault and are chosen again, and the author writes other manifests while the menu is
-/// open; then the disk can forbid what was chosen before, and the commit has to say so and to change nothing.
+/// open, or takes a folder away and brings it back; then the disk can forbid what was chosen before, and the commit has
+/// to say so and to change nothing.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class RandomChoicesTests
@@ -52,6 +54,8 @@ public sealed class RandomChoicesTests
     private int _comebacksWithHolders;
     private int _seenWhileOpen;
     private int _forbiddenByTheDisk;
+    private int _chosenAndGone;
+    private int _chosenAndBack;
 
     [Fact]
     public void WhatTheMenuOffers_ThePipelineTakes_AndNothingElse()
@@ -74,6 +78,8 @@ public sealed class RandomChoicesTests
         _comebacksWithHolders.Should().BePositive();
         _seenWhileOpen.Should().BeGreaterThan(Sequences / 4);
         _forbiddenByTheDisk.Should().BePositive();
+        _chosenAndGone.Should().BePositive();
+        _chosenAndBack.Should().BePositive();
     }
 
     private void Play(int seed)
@@ -101,12 +107,15 @@ public sealed class RandomChoicesTests
             }
 
             bool isSound = Choice.Of(menu).IsSound();
+            string[] inTheWay = menu.Controller.GetEditableState().Where(mod => mod.LoadObstacles.Count > 0).Select(mod => mod.ModId).ToArray();
+            (inTheWay.Length == 0).Should().Be(isSound, $"{at}; said at: {string.Join(", ", inTheWay)}; {Choice.Of(menu).Describe()}");
             if (isSound)
                 EveryRowIsJudgedRight(menu, at);
 
             // A folder lists its mods in no order that counts, and a sequence has to be the same each time.
             EditableModInfo[] rows = menu.Controller.GetEditableState().OrderBy(mod => mod.ModId, StringComparer.Ordinal).ToArray();
             _takenOut.UnionWith(rows.Where(mod => mod.Change == ModChange.TakeOut).Select(mod => mod.ModId));
+            NobodyGoesOnWithoutWhatItNeeds(rows, at);
             EditableModInfo[] atFault = rows.Where(mod => mod.IsCurrentlyActive && mod.Fault is not null).ToArray();
             EditableModInfo row = atFault.Length > 0 && random.Next(3) == 0
                 ? atFault[random.Next(atFault.Length)]
@@ -127,6 +136,9 @@ public sealed class RandomChoicesTests
                     break;
                 case 8 when rows.All(other => other.Change == ModChange.None):
                     WhatIsForbidden_IsRefused(menu, row, at);
+                    break;
+                case 9 when random.Next(3) == 0:
+                    AFolderGoesAndComesBack(menu, random, isEasy, broken, done, at);
                     break;
                 case 9:
                     WhileTheMenuIsOpen(menu, random, isEasy, broken, done, at);
@@ -162,6 +174,59 @@ public sealed class RandomChoicesTests
         {
             done.Add("commit");
             Commit(menu, broken, $"{at}; {done[^2]}; commit");
+        }
+    }
+
+    // What is chosen and does not run is gone for a while, or its manifest cannot be read. The menu sees both when
+    // another mod gets a new version, and in between it has to judge the rest without it.
+    private void AFolderGoesAndComesBack(
+        DiskMenu menu, Random random, bool isEasy, HashSet<string> broken, List<string> done, string at)
+    {
+        IReadOnlyList<EditableModInfo> rows = menu.Controller.GetEditableState();
+        string[] chosen = rows.Where(row => row.Change == ModChange.PutIn).Select(row => row.ModId).Order(StringComparer.Ordinal).ToArray();
+        string modId = chosen.Length > 0 ? chosen[random.Next(chosen.Length)] : All[random.Next(All.Length)];
+        string[] seen = rows.Where(row => row.IsCurrentlyActive && row.ModId != modId).Select(row => row.ModId)
+            .Order(StringComparer.Ordinal).ToArray();
+        if (seen.Length == 0)
+            return;
+
+        ModManifest was = ModLoader.ReadManifestFromDirectory(menu.PathOf(modId));
+        bool isUnreadable = random.Next(2) == 0;
+        done.Add($"{modId} is {(isUnreadable ? "unreadable" : "gone")} while the menu is open");
+        menu.Rounds(2);
+        string[] stay = Staying(menu);
+        if (isUnreadable)
+            File.WriteAllText(Path.Combine(menu.PathOf(modId), TestManifest.FileName), "{ half");
+        else
+            menu.Delete(modId);
+        LetTheFolderBeRead(menu, seen[random.Next(seen.Length)], random, isEasy);
+
+        rows = menu.Controller.GetEditableState();
+        if (chosen.Contains(modId) && rows.All(row => row.ModId != modId))
+            _chosenAndGone++;
+        stay.Should().BeSubsetOf(Staying(menu), $"{at}; {done[^1]}");
+        rows.Where(row => !row.IsPendingActive && row.CanToggle && !row.IsCurrentlyActive)
+            .Should().NotContain(
+                row => row.Manifest.Dependencies.Any(needed => !needed.IsOptional && needed.ModId == modId && rows.All(other => other.ModId != modId)),
+                $"{at}; {done[^1]}");
+
+        menu.Put(was);
+        if (broken.Contains(modId))
+            menu.PutCode(modId, ModKind.Regular, isBroken: true);
+        LetTheFolderBeRead(menu, seen[random.Next(seen.Length)], random, isEasy);
+        done.Add($"{modId} is back");
+        if (chosen.Contains(modId) && menu.Controller.GetEditableState().Any(row => row.ModId == modId && row.IsPendingActive))
+            _chosenAndBack++;
+        stay.Should().BeSubsetOf(Staying(menu), $"{at}; {done[^1]}");
+    }
+
+    // An author can write the same twice, and that is no reason to read.
+    private static void LetTheFolderBeRead(DiskMenu menu, string running, Random random, bool isEasy)
+    {
+        for (int reads = menu.Reads; menu.Reads == reads;)
+        {
+            menu.Put(AnyManifest(running, random, isEasy));
+            menu.Rounds(2);
         }
     }
 
@@ -304,6 +369,18 @@ public sealed class RandomChoicesTests
         menu.Engine.ActiveIds().Should().Equal(before, at);
     }
 
+    // A provider at fault leaves without being asked, so only one that is well and leaves by the choice counts. A shared
+    // mod runs no code and stays as long as the scene, whatever leaves.
+    private static void NobodyGoesOnWithoutWhatItNeeds(EditableModInfo[] rows, string at)
+    {
+        string[] leave = rows.Where(row => row.Change == ModChange.TakeOut && row.Fault is null).Select(row => row.ModId).ToArray();
+        foreach (EditableModInfo row in rows.Where(row => row is { IsCurrentlyActive: true, Change: ModChange.None, Manifest.Kind: ModKind.Regular }))
+        {
+            row.Manifest.Dependencies.Where(needed => !needed.IsOptional && leave.Contains(needed.ModId))
+                .Should().BeEmpty($"{at}; {row.ModId} goes on as it runs");
+        }
+    }
+
     private void EveryRowIsJudgedRight(DiskMenu menu, string at)
     {
         Choice now = Choice.Of(menu);
@@ -411,11 +488,13 @@ public sealed class RandomChoicesTests
 
         private bool BringWhatItNeeds(string modId)
         {
+            // What it brings in can take it along for a reload, and then the needs of the new version were asked for there.
+            bool isLoadedAnew = IsLoadedAnew(modId);
             bool all = true;
             foreach (ModDependency needed in ManifestOf(modId).Dependencies)
             {
                 bool wasTakenOut = Running.ContainsKey(needed.ModId) && !Broken.Contains(needed.ModId);
-                if ((!needed.IsOptional || OnlyItGives(needed.ModId, modId)) && (IsLoadedAnew(modId) || wasTakenOut))
+                if ((!needed.IsOptional || OnlyItGives(needed.ModId, modId)) && (isLoadedAnew || wasTakenOut))
                     all &= Bring(needed.ModId);
             }
             return all;

@@ -356,7 +356,10 @@ public sealed class ReloadKeyTests
         earlier.Draw().Texts.Should().Contain([nothingChanged, advice]).And.NotContain(asBefore);
     }
 
-    /// <summary>With a mod that was to be turned on among the refused, the words for that one stand.</summary>
+    /// <summary>
+    /// With a mod that was to be turned on among the refused, the advice for that one stands. What the world holds can be
+    /// of both.
+    /// </summary>
     [Fact]
     public void ARestartRefusedBesideASwitchOn_IsSpokenOfAsTheSwitchOn()
     {
@@ -368,10 +371,7 @@ public sealed class ReloadKeyTests
         list.Items[list.IndexOf(Scenes.Broken)].State.Should().Be("running");
         list.Items[list.IndexOf(Scenes.Weather)].State.Should().Be("refused");
         ChangeWords.AdviceAfter(refusal, list, English).Should().StartWith("Turn off the refused mods");
-        ChangeWords.WorldWrittenAfter(list, English).Should().StartWith("The mod had already started.");
-
-        list = MenuList.Of(screen.Mods.Controller.GetEditableState(), [], Refusal(Scenes.Broken), English);
-        ChangeWords.WorldWrittenAfter(list, English).Should().StartWith("The new version had already started.");
+        ChangeWords.WorldWrittenAfter(list, English).Should().StartWith("New code had already started.");
 
         // What has been turned off all the same is said before what the world may hold.
         var drained = Refusal(Scenes.Weather) with { NewlyInactiveModIds = [Scenes.Broken], WorldMayHaveChanged = true };

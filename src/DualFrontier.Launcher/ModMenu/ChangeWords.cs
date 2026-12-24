@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Launcher.ModMenu;
 
@@ -56,8 +57,8 @@ internal static class ChangeWords
         var old = new List<string>();
         foreach (MenuItem item in list.Items)
         {
-            // The mark of a restart stays after a refusal.
-            if (item.Mod is { Change: ModChange.Reload, IsCurrentlyActive: true })
+            // The mark of a restart stays after a refusal. A mod at fault has one too, and does not run on.
+            if (item.Mod is { Change: ModChange.Reload, IsCurrentlyActive: true } && !item.IsBroken)
                 old.Add(item.Name);
         }
         if (old.Count > 0)
@@ -73,21 +74,28 @@ internal static class ChangeWords
 
     /// <summary>
     /// What the player can do after a refused commit: turn off the refused mods, or, when all of them run and were to be
-    /// restarted, leave them as they are. When no mod of the list is one, there is nothing to undo, and it is the reason
-    /// itself, for which only the footer has a place then; null when nobody has given one.
+    /// restarted, mend them, or leave them as they are where that can be. When no mod of the list is one, there is
+    /// nothing to undo, and it is the reason itself, for which only the footer has a place then; null when nobody has
+    /// given one.
     /// </summary>
     public static string? AdviceAfter(CommitResult refusal, MenuList list, MenuTexts texts)
     {
         bool refusesARestart = false;
+        bool canStay = true;
         foreach (MenuItem item in list.Items)
         {
             if (item.IsRefusedRestart)
+            {
                 refusesARestart = true;
+                canStay &= item.CanStayAsItRuns;
+            }
             else if (item.IsRefused)
+            {
                 return texts[MenuText.RefusedAdvice];
+            }
         }
         if (refusesARestart)
-            return texts[MenuText.RestartRefusedAdvice];
+            return texts[canStay ? MenuText.RestartRefusedAdvice : MenuText.RestartRefusedLockedAdvice];
         if (refusal.Errors.Count == 0)
             return null;
         ValidationError error = refusal.Errors[0];
@@ -96,16 +104,21 @@ internal static class ChangeWords
 
     /// <summary>
     /// That the world holds what refused code wrote into it. A mod that was to be restarted had a new version; one that
-    /// was to be turned on had none, and is spoken of as the mod.
+    /// was to be turned on had none, and is spoken of as the mod. Each that was to come can have written, also one that
+    /// is not refused itself, so with both among them it is the new code. A library runs none.
     /// </summary>
     public static string WorldWrittenAfter(MenuList list, MenuTexts texts)
     {
+        bool aNewMod = false;
+        bool aNewVersion = false;
         foreach (MenuItem item in list.Items)
         {
-            if (item.IsRefused && item.Mod is { IsCurrentlyActive: false })
-                return texts[MenuText.WorldWasWrittenByNewMod];
+            aNewMod |= item.Mod is { Change: ModChange.PutIn, Manifest.Kind: ModKind.Regular };
+            aNewVersion |= item.Mod is { Change: ModChange.Reload };
         }
-        return texts[MenuText.WorldWasWritten];
+        return texts[
+            aNewMod && aNewVersion ? MenuText.WorldWasWrittenByNewCode
+            : aNewMod ? MenuText.WorldWasWrittenByNewMod : MenuText.WorldWasWritten];
     }
 
     /// <summary>
@@ -135,7 +148,7 @@ internal static class ChangeWords
         {
             foreach (MenuItem item in before.Items)
             {
-                if (item.Mod is { Change: ModChange.PutIn, Manifest.Kind: Contracts.Modding.ModKind.Shared } mod)
+                if (item.Mod is { Change: ModChange.PutIn, Manifest.Kind: ModKind.Shared } mod)
                     on.Add(mod.ModId);
             }
         }

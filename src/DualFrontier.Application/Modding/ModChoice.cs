@@ -41,6 +41,10 @@ internal sealed class ModChoice
     private readonly Dictionary<string, ModManifest> _active = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModManifest> _shared = new(StringComparer.Ordinal);
     private readonly HashSet<string> _atFault = new(StringComparer.Ordinal);
+
+    // The mods that cannot come in with the change that is tried now. Without it a mod that is missing would be asked
+    // for on every way that leads to it, and the ways double with each mod.
+    private readonly HashSet<string> _cannotCome = new(StringComparer.Ordinal);
     private ModDiscovery _discovery;
     private Wish _wish = new();
 
@@ -75,14 +79,15 @@ internal sealed class ModChoice
 
     /// <summary>
     /// Takes over what lies on the disk now, and what a refused commit has changed. What the player has chosen stays.
-    /// What a new manifest needs besides joins the choice; when that cannot be had, the mod stays chosen all the same,
-    /// and the commit says why it refuses. A mod leaves the choice only when it does not run and cannot come back, or
-    /// needs one that cannot, or came only for another one that does not need it any more.
+    /// What a new manifest needs besides joins the choice, but for a running mod that the player has taken out. When it
+    /// cannot be had, the mod stays chosen all the same, and its row says what stands in the way
+    /// (<see cref="EditableModInfo.LoadObstacles"/>). A mod leaves the choice only when it does not run and cannot come
+    /// back, or needs one that cannot, or came only for another one that does not need it any more.
     /// </summary>
     /// <param name="discovery">What lies on the disk now.</param>
     /// <param name="afterRefusal">
     /// Whether a commit was refused. Then a running mod whose new version cannot come in loses its mark, so that its
-    /// row can show what stands in the way.
+    /// row can show what stands in the way; not when the version that runs needs a mod that the player has taken out.
     /// </param>
     public void Refresh(ModDiscovery discovery, bool afterRefusal)
     {
@@ -99,6 +104,7 @@ internal sealed class ModChoice
         ReadPipeline();
         _wish.Reload.RemoveWhere(modId => !IsWell(modId));
         _wish.Marked.RemoveWhere(modId => !IsWell(modId));
+        var markedBefore = new List<string>(_wish.Reload);
 
         TakeBackWhatIsLost(ranWell);
         LetGo(_wish);
@@ -112,10 +118,23 @@ internal sealed class ModChoice
         {
             if (!_wish.Chosen.Contains(modId) || !IsLoadedAnew(modId, _wish) || Complete(modId))
                 continue;
+
+            // A mod that was gone for a while has let its holders go. Back on the disk, it is not loaded without them.
+            if (WhyItCannotLoad(modId) is null)
+                _wish.Reload.UnionWith(HoldersOf(modId, _wish));
             if (afterRefusal && IsWell(modId) && !ComesWithOneThatIsPutIn(modId))
                 TakeBack(modId, _wish);
         }
         LetGo(_wish);
+
+        // The player could take out what only the version that runs needs. That version does not go on without it, so the
+        // mark stays, and the commit refuses until the player decides.
+        while (FirstWithoutAProvider(markedBefore, _wish) is { } stranded)
+        {
+            _wish.Marked.Add(stranded);
+            _wish.Reload.Add(stranded);
+            _wish.Reload.UnionWith(HoldersOf(stranded, _wish));
+        }
     }
 
     /// <summary>Whether there is a row for the mod.</summary>
@@ -291,7 +310,21 @@ internal sealed class ModChoice
             faultOf(modId))
         {
             NewVersionOnDisk = hasNewVersion(modId),
+            LoadObstacles = ObstaclesOfTheLoad(modId),
         };
+    }
+
+    // The choice was sound when it was made, but the disk can have changed under it since.
+    private IReadOnlyList<SwitchObstacle> ObstaclesOfTheLoad(string modId)
+    {
+        if (ChangeOf(modId) is not (ModChange.PutIn or ModChange.Reload))
+            return Array.Empty<SwitchObstacle>();
+        if (WhyItCannotLoad(modId) is { } reason)
+            return [new SwitchObstacle(reason)];
+
+        var obstacles = new List<SwitchObstacle>();
+        JudgeWhole(modId, _wish, obstacles, others: new List<string>());
+        return obstacles;
     }
 
     private void Take(Plan plan)
@@ -302,6 +335,7 @@ internal sealed class ModChoice
 
     private Plan PlanSwitch(string modId)
     {
+        _cannotCome.Clear();
         Wish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
@@ -332,6 +366,7 @@ internal sealed class ModChoice
         if (!_active.ContainsKey(modId) || !_wish.Chosen.Contains(modId) || _atFault.Contains(modId))
             return null;
 
+        _cannotCome.Clear();
         Wish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
@@ -486,12 +521,19 @@ internal sealed class ModChoice
         }
     }
 
-    // Takes in what has to come with a mod of the choice that is loaded. False, and nothing changed, when that cannot be.
+    // Takes in what has to come with a mod of the choice that is loaded. False, and nothing changed, when that cannot
+    // be. It is no act of the player, so a running mod that he has taken out stays out.
     private bool Complete(string modId)
     {
         if (WhyItCannotLoad(modId) is not null)
             return false;
 
+        _cannotCome.Clear();
+        foreach (string running in _loadOrder)
+        {
+            if (IsWell(running) && !_wish.Chosen.Contains(running))
+                _cannotCome.Add(running);
+        }
         Wish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
@@ -601,6 +643,11 @@ internal sealed class ModChoice
                 continue;
             if (!asksForAll && !IsWell(id))
                 continue;
+            if (_cannotCome.Contains(id))
+            {
+                obstacles.Add(new SwitchObstacle(SwitchObstacleKind.NeedsMod, id));
+                continue;
+            }
 
             Wish before = wish.Copy();
             int othersBefore = others.Count;
@@ -610,6 +657,7 @@ internal sealed class ModChoice
             if (ofTheOther.Count > 0 || !wish.Chosen.Contains(id))
             {
                 wish.Become(before);
+                _cannotCome.Add(id);
                 others.RemoveRange(othersBefore, others.Count - othersBefore);
                 obstacles.Add(new SwitchObstacle(SwitchObstacleKind.NeedsMod, id));
                 continue;
@@ -805,12 +853,32 @@ internal sealed class ModChoice
             if (IsInACircle(other, wish))
                 return ReasonIn(other, modId, wish);
         }
+
+        // Or by mods that were chosen before it.
+        foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
+        {
+            if (LeadsIntoACircle(needed.ModId, wish))
+                return new SwitchObstacle(SwitchObstacleKind.NeedsMod, needed.ModId);
+        }
         return new SwitchObstacle(SwitchObstacleKind.InACircle);
     }
 
+    private bool LeadsIntoACircle(string modId, Wish wish)
+    {
+        foreach (string member in wish.Chosen)
+        {
+            if (IsInACircle(member, wish) && LeadsTo(modId, member, wish, ofOneKind: true))
+                return true;
+        }
+        return false;
+    }
+
+    // A chosen mod that is gone from the disk has no manifest that could close one.
     private bool IsInACircle(string modId, Wish wish)
     {
-        foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
+        if (ManifestOf(modId, wish) is not { } manifest)
+            return false;
+        foreach (ModDependency needed in manifest.Dependencies)
         {
             if (needed.ModId != modId && LeadsTo(needed.ModId, modId, wish, ofOneKind: true))
                 return true;
@@ -833,9 +901,13 @@ internal sealed class ModChoice
                 continue;
             if (modId == to)
                 return true;
-            foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
+
+            // A chosen mod can be gone from the disk, and then nothing is known of what it needs.
+            if (ManifestOf(modId, wish) is not { } manifest)
+                continue;
+            foreach (ModDependency needed in manifest.Dependencies)
             {
-                if (!ofOneKind || ManifestOf(needed.ModId, wish)?.Kind == ManifestOf(modId, wish)!.Kind)
+                if (!ofOneKind || ManifestOf(needed.ModId, wish)?.Kind == manifest.Kind)
                     ask.Enqueue(needed.ModId);
             }
         }

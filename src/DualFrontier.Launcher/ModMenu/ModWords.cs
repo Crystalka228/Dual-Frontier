@@ -36,7 +36,7 @@ internal sealed class ModWords
             boxes.Add(FaultOf(item, mod, fault));
         if (!mod.Switch.IsPossible)
             boxes.Add(ReasonsOf(mod));
-        if (RemarksOn(mod, warnings) is { } remarks)
+        if (RemarksOn(item, mod, warnings) is { } remarks)
             boxes.Add(remarks);
         return new MenuDetails(item.Name, $"{mod.ModId} {mod.Manifest.Version}", boxes, FactsOf(mod))
         {
@@ -66,9 +66,41 @@ internal sealed class ModWords
     {
         SwitchObstacleKind.NeedsRestart => _texts[MenuText.ReloadNotWhileRunning],
         SwitchObstacleKind.NeededByMod
-            => _texts.With(MenuText.NeededByLockedForRestart, _list.NameOf(obstacle.OtherModId!)),
+            => _texts.With(WhyItHolds(obstacle.OtherModId!, mod), _list.NameOf(obstacle.OtherModId!)),
         _ => SentenceOf(obstacle, mod),
     };
+
+    /// <summary>
+    /// What stands in the way of the load that is chosen for a mod, as one sentence; null when nothing does.
+    /// </summary>
+    internal string? LoadObstacleOf(EditableModInfo mod)
+        => mod.LoadObstacles.Count == 0 ? null : SentencesOfTheLoad(mod)[0];
+
+    private List<string> SentencesOfTheLoad(EditableModInfo mod)
+        => mod.Reload is null
+            ? SentencesOf(mod.LoadObstacles, obstacle => SentenceOf(obstacle, mod))
+            : SentencesOf(mod.LoadObstacles, obstacle => SentenceOfRestart(obstacle, mod));
+
+    // Why another mod forbids that this one is put in or restarted, or that it goes on as it runs.
+    private MenuText WhyItHolds(string otherId, EditableModInfo mod)
+    {
+        EditableModInfo? other = ModOf(otherId);
+        if (other is { IsCurrentlyActive: true, Manifest.HotReload: false })
+            return MenuText.NeededByLockedForRestart;
+        if (other is not { Change: ModChange.PutIn or ModChange.Reload })
+            return MenuText.NeededByOneThatCannotCome;
+        return mod.Change == ModChange.Reload ? MenuText.NeededByChosenForNewVersion : MenuText.NeededByChosenAsItIs;
+    }
+
+    // It is there, or the disk holds it more than once, or it can be missing altogether.
+    private MenuText WhyItIsMissing(string? modId)
+    {
+        if (IsAbsent(modId))
+            return MenuText.NeedsAbsentMod;
+        return ModOf(modId) is { IsPendingActive: false, Switch.IsPossible: true }
+            ? MenuText.NeedsModThatIsOff
+            : MenuText.NeedsLockedMod;
+    }
 
     /// <summary>One obstacle as a sentence.</summary>
     internal string SentenceOf(SwitchObstacle obstacle, EditableModInfo mod)
@@ -87,12 +119,12 @@ internal sealed class ModWords
             case SwitchObstacleKind.AtFault:
                 return _texts[MenuText.LeavesAtFault];
             case SwitchObstacleKind.NeedsMod:
-                return _texts.With(IsAbsent(obstacle.OtherModId) ? MenuText.NeedsAbsentMod : MenuText.NeedsLockedMod, other);
+                return _texts.With(WhyItIsMissing(obstacle.OtherModId), other);
             case SwitchObstacleKind.NeedsOtherVersion:
                 return _texts.With(MenuText.NeedsOtherVersion, other, VersionIn(obstacle.Version!), VersionOf(obstacle.OtherModId!));
             case SwitchObstacleKind.NeededByMod:
-                // One that is off is held by a mod that would have to restart with it.
-                return _texts.With(mod.IsPendingActive ? MenuText.NeededByLocked : MenuText.NeededByLockedForRestart, other);
+                // One that is off is held by a mod that would have to restart with it, or by one that is chosen too.
+                return _texts.With(mod.IsPendingActive ? MenuText.NeededByLocked : WhyItHolds(obstacle.OtherModId!, mod), other);
             case SwitchObstacleKind.RepeatedId:
                 return _texts[MenuText.IsRepeated];
             case SwitchObstacleKind.NeedsOtherEngine:
@@ -120,6 +152,11 @@ internal sealed class ModWords
             case ValidationErrorKind.IncompatibleContractsVersion:
             case ValidationErrorKind.IncompatibleVersion:
                 return _texts[MenuText.RefusedVersion];
+            case ValidationErrorKind.MissingDependency when error.ConflictingModId is { } needed:
+                // The menu has read the folder since, and the mod that was missing can have joined the choice.
+                return _texts.With(
+                    ModOf(needed) is { IsPendingActive: true } ? MenuText.RefusedNeedsModNowOn : WhyItIsMissing(needed),
+                    _list.NameOf(needed));
             case ValidationErrorKind.MissingDependency:
                 return _texts[error.FileAtFault ? MenuText.RefusedFile : MenuText.RefusedThrew];
             case ValidationErrorKind.CyclicDependency:
@@ -234,10 +271,24 @@ internal sealed class ModWords
 
     private DetailsBox ReasonsOf(EditableModInfo mod)
     {
-        List<string> absent = AbsentIn(mod.Switch.Obstacles);
+        List<string> sentences = SentencesOf(mod.Switch.Obstacles, obstacle => SentenceOf(obstacle, mod));
+        var more = new string[sentences.Count - 1];
+        for (int i = 0; i < more.Length; i++)
+            more[i] = _texts.With(MenuText.AndMore, i + 1);
+        return new DetailsBox(
+            Tone.Accent, _texts[mod.IsPendingActive ? MenuText.WhyNotOff : MenuText.WhyNotOn], sentences)
+        {
+            Weight = DetailsWeight.Reasons,
+            More = more,
+        };
+    }
+
+    private List<string> SentencesOf(IReadOnlyList<SwitchObstacle> obstacles, System.Func<SwitchObstacle, string> sentenceOf)
+    {
+        List<string> absent = AbsentIn(obstacles);
         var sentences = new List<string>();
         bool namesTheAbsent = false;
-        foreach (SwitchObstacle obstacle in mod.Switch.Obstacles)
+        foreach (SwitchObstacle obstacle in obstacles)
         {
             if (absent.Count > 1 && obstacle is { Kind: SwitchObstacleKind.NeedsMod, OtherModId: { } id } && absent.Contains(id))
             {
@@ -249,19 +300,11 @@ internal sealed class ModWords
 
             // Who builds on a shared mod stands among the facts, and the first sentence says what it is for.
             if (obstacle.Kind == SwitchObstacleKind.NeededByMod
-                && mod.Switch.Obstacles[0].Kind == SwitchObstacleKind.SharedBase)
+                && obstacles[0].Kind == SwitchObstacleKind.SharedBase)
                 continue;
-            sentences.Add(SentenceOf(obstacle, mod));
+            sentences.Add(sentenceOf(obstacle));
         }
-        var more = new string[sentences.Count - 1];
-        for (int i = 0; i < more.Length; i++)
-            more[i] = _texts.With(MenuText.AndMore, i + 1);
-        return new DetailsBox(
-            Tone.Accent, _texts[mod.IsPendingActive ? MenuText.WhyNotOff : MenuText.WhyNotOn], sentences)
-        {
-            Weight = DetailsWeight.Reasons,
-            More = more,
-        };
+        return sentences;
     }
 
     // They share one sentence: what the player does about one of them he does about all.
@@ -276,12 +319,18 @@ internal sealed class ModWords
         return absent;
     }
 
-    private DetailsBox? RemarksOn(EditableModInfo mod, IReadOnlyList<ValidationWarning> warnings)
+    private DetailsBox? RemarksOn(MenuItem item, EditableModInfo mod, IReadOnlyList<ValidationWarning> warnings)
     {
         var sentences = new List<string>();
         string? verbatim = null;
+        string? refused = item.Refusal is { } refusal ? SentenceOf(refusal) : null;
+        foreach (string inTheWay in SentencesOfTheLoad(mod))
+        {
+            if (inTheWay != refused)
+                sentences.Add(inTheWay);
+        }
         if (NewVersionOf(mod) is { } newVersion)
-            sentences.Add(_texts[newVersion]);
+            sentences.Add(newVersion);
         foreach (ValidationWarning warning in warnings)
         {
             if (warning.ModId != mod.ModId)
@@ -297,19 +346,40 @@ internal sealed class ModWords
     }
 
     // When another version on the disk can be taken. A mod that is marked for a restart takes it anyway, and one that
-    // is turned off or at fault says nothing: it is loaded from the disk when it comes in again.
-    private static MenuText? NewVersionOf(EditableModInfo mod)
+    // is turned off or at fault says nothing: it is loaded from the disk when it comes in again. What keeps the version
+    // on the disk out is said without a newer one too when another row sends the player here for it.
+    private string? NewVersionOf(EditableModInfo mod)
     {
-        if (!mod.NewVersionOnDisk)
+        if (mod.NewVersionOnDisk && mod.Manifest.Kind == ModKind.Shared)
+            return _texts[MenuText.NewOnDiskShared];
+        if (mod is not { Reload: { } restart, Change: ModChange.None } || !(mod.NewVersionOnDisk || IsGivenAsTheReason(mod.ModId)))
             return null;
-        if (mod.Manifest.Kind == ModKind.Shared)
-            return MenuText.NewOnDiskShared;
-        return mod.Reload switch
+        return restart.IsPossible
+            ? mod.NewVersionOnDisk ? _texts[MenuText.NewOnDiskAdvice] : null
+            : SentenceOfRestart(restart.Obstacles[0], mod);
+    }
+
+    private bool IsGivenAsTheReason(string modId)
+    {
+        foreach (MenuItem item in _list.Items)
         {
-            { IsPossible: false } => MenuText.ReloadNotWhileRunning,
-            { IsPossible: true } when mod.Change == ModChange.None => MenuText.NewOnDiskAdvice,
-            _ => null,
-        };
+            if (item.Mod is not { } mod)
+                continue;
+            if ((!mod.IsPendingActive && Names(mod.Switch, mod)) || (mod.Reload is { } restart && Names(restart, mod)))
+                return true;
+        }
+        return false;
+
+        bool Names(ModSwitch judged, EditableModInfo mod)
+        {
+            foreach (SwitchObstacle obstacle in judged.Obstacles)
+            {
+                if (obstacle.Kind == SwitchObstacleKind.NeededByMod && obstacle.OtherModId == modId
+                    && WhyItHolds(modId, mod) == MenuText.NeededByOneThatCannotCome)
+                    return true;
+            }
+            return false;
+        }
     }
 
     // In the language of the menu, and as one paragraph: the details break it where their width asks for it.
@@ -376,6 +446,12 @@ internal sealed class ModWords
     {
         int row = _list.IndexOf(modId);
         return row >= 0 ? _list.Items[row].Version : "?";
+    }
+
+    private EditableModInfo? ModOf(string? modId)
+    {
+        int row = _list.IndexOf(modId);
+        return row >= 0 ? _list.Items[row].Mod : null;
     }
 
     // A mod whose id the disk holds more than once has no row of its own and is there all the same.

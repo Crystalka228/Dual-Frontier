@@ -397,9 +397,13 @@ public sealed class ModMenuScreenTests
             new ValidationError(Scenes.World, ValidationErrorKind.WriteWriteConflict, "other side", Scenes.Weather));
         list.Items.Where(item => item.IsRefused).Select(item => item.Key).Should().Equal(Scenes.Weather);
 
-        // Nobody needs the mod, and all that has come is under suspicion.
-        list = Refused(new ValidationError(Scenes.World, ValidationErrorKind.CyclicDependency, "no order"));
+        // An error that names no mod puts all that has come under suspicion.
+        list = Refused(new ValidationError("a system of the engine", ValidationErrorKind.MissingDependency, "it threw"));
         list.Items.Count(item => item.IsRefused).Should().Be(4);
+
+        // One that runs has nothing to do with those that come unless it needs one of them.
+        list = Refused(new ValidationError(Scenes.World, ValidationErrorKind.CyclicDependency, "no order"));
+        list.Items.Should().OnlyContain(item => !item.IsRefused);
 
         MenuList Refused(params ValidationError[] errors) => MenuList.Of(
             screen.Mods.Controller.GetEditableState(), [], new CommitResult(false, errors, [], [], []), English);

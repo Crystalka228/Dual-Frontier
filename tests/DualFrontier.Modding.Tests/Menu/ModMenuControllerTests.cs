@@ -471,14 +471,16 @@ public sealed class ModMenuControllerTests
     }
 
     /// <summary>The folder can be away for a moment, and the player has not finished choosing.</summary>
-    [Fact]
-    public void AFolderThatCannotBeReadAgain_LeavesTheSessionAsItIs()
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void AFolderThatCannotBeReadAgain_LeavesTheSessionAsItIs(Type failure)
     {
         using var h = new Harness();
         PutInFromOtherFiles(h, "tests.menu.a");
         h.Controller.BeginEditing();
         h.Controller.Reload("tests.menu.a").Should().Be(ToggleResult.Toggled);
-        h.Discoverer.Failure = new IOException("the disk is gone");
+        h.Discoverer.Failure = (Exception)Activator.CreateInstance(failure, "the disk is gone")!;
 
         h.Frames(2);
 

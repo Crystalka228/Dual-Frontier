@@ -14,7 +14,7 @@ title: Launcher mod menu module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: '2026-12-24'
-last_review_event: 'UI_2A 2026-12-24: the key and the button of a restart, the description, what a refusal leaves.'
+last_review_event: 'UI_2A 2026-12-24: the key and the button of a restart, the description, what a refusal leaves, what a disk that changes under the choice does.'
 ---
 
 # DualFrontier.Launcher / ModMenu
@@ -63,11 +63,20 @@ done, and the mark that a mod has stopped.
   fault: the footer names what is off and which mods run on in the version from before, above what Apply would do now,
   and the notice says what is off again when the player leaves.
 - A refused restart is not a refused switch-on. The row of a mod that runs on still says that it runs, the box says
-  that the restart was refused, and the advice names R, which takes the mark away. When new code had already started,
-  the footer says that the mods are as before and does not say that nothing was changed, because the world may hold
-  what that code wrote.
+  that the restart was refused, and the advice names R, which takes the mark away, unless a chosen mod counts on the new
+  version. When new code had already started, the footer says that the mods are as before and does not say that nothing
+  was changed, because the world may hold what that code wrote: that of a new version, of a mod that was off, or of both.
 - An error of the pipeline can name a mod that is no part of the change. It stands at the mods that the commit was to
-  bring in and that need that one: they are what the player can turn off again.
+  bring in and that need that one: they are what the player can turn off again. Where none needs it, no row is refused and
+  the footer gives the reason, because the others can be applied as they are. Only an error that names no mod stands at all.
+- The disk can forbid what is chosen already (`EditableModInfo.LoadObstacles`). The mark stays and Apply can be pressed;
+  what stands in the way is a remark in the details, and in the footer while the row is selected. There it goes before
+  what an earlier key had to say, and gives way to the answer of a later one.
+- A sentence that sends the player to another mod is true only when that one says something. So `ModWords` gives the
+  reason at a mod that holds another one also when no newer version of it lies on the disk.
+- The question about others ends when the disk has changed what its answer would do. It has no words for that: the row
+  shows what is so now. Of the others, those that run restart and those that are off turn on, each with a sentence of its
+  own; `ModMenuScreen.PartsOf` is the one place that tells them apart.
 - When a question has gone, the buttons and the keys that press them rest for a moment (`ButtonsRest`): the second half
   of a double click must not press what stands there next.
 - Nothing keeps a choice over a new start of the program. The menu says so beside Apply, where the words of the last

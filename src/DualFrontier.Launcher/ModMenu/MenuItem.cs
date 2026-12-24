@@ -48,6 +48,9 @@ internal sealed class MenuItem
     /// <summary>Whether what was refused is its restart: it runs and is well, and keeps the mark for the next try.</summary>
     public bool IsRefusedRestart => IsRefused && Mod is { Reload: not null, Change: ModChange.Reload };
 
+    /// <summary>Whether R takes the mark of a restart away. It does not while a chosen mod counts on the new version.</summary>
+    public bool CanStayAsItRuns => Mod is { Change: ModChange.Reload, Reload.IsPossible: true };
+
     /// <summary>Whether it is loaded and at fault.</summary>
     public bool IsBroken => Mod is { IsCurrentlyActive: true, Fault.IsCounted: true };
 
