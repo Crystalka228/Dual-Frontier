@@ -154,6 +154,7 @@ public sealed class MenuTextsTests
                 MenuText.NeedsAbsentMod, MenuText.NeedsAbsentMods, MenuText.NeedsLockedMod, MenuText.NeedsModThatIsOff, MenuText.NeedsOtherVersion,
                 MenuText.ForOtherEngine, MenuText.IsOtherVersion, MenuText.IsInACircle, MenuText.ChangesTheSame, MenuText.AsksTooMuch,
                 MenuText.LibraryThatRuns, MenuText.IsRepeated, MenuText.IsGone, MenuText.OnAfterRestart, MenuText.BackAfterRestart,
+                MenuText.IdIsLoadedAlready, MenuText.NewVersionDoesNotFit, MenuText.NeededByMarkedRoot,
             })
             {
                 Width(texts.With(text, Name, "10.20.30 or newer (10.x)", "10.20.30"))
@@ -161,7 +162,10 @@ public sealed class MenuTextsTests
             }
 
             // When no row can hold the reason of a refusal, the footer names the mod before it.
-            foreach (MenuText text in new[] { MenuText.NeedsAbsentMod, MenuText.NeedsModThatIsOff, MenuText.RefusedNeedsModNowOn, MenuText.RefusedFile })
+            foreach (MenuText text in new[]
+            {
+                MenuText.NeedsAbsentMod, MenuText.NeedsModThatIsOff, MenuText.RefusedNeedsModNowOn, MenuText.RefusedNeedsModThatStays, MenuText.RefusedFile,
+            })
                 Width($"{Name}. {texts.With(text, Name)}").Should().BeLessThanOrEqualTo(MenuLayout.FooterTextWidth, $"{language} {text}");
         }
     }
@@ -209,6 +213,7 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Footer, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.NothingChanges, MenuText.On, MenuText.Off, MenuText.OffBroken, MenuText.Reload, MenuText.OnCount, MenuText.OffCount,
             MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.ReloadTogether, MenuText.OnTogether,
+            MenuText.OnForTheChange,
             MenuText.NothingChanged, MenuText.ModsAsBefore, MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount, MenuText.OldVersionRunsOn);
         Add(MenuStyle.FooterSecond, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.HowToAdd, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf,
@@ -236,6 +241,7 @@ public sealed class MenuTextsTests
             MenuText.NeedsAbsentMod, MenuText.NeedsLockedMod, MenuText.NeedsOtherVersion, MenuText.NeededByLocked,
             MenuText.NeededByLockedForRestart, MenuText.NeededByChosenForNewVersion, MenuText.NeededByChosenAsItIs,
             MenuText.NeededByOneThatCannotCome, MenuText.NeedsModThatIsOff, MenuText.RefusedNeedsModNowOn, MenuText.IsRepeated,
+            MenuText.NewVersionDoesNotFit, MenuText.NeededByMarkedRoot, MenuText.RefusedNeedsModThatStays, MenuText.IdIsLoadedAlready,
             MenuText.IsGone, MenuText.BrokeInUpdate, MenuText.BrokeInHandler, MenuText.BrokeElsewhere, MenuText.BrokeOutside,
             MenuText.GoesOnWithout, MenuText.OthersMayFail, MenuText.StartAnew, MenuText.RefusedVersion, MenuText.RefusedFile,
             MenuText.RefusedThrew, MenuText.RefusedConflict, MenuText.RefusedConflictWithGame, MenuText.RefusedCycle, MenuText.RefusedData,

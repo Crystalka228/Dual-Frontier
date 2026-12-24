@@ -498,9 +498,13 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     {
         (List<string> turnOn, List<string> restart) = PartsOf(others);
         return turnOn.Count > 0
-            ? SentenceOf(MenuText.OnTogether, item, turnOn)
+            ? SentenceOf(WhyTheyTurnOn(restart), item, turnOn)
             : SentenceOf(MenuText.ReloadTogether, item, restart);
     }
+
+    // Beside mods that restart nobody can say whether the mod itself needs them or the new version of one of those.
+    private static MenuText WhyTheyTurnOn(List<string> restart)
+        => restart.Count > 0 ? MenuText.OnForTheChange : MenuText.OnTogether;
 
     // Of the mods that come with another one, those that run restart, and those that are off turn on.
     private (List<string> TurnOn, List<string> Restart) PartsOf(IReadOnlyList<string> others)
@@ -930,7 +934,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             if (turnOn.Count > 0)
             {
                 plan.Add(new ChangeClause(
-                    Tone.Good, SentenceOf(MenuText.OnTogether, item, turnOn), _texts.Counted(MenuText.OnCount, turnOn.Count)));
+                    Tone.Good, SentenceOf(WhyTheyTurnOn(restart), item, turnOn), _texts.Counted(MenuText.OnCount, turnOn.Count)));
             }
             _picture.Plan = plan;
             _picture.FooterSecond = _texts[MenuText.ReloadKeepsWorld];

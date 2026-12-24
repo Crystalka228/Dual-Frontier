@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using AwesomeAssertions;
@@ -89,9 +90,10 @@ public sealed class WordsOverAChangingDiskTests
     }
 
     [Theory]
-    [InlineData("en", "Sleepers uses Beds, so it restarts too.", "Beds needs Wood, so it turns on too.", "Restart: 2 mods", "On: 1 mod")]
+    [InlineData("en", "Sleepers uses Beds, so it restarts too.", "Wood turns on too, because this change needs it.", "Restart: 2 mods",
+        "On: 1 mod")]
     [InlineData(
-        "ru", "Sleepers использует Beds и тоже перезапустится.", "Вместе с модом Beds включится Wood: он ему нужен.",
+        "ru", "Sleepers использует Beds и тоже перезапустится.", "Wood тоже включится: без него это изменение невозможно.",
         "Перезапустить: 2 мода", "Включить: 1 мод")]
     public void TheQuestionOfARestart_SaysWhoRestartsAndWhoTurnsOn(
         string language, string restarts, string turnsOn, string restartsShort, string turnsOnShort)
@@ -391,6 +393,90 @@ public sealed class WordsOverAChangingDiskTests
         screen.Picture.Details!.Boxes[0].Sentences.Should().Equal(why);
         screen.Press(Key.Enter).FinishCommit().Screen.IsOpen.Should().BeFalse();
         disk.Engine.ActiveIds().Should().BeEquivalentTo(One, Two);
+    }
+
+    /// <summary>What it needs runs, and the player had only switched it off in the list.</summary>
+    [Theory]
+    [InlineData("en", "It needs the mod tests.words.two, which stays on now: apply again.")]
+    [InlineData("ru", "Ему нужен мод tests.words.two, а тот теперь остаётся включённым: примените снова.")]
+    public void ARefusalForAModThatRunsAndStaysAgain_DoesNotSayThatItTurnsOn(string language, string why)
+    {
+        using ScreenHarness screen = Over(
+            out DiskMenu disk, [Manifest(Two), Manifest(One, needs: ModDependency.Required(Two))], language: Of(language));
+        disk.Put(Manifest(One, "2.0.0"));
+        disk.Rounds(2);
+        screen.Frame().GoTo(One).Press(Key.R).GoTo(Two).Press(Key.Space);
+        disk.Put(Manifest(One, "3.0.0", needs: ModDependency.Required(Two)));
+        screen.Press(Key.Enter).FinishCommit();
+
+        screen.GoTo(Two).Press(Key.Space).GoTo(One);
+
+        disk.Row(Two).Change.Should().Be(ModChange.None);
+        screen.Picture.Details!.Boxes[0].Sentences.Should().Equal(why);
+    }
+
+    /// <summary>A part of the scene cannot be taken out, but its mark can.</summary>
+    [Theory]
+    [InlineData("en", "The mod tests.words.two restarts too, and this does not fit its new version. Press R on tests.words.two first.")]
+    [InlineData("ru", "Мод tests.words.two тоже перезапустится, и его новой версии это не подходит. Сначала нажмите R на нём.")]
+    public void AMarkedPartOfTheScene_IsNotSaidToBeTakenOut(string language, string why)
+    {
+        var disk = new DiskMenu(Two);
+        disk.Start(Manifest(One, needs: ModDependency.Optional(Library)), Manifest(Two, needs: ModDependency.Optional(Library)));
+        disk.Put(Manifest(Two, "2.0.0", needs: ModDependency.Required(Library)));
+        disk.Put(Manifest(Library));
+        using ScreenHarness screen = Scenes.Open(ScreenHarness.Over(disk, Of(language)));
+        screen.GoTo(Two).Press(Key.R).Press(Key.Enter).Frame(1f);
+
+        screen.GoTo(One).Press(Key.R).Picture.FooterSecond.Should().Be(why);
+        screen.GoTo(Two).Press(Key.R);
+        disk.Row(One).Change.Should().Be(ModChange.None, "what the sentence advises has to help");
+    }
+
+    /// <summary>Alone the holder could restart, so nothing stands at its row.</summary>
+    [Theory]
+    [InlineData("en", "The new version of tests.words.one does not fit with this change.")]
+    [InlineData("ru", "Новая версия мода tests.words.one не подходит к этому изменению.")]
+    public void AHolderThatCouldRestartAlone_IsNotSaidToHoldTheReason(string language, string why)
+    {
+        using ScreenHarness screen = Over(
+            out DiskMenu disk, [Manifest(One, needs: ModDependency.Optional(Library))],
+            [Manifest(Library, needs: ModDependency.Required(Two))], Of(language));
+        disk.Put(Replacing(Manifest(One, "2.0.0", needs: ModDependency.Optional(Library))));
+        disk.Put(Replacing(Manifest(Two)));
+        screen.Press(Key.Escape);
+        Scenes.Open(screen).GoTo(Library);
+
+        disk.Row(One).Reload!.IsPossible.Should().BeTrue();
+        screen.Picture.Details!.Boxes[0].Sentences.Should().Contain(why);
+
+        static ModManifest Replacing(ModManifest manifest) => new()
+        {
+            Id = manifest.Id, Name = manifest.Name, Version = manifest.Version, HotReload = true,
+            Dependencies = manifest.Dependencies, Replaces = ["Some.System"],
+        };
+    }
+
+    /// <summary>A refused commit leaves a library loaded, and then its folder is renamed. It never was at fault.</summary>
+    [Theory]
+    [InlineData("en", "A mod with this id is loaded in this scene already. Start the scene again; then turn it on here.")]
+    [InlineData("ru", "Мод с таким id уже загружен в этой сцене. Запустите сцену заново и включите его здесь снова.")]
+    public void ALibraryFromAnotherPlace_IsNotSaidToHaveBeenAtFault(string language, string why)
+    {
+        var disk = new DiskMenu();
+        disk.Start(Manifest(One));
+        disk.Put(MenuHarness.Manifest(Library, kind: ModKind.Shared));
+        disk.Put(Manifest(Two));
+        disk.PutCode(Two, ModKind.Regular, isBroken: true);
+        using ScreenHarness screen = Scenes.Open(ScreenHarness.Over(disk, Of(language)));
+        screen.GoTo(Library).Press(Key.Space).GoTo(Two).Press(Key.Space).Press(Key.Enter).FinishCommit();
+        Directory.Move(disk.PathOf(Library), disk.PathOf(Library) + "-moved");
+        disk.Put(Manifest(One, "2.0.0"));
+        disk.Rounds(2);
+
+        screen.Frame().GoTo(Library);
+
+        Remarks(screen).Should().Equal(why);
     }
 
     /// <summary>The mod that was off started and wrote, and then the restart broke.</summary>

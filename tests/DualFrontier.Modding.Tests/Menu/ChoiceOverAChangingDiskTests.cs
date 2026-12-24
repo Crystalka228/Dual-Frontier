@@ -212,6 +212,52 @@ public sealed class ChoiceOverAChangingDiskTests
         menu.Row(Library).Change.Should().Be(ModChange.None, "the other one would hold something old");
     }
 
+    /// <summary>The library left at fault and stays chosen. Its holder may not restart, so it cannot come back.</summary>
+    [Fact]
+    public void AModThatIsBack_DoesNotReloadAHolderThatMayNot()
+    {
+        using var menu = new DiskMenu();
+        menu.Start(MenuHarness.Manifest(Library), MenuHarness.Manifest(One, hotReload: false, needs: ModDependency.Optional(Library)));
+        menu.Put(MenuHarness.Manifest(Two));
+        menu.PutCode(Two, ModKind.Regular, isBroken: true);
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(Two).Should().Be(ToggleResult.Toggled);
+        menu.Fault(Library);
+        menu.Delete(Library);
+        menu.Controller.Commit().Success.Should().BeFalse();
+
+        menu.Put(MenuHarness.Manifest(Library));
+        menu.Put(MenuHarness.Manifest(One, version: "2.0.0", hotReload: false, needs: ModDependency.Optional(Library)));
+        menu.Rounds(2);
+
+        menu.Row(One).Change.Should().Be(ModChange.None);
+        menu.Row(Library).Change.Should().Be(ModChange.None);
+        menu.Row(Library).Switch.Obstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeededByMod, One));
+    }
+
+    /// <summary>The mark came because the version that runs lacked something, and goes when that is back.</summary>
+    [Fact]
+    public void AMarkThatThePlayerDidNotMake_GoesWithItsReason()
+    {
+        using var menu = new DiskMenu();
+        menu.Start(
+            MenuHarness.Manifest(Other), MenuHarness.Manifest(Two),
+            MenuHarness.Manifest(One, needs: [ModDependency.Optional(Library), ModDependency.Required(Other)]));
+        menu.Put(MenuHarness.Manifest(One, version: "2.0.0", needs: ModDependency.Optional(Library)));
+        menu.Put(MenuHarness.Manifest(Library));
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(Library, withOthers: true).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Toggle(Other).Should().Be(ToggleResult.Toggled);
+        menu.Delete(Library);
+        menu.Put(MenuHarness.Manifest(Two, version: "2.0.0"));
+        menu.Rounds(2);
+        menu.Row(One).Change.Should().Be(ModChange.Reload, "the version that runs needs what leaves");
+
+        menu.Controller.Toggle(Other).Should().Be(ToggleResult.Toggled);
+
+        menu.Row(One).Change.Should().Be(ModChange.None);
+    }
+
     /// <summary>The player takes out what only the version that runs needs, and the disk gives yet another one.</summary>
     [Fact]
     public void ARefusal_KeepsTheMarkOfAModThatWouldGoOnWithoutWhatItNeeds()

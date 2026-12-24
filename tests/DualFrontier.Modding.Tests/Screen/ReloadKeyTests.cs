@@ -105,8 +105,8 @@ public sealed class ReloadKeyTests
     }
 
     [Theory]
-    [InlineData("en", "Sleepers uses Beds, so it restarts too.", "Beds needs Wood, so it turns on too.")]
-    [InlineData("ru", "Sleepers использует Beds и тоже перезапустится.", "Вместе с модом Beds включится Wood: он ему нужен.")]
+    [InlineData("en", "Sleepers uses Beds, so it restarts too.", "Wood turns on too, because this change needs it.")]
+    [InlineData("ru", "Sleepers использует Beds и тоже перезапустится.", "Wood тоже включится: без него это изменение невозможно.")]
     public void AModTurnedOn_SaysOfARunningOneThatItRestarts_AndOnlyOfAnotherThatItTurnsOn(
         string language, string alone, string besideOneTurnedOn)
     {

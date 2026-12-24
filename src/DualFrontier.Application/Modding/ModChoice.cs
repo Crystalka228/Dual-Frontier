@@ -105,6 +105,8 @@ internal sealed class ModChoice
         _wish.Reload.RemoveWhere(modId => !IsWell(modId));
         _wish.Marked.RemoveWhere(modId => !IsWell(modId));
         var markedBefore = new List<string>(_wish.Reload);
+        var markedByThePlayer = new HashSet<string>(_wish.Marked, StringComparer.Ordinal);
+        markedByThePlayer.ExceptWith(_wish.Stranded);
 
         TakeBackWhatIsLost(ranWell);
         LetGo(_wish);
@@ -119,9 +121,18 @@ internal sealed class ModChoice
             if (!_wish.Chosen.Contains(modId) || !IsLoadedAnew(modId, _wish) || Complete(modId))
                 continue;
 
-            // A mod that was gone for a while has let its holders go. Back on the disk, it is not loaded without them.
+            // A mod that was gone for a while has let its holders go. Back on the disk, it is not loaded without them,
+            // and not at all beside one that may not be loaded anew.
             if (WhyItCannotLoad(modId) is null)
-                _wish.Reload.UnionWith(HoldersOf(modId, _wish));
+            {
+                List<string> holders = HoldersOf(modId, _wish);
+                if (holders.Exists(holder => !_active[holder].HotReload))
+                {
+                    TakeBack(modId, _wish);
+                    continue;
+                }
+                _wish.Reload.UnionWith(holders);
+            }
             if (afterRefusal && IsWell(modId) && !ComesWithOneThatIsPutIn(modId))
                 TakeBack(modId, _wish);
         }
@@ -132,8 +143,27 @@ internal sealed class ModChoice
         while (FirstWithoutAProvider(markedBefore, _wish) is { } stranded)
         {
             _wish.Marked.Add(stranded);
+            if (!markedByThePlayer.Contains(stranded))
+                _wish.Stranded.Add(stranded);
             _wish.Reload.Add(stranded);
             _wish.Reload.UnionWith(HoldersOf(stranded, _wish));
+        }
+        LetGoOfTheStranded();
+    }
+
+    // Such a mark goes when the version that runs has again what it needs, unless a chosen mod counts on the new one.
+    private void LetGoOfTheStranded()
+    {
+        foreach (string modId in new List<string>(_wish.Stranded))
+        {
+            if (LacksAProvider(modId, _wish))
+                continue;
+            Wish after = _wish.Copy();
+            after.Stranded.Remove(modId);
+            after.Marked.Remove(modId);
+            LetGo(after);
+            if (FirstNewIn(RefusedIn(after), RefusedIn(_wish)) is null)
+                _wish = after;
         }
     }
 
@@ -172,7 +202,11 @@ internal sealed class ModChoice
     /// anew; or takes it out with those that need it and those that had only come with it. A switch that has an
     /// obstacle changes nothing.
     /// </summary>
-    public void Switch(string modId) => Take(PlanSwitch(modId));
+    public void Switch(string modId)
+    {
+        Take(PlanSwitch(modId));
+        LetGoOfTheStranded();
+    }
 
     /// <summary>
     /// What stands between the mod and a reload, or between a chosen reload and none; null when it is not
@@ -191,6 +225,7 @@ internal sealed class ModChoice
             return;
         Take(plan);
         _wish.CameAlong.Remove(modId);
+        LetGoOfTheStranded();
     }
 
     /// <summary>What the commit does with the mod.</summary>
@@ -468,16 +503,22 @@ internal sealed class ModChoice
     {
         foreach (string modId in modIds)
         {
-            if (!wish.Chosen.Contains(modId) || wish.Reload.Contains(modId))
-                continue;
-            ModManifest manifest = _active[modId];
-            foreach (ModDependency needed in manifest.Dependencies)
-            {
-                if (IsWell(needed.ModId) && !IsIn(needed.ModId, wish) && IsNeeded(manifest, needed, wish))
-                    return modId;
-            }
+            if (wish.Chosen.Contains(modId) && !wish.Reload.Contains(modId) && LacksAProvider(modId, wish))
+                return modId;
         }
         return null;
+    }
+
+    // Whether the version that runs would go on without a mod that is well and that it needs.
+    private bool LacksAProvider(string modId, Wish wish)
+    {
+        ModManifest manifest = _active[modId];
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (IsWell(needed.ModId) && !IsIn(needed.ModId, wish) && IsNeeded(manifest, needed, wish))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -1098,8 +1139,13 @@ internal sealed class ModChoice
         /// <summary>Those of them that run and shall be loaded anew.</summary>
         public HashSet<string> Reload { get; private set; } = new(StringComparer.Ordinal);
 
-        /// <summary>Those to be loaded anew that the player marked; the rest of them came with one of these.</summary>
+        /// <summary>Those to be loaded anew for their own sake; the rest of them came with one of these.</summary>
         public HashSet<string> Marked { get; private set; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Those of the marked ones that the player has not marked: the version that runs lacks what it needs.
+        /// </summary>
+        public HashSet<string> Stranded { get; private set; } = new(StringComparer.Ordinal);
 
         /// <summary>Those that are chosen only because another one needs them.</summary>
         public HashSet<string> CameAlong { get; private set; } = new(StringComparer.Ordinal);
@@ -1116,6 +1162,7 @@ internal sealed class ModChoice
             Chosen = new HashSet<string>(other.Chosen, StringComparer.Ordinal);
             Reload = new HashSet<string>(other.Reload, StringComparer.Ordinal);
             Marked = new HashSet<string>(other.Marked, StringComparer.Ordinal);
+            Stranded = new HashSet<string>(other.Stranded, StringComparer.Ordinal);
             CameAlong = new HashSet<string>(other.CameAlong, StringComparer.Ordinal);
         }
 
@@ -1124,6 +1171,7 @@ internal sealed class ModChoice
             Chosen.Remove(modId);
             Reload.Remove(modId);
             Marked.Remove(modId);
+            Stranded.Remove(modId);
             CameAlong.Remove(modId);
         }
     }

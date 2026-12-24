@@ -88,7 +88,9 @@ internal sealed class ModWords
         if (other is { IsCurrentlyActive: true, Manifest.HotReload: false })
             return MenuText.NeededByLockedForRestart;
         if (other is not { Change: ModChange.PutIn or ModChange.Reload })
-            return MenuText.NeededByOneThatCannotCome;
+            return other is { Reload.IsPossible: false } ? MenuText.NeededByOneThatCannotCome : MenuText.NewVersionDoesNotFit;
+        if (other is { IsRoot: true, Change: ModChange.Reload })
+            return MenuText.NeededByMarkedRoot;
         return mod.Change == ModChange.Reload ? MenuText.NeededByChosenForNewVersion : MenuText.NeededByChosenAsItIs;
     }
 
@@ -115,6 +117,8 @@ internal sealed class ModWords
             case SwitchObstacleKind.NeedsRestart:
                 // The start brings back what the game consists of, and nothing that the player has switched on.
                 bool runs = mod is { IsCurrentlyActive: true, Fault: null };
+                if (!runs && mod.Fault is null)
+                    return _texts[MenuText.IdIsLoadedAlready];
                 return _texts[runs ? MenuText.NeedsRestart : mod.IsRoot ? MenuText.BackAfterRestart : MenuText.OnAfterRestart];
             case SwitchObstacleKind.AtFault:
                 return _texts[MenuText.LeavesAtFault];
@@ -153,9 +157,14 @@ internal sealed class ModWords
             case ValidationErrorKind.IncompatibleVersion:
                 return _texts[MenuText.RefusedVersion];
             case ValidationErrorKind.MissingDependency when error.ConflictingModId is { } needed:
-                // The menu has read the folder since, and the mod that was missing can have joined the choice.
+                // The menu has read the folder since, and the mod that was missing can be in the choice now.
                 return _texts.With(
-                    ModOf(needed) is { IsPendingActive: true } ? MenuText.RefusedNeedsModNowOn : WhyItIsMissing(needed),
+                    ModOf(needed) switch
+                    {
+                        { IsPendingActive: true, IsCurrentlyActive: true, Fault: null } => MenuText.RefusedNeedsModThatStays,
+                        { IsPendingActive: true } => MenuText.RefusedNeedsModNowOn,
+                        _ => WhyItIsMissing(needed),
+                    },
                     _list.NameOf(needed));
             case ValidationErrorKind.MissingDependency:
                 return _texts[error.FileAtFault ? MenuText.RefusedFile : MenuText.RefusedThrew];
