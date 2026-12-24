@@ -25,6 +25,7 @@ public sealed class ManifestDescriptionTests
     [InlineData("\"\"")]
     [InlineData("\"  \\t\\n \"")]
     [InlineData("{}")]
+    [InlineData("{ \"en\": \"\", \"ru\": \" \\t\" }")]
     public void WithoutTheField_ThereIsNone(string? description)
     {
         ModDescription read = Read(description);
@@ -57,6 +58,18 @@ public sealed class ManifestDescriptionTests
         read.In("en").Should().Be("A thing.", "a language written twice counts the first time");
         read.In("ru").Should().Be("Вещь.");
         read.In("PT-br").Should().Be("Coisa.");
+    }
+
+    /// <summary>A text left empty for a language is none, so the reader gets the one of another language.</summary>
+    [Theory]
+    [InlineData("""{ "en": "  ", "ru": "text" }""")]
+    [InlineData("""{ "en": "", "ru": "text", "de": "\n" }""")]
+    public void ABlankMember_IsPassedOver(string description)
+    {
+        ModDescription read = Read(description);
+
+        read.ByLanguage.Keys.Should().Equal("ru");
+        read.In("en").Should().Be("text");
     }
 
     [Fact]

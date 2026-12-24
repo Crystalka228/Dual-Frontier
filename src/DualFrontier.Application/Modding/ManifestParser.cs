@@ -170,8 +170,11 @@ internal static class ManifestParser
                 throw new InvalidOperationException(
                     $"Mod manifest field 'description' at '{sourcePath}' must contain only strings.");
 
-            // A language written twice: the first counts, as for a field.
-            byLanguage.TryAdd(member.Name, member.Value.GetString()!);
+            // A blank text is none, so that a reader gets the one of another language. A language written twice: the
+            // first counts, as for a field.
+            string text = member.Value.GetString()!;
+            if (!string.IsNullOrWhiteSpace(text))
+                byLanguage.TryAdd(member.Name, text);
         }
 
         return byLanguage.Count == 0 ? ModDescription.None : new ModDescription { ByLanguage = byLanguage };
