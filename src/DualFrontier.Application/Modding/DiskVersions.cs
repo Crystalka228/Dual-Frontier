@@ -9,8 +9,10 @@ namespace DualFrontier.Application.Modding;
 /// of <see cref="Look"/> looks at one mod, and each mod at most once a second, so that an open menu can call it in
 /// every frame. A look asks only for the length and the time of the assembly and the manifest; the files are read
 /// and hashed when those are new and have stood still from one look to the next, so that a file that is still being
-/// written is not judged. A file that was only touched, or written again with the same bytes, is no new version. A
-/// file that is gone gives no mark: the menu says of such a mod that it is not on the disk.
+/// written is not judged. A file that was only touched, or written again with the same bytes, is no new version.
+/// Another manifest is one by itself, also when the assembly is gone, because it can name another assembly. An
+/// assembly that is gone beside the manifest of before gives no mark, and neither does a mod without a manifest: there
+/// is nothing to load.
 /// </summary>
 internal sealed class DiskVersions
 {
@@ -32,7 +34,7 @@ internal sealed class DiskVersions
         _files = files ?? new SystemFiles();
     }
 
-    /// <summary>Grows when a mark comes or goes.</summary>
+    /// <summary>Grows when a mark comes or goes, and when a marked mod has yet other files.</summary>
     public long Revision { get; private set; }
 
     /// <summary>
@@ -77,7 +79,7 @@ internal sealed class DiskVersions
         }
     }
 
-    /// <summary>Whether the last bytes read of a file of the mod are others than those it was loaded from.</summary>
+    /// <summary>Whether the files of the mod were last seen to hold another version than the one it was loaded from.</summary>
     public bool HasNewVersion(string modId) => Find(modId) is { IsMarked: true };
 
     private Watched? Find(string modId)
@@ -92,12 +94,12 @@ internal sealed class DiskVersions
 
     private void LookAt(Watched mod)
     {
-        if (_files.Look(mod.Stamp.AssemblyPath) is not { } assembly
-            || _files.Look(mod.Stamp.ManifestPath) is not { } manifest)
+        (long Length, DateTime WrittenUtc)? assembly = _files.Look(mod.Stamp.AssemblyPath);
+        if (_files.Look(mod.Stamp.ManifestPath) is not { } manifest)
         {
             mod.Seen = null;
             mod.Read = null;
-            Mark(mod, false);
+            Mark(mod, null);
             return;
         }
 
@@ -108,25 +110,31 @@ internal sealed class DiskVersions
             return;
 
         // A file that cannot be read now leaves Read as it was, so that the next look tries again.
-        if (_files.Hash(mod.Stamp.AssemblyPath) is not { } assemblyHash
+        string? assemblyHash = null;
+        if (assembly is not null && (assemblyHash = _files.Hash(mod.Stamp.AssemblyPath)) is null
             || _files.Hash(mod.Stamp.ManifestPath) is not { } manifestHash)
             return;
 
         mod.Read = sight;
-        Mark(mod, assemblyHash != mod.Stamp.AssemblyHash || manifestHash != mod.Stamp.ManifestHash);
+        bool isNew = manifestHash != mod.Stamp.ManifestHash
+            || (assemblyHash is not null && assemblyHash != mod.Stamp.AssemblyHash);
+        Mark(mod, isNew ? new Version(assemblyHash, manifestHash) : null);
     }
 
-    private void Mark(Watched mod, bool isMarked)
+    private void Mark(Watched mod, Version? version)
     {
-        if (mod.IsMarked == isMarked)
+        if (mod.NewVersion == version)
             return;
-        mod.IsMarked = isMarked;
+        mod.NewVersion = version;
         Revision++;
     }
 
-    /// <summary>What one look saw of the two files.</summary>
+    /// <summary>What one look saw of the two files; the assembly can be gone.</summary>
     private readonly record struct Sight(
-        (long Length, DateTime WrittenUtc) Assembly, (long Length, DateTime WrittenUtc) Manifest);
+        (long Length, DateTime WrittenUtc)? Assembly, (long Length, DateTime WrittenUtc) Manifest);
+
+    /// <summary>The hashes of the files of a newer version; that of the assembly is null when it is gone.</summary>
+    private readonly record struct Version(string? AssemblyHash, string ManifestHash);
 
     /// <summary>One mod that is looked at.</summary>
     private sealed class Watched(string modId, ModFileStamp stamp)
@@ -137,13 +145,16 @@ internal sealed class DiskVersions
         /// <summary>The time of the last look; null before the first one.</summary>
         public long? LookedAt { get; set; }
 
-        /// <summary>What the last look saw; null before it, and when a file was gone.</summary>
+        /// <summary>What the last look saw; null before it, and when the manifest was gone.</summary>
         public Sight? Seen { get; set; }
 
         /// <summary>The files as they were when they were last read; null until then.</summary>
         public Sight? Read { get; set; }
 
-        public bool IsMarked { get; set; }
+        /// <summary>What lies there in place of what was loaded; null when it is the same or cannot be loaded.</summary>
+        public Version? NewVersion { get; set; }
+
+        public bool IsMarked => NewVersion is not null;
     }
 
     /// <summary>The disk of the system.</summary>

@@ -121,6 +121,45 @@ public sealed class DiskVersionsTests
         disk.Versions.HasNewVersion(First).Should().BeTrue("the very file is back, with its length and time");
     }
 
+    /// <summary>The entry assembly has another name in it, and the old one is not there any more.</summary>
+    [Fact]
+    public void AnotherManifest_IsMarkedAlsoWithoutTheAssemblyOfBefore()
+    {
+        var disk = new Watching(First);
+        disk.Rounds(2);
+
+        disk.Files.Delete(AssemblyOf(First));
+        disk.Files.Put(ManifestOf(First), "edited", length: 2);
+        disk.Rounds(2);
+
+        disk.Versions.HasNewVersion(First).Should().BeTrue();
+        disk.Versions.Revision.Should().Be(1);
+
+        disk.Files.Delete(ManifestOf(First));
+        disk.Rounds(1);
+        disk.Versions.HasNewVersion(First).Should().BeFalse("without a manifest it is no mod");
+    }
+
+    /// <summary>The menu judges by the manifest it has read, so it has to hear of the next one too.</summary>
+    [Fact]
+    public void YetAnotherVersion_MovesTheRevision_AndTheMarkStays()
+    {
+        var disk = new Watching(First);
+        disk.Files.Put(ManifestOf(First), "second", length: 2);
+        disk.Rounds(2);
+        disk.Versions.Revision.Should().Be(1);
+
+        disk.Files.Touch(ManifestOf(First));
+        disk.Rounds(3);
+        disk.Versions.Revision.Should().Be(1, "it is the same version");
+
+        disk.Files.Put(ManifestOf(First), "third", length: 3);
+        disk.Rounds(2);
+
+        disk.Versions.Revision.Should().Be(2);
+        disk.Versions.HasNewVersion(First).Should().BeTrue();
+    }
+
     [Fact]
     public void AFileThatCannotBeRead_IsReadAtALaterLook()
     {

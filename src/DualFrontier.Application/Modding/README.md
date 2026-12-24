@@ -73,7 +73,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   `ModIntegrationPipeline.StampOf` gives that of an active mod, regular or shared.
 - `DiskVersions` compares it with the disk while the player chooses in the menu, one mod a frame and each at most
   once a second. It reads a file only when its length or time is new and has stood still between two looks, on the
-  thread that draws. All questions to the disk go through `IModFiles`, so a test can count them. An open menu that
+  thread that draws. Another manifest is a newer version by itself, also without the assembly of before. All questions
+  to the disk go through `IModFiles`, so a test can count them. An open menu that
   sees no change allocates nothing.
 - One id names one mod, across regular and shared mods, because a dependency, a capability and the identity of a
   component name a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
