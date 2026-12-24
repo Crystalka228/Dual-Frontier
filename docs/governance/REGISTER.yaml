@@ -1423,15 +1423,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.6
+  version: 2.4.7
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-06-11
   title: Testing strategy
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.5 -> 2.4.6 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: PATCH 2.4.6 -> 2.4.7 2026-12-24 (UI_2A). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md

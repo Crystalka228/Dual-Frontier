@@ -5,15 +5,15 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.6
+version: 2.4.7
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.5 -> 2.4.6 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'PATCH 2.4.6 -> 2.4.7 2026-12-24 (UI_2A). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -272,7 +272,7 @@ Heavy tests are partitioned by xUnit traits so default runs stay fast and closur
 
 | Trait value | Applications | Where |
 |---|---:|---|
-| `Stress` | 2 | `SchedulerStressTests.cs` (class), `ModDependencyGraphStressTests.cs` (class) |
+| `Stress` | 3 | `SchedulerStressTests.cs` (class), `ModDependencyGraphStressTests.cs` (class), `RandomExchangesTests.cs` (method: the many games; the few run by default) |
 | `Extreme` | 1 | `SchedulerExtremeTests.cs` (class) |
 | `Integration` | 4 | `M74BuildPipelineTests.cs` (x2), `ScenarioWaveGateTests.cs` (x1), `EngineComposerIntegrationTests.cs` (x1) |
 | `ReservedStub` | 1 | `DFL025_AReservedStubInvocationTests.cs` (x1) -- inside a verifier-test source string, not a live trait; no real test carries it (section 5.3 item 2) |
@@ -586,6 +586,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.7 -- 2026-12-24 -- UI_2A (PATCH).** Section 3.7: `Stress` stands three times; the third is the long form of the random exchanges of mods.
 
 **v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1, and its entry of that number stands in 2.4.5 now. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks. Section 2.6 item 3: tests that need a virtual display or the shader compiler. Section 2.1: the mod menu in the mod tests.
 
