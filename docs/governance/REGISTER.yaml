@@ -5592,7 +5592,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads.'
+  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier

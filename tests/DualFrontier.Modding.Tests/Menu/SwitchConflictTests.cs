@@ -89,7 +89,7 @@ public sealed class SwitchConflictTests
 
         menu.PutManifest(MenuHarness.Manifest(Third));
         menu.Controller.BeginEditing();
-        menu.Row(Mod).Reload!.Others.Should().Equal(Third);
+        menu.Row(Mod).Reload!.Others.Should().Equal([Other, Third], "one names it, and the new version needs the other");
         menu.Controller.Reload(Mod, withOthers: true).Should().Be(ToggleResult.Toggled);
         menu.Row(Third).Change.Should().Be(ModChange.PutIn);
         menu.Controller.Reload(Mod).Should().Be(ToggleResult.Toggled);

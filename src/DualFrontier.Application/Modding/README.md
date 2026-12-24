@@ -26,8 +26,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   can do it. While one in steps runs, every other is refused. A step is not bounded: the code of a mod in it
   runs whole.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
-  `ManifestRules`). An optional dependency counts as needed when it is the one that gives a capability the mod
-  requires. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
+  `ManifestRules`). For a switch an optional dependency counts as needed when it is the one that gives a
+  capability the mod requires; a reload takes along every running mod that names the reloaded one, because each can
+  hold what it gave. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
   batch again, and names a mod that it cannot load by its path; `CommitResult` names it by its id.
 - The pipeline judges the manifests before it unloads or loads anything, by the same rules. So a refusal that can
   be known leaves everything as it was, the mods at fault included.
@@ -65,6 +66,10 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   `OnDispose` of its systems, once.
 - `ModFileStamp` holds the hashes of the bytes that were loaded, not of what lies on the disk now.
   `ModIntegrationPipeline.StampOf` gives that of an active mod, regular or shared.
+- `DiskVersions` compares it with the disk while the player chooses in the menu, one mod a frame and each at most
+  once a second. It reads a file only when its length or time is new and has stood still between two looks, on the
+  thread that draws. All questions to the disk go through `IModFiles`, so a test can count them. An open menu that
+  sees no change allocates nothing.
 - One id names one mod, across regular and shared mods, because a dependency, a capability and the identity of a
   component name a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
@@ -126,5 +131,5 @@ title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads.'
+last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version.'
 ---

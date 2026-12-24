@@ -9,7 +9,7 @@ internal enum ModChange
     PutIn,
     TakeOut,
 
-    /// <summary>It is taken out and loaded anew from the disk.</summary>
+    /// <summary>It is loaded anew from the disk, in place of the version that runs.</summary>
     Reload,
 }
 
@@ -50,4 +50,10 @@ internal sealed record EditableModInfo(
     /// <see cref="Switch"/> names.
     /// </summary>
     public bool CanToggle => Switch.IsPossible;
+
+    /// <summary>
+    /// Whether the files of a loaded mod hold other bytes now than those it was loaded from
+    /// (<see cref="DiskVersions"/>). It can turn true while a session is open.
+    /// </summary>
+    public bool NewVersionOnDisk { get; init; }
 }

@@ -41,6 +41,11 @@ internal enum ModMenuState
 /// </para>
 ///
 /// <para>
+/// While the player chooses, it looks whether other bytes lie on the disk than a loaded mod runs from
+/// (<see cref="DiskVersions"/>), and the row of such a mod says so.
+/// </para>
+///
+/// <para>
 /// A mod that discovery could not offer has no row, because there is no one manifest to show.
 /// <see cref="DiscoveryProblems"/> says what is missing and why.
 /// </para>
@@ -51,6 +56,7 @@ internal sealed class ModMenuController
     private readonly IModDiscoverer _discoverer;
     private readonly ISimulationHold? _hold;
     private readonly IReadOnlySet<string> _rootMods;
+    private readonly DiskVersions _versions;
 
     // The mods that left at fault and may not be reloaded, from all sessions.
     private readonly HashSet<string> _spent = new(StringComparer.Ordinal);
@@ -71,16 +77,21 @@ internal sealed class ModMenuController
     /// <param name="discoverer">Looks at the disk when a session begins.</param>
     /// <param name="hold">Holds the simulation; null when there is none.</param>
     /// <param name="rootMods">The mods the distribution names, which cannot be taken out.</param>
+    /// <param name="clock">Times the looks at the disk; the clock of the system when null.</param>
+    /// <param name="files">The disk that is looked at for newer versions; that of the system when null.</param>
     public ModMenuController(
         ModIntegrationPipeline pipeline,
         IModDiscoverer discoverer,
         ISimulationHold? hold = null,
-        IReadOnlyCollection<string>? rootMods = null)
+        IReadOnlyCollection<string>? rootMods = null,
+        TimeProvider? clock = null,
+        IModFiles? files = null)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _discoverer = discoverer ?? throw new ArgumentNullException(nameof(discoverer));
         _hold = hold;
         _rootMods = new HashSet<string>(rootMods ?? Array.Empty<string>(), StringComparer.Ordinal);
+        _versions = new DiskVersions(_pipeline.StampOf, clock, files);
     }
 
     /// <summary>Where the session is.</summary>
@@ -131,8 +142,8 @@ internal sealed class ModMenuController
     }
 
     /// <summary>
-    /// Goes on with what is under way: opens the session when the simulation stands still, or does one step of
-    /// the commit. Call it once in each frame.
+    /// Goes on with what is under way: opens the session when the simulation stands still, does one step of the
+    /// commit, or looks at one mod on the disk while the player chooses. Call it once in each frame.
     /// </summary>
     public void Update()
     {
@@ -140,11 +151,13 @@ internal sealed class ModMenuController
             Open();
         else if (_commit is { } run && Stopwatch.GetElapsedTime(_stepEnded) >= run.Progress.Step.Pause)
             Advance(run);
+        else if (_state == ModMenuState.Editing)
+            LookAtTheDisk();
     }
 
     /// <summary>
-    /// Ends the session and drops the choice, or takes back the request for one. What a refused commit has
-    /// already unloaded stays unloaded. A commit that runs goes on to its end.
+    /// Ends the session and drops the choice, or takes back the request for one. The mods at fault that a refused
+    /// commit has unloaded stay unloaded. A commit that runs goes on to its end.
     /// </summary>
     public void Cancel()
     {
@@ -177,9 +190,9 @@ internal sealed class ModMenuController
     }
 
     /// <summary>
-    /// Marks an active mod for a reload in the same commit, or takes the mark away: it is unloaded and then
-    /// loaded from the disk, in the version that lies there. Taking a mod out and putting it back is none; that
-    /// leaves it as it is.
+    /// Marks an active mod for a reload in the same commit, or takes the mark away: the version that lies on the
+    /// disk is loaded anew and takes the place of the one that runs. Taking a mod out and putting it back is none;
+    /// that leaves it as it is.
     /// </summary>
     /// <param name="modId">The mod.</param>
     /// <param name="withOthers">Whether the mods that have to be loaded anew with it may.</param>
@@ -219,7 +232,7 @@ internal sealed class ModMenuController
         if (_choice is null)
             throw new InvalidOperationException(
                 "GetEditableState requires an active editing session: call BeginEditing first");
-        return _choice.Rows(_pipeline.GetLastFault);
+        return _choice.Rows(_pipeline.GetLastFault, _versions.HasNewVersion);
     }
 
     /// <summary>The name of a loaded mod, or the id when it is not loaded or has no name. A session is not needed.</summary>
@@ -235,9 +248,8 @@ internal sealed class ModMenuController
     }
 
     /// <summary>
-    /// Begins to make the choice true: unloads what leaves, the mods at fault among it, then applies what comes
-    /// as one batch. A batch that its manifests refuse is refused before the first unload; after that the unloads
-    /// are not undone. <see cref="Update"/> goes on with it,
+    /// Begins to make the choice true, the mods at fault leaving with it. A commit that brings a mod in is one
+    /// change: refused, it leaves the mods as they were, but those at fault. <see cref="Update"/> goes on with it,
     /// <see cref="Progress"/> says where it is, and <see cref="LastCommit"/> holds the result once
     /// <see cref="State"/> is no longer <see cref="ModMenuState.Committing"/>. False when the session cannot
     /// commit now, because it is not open or a commit runs.
@@ -301,7 +313,27 @@ internal sealed class ModMenuController
 
         _pipeline.Pause();
         _choice = new ModChoice(_pipeline, discovery, _rootMods, _spent);
+        WatchTheLoaded();
         Enter(ModMenuState.Editing);
+    }
+
+    // A shared mod is loaded too, and a newer version of it waits for the next start.
+    private void WatchTheLoaded()
+    {
+        var loaded = new List<string>();
+        foreach (ActiveModInfo mod in _pipeline.GetActiveMods())
+            loaded.Add(mod.ModId);
+        foreach (ActiveModInfo mod in _pipeline.GetSharedMods())
+            loaded.Add(mod.ModId);
+        _versions.Watch(loaded);
+    }
+
+    private void LookAtTheDisk()
+    {
+        long before = _versions.Revision;
+        _versions.Look();
+        if (_versions.Revision != before)
+            Revision++;
     }
 
     private bool Advance(CommitRun run)
@@ -337,9 +369,10 @@ internal sealed class ModMenuController
             return;
         }
 
-        // The unloads stand, and the mods at fault are gone too. With the old picture the next commit would take
-        // a mod that is gone for active and not load it.
+        // A refused commit takes the mods at fault out all the same. With the old picture the next commit would take
+        // one of them for active and not load it, and the mark of its files would stay.
         _choice!.Refresh();
+        WatchTheLoaded();
         Enter(ModMenuState.Editing);
     }
 

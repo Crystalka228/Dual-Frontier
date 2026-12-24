@@ -97,17 +97,19 @@ internal sealed class ModChoice
     /// <summary>
     /// One row for each mod: the active ones in load order, the shared ones in use, then the others on the disk.
     /// </summary>
-    public IReadOnlyList<EditableModInfo> Rows(Func<string, ModFault?> faultOf)
+    /// <param name="faultOf">The fault of a mod; null when it has none.</param>
+    /// <param name="hasNewVersion">Whether other bytes lie on the disk than a mod was loaded from.</param>
+    public IReadOnlyList<EditableModInfo> Rows(Func<string, ModFault?> faultOf, Func<string, bool> hasNewVersion)
     {
         var rows = new List<EditableModInfo>(_active.Count + _shared.Count + _onDisk.Count);
         foreach (string modId in _loadOrder)
-            rows.Add(RowOf(modId, _active[modId], faultOf));
+            rows.Add(RowOf(modId, _active[modId], faultOf, hasNewVersion));
         foreach (KeyValuePair<string, ModManifest> mod in _shared)
-            rows.Add(RowOf(mod.Key, mod.Value, faultOf));
+            rows.Add(RowOf(mod.Key, mod.Value, faultOf, hasNewVersion));
         foreach (KeyValuePair<string, DiscoveredModInfo> mod in _onDisk)
         {
             if (!_active.ContainsKey(mod.Key) && !_shared.ContainsKey(mod.Key))
-                rows.Add(RowOf(mod.Key, mod.Value.Manifest, faultOf));
+                rows.Add(RowOf(mod.Key, mod.Value.Manifest, faultOf, hasNewVersion));
         }
         return rows;
     }
@@ -123,7 +125,8 @@ internal sealed class ModChoice
 
     /// <summary>
     /// What stands between the mod and a reload, or between a chosen reload and none; null when it is not
-    /// running or is about to leave. The mods that need it hold what it gave them, so they are loaded anew too.
+    /// running or is about to leave. The running mods that name it among their dependencies, optional or not, can
+    /// hold what it gave them, so they are loaded anew too.
     /// </summary>
     public ModSwitch? JudgeReload(string modId) => PlanReload(modId)?.Switch;
 
@@ -224,7 +227,8 @@ internal sealed class ModChoice
         }
     }
 
-    private EditableModInfo RowOf(string modId, ModManifest manifest, Func<string, ModFault?> faultOf)
+    private EditableModInfo RowOf(
+        string modId, ModManifest manifest, Func<string, ModFault?> faultOf, Func<string, bool> hasNewVersion)
     {
         bool shared = _shared.ContainsKey(modId);
         return new EditableModInfo(
@@ -236,7 +240,10 @@ internal sealed class ModChoice
             ChangeOf(modId),
             JudgeSwitch(modId),
             JudgeReload(modId),
-            faultOf(modId));
+            faultOf(modId))
+        {
+            NewVersionOnDisk = hasNewVersion(modId),
+        };
     }
 
     private void Take(Plan plan)
@@ -289,7 +296,7 @@ internal sealed class ModChoice
         {
             if (WhyItCannotReload(modId) is { } reason)
                 obstacles.Add(new SwitchObstacle(reason));
-            foreach (string dependent in DependentsOf(modId, asItRuns))
+            foreach (string dependent in HoldersOf(modId, asItRuns))
             {
                 if (IsLoadedAnew(dependent, _wish))
                     continue;
@@ -306,7 +313,7 @@ internal sealed class ModChoice
             foreach (string provider in _loadOrder)
             {
                 if (provider != modId && _wish.Reload.Contains(provider)
-                    && DependentsOf(provider, asItRuns).Contains(modId))
+                    && HoldersOf(provider, asItRuns).Contains(modId))
                     others.Add(provider);
             }
             after.Reload.Remove(modId);
@@ -641,7 +648,15 @@ internal sealed class ModChoice
     }
 
     /// <summary>The chosen mods that need this one, directly or through others, those that need them first.</summary>
-    private List<string> DependentsOf(string modId, Wish wish)
+    private List<string> DependentsOf(string modId, Wish wish) => Follow(modId, wish, IsBoundTo);
+
+    /// <summary>
+    /// The running mods that a reload of this one takes along, directly or through others; one that names another of
+    /// them comes before it.
+    /// </summary>
+    private List<string> HoldersOf(string modId, Wish wish) => Follow(modId, wish, CanHoldOf);
+
+    private static List<string> Follow(string modId, Wish wish, Func<string, string, Wish, bool> isBound)
     {
         var found = new List<string>();
         var asked = new HashSet<string>(StringComparer.Ordinal) { modId };
@@ -651,7 +666,7 @@ internal sealed class ModChoice
         {
             foreach (string candidate in wish.Chosen)
             {
-                if (asked.Contains(candidate) || !IsBoundTo(candidate, provider, wish))
+                if (asked.Contains(candidate) || !isBound(candidate, provider, wish))
                     continue;
                 asked.Add(candidate);
                 found.Add(candidate);
@@ -665,6 +680,19 @@ internal sealed class ModChoice
     // A mod that stays as it is has done without a provider that is at fault or gone.
     private bool IsBoundTo(string modId, string provider, Wish wish)
         => Needs(ManifestOf(modId, wish), provider, wish) && (IsLoadedAnew(modId, wish) || IsWell(provider));
+
+    // A running mod can hold what one that it names gave it, required or not. One that does not run holds nothing.
+    private bool CanHoldOf(string modId, string provider, Wish wish)
+    {
+        if (!IsWell(modId))
+            return false;
+        foreach (ModDependency named in _active[modId].Dependencies)
+        {
+            if (string.Equals(named.ModId, provider, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
 
     private bool Needs(ModManifest? manifest, string modId, Wish wish)
     {
