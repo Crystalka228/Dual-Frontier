@@ -244,7 +244,7 @@ internal sealed class ModIntegrationPipeline
     {
         var gone = new HashSet<string>(leaving, StringComparer.Ordinal);
         gone.UnionWith(GetModsAtFault());
-        var batch = new ApplyBatch(_scheduler.CurrentGraph);
+        var batch = new ApplyBatch();
         ReadBatch(modPaths, gone, batch);
         return batch.LoadErrors;
     }
@@ -296,11 +296,11 @@ internal sealed class ModIntegrationPipeline
     /// </summary>
     internal sealed class ApplyBatch
     {
-        internal ApplyBatch(ParallelSystemScheduler.InstalledGraph graphBefore)
-            => GraphBefore = graphBefore;
-
-        /// <summary>What a refusal puts back: the graph without the mods that this apply has unloaded.</summary>
-        internal ParallelSystemScheduler.InstalledGraph GraphBefore { get; set; }
+        /// <summary>
+        /// What a refusal puts back. Null until the mods at fault have left: a graph from before that would hold
+        /// their systems, and with them their memory, while the unload waits for it.
+        /// </summary>
+        internal ParallelSystemScheduler.InstalledGraph? GraphBefore { get; set; }
 
         /// <summary>The mods of the batch whose manifests could be read, by id, in the order of the batch.</summary>
         internal Dictionary<string, ModManifest> Manifests { get; } = new(StringComparer.Ordinal);
@@ -464,7 +464,7 @@ internal sealed class ModIntegrationPipeline
 
     private IEnumerator<ModChangeStep> RunApplyStages(IReadOnlyList<string> modPaths, ApplyRun run)
     {
-        var batch = new ApplyBatch(_scheduler.CurrentGraph);
+        var batch = new ApplyBatch();
         run.Batch = batch;
         IReadOnlyList<string> atFault = InOrderOfLeaving(GetModsAtFault());
         ReadBatch(modPaths, atFault, batch);
@@ -939,7 +939,8 @@ internal sealed class ModIntegrationPipeline
     /// </summary>
     private void DiscardBatch(ApplyBatch batch)
     {
-        _scheduler.Restore(batch.GraphBefore);
+        if (batch.GraphBefore is not null)
+            _scheduler.Restore(batch.GraphBefore);
 
         // World data is not rolled back. Without the identity rows no later load of the mod could
         // reach what was written under them.

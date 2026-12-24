@@ -139,6 +139,41 @@ public sealed class FaultAndReloadTests
         weather.Tick(20);
     }
 
+    /// <summary>The apply itself takes the mod out, and what it keeps for a refusal must not hold it.</summary>
+    [Fact]
+    public void AnApplyThatUnloadsAModAtFault_GetsItsMemoryBack()
+    {
+        using var weather = new WeatherHarness();
+        weather.ApplyWeatherPair().Success.Should().BeTrue();
+        weather.Tick(5);
+        WeakReference context = ContextOf(weather);
+        weather.Pipeline.GetFaultHandlerForTests().ReportFault(Faults.Report(WeatherOnDisk.Weather, "boom"));
+
+        PipelineResult result = weather.Pipeline.Apply(Array.Empty<string>());
+
+        result.UnloadedAtFault.Should().Equal(WeatherOnDisk.Weather);
+        result.Warnings.Should().BeEmpty();
+        context.IsAlive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AModThatFaultsAfterTheMenuOpened_GivesItsMemoryBack()
+    {
+        using var weather = new WeatherHarness();
+        weather.ApplyWeatherPair().Success.Should().BeTrue();
+        weather.Tick(5);
+        WeakReference context = ContextOf(weather);
+        var controller = new ModMenuController(weather.Pipeline, new WeatherOnDisk());
+        controller.BeginEditing();
+        weather.Pipeline.GetFaultHandlerForTests().ReportFault(Faults.Report(WeatherOnDisk.Weather, "boom"));
+
+        CommitResult result = controller.Commit();
+
+        result.UnloadedAtFault.Should().Equal(WeatherOnDisk.Weather);
+        result.Warnings.Should().BeEmpty();
+        context.IsAlive.Should().BeFalse();
+    }
+
     [Fact]
     public void AReloadMarkedTwice_IsNone_AndSoIsAModTakenOutAndPutBack()
     {
