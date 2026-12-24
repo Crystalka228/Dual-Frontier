@@ -97,18 +97,31 @@ public sealed class TwoLoadsTests : IDisposable
         inMemory.Files.Should().BeNull();
     }
 
-    /// <summary>Whoever looks for a new version compares the stamp with what lies on the disk by then.</summary>
+    /// <summary>
+    /// Whoever looks for a new version compares the stamp with what lies on the disk by then. A build can write while
+    /// the mod is loaded, so both files are others here as soon as they are read. A stamp of the later ones would
+    /// hide the new version for good.
+    /// </summary>
     [Fact]
     public void TheStamp_IsOfWhatWasLoaded_AndNotOfWhatLiesThereNow()
     {
-        LoadedMod loaded = LoadFromDisk(Mod);
+        _mods.Put(MenuHarness.Manifest(Mod));
         string manifest = Path.Combine(_mods.PathOf(Mod), "mod.manifest.json");
-        string before = HashOf(manifest);
+        string assembly = Path.Combine(_mods.PathOf(Mod), Mod + ".dll");
+        (string Manifest, string Assembly) before = (HashOf(manifest), HashOf(assembly));
+        _loader.ReadAssembly = path =>
+        {
+            ModAssemblyFile read = ModAssemblyFile.Read(path);
+            File.AppendAllText(manifest, "\n");
+            File.AppendAllText(assembly, "a later build");
+            return read;
+        };
 
-        File.AppendAllText(manifest, "\n");
+        ModFileStamp stamp = LoadFromDisk(Mod, put: false).Files!;
 
-        loaded.Files!.ManifestHash.Should().Be(before).And.NotBe(HashOf(manifest));
-        LoadFromDisk(Mod, besideTheLoaded: true, put: false).Files!.ManifestHash.Should().Be(HashOf(manifest));
+        (stamp.ManifestHash, stamp.AssemblyHash).Should().Be(before);
+        before.Manifest.Should().NotBe(HashOf(manifest));
+        before.Assembly.Should().NotBe(HashOf(assembly));
     }
 
     /// <summary>An editor may write the mark of the encoding, and the mod loads all the same.</summary>

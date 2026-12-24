@@ -4,6 +4,7 @@ using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
+using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Application.Modding;
 
@@ -22,6 +23,7 @@ public sealed class ModSubScheduler : IManagedStorageResolver
     private readonly List<SystemBase> _systems = new();
     private readonly List<Type> _componentTypes = new();
     private readonly List<Action<ISystemContext>> _seeders = new();
+    private readonly List<(string System, string Text)> _thrownInTeardown = new();
 
     /// <summary>A unit of a mod whose loads nobody counts; it is load 0.</summary>
     public ModSubScheduler(string modId)
@@ -121,15 +123,27 @@ public sealed class ModSubScheduler : IManagedStorageResolver
 
     /// <summary>
     /// Disposes every system and forgets it. A throw from one system does not keep the others from
-    /// being disposed.
+    /// being disposed; <see cref="ThrownInTeardown"/> tells of it.
     /// </summary>
     public void Teardown()
     {
         foreach (SystemBase system in _systems)
         {
-            try { system.Dispose(); }
-            catch { /* the unload goes on (MOD_OS_ARCHITECTURE section 9.4) */ }
+            try
+            {
+                system.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _thrownInTeardown.Add((system.ReportedName, ExceptionText.Describe(ex)));
+            }
         }
         _systems.Clear();
     }
+
+    /// <summary>
+    /// The systems whose <c>OnDispose</c> threw, each with the text of what it threw. Text alone: the exception can be
+    /// of a type of the mod, and would hold its load context.
+    /// </summary>
+    internal IReadOnlyList<(string System, string Text)> ThrownInTeardown => _thrownInTeardown;
 }

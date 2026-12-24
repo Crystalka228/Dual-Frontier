@@ -32,6 +32,12 @@ public sealed class ModLoader
     private int _lastLoad;
 
     /// <summary>
+    /// Test seam: reads the assembly of a regular mod. A test puts another file in its place as soon as it is read, as
+    /// a build does that writes while the mod is loaded.
+    /// </summary>
+    internal Func<string, ModAssemblyFile> ReadAssembly { get; set; } = ModAssemblyFile.Read;
+
+    /// <summary>
     /// Installs the receiver of <see cref="HandleModFault"/>. Without one, or with null, reports are
     /// dropped.
     /// </summary>
@@ -84,7 +90,7 @@ public sealed class ModLoader
             throw new FileNotFoundException(
                 $"Mod '{manifest.Id}' entry assembly not found: {assemblyPath}");
 
-        ModAssemblyFile file = ModAssemblyFile.Read(assemblyPath);
+        ModAssemblyFile file = ReadAssembly(assemblyPath);
         Assembly asm = file.LoadInto(context);
 
         string? leftOut = LoadableTypes.LeftOutOf(asm, file.Image);
@@ -198,7 +204,12 @@ public sealed class ModLoader
     /// What the mod registered with the host is the caller's to remove, before this call. Another mod under the
     /// same id is not touched.
     /// </summary>
-    internal void Unload(LoadedMod mod)
+    /// <param name="mod">The mod that leaves.</param>
+    /// <param name="onThrow">
+    /// Called with the text of what <c>IMod.Unload</c> threw, and never with the exception, whose type can be one of the
+    /// mod. The unload goes on.
+    /// </param>
+    internal void Unload(LoadedMod mod, Action<string>? onThrow = null)
     {
         if (mod is null) throw new ArgumentNullException(nameof(mod));
 
@@ -206,9 +217,10 @@ public sealed class ModLoader
         {
             mod.Instance.Unload();
         }
-        catch
+        catch (Exception ex)
         {
             // A mod that fails to clean up after itself still has to go.
+            onThrow?.Invoke(ExceptionText.Describe(ex));
         }
 
         // Before the context: a handler of its Unloading event can throw, and a mod that stayed in

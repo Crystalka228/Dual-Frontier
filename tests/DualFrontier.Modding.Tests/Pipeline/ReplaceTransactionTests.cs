@@ -175,6 +175,22 @@ public sealed class ReplaceTransactionTests
         using var mods = new TemporaryMods();
         string path = WriteVersion(mods, typeof(int));
         h.Apply(path).Success.Should().BeTrue();
+        uint before = RefuseAnotherLayout(h, mods, path);
+
+        // The same layout goes in, under the same id.
+        WriteVersion(mods, typeof(int));
+        PipelineResult accepted = h.Exchange([path], Mod);
+        accepted.Success.Should().BeTrue(ApplyHarness.Describe(accepted));
+        accepted.Warnings.Should().BeEmpty("nothing holds the version that has left");
+        Type newState = h.Registry.ComponentTypesOf(Mod).Should().ContainSingle().Subject;
+        h.World.Registry!.TryGetCachedId(newState, out uint adopted).Should().BeTrue();
+        adopted.Should().Be(before);
+    }
+
+    // In a frame of its own: a type of the version that runs would keep its memory behind the next exchange.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static uint RefuseAnotherLayout(ApplyHarness h, TemporaryMods mods, string path)
+    {
         Type state = h.Registry.ComponentTypesOf(Mod).Should().ContainSingle().Subject;
         h.World.Registry!.TryGetCachedId(state, out uint before).Should().BeTrue();
 
@@ -187,15 +203,7 @@ public sealed class ReplaceTransactionTests
         h.World.Registry.TryGetCachedId(state, out uint after).Should().BeTrue();
         after.Should().Be(before);
         h.Registry.ComponentTypesOf(Mod).Should().Equal(state);
-
-        // The same layout goes in, under the same id.
-        WriteVersion(mods, typeof(int));
-        PipelineResult accepted = h.Exchange([path], Mod);
-        accepted.Success.Should().BeTrue(ApplyHarness.Describe(accepted));
-        Type newState = h.Registry.ComponentTypesOf(Mod).Should().ContainSingle().Subject;
-        newState.Should().NotBeSameAs(state);
-        h.World.Registry.TryGetCachedId(newState, out uint adopted).Should().BeTrue();
-        adopted.Should().Be(before);
+        return before;
     }
 
     // ---- The commit and the release ----
@@ -519,6 +527,51 @@ public sealed class ReplaceTransactionTests
         h.Apply().Success.Should().BeTrue("the run has ended");
     }
 
+    /// <summary>The null stands for whatever no step foresees, and behind it there is still a mod to release.</summary>
+    [Fact]
+    public void AThrowInTheMiddleOfTheReleases_StillReleasesTheRest()
+    {
+        using var h = new ApplyHarness();
+        Trace old = new();
+        Start(h, Mod, old);
+        ModIntegrationPipeline.ApplyRun run = h.Pipeline.BeginApply([h.Add(After, _ => { })], [Mod]);
+        AdvanceTo(run, ModChangeStage.Unloading);
+        run.Leaving.Insert(0, null!);
+
+        while (run.Advance())
+            Thread.Sleep(run.Next.Pause);
+
+        run.Result!.Success.Should().BeTrue();
+        run.Result.Warnings.Should().ContainSingle().Which.Kind.Should().Be(ValidationWarningKind.UnloadIncomplete);
+        (old.Disposed, old.Unloaded).Should().Be((1, 1));
+        h.ActiveIds().Should().Equal(After);
+    }
+
+    /// <summary>The batch has left with the refusal, and what is given up is only the wait for a mod at fault.</summary>
+    [Fact]
+    public void ARefusedApplyThatIsAbandonedInItsWait_ReleasesTheBatchOnce()
+    {
+        using var h = new ApplyHarness();
+        Trace refused = new();
+        Start(h, Before, new Trace());
+        h.Faults.ReportFault(Faults.Report(Before, "deliberate fault"));
+        h.Add(Mod, api =>
+        {
+            Register(api, refused, contract: null);
+            throw new InvalidOperationException("deliberate Initialize failure");
+        }, unload: refused.NoteUnload);
+        ModIntegrationPipeline.ApplyRun run = h.Pipeline.BeginApply([Mod]);
+        AdvanceTo(run, ModChangeStage.WaitingForMemory);
+        run.Decided!.Success.Should().BeFalse();
+        (refused.Disposed, refused.Unloaded).Should().Be((1, 1));
+
+        run.Abandon().Should().BeEmpty();
+
+        (refused.Disposed, refused.Unloaded).Should().Be((1, 1));
+        h.ActiveIds().Should().BeEmpty();
+        h.Apply().Success.Should().BeTrue("the run has ended");
+    }
+
     // ---- Events ----
 
     /// <summary>
@@ -648,6 +701,101 @@ public sealed class ReplaceTransactionTests
         _heardByTheStaticHandler.Should().Be(way is WayOut.AnUnload or WayOut.AFault ? 0 : 1);
     }
 
+    /// <summary>
+    /// The API of a mod is closed by then, and a <see cref="SystemBase"/> reaches the bus past it. Left there, the
+    /// handler would run code of a mod that is gone and keep its memory.
+    /// </summary>
+    [Theory]
+    [InlineData(WayOut.TheReleaseBehindACommit)]
+    [InlineData(WayOut.TheDiscardOfARefusedVersion)]
+    [InlineData(WayOut.AnUnload)]
+    [InlineData(WayOut.AFault)]
+    public void AHandlerThatTheLastCodeSubscribes_LeavesWithTheLoad(WayOut way)
+    {
+        using var h = new ApplyHarness();
+        int heard = 0, subscribed = 0;
+        void Subscribe()
+        {
+            subscribed++;
+            h.Services.Pawns.Subscribe<Ping>(_ => heard++);
+        }
+
+        LeaveBy(way, h, api => api.RegisterSystem(_ => new SystemWithLastWords(Subscribe)), Subscribe)
+            .Should().BeEmpty();
+
+        subscribed.Should().Be(2, "one from the system and one from the mod");
+        h.Services.Pawns.Publish(new Ping());
+        heard.Should().Be(0);
+    }
+
+    /// <summary>
+    /// The author of a mod hears that its clean-up broke half way. Everything else of the mod leaves all the same,
+    /// and only words are kept of the exception: its type can be one of the mod, which would then stay in memory.
+    /// </summary>
+    [Theory]
+    [InlineData(WayOut.TheReleaseBehindACommit)]
+    [InlineData(WayOut.TheDiscardOfARefusedVersion)]
+    [InlineData(WayOut.AnUnload)]
+    [InlineData(WayOut.AFault)]
+    public void AThrowInTheLastCode_IsSaid_AndTheRestLeavesAllTheSame(WayOut way)
+    {
+        using var h = new ApplyHarness();
+        Trace trace = new();
+        int othersDisposed = 0;
+
+        IReadOnlyList<ValidationWarning> warnings = LeaveBy(way, h, api =>
+        {
+            api.RegisterSystem(_ => new TracedSystem(trace));
+            api.RegisterSystem(_ => new ThrowsInItsLastCode());
+            api.RegisterSystem(_ => new SystemWithLastWords(() => othersDisposed++));
+        }, () => throw new InvalidOperationException("deliberate Unload failure"), withComponent: true);
+
+        warnings.Should().HaveCount(2).And.OnlyContain(
+            warning => warning.ModId == Mod && warning.Kind == ValidationWarningKind.UnloadIncomplete
+                && warning.Message.Contains($"mod '{Mod}'"));
+        warnings[0].Message.Should().Contain(nameof(ThrowsInItsLastCode)).And.Contain("deliberate OnDispose failure");
+        warnings[1].Message.Should().Contain("IMod.Unload").And.Contain("deliberate Unload failure");
+        (trace.Disposed, othersDisposed).Should().Be((1, 1));
+    }
+
+    /// <summary>
+    /// The numbers of the unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain) and of the discard
+    /// (section 8.3, the commit guarantee) are an order. The last code of a mod finds its contract revoked and its
+    /// managed store empty, whichever way it leaves, and the graph that is in force without the mod does not wait for
+    /// it: only the plain unload builds one, and does so behind <c>OnDispose</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(WayOut.TheReleaseBehindACommit)]
+    [InlineData(WayOut.TheDiscardOfARefusedVersion)]
+    [InlineData(WayOut.AnUnload)]
+    [InlineData(WayOut.AFault)]
+    public void WhatALoadHasRegistered_IsGoneBeforeItsLastCodeRuns(WayOut way)
+    {
+        using var h = new ApplyHarness();
+        var entity = new EntityId(7, 1);
+        IModApi? own = null;
+        ModSubScheduler? unit = null;
+        ManagedStore<Kept>? store = null;
+        var seen = new List<(bool Contract, bool Kept, bool IsClosed, bool IsScheduled)>();
+        void Look() => seen.Add((
+            own!.TryGetContract(out Contract? _), store!.TryGet(entity, out Kept? _), unit!.IsClosed,
+            h.Schedules<SystemWithLastWords>()));
+
+        LeaveBy(way, h, api =>
+        {
+            own = api;
+            unit = h.Registry.UnitsInForce()[^1];
+            api.PublishContract(new Contract("of the one that leaves"));
+            api.RegisterManagedComponent<Kept>();
+            store = unit.Resolve<Kept>(Mod);
+            store!.Add(entity, new Kept());
+            api.RegisterSystem(_ => new SystemWithLastWords(Look));
+        }, Look).Should().BeEmpty();
+
+        bool isScheduledInOnDispose = way is WayOut.AnUnload or WayOut.AFault;
+        seen.Should().Equal((false, false, true, isScheduledInOnDispose), (false, false, true, false));
+    }
+
     [Fact]
     public void ASeederOfTheNewVersion_SeesTheStoresOfItsOwnLoad()
     {
@@ -667,6 +815,57 @@ public sealed class ReplaceTransactionTests
         seen.Should().NotBeNull().And.NotBeSameAs(old);
         seen.Should().BeSameAs(h.Registry.Resolve<Kept>(Mod));
         load.Should().Be(h.Pipeline.GetActiveModForTests(Mod)!.Load);
+    }
+
+    /// <summary>
+    /// What <c>OnDispose</c> empties must be its own. The stores of the version that leaves are closed by then, and
+    /// those of the version that runs answer to the same id.
+    /// </summary>
+    [Fact]
+    public void TheLastCodeOfAnEarlierVersion_IsNotGivenTheStoreOfTheNewOne()
+    {
+        using var h = new ApplyHarness();
+        bool isAsked = false;
+        ManagedStore<Kept>? seen = null;
+        h.Apply(h.Add(Mod, api =>
+        {
+            api.RegisterManagedComponent<Kept>();
+            api.RegisterSystem(_ => new SystemWithLastWords(() =>
+            {
+                isAsked = true;
+                seen = SystemExecutionContext.Current!.ResolveManagedStore<Kept>();
+            }));
+        })).Success.Should().BeTrue();
+        h.AddVersion(Mod, api => api.RegisterManagedComponent<Kept>());
+
+        h.Exchange([Mod], Mod).Success.Should().BeTrue();
+
+        isAsked.Should().BeTrue();
+        seen.Should().BeNull();
+        h.Registry.Resolve<Kept>(Mod).Should().NotBeNull("there is one that it could have been given");
+    }
+
+    /// <summary>The same for a handler that the mod itself has subscribed, while a new version starts beside it.</summary>
+    [Fact]
+    public void AHandlerOfTheVersionThatRuns_SeesTheStoreOfItsOwnLoad()
+    {
+        using var h = new ApplyHarness();
+        ManagedStore<Kept>? seen = null;
+        h.Apply(h.Add(Mod, api =>
+        {
+            api.RegisterManagedComponent<Kept>();
+            api.Subscribe<Ping>(_ => seen = SystemExecutionContext.Current!.ResolveManagedStore<Kept>());
+        })).Success.Should().BeTrue();
+        ManagedStore<Kept> own = h.Registry.Resolve<Kept>(Mod)!;
+        h.AddVersion(Mod, api =>
+        {
+            api.RegisterManagedComponent<Kept>();
+            api.Publish(new Ping());
+        });
+
+        h.Exchange([Mod], Mod).Success.Should().BeTrue();
+
+        seen.Should().BeSameAs(own);
     }
 
     // ---- The words of a warning ----
@@ -775,6 +974,50 @@ public sealed class ReplaceTransactionTests
         api.RegisterComponent<State>();
         api.RegisterManagedComponent<Kept>();
         api.RegisterSystem(_ => new TracedSystem(trace));
+    }
+
+    /// <summary>
+    /// Starts <see cref="Mod"/> with <paramref name="initialize"/> and <paramref name="unload"/>, lets that load
+    /// leave, and returns the warnings of the change.
+    /// </summary>
+    private static IReadOnlyList<ValidationWarning> LeaveBy(
+        WayOut way, ApplyHarness h, Action<IModApi> initialize, Action unload, bool withComponent = false)
+    {
+        void InitializeTheOneThatLeaves(IModApi api)
+        {
+            if (withComponent)
+                api.RegisterComponent<State>();
+            initialize(api);
+        }
+
+        if (way == WayOut.TheDiscardOfARefusedVersion)
+        {
+            h.Apply(h.Add(Mod, _ => { })).Success.Should().BeTrue();
+            h.AddVersion(Mod, api =>
+            {
+                InitializeTheOneThatLeaves(api);
+                api.RegisterWorldSeeder(_ => throw new InvalidOperationException("deliberate seeder failure"));
+            }, unload: unload);
+            PipelineResult refused = h.Exchange([Mod], Mod);
+            refused.Success.Should().BeFalse();
+            return refused.Warnings;
+        }
+
+        PipelineResult started = h.Apply(h.Add(Mod, InitializeTheOneThatLeaves, unload: unload));
+        started.Success.Should().BeTrue(ApplyHarness.Describe(started));
+        switch (way)
+        {
+            case WayOut.AnUnload:
+                return h.Pipeline.UnloadMod(Mod);
+            case WayOut.AFault:
+                h.Faults.ReportFault(Faults.Report(Mod, "deliberate fault"));
+                return h.Apply().Warnings;
+            default:
+                h.AddVersion(Mod, _ => { });
+                PipelineResult exchanged = h.Exchange([Mod], Mod);
+                exchanged.Success.Should().BeTrue(ApplyHarness.Describe(exchanged));
+                return exchanged.Warnings;
+        }
     }
 
     private static void RegisterOneWithLastWords(IModApi api, IEventBus bus, List<(string?, int)>? seen)
@@ -916,7 +1159,16 @@ public sealed class ReplaceTransactionTests
         protected override void OnDispose() => trace.NoteDispose();
     }
 
-    [SystemAccess(reads: new Type[0], writes: new[] { typeof(State) })]
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    private sealed class ThrowsInItsLastCode : SystemBase
+    {
+        public override void Update(float delta) { }
+
+        protected override void OnDispose() => throw new InvalidOperationException("deliberate OnDispose failure");
+    }
+
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
     [TickRate(TickRates.REALTIME)]
     private sealed class SystemWithLastWords(Action? lastWords) : SystemBase
     {

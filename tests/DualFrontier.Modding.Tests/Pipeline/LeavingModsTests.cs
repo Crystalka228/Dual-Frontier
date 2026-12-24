@@ -156,6 +156,106 @@ public sealed class LeavingModsTests
         h.ActiveIds().Should().Equal(otherWriterLeaves ? In : Out);
     }
 
+    /// <summary>
+    /// The mods that leave run on while the new ones start, and a handler of theirs can ask for a contract then. The
+    /// object of a new one would be dead after a refusal, and its user would keep it.
+    /// </summary>
+    [Fact]
+    public void AModThatRunsUntilTheCommit_IsNotGivenTheContractOfANewOne()
+    {
+        using var h = new ApplyHarness();
+        ModManifest needsLibrary = Manifest(One, ModDependency.Required(Library));
+        Contract? held = null;
+        bool? foundOther = null;
+        MustApply(
+            h, h.Add(Library, api => api.PublishContract(new Contract("old"))),
+            h.Add(One, api => api.Subscribe<Ping>(_ =>
+            {
+                api.TryGetContract(out held);
+                foundOther = api.TryGetContract(out OtherContract? _);
+            }), manifest: needsLibrary));
+        h.AddVersion(Library, api =>
+        {
+            api.PublishContract(new Contract("refused"));
+            api.PublishContract(new OtherContract());
+            api.Publish(new Ping());
+        });
+        h.AddVersion(One, _ => throw new InvalidOperationException("deliberate Initialize failure"), manifest: needsLibrary);
+
+        PipelineResult result = h.Exchange([Library, One], One, Library);
+
+        result.Success.Should().BeFalse();
+        held!.Of.Should().Be("old");
+        foundOther.Should().BeFalse("the library that runs gives none");
+    }
+
+    [Fact]
+    public void AModThatRunsUntilTheCommit_StillFindsTheContractsOfTheModsThatStay()
+    {
+        using var h = new ApplyHarness();
+        Contract? held = null;
+        MustApply(
+            h, h.Add(Out, api => api.Subscribe<Ping>(_ => api.TryGetContract(out held))),
+            h.Add(Library, api => api.PublishContract(new Contract(Library))));
+
+        h.Exchange([h.Add(In, api => api.Publish(new Ping()))], Out).Success.Should().BeTrue();
+
+        held.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// The registry holds a replaced core system all the time, and a mod that leaves replaces it until the commit. The
+    /// graph of the new mods is that of afterwards.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheCoreSystemOfAModThatLeaves_ComesBackWithTheCommit_AndNotWithARefusal(bool isRefused)
+    {
+        using var h = new ApplyHarness(new ApplyAgainstActiveModsTests.Bridge());
+        var replacing = new ModManifest
+        {
+            Id = Out, Name = Out, Version = "1.0.0", Replaces = [typeof(ApplyAgainstActiveModsTests.Bridge).FullName!],
+        };
+        MustApply(h, h.Add(Out, _ => { }, manifest: replacing));
+        h.Schedules<ApplyAgainstActiveModsTests.Bridge>().Should().BeFalse();
+        h.AddVersion(Out, api =>
+        {
+            if (isRefused)
+                api.RegisterWorldSeeder(_ => throw new InvalidOperationException("deliberate seeder failure"));
+        });
+
+        PipelineResult result = h.Exchange([Out], Out);
+
+        result.Success.Should().Be(!isRefused, ApplyHarness.Describe(result));
+        h.Schedules<ApplyAgainstActiveModsTests.Bridge>().Should().Be(!isRefused);
+    }
+
+    /// <summary>
+    /// The contract of the refused version cannot be revoked here, so it stands in the way of the one that runs. That
+    /// is the matter of one mod, and the others are shown again all the same.
+    /// </summary>
+    [Fact]
+    public void AModWhoseContractsCannotBeShownAgain_IsAWarning_AndTheOthersAre()
+    {
+        using var h = new ApplyHarness(new ApplyHarnessOptions { RevokingContractsFails = true });
+        MustApply(h, h.Add(Library, api => api.PublishContract(new Contract(Library))));
+        MustApply(h, h.Add(Out, api => api.PublishContract(new OtherContract())));
+        h.AddVersion(Out, api =>
+        {
+            api.PublishContract(new OtherContract());
+            throw new InvalidOperationException("deliberate Initialize failure");
+        });
+
+        PipelineResult result = h.Exchange([Out], Out, Library);
+
+        result.Errors.Should().ContainSingle().Which.Message.Should().Contain("deliberate Initialize failure");
+        result.Warnings.Should().ContainSingle(warning => warning.ModId == Out && warning.Message.Contains("not given out any more"));
+        h.ActiveIds().Should().Equal(Library, Out);
+        h.Contracts.TryGet(out Contract? contract).Should().BeTrue();
+        contract!.Of.Should().Be(Library);
+    }
+
     // ---- A mod at fault ----
 
     /// <summary>
@@ -208,6 +308,77 @@ public sealed class LeavingModsTests
         context.IsAlive.Should().Be(isNeeded);
     }
 
+    public enum WayOut
+    {
+        AtFaultBesideAModThatComesIn,
+        AtFaultWithNothingThatComesIn,
+        AnUnload,
+        WellBesideAModThatComesIn,
+    }
+
+    /// <summary>
+    /// The mod that stays holds the library by right, so its memory is no leak and nobody waits for it. It comes back
+    /// when that mod leaves.
+    /// </summary>
+    [Theory]
+    [InlineData(WayOut.AtFaultBesideAModThatComesIn)]
+    [InlineData(WayOut.AtFaultWithNothingThatComesIn)]
+    [InlineData(WayOut.AnUnload)]
+    [InlineData(WayOut.WellBesideAModThatComesIn)]
+    public void AModThatAStayingModNeeds_IsNotWaitedFor_AndComesBackWithThatOne(WayOut way)
+    {
+        using var h = new ApplyHarness();
+        WeakReference library = StartALibraryAndOneThatHoldsIt(h, new List<string>());
+        WeakReference one = ContextOf(h, One);
+        if (way is WayOut.AtFaultBesideAModThatComesIn or WayOut.AtFaultWithNothingThatComesIn)
+            h.Faults.ReportFault(Faults.Report(Library, "deliberate fault"));
+        var steps = new List<(ModChangeStage, string?)>();
+        var warnings = new List<ValidationWarning>();
+
+        if (way == WayOut.AnUnload)
+        {
+            foreach (ModChangeStep step in h.Pipeline.UnloadInSteps(Library, warnings))
+                steps.Add((step.Stage, step.ModId));
+        }
+        else
+        {
+            PipelineResult result = Exchange(
+                h, steps, way == WayOut.AtFaultWithNothingThatComesIn ? [] : [h.Add(In, _ => { })],
+                way == WayOut.WellBesideAModThatComesIn ? [Library] : []);
+            result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+            warnings.AddRange(result.Warnings);
+        }
+
+        h.ActiveIds().Should().Contain(One).And.NotContain(Library);
+        steps.Should().Contain((ModChangeStage.Unloading, Library)).And.NotContain((ModChangeStage.WaitingForMemory, Library));
+        warnings.Should().BeEmpty();
+        library.IsAlive.Should().BeTrue("the one that stays has to hold it for this to mean anything");
+
+        h.Pipeline.UnloadMod(One).Should().BeEmpty();
+        one.IsAlive.Should().BeFalse();
+        ModUnloadAssertions.AssertAlcReleasedWithin(library, context: "the library, once nobody holds it");
+    }
+
+    /// <summary>
+    /// A null type stands for whatever no stage foresees. What the mod at fault left behind is looked after on this
+    /// way out too.
+    /// </summary>
+    [Fact]
+    public void AnUnforeseenThrow_StillWaitsForAModAtFault()
+    {
+        using var h = new ApplyHarness();
+        MustApply(h, h.Add(Library, _ => { }));
+        h.Faults.ReportFault(Faults.Report(Library, "deliberate fault"));
+        var steps = new List<(ModChangeStage, string?)>();
+        string broken = h.Add(In, _ => { }, declaredSystems: [null!]);
+
+        PipelineResult result = Exchange(h, steps, [broken], []);
+
+        result.Errors.Should().ContainSingle().Which.Message.Should().Contain("Apply failed");
+        result.UnloadedAtFault.Should().Equal(Library);
+        steps.Should().Contain((ModChangeStage.WaitingForMemory, Library));
+    }
+
     /// <summary>
     /// The last code of a mod that leaves can break one that stays. The commit is behind them by then, so that one is
     /// stopped at once and leaves with the next change.
@@ -254,6 +425,10 @@ public sealed class LeavingModsTests
 
     private static int LoadOf(ApplyHarness h, string modId) => h.Pipeline.GetActiveModForTests(modId)!.Load;
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ContextOf(ApplyHarness h, string modId)
+        => new(h.Pipeline.GetActiveModForTests(modId)!.Context);
+
     private static ModManifest Manifest(string modId, params ModDependency[] needs)
         => new() { Id = modId, Name = modId, Version = "1.0.0", Dependencies = needs };
 
@@ -284,6 +459,8 @@ public sealed class LeavingModsTests
     }
 
     private sealed record Contract(string Of) : IModContract;
+
+    private sealed record OtherContract : IModContract;
 
     private sealed record Ping : IEvent;
 

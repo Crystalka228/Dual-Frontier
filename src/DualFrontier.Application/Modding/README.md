@@ -37,6 +37,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   world seeder included, is a failed result: the graph from before runs again and nothing the batch
   registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 8.3).
+- Nobody waits for the memory of a mod that has left while an active mod still names it as a dependency, because that
+  one holds its objects by right. Mods that came with the same change do not count: they never met it.
 - What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
   and its seeders wrote together with the component ids of that data (`WorldMayHaveChanged`), and events it had
   already published synchronously. What it had queued is dropped.
@@ -61,7 +63,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   `ReleaseRegistrations` and `UnloadCode`, by load. The native state of a mod is known by its id, so an exchange
   leaves it alone.
 - `OnDispose` and `IMod.Unload` run in a context of their load, so that the bus knows whose event they queue. The
-  queued events of the load are dropped after both.
+  queued events of the load are dropped after both, and its handlers once more. A throw in either becomes a warning
+  that names the mod, the code and the text; only words are kept, because the exception can be of a type of the mod.
 - `ModRegistry` by id means the one unit that is neither hidden nor closed, and refuses the question when
   there are two. `RemoveMod` and `RemoveSubScheduler` take every unit of the id.
 - A unit closes before it is torn down: closing takes out what the load registered, and teardown runs

@@ -96,7 +96,7 @@ Corollaries:
 | [4] `DependencyGraph.Reset()+AddSystems()+Build()` on a **local** graph | prepare + final validate (`Build` proves acyclicity) |
 | [5] `ParallelSystemScheduler.Rebuild(phases)`, then the world seeders | prepare (contexts, `Initialize` of the new systems, all before the install), then the install of phases, metadata and contexts as one object; it can still be put back |
 | [6] one assignment of the active set: the mods that stay, then the batch | **commit** |
-| [7] what the commit has replaced or taken out is released, a dependent first, and its memory is waited for | reclaim |
+| [7] what the commit has replaced or taken out is released, a dependent first, and its memory is waited for, unless a mod that stays still needs it | reclaim |
 
 Quiesce is the `_isRunning` guard — `Apply` throws `InvalidOperationException("Pause the scheduler before applying mods")` (`ModIntegrationPipeline.cs`, MOD_OS_ARCHITECTURE §9.3 (pause-before-apply)). Reclaim is the unload chain for every mod that left with the commit (MOD_OS_ARCHITECTURE §9.4). It obeys corollary 1 of §1.1: a version that runs is not touched before the commit, and a refusal leaves it running with its state (MOD_OS_ARCHITECTURE §8.3). A commit that only takes out is an unload (§2.2). The drain of the mods at fault comes before the batch is loaded and is a transition of its own (§2.3). Resume is `ModIntegrationPipeline.Resume()`. The regular mods of a batch become active all or none; only a shared mod outlives a refused batch (MOD_OS_ARCHITECTURE §8.4 (pipeline result)). The commit guarantee is stated (MOD_OS_ARCHITECTURE §8.3: "After a refused `Apply`, whatever the stage, every mod that was active before still runs, in the same graph, and nothing the batch registered is left") and tested (`ApplyTransactionTests`, `ReplaceTransactionTests`, `LeavingModsTests`, `Pipeline_build_failure_leaves_old_scheduler_intact`).
 
@@ -132,7 +132,7 @@ The reported set is drained by the next `ModIntegrationPipeline.Apply`, which un
 - **Fault → immediate quarantine = commit.** Built, for a fault in `Update` and in an event handler: the skip-set is consulted before each system run, so the mod's desired state commits `Active → LogicallyDisabled(faulted)` with no graph rebuild mid-tick.
 - **Queued reclamation at the next `Apply` = reclaim.** The MOD_OS_ARCHITECTURE §9.4 chain (including `IMod.Unload` and the ALC pump) runs when `Apply` drains the reported set.
 
-**Targets not built** (ledger F-101): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a fault that keeps the mod off over a restart. .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; the swallowed-`try/catch` discipline (MOD_OS_ARCHITECTURE §9.4) is the behavior.
+**Targets not built** (ledger F-101): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a fault that keeps the mod off over a restart. .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; a throw in it is caught, becomes a warning, and the chain goes on (MOD_OS_ARCHITECTURE §9.4).
 
 ### 2.4 Scheduler graph rebuild
 

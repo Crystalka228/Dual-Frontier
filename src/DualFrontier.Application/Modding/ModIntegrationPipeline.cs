@@ -675,7 +675,8 @@ internal sealed class ModIntegrationPipeline
 
     /// <summary>
     /// The second part of an apply: releases what the commit has replaced or taken out, then waits for the memory of
-    /// all that left. A refused apply has only the mods at fault to wait for.
+    /// all that left, but not of a mod that one which stays still needs. A refused apply has only the mods at fault
+    /// to wait for.
     /// </summary>
     private IEnumerator<ModChangeStep> RunReleaseStages(ApplyRun run)
     {
@@ -687,13 +688,14 @@ internal sealed class ModIntegrationPipeline
 
         foreach ((string modId, WeakReference context) in run.ReleasedContexts)
         {
+            if (IsNeededByOneThatStayed(modId, run.Decided!.LoadedModIds))
+                continue;
             foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
                 yield return step;
         }
         foreach ((string modId, WeakReference context) in run.DrainedContexts)
         {
-            // What was to leave runs on, and it holds by right what the mod at fault gave it.
-            if (!run.Decided!.Success && IsNeededByAnActiveMod(modId))
+            if (IsNeededByOneThatStayed(modId, run.Decided!.LoadedModIds))
                 continue;
             foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
                 yield return step;
@@ -802,11 +804,27 @@ internal sealed class ModIntegrationPipeline
         return after;
     }
 
-    private bool IsNeededByAnActiveMod(string modId)
+    /// <summary>
+    /// Whether an active mod names <paramref name="modId"/>, which has left, among its dependencies. Such a mod holds
+    /// by right what that one gave it, so the memory comes back only when it leaves too, and nothing has leaked.
+    /// </summary>
+    /// <param name="modId">The mod that has left.</param>
+    /// <param name="arrived">The mods that came with the same change. They never met the one that has left.</param>
+    private bool IsNeededByOneThatStayed(string modId, IReadOnlyList<string> arrived)
     {
         foreach (LoadedMod mod in _activeMods)
         {
-            if (DependsOn(mod.Manifest, modId))
+            if (DependsOn(mod.Manifest, modId) && !Contains(arrived, mod.ModId))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool Contains(IReadOnlyList<string> modIds, string modId)
+    {
+        foreach (string one in modIds)
+        {
+            if (StringComparer.Ordinal.Equals(one, modId))
                 return true;
         }
         return false;
@@ -1319,7 +1337,8 @@ internal sealed class ModIntegrationPipeline
     /// <summary>
     /// The unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain) for a mod that leaves without a
     /// successor. Its step 7 asks whether the collector has released the load context, and warns when it has not
-    /// within the timeout, which means that something still refers to the mod.
+    /// within the timeout, which means that something still refers to the mod. It is left out while an active mod
+    /// needs this one, because that mod does so by right.
     /// </summary>
     private IEnumerable<ModChangeStep> UnloadSteps(string modId, List<ValidationWarning> warnings)
     {
@@ -1334,7 +1353,7 @@ internal sealed class ModIntegrationPipeline
         // well: a host can have reported a fault of it.
         ForgetFault(modId, warnings);
 
-        if (alcRef is null)
+        if (alcRef is null || IsNeededByOneThatStayed(modId, Array.Empty<string>()))
             yield break;
 
         foreach (ModChangeStep step in WaitForMemory(modId, alcRef, warnings))
@@ -1511,6 +1530,8 @@ internal sealed class ModIntegrationPipeline
             if (!departure.IdStays)
                 TryUnloadStep(35, departure, () => ReleaseNativeState(modId, departure.Warnings));
             TryUnloadStep(35, departure, () => RunAsTheMod(mod, () => _registry.TearDown(unit)));
+            foreach ((string system, string text) in unit.ThrownInTeardown)
+                WarnOfAThrow(departure, $"OnDispose of system '{system}'", text);
         }
 
         if (!departure.IdStays)
@@ -1518,15 +1539,30 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Step 6 of the unload chain, and after it the queued events of the load: <c>OnDispose</c> of its systems and
-    /// <c>IMod.Unload</c> can both have queued some. Not inlined, for the reason <see cref="UnloadMod"/> gives.
+    /// Step 6 of the unload chain, and after it the queued events and the handlers of the load: <c>OnDispose</c> of
+    /// its systems and <c>IMod.Unload</c> can both have left some, on the bus itself, which no closed API guards. Not
+    /// inlined, for the reason <see cref="UnloadMod"/> gives.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void UnloadCode(LoadedMod mod, Departure departure)
     {
-        TryUnloadStep(6, departure, () => RunAsTheMod(mod, () => _loader.Unload(mod)));
+        TryUnloadStep(6, departure, () => RunAsTheMod(
+            mod, () => _loader.Unload(mod, text => WarnOfAThrow(departure, "IMod.Unload", text))));
         TryUnloadStep(6, departure, () => _services.DropDeferredOf(departure.ModId, departure.Load));
+        TryUnloadStep(6, departure, () => _services.DropHandlersOf(departure.ModId, departure.Load));
     }
+
+    /// <summary>
+    /// Says that the last code of a mod threw. Its author hears of it nowhere else, because the unload goes on.
+    /// </summary>
+    private static void WarnOfAThrow(Departure departure, string what, string text)
+        => departure.Warnings.Add(new ValidationWarning(
+            departure.ModId,
+            $"{what} of {departure.Version}mod '{departure.ModId}' threw: {text}. The unload went on, and what this " +
+            "code was still to take back may have stayed (MOD_OS_ARCHITECTURE section 9.4, the unload chain).")
+        {
+            Kind = ValidationWarningKind.UnloadIncomplete,
+        });
 
     /// <summary>
     /// Runs the last code of a mod in a context of its load. The bus reads there whose events it queues and whose

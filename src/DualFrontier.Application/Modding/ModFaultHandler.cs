@@ -17,7 +17,7 @@ namespace DualFrontier.Application.Modding;
 /// </para>
 ///
 /// <para>
-/// Only the first fault of a mod is written. An event handler of a faulted mod stays subscribed until the
+/// Only the first fault of each load of a mod is written. An event handler of a faulted mod stays subscribed until the
 /// unload and can throw on every delivery, so the rest is counted. The fault of a mod that was unloaded stays
 /// readable until the mod is active again, because the unload is what a player sees of it.
 /// </para>
@@ -52,7 +52,7 @@ internal sealed class ModFaultHandler : IModFaultSink
     private readonly Func<long> _tick;
     private long _revision;
 
-    /// <param name="log">Receives the first fault of each mod; null means the log of the process.</param>
+    /// <param name="log">Receives the first fault of each load of a mod; null means the log of the process.</param>
     /// <param name="tick">The tick that runs now; null means 0, for a host without one.</param>
     public ModFaultHandler(EngineLog? log = null, Func<long>? tick = null)
     {
