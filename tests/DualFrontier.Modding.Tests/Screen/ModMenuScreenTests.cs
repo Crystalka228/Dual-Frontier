@@ -297,13 +297,13 @@ public sealed class ModMenuScreenTests
     }
 
     /// <summary>
-    /// A refusal undoes no unload. The player reads what is off already, what Apply would do now, and what he can do,
-    /// and he reads the first of these once more over the game.
+    /// A mod at fault leaves whatever becomes of the rest. The player reads what is off already, what Apply would do now,
+    /// and what he can do, and he reads the first of these once more over the game.
     /// </summary>
     [Fact]
     public void ARefusedCommit_ThatHasTurnedModsOff_SaysSo_InTheFooterAndWhenThePlayerLeaves()
     {
-        using ScreenHarness screen = Scenes.All["refused-after-an-unload"](Language.English);
+        using ScreenHarness screen = Scenes.All["refused-after-a-drain"](Language.English);
         screen.Mods.Engine.ActiveIds().Should().NotContain(Scenes.Broken);
         screen.Draw().Texts.Should().Contain(
         [
@@ -314,9 +314,23 @@ public sealed class ModMenuScreenTests
         screen.Press(Key.Escape).Frame();
 
         screen.Screen.IsOpen.Should().BeFalse();
-        screen.Read().Should().StartWith("Turned off: Example Mod");
+        screen.Read().Should().StartWith("Turned off at fault: Example Mod");
         screen.Frame((float)GameNotices.ResultStays).Screen.View.Should().BeNull();
         Scenes.Open(screen).Press(Key.Escape).Frame().Screen.View.Should().BeNull("this time nothing has happened");
+    }
+
+    /// <summary>The mod that the player wanted to turn off is still on, so nothing may say that it is off.</summary>
+    [Fact]
+    public void ARefusedCommit_BesideAModThatIsTakenOut_HasDoneNothing()
+    {
+        using ScreenHarness screen = Scenes.All["refused-beside-a-take-out"](Language.English);
+        screen.Mods.Engine.ActiveIds().Should().Contain(Scenes.Broken);
+        screen.Draw().Texts.Should().Contain(
+        [
+            English[MenuText.Refused], "Will turn on: Better Beds", "Will turn off: Example Mod",
+        ]).And.NotContain(English[MenuText.RefusedInPart]).And.NotContain(text => text.StartsWith("Already turned off"));
+
+        screen.Press(Key.Escape).Frame().Screen.View.Should().BeNull();
     }
 
     [Fact]
@@ -330,11 +344,11 @@ public sealed class ModMenuScreenTests
 
     /// <summary>The menu closes after the commit that went well, so its notice speaks for the refused ones too.</summary>
     [Theory]
-    [InlineData(false, "Turned off: Example Mod")]
+    [InlineData(false, "Turned off at fault: Example Mod")]
     [InlineData(true, "Restarted: Example Mod")]
     public void WhatARefusedCommitHasDone_StandsInTheResultOfTheNextOne(bool comesBack, string expected)
     {
-        using ScreenHarness screen = Scenes.All["refused-after-an-unload"](Language.English);
+        using ScreenHarness screen = Scenes.All["refused-after-a-drain"](Language.English);
         screen.GoTo("tests.bad").Press(Key.Space).GoTo(Scenes.Weather).Press(Key.Space);
         if (comesBack)
         {
@@ -474,8 +488,8 @@ public sealed class ModMenuScreenTests
 
         seen.Distinct().Should().Contain(
         [
-            "Turning off Example Mod / 0 of 3", "Waiting until Example Mod is gone / 0 of 3",
-            "Checking that the mods fit together / 1 of 3", "Putting the mods into the game / 1 of 3",
+            "Checking that the mods fit together / 0 of 3", "Putting the mods into the game / 0 of 3",
+            "Turning off Example Mod / 0 of 3", "Waiting until Example Mod is gone / 1 of 3",
         ]).And.Contain(step => step.StartsWith("Starting Weather"));
     }
 

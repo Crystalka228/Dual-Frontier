@@ -10,7 +10,7 @@ namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
 /// The assembly of a mod that a test writes, for what no fixture project can hold: a type whose base is in
-/// an assembly that is nowhere.
+/// an assembly that is nowhere, or a component that the next version of the mod lays out in another way.
 /// </summary>
 internal sealed class WrittenAssembly
 {
@@ -55,16 +55,43 @@ internal sealed class WrittenAssembly
         return this;
     }
 
-    /// <summary>An <see cref="IMod"/> that does nothing.</summary>
-    internal WrittenAssembly WithEntryPoint(string name, bool isPublic = true)
+    /// <summary>A public unmanaged component with the fields.</summary>
+    internal WrittenAssembly WithComponent(string name, out Type type, params Type[] fields)
+    {
+        TypeBuilder builder = _module.DefineType(
+            name, TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout, typeof(ValueType),
+            [typeof(IComponent)]);
+        for (int i = 0; i < fields.Length; i++)
+            builder.DefineField("Field" + i, fields[i], FieldAttributes.Public);
+        type = builder.CreateType();
+        return this;
+    }
+
+    /// <summary>
+    /// An <see cref="IMod"/> that does nothing, but what the arguments say: its <c>Initialize</c> registers a
+    /// component, or throws.
+    /// </summary>
+    internal WrittenAssembly WithEntryPoint(
+        string name, bool isPublic = true, Type? registers = null, bool throwsInInitialize = false)
     {
         TypeBuilder type = _module.DefineType(
             name, isPublic ? TypeAttributes.Public : TypeAttributes.NotPublic, typeof(object), [typeof(IMod)]);
         foreach (MethodInfo method in typeof(IMod).GetMethods())
         {
             Type[] parameters = Array.ConvertAll(method.GetParameters(), parameter => parameter.ParameterType);
-            type.DefineMethod(method.Name, MethodAttributes.Public | MethodAttributes.Virtual, typeof(void), parameters)
-                .GetILGenerator().Emit(OpCodes.Ret);
+            ILGenerator body = type.DefineMethod(
+                method.Name, MethodAttributes.Public | MethodAttributes.Virtual, typeof(void), parameters).GetILGenerator();
+            if (method.Name == nameof(IMod.Initialize))
+            {
+                if (registers is not null)
+                {
+                    body.Emit(OpCodes.Ldarg_1);
+                    body.Emit(OpCodes.Callvirt, typeof(IModApi).GetMethod(nameof(IModApi.RegisterComponent))!.MakeGenericMethod(registers));
+                }
+                if (throwsInInitialize)
+                    body.ThrowException(typeof(InvalidOperationException));
+            }
+            body.Emit(OpCodes.Ret);
         }
         type.CreateType();
         return this;

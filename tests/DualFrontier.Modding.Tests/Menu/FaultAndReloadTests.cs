@@ -5,6 +5,8 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Core;
+using DualFrontier.Contracts.Modding;
 using DualFrontier.Modding.Tests.Pipeline;
 using DualFrontier.Modding.Tests.Weather;
 using Xunit;
@@ -115,9 +117,9 @@ public sealed class FaultAndReloadTests
         controller.GetEditableState().Single(row => row.ModId == WeatherOnDisk.Weather).Fault.Should().BeNull();
     }
 
-    /// <summary>The mod is a real one: a reload is another load context, and the first one goes.</summary>
+    /// <summary>The mod is a real one: a reload is another load context, and the first one goes behind the commit.</summary>
     [Fact]
-    public void AReload_UnloadsAndLoadsInOneCommit()
+    public void AReload_LoadsBesideAndThenReleasesTheOldVersion()
     {
         using var weather = new WeatherHarness();
         weather.ApplyWeatherPair().Success.Should().BeTrue();
@@ -190,12 +192,18 @@ public sealed class FaultAndReloadTests
         menu.Controller.Commit().ReloadedModIds.Should().BeEmpty();
     }
 
-    /// <summary>The unload has happened, and only the load failed: the mod is out and the result must not call it reloaded.</summary>
+    /// <summary>
+    /// The version that runs goes on, and the player still wants the other one: the mark stays, and the next commit
+    /// tries again.
+    /// </summary>
     [Fact]
-    public void AReloadThatIsRefused_LeavesTheModOut_AndItCanBePutInAgain()
+    public void AReloadThatIsRefused_LeavesTheOldVersionRunning()
     {
         using var menu = new MenuHarness();
-        menu.Start(MenuHarness.Manifest(Mod));
+        int signals = 0;
+        menu.Put(MenuHarness.Manifest(Mod), api => api.Subscribe<Signal>(_ => signals++));
+        menu.Engine.Apply(Mod).Success.Should().BeTrue();
+        IMod running = menu.Engine.Pipeline.GetActiveModForTests(Mod)!.Instance;
         menu.Controller.BeginEditing();
         menu.Controller.Reload(Mod);
 
@@ -204,7 +212,63 @@ public sealed class FaultAndReloadTests
 
         refused.Success.Should().BeFalse();
         refused.ReloadedModIds.Should().BeEmpty();
+        refused.NewlyInactiveModIds.Should().BeEmpty();
+        refused.UnloadedAtFault.Should().BeEmpty();
+        refused.WorldMayHaveChanged.Should().BeFalse();
+        menu.Engine.ActiveIds().Should().Equal(Mod);
+        menu.Engine.Pipeline.GetActiveModForTests(Mod)!.Instance.Should().BeSameAs(running);
+        menu.Engine.Services.Pawns.Publish(new Signal());
+        signals.Should().Be(1);
+        menu.Row(Mod).Change.Should().Be(ModChange.Reload);
+
+        menu.PutVersion(MenuHarness.Manifest(Mod, version: "2.0.0"));
+        CommitResult accepted = menu.Controller.Commit();
+        accepted.ReloadedModIds.Should().Equal(Mod);
+        accepted.NewlyActiveModIds.Should().BeEmpty();
+        accepted.NewlyInactiveModIds.Should().BeEmpty();
+        menu.Engine.Pipeline.GetActiveMods().Should().ContainSingle().Which.Manifest.Version.Should().Be("2.0.0");
+        menu.Engine.Services.Pawns.Publish(new Signal());
+        signals.Should().Be(1, "the handlers of the version before it have left with it");
+    }
+
+    /// <summary>The menu says it to the player, because no refusal takes it back.</summary>
+    [Fact]
+    public void ACommitThatIsRefusedAfterTheStart_SaysThatTheWorldMayHaveChanged()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Mod));
+        menu.PutVersion(
+            MenuHarness.Manifest(Mod),
+            api => api.RegisterWorldSeeder(_ => throw new InvalidOperationException("deliberate seeder failure")));
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Mod);
+
+        CommitResult refused = menu.Controller.Commit();
+
+        refused.Success.Should().BeFalse();
+        refused.WorldMayHaveChanged.Should().BeTrue();
+        menu.Engine.ActiveIds().Should().Equal(Mod);
+    }
+
+    /// <summary>
+    /// A mod at fault is not kept beside its new version: it leaves whatever becomes of that, and can be put in again.
+    /// </summary>
+    [Fact]
+    public void AModAtFault_WhoseNewVersionIsRefused_IsOut_AndCanBePutInAgain()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Mod), MenuHarness.Manifest(Other));
+        menu.Fault(Mod);
+        menu.PutVersion(MenuHarness.Manifest(Mod), _ => throw new InvalidOperationException("deliberate failure"));
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(Mod);
+
+        CommitResult refused = menu.Controller.Commit();
+
+        refused.Success.Should().BeFalse();
         refused.NewlyInactiveModIds.Should().Equal(Mod);
+        refused.UnloadedAtFault.Should().Equal(Mod);
+        menu.Engine.ActiveIds().Should().Equal(Other);
         menu.Row(Mod).Change.Should().Be(ModChange.PutIn);
         menu.PutCode(MenuHarness.Manifest(Mod));
         menu.Controller.Commit().NewlyActiveModIds.Should().Equal(Mod);
@@ -236,6 +300,8 @@ public sealed class FaultAndReloadTests
         menu.Controller.State.Should().Be(ModMenuState.Editing);
         menu.Controller.OpenFailure.Should().BeNull();
     }
+
+    private sealed record Signal : IEvent;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference ContextOf(WeatherHarness weather)

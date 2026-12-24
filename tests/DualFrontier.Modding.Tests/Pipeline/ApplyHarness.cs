@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
@@ -16,7 +17,7 @@ namespace DualFrontier.Modding.Tests.Pipeline;
 /// a world with a component registry, which the pipeline fills; one set of buses for the scheduler and
 /// the pipeline, because a queued event is delivered through those of the scheduler; one fault handler
 /// for both and for the loader; one tick source. The world lives until the harness is disposed. A mod
-/// is either a deployed directory or an in-memory <see cref="IMod"/>.
+/// is either a deployed directory or an in-memory <see cref="IMod"/>, and one of memory can have a new version.
 ///
 /// <para>
 /// The native system graph and the wake registry are left alone. They are one for the process, and a
@@ -101,13 +102,41 @@ internal sealed class ApplyHarness : IDisposable
         IReadOnlyList<Type>? declaredSystems,
         ModManifest? manifest)
     {
-        ModManifest effective = manifest ?? new ModManifest { Id = modId, Name = modId, Version = "1.0.0" };
-        loader.RegisterLoaded(new LoadedMod(
-            modId, effective, instance, new ModLoadContext(modId), declaredSystems ?? Array.Empty<Type>()));
+        loader.RegisterLoaded(Loaded(modId, instance, declaredSystems, manifest));
         return modId;
     }
 
+    /// <summary>
+    /// Makes another version of a loaded in-memory mod loadable, beside the one that is loaded, and returns the path
+    /// that names it.
+    /// </summary>
+    internal string AddVersion(
+        string modId,
+        Action<IModApi> initialize,
+        IReadOnlyList<Type>? declaredSystems = null,
+        ModManifest? manifest = null,
+        Action? unload = null)
+    {
+        Loader.RegisterCandidate(Loaded(modId, new ScriptedMod(initialize, unload), declaredSystems, manifest));
+        return modId;
+    }
+
+    private static LoadedMod Loaded(
+        string modId, IMod instance, IReadOnlyList<Type>? declaredSystems, ModManifest? manifest)
+        => new(
+            modId, manifest ?? new ModManifest { Id = modId, Name = modId, Version = "1.0.0" }, instance,
+            new ModLoadContext(modId), declaredSystems ?? Array.Empty<Type>());
+
     internal PipelineResult Apply(params string[] paths) => Pipeline.Apply(paths);
+
+    /// <summary>Applies a change with which mods leave, as the menu does.</summary>
+    internal PipelineResult Exchange(IReadOnlyList<string> paths, params string[] leaving)
+    {
+        ModIntegrationPipeline.ApplyRun run = Pipeline.BeginApply(paths, leaving);
+        while (run.Advance())
+            Thread.Sleep(run.Next.Pause);
+        return run.Result!;
+    }
 
     internal void Tick() => Scheduler.ExecuteTick(1f / 30f);
 

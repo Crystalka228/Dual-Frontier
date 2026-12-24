@@ -9,16 +9,16 @@ using DualFrontier.Contracts.Core;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.Marshalling;
 using DualFrontier.Core.Modding;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Weather;
 
 /// <summary>
-/// The W3 wave gate. Every assertion runs against the REAL mod artifacts on disk, loaded through
-/// the REAL pipeline, rather than against unit doubles that can happily agree with a broken
-/// design. If the SDK surface, the ledger wiring, the shared/regular split or the presentation
-/// seam were wrong, these fail.
+/// The weather pair, from its deployed files through a whole pipeline: a shared mod that vends an event, and a regular
+/// one that publishes it, hears it and paints. A double in place of any of the parts could agree with a design that
+/// does not work.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class WeatherWaveGateTests
@@ -31,15 +31,12 @@ public sealed class WeatherWaveGateTests
     private static string PublishToken => "mod." + SharedId + ".publish:" + EventFqn;
     private static string SubscribeToken => "mod." + SharedId + ".subscribe:" + EventFqn;
 
-    // WeatherSystem.TransitionPeriodTicks is 300 and the system runs at NORMAL (every 15 ticks),
-    // so ~340 ticks reliably crosses the first transition boundary.
+    // Longer than the time between two transitions of the weather, rounded up to the rate of the system.
     private const int TicksPastFirstTransition = 340;
 
     /// <summary>
-    /// F-55 -- the end-to-end proof this finding was opened for: a MOD-AUTHORED event, vended by a
-    /// SHARED mod, published by a REGULAR mod through the strict capability gate, delivered to a
-    /// subscriber, and turned into an observable effect. Every link is production code; nothing is
-    /// stubbed but the renderer.
+    /// The event is of a mod and not of the engine: a shared mod vends it, a regular mod publishes it through the
+    /// strict capability gate, a system hears it, and something can be seen. Only the renderer is a double.
     /// </summary>
     [Fact]
     public void F55_WeatherPair_LoadsTicksTransitionsAndRoundTripsItsOwnEventCrossOwner()
@@ -125,12 +122,9 @@ public sealed class WeatherWaveGateTests
             "the systems left the graph and unload chain step 1 released the subscription, so no " +
             "further weather is simulated OR delivered");
 
-        // G3 -- a mod cannot reclaim its own world state at unload. The singleton it minted
-        // OUTLIVES it as inert residue. Pinned here so the gap is a measured fact with a test
-        // attached rather than a remark. See the G3 F-row in ROADMAP.md.
+        // OnDispose gets no context, and nothing takes the entities of a mod back: a later load goes on with them.
         h.World.EntityCount.Should().Be(1,
-            "EXPECTED residue (G3): OnDispose is parameterless, so a mod has no way to reach the " +
-            "world and clean up; the entity survives the ALC that created it");
+            "the entity outlives the load context that created it");
 
         Action keepTicking = () => h.Tick(50);
         keepTicking.Should().NotThrow("an unloaded mod must leave the engine healthy, not merely quiet");
@@ -139,9 +133,8 @@ public sealed class WeatherWaveGateTests
     [Fact]
     public void Unload_ClearsTheAmbientTint_SoTheSceneDoesNotStayPainted()
     {
-        // PR #49 Codex review (P2). Dropping the subscription only stops FUTURE tinting. Unloading
-        // mid-storm would otherwise leave the scene permanently dark with nothing left to explain
-        // it -- "removes the mechanic entirely" has to include what the mechanic drew.
+        // The end of the subscription only stops later tints, and a mod that leaves during a storm would leave the
+        // scene dark with nothing left to explain it.
         using var h = new WeatherHarness();
         h.ApplyWeatherPair().Success.Should().BeTrue();
         h.Tick(TicksPastFirstTransition);
@@ -160,19 +153,37 @@ public sealed class WeatherWaveGateTests
     }
 
     /// <summary>
-    /// F-60 CLOSED (ID-A). Reload ADOPTS the surviving singleton: the mechanic resumes against the
-    /// state its previous incarnation left behind instead of minting a second entity and resetting
-    /// world weather. Component identity is the owner-scoped stable NAME, not the Type OBJECT
-    /// (K-L4 as amended), so the reloaded collectible ALC's fresh WeatherStateComponent Type
-    /// re-adopts the same identity, hence the same id, hence the same native store.
-    ///
-    /// <para>
-    /// This assertion was pinned in its inverted form through W3 -- EntityCount 2, the defect as a
-    /// measured fact with a test attached -- and flips here, in the commit that makes it true. The
-    /// original W3 version passed for the wrong reason: the harness built a bare `new NativeWorld()`,
-    /// whose legacy FNV1a(AssemblyQualifiedName) ids are stable across ALCs. The harness is
-    /// production-faithful now, so this is the real behaviour of the real composition.
-    /// </para>
+    /// A new version that is refused after its start is disposed while the earlier one runs on. What it takes back must
+    /// be what it has given, or the storm goes on without its colour until the weather changes.
+    /// </summary>
+    [Fact]
+    public void ARefusedReloadOfWeather_LeavesTheTintOfTheStorm()
+    {
+        using var h = new ApplyHarness();
+        h.Apply(WeatherHarness.ContractsPath, WeatherHarness.WeatherPath).Success.Should().BeTrue();
+        while (h.Sink.Calls.Count == 0 || h.Sink.Calls[^1].Strength == 0f)
+        {
+            h.Ticks.CurrentTick.Should().BeLessThan(TicksPastFirstTransition * 20, "a weather that shows has to come");
+            h.Tick();
+        }
+        int painted = h.Sink.Calls.Count;
+        string breaking = h.Add("tests.weather.breaking", api => api.RegisterWorldSeeder(
+            _ => throw new InvalidOperationException("deliberate seeder failure")));
+
+        PipelineResult result = h.Exchange([WeatherHarness.WeatherPath, breaking], RegularId);
+
+        result.Success.Should().BeFalse();
+        result.Warnings.Should().BeEmpty();
+        h.Sink.Calls.Should().HaveCount(painted, "the refused version has painted nothing and takes nothing back");
+        for (int i = 0; i < TicksPastFirstTransition; i++)
+            h.Tick();
+        h.Sink.Calls.Should().HaveCountGreaterThan(painted, "the weather goes on");
+        h.World.EntityCount.Should().Be(1);
+    }
+
+    /// <summary>
+    /// The identity of a component is its owner and its name and not the <see cref="Type"/> object (K-L4), so the type of
+    /// a new load context gets the id and the store of the one before it, and the weather goes on where it was.
     /// </summary>
     [Fact]
     public void Reload_AdoptsTheSurvivingSingleton_ComponentIdentitySurvivesAlcReload()
@@ -183,14 +194,10 @@ public sealed class WeatherWaveGateTests
         h.Pipeline.UnloadMod(RegularId);
         h.World.EntityCount.Should().Be(1);
 
-        // Reload the PAIR, exactly as a player toggling the mod back on would: the menu applies
-        // the whole selected set. The shared vendor is still resident in the non-collectible
-        // shared ALC and is REUSED rather than reloaded (C5c); passing it is also required,
-        // because dependency presence is checked against the batch.
+        // The pair, as a player who puts the mod in again does it: the shared mod is still there and is used again.
         PipelineResult again = h.ApplyWeatherPair();
         again.Success.Should().BeTrue(
-            "the pipeline half of reload works -- C5c's shared-mod reuse is what makes even this " +
-            "much possible; errors: " + WeatherHarness.Describe(again));
+            "a shared mod that is resident is used again; errors: " + WeatherHarness.Describe(again));
 
         int before = h.Sink.Calls.Count;
         h.Tick(TicksPastFirstTransition);
@@ -203,34 +210,8 @@ public sealed class WeatherWaveGateTests
     }
 
     /// <summary>
-    /// F-60(a) CLOSED. The mod's ALC is reclaimed after it has ticked. This assertion was an
-    /// EXPECTED-DEFECT pin for two cascades: W3 and the identity recon both concluded the root was
-    /// the component type registry, ID-A disproved that by re-keying the registry so it holds no
-    /// Type reference at all (and the leak survived), and this cascade found and removed the actual
-    /// root.
-    ///
-    /// <para>
-    /// Measured by bisection on the production composition at ID-A, holding everything else fixed
-    /// and varying only how many ticks elapse between load and unload:
-    /// 0 ticks -> 3 ms, no warnings; 1 tick -> 10,459 ms + ModUnloadTimeout; 16 -> 10,518 ms;
-    /// 100 -> 10,456 ms; 340 -> 10,565 ms. A SINGLE ExecuteTick was sufficient to root the ALC, and
-    /// more ticks changed nothing -- the signature of a memoising GetOrAdd, not of an accumulating
-    /// queue. That table is kept because it is what located the root; the companion tests below and
-    /// above pin its two ends (0 ticks and 1 tick) so the shape cannot silently drift.
-    /// </para>
-    ///
-    /// <para>
-    /// THE ROOT (F60A_TICK_PATH): <c>TickScheduler._tickRateCache</c>, a session-lived
-    /// <c>ConcurrentDictionary&lt;Type,int&gt;</c> populated by <c>GetOrAdd(system.GetType(), ...)</c>
-    /// on the FIRST <c>ShouldRun</c> call and evicted by nothing -- its only clearing method,
-    /// <c>Reset()</c>, had zero production callers, and the TickScheduler instance survives every
-    /// pipeline Rebuild as the scheduler's readonly field. For an SDK mod system the key is
-    /// <c>SystemAdapter&lt;TSystem&gt;</c> closed over a type from the mod's collectible ALC, so a
-    /// single tick planted a strong Type key that kept the whole ALC alive for the session.
-    /// THE FIX: the tick rate is resolved at LOAD time into the scheduler's per-system
-    /// <c>SystemMetadata</c> table -- which is keyed by instance and swapped wholesale at every load
-    /// boundary, so it is evicted at unload for free -- and the lazy cache is deleted outright.
-    /// </para>
+    /// Nothing on the way of a tick may keep a type of a mod beyond its unload. A cache with the type of a system for
+    /// its key would: the type holds the load context.
     /// </summary>
     [Fact]
     public void Unload_AfterTicking_ReleasesTheModAlc_TickPathHoldsNoTypeKey()
@@ -242,22 +223,13 @@ public sealed class WeatherWaveGateTests
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadMod(RegularId);
 
         warnings.Should().BeEmpty(
-            "F-60(a) is closed: nothing on the tick path holds a Type key that outlives unload, so " +
-            "the step-7 WeakReference spin observes the release on its first GC pump pass instead " +
-            "of running its full 10 s and advising a restart");
+            "nothing on the way of a tick holds a type, so the wait for the memory ends at once and " +
+            "advises no restart");
     }
 
     /// <summary>
-    /// The minimal repro, pinned for the first time by F60A_TICK_PATH. The bisection recorded above
-    /// established that ONE tick was enough to root the ALC, but no test pinned that datum -- the
-    /// pair was 340-ticks-fails and 0-ticks-passes, which leaves the actual boundary untested.
-    ///
-    /// <para>
-    /// This matters beyond tidiness: the defect was a first-call memoisation, so the single tick is
-    /// exactly where it was created. A regression that reintroduced lazy per-type population on the
-    /// tick path would fail HERE first and most cheaply, and a 340-tick pin passing while this one
-    /// failed would be a contradiction worth stopping for.
-    /// </para>
+    /// A cache that is filled at the first use is full after one tick, so this is the cheapest case that sees one. After
+    /// many ticks a queue that grows could be the cause as well.
     /// </summary>
     [Fact]
     public void Unload_AfterSingleTick_ReleasesTheModAlc_Immediately()
@@ -269,22 +241,12 @@ public sealed class WeatherWaveGateTests
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadMod(RegularId);
 
         warnings.Should().BeEmpty(
-            "one tick is the exact point at which the old per-type cache was populated; with the " +
-            "rate resolved at load time there is nothing for that first tick to plant");
+            "the rate of a system is read when it is loaded, so its first tick has nothing to keep");
     }
 
     /// <summary>
-    /// The control that turns the assertion above from a complaint into a measurement: the SAME mod
-    /// pair, loaded through the SAME production composition, released cleanly when it is unloaded
-    /// without ever being ticked. Initialize has run, the mod has claimed its component, ownership
-    /// is recorded -- and unload still completes in milliseconds with no warning.
-    ///
-    /// <para>
-    /// This is what proves the leak is not caused by loading a component-defining mod, and not by
-    /// the registry's registration bookkeeping. Pinning it here means a future fix cannot quietly
-    /// regress the clean case while chasing the dirty one, and a future reader cannot re-derive the
-    /// discarded "the type registry roots it" explanation without this test contradicting them.
-    /// </para>
+    /// The control of the two above: the mod is initialized and has claimed its component, and nothing has ticked. When
+    /// this one fails as well, it is the load that keeps the context, and not the tick.
     /// </summary>
     [Fact]
     public void Unload_WithoutTicking_ReleasesTheModAlc_Immediately()
@@ -295,22 +257,12 @@ public sealed class WeatherWaveGateTests
         IReadOnlyList<ValidationWarning> warnings = h.Pipeline.UnloadMod(RegularId);
 
         warnings.Should().BeEmpty(
-            "with no tick between load and unload nothing has rooted the ALC, so the step-7 spin " +
-            "observes the release on its first GC pump pass");
+            "a load alone keeps nothing of the mod");
     }
 
     /// <summary>
-    /// ID-A / D2 -- the mod's component carries the MOD's identity, not the kernel's.
-    /// Before this cascade the id was allocated lazily inside a tick, at a site in
-    /// Core.Interop that knows nothing about mods, so the only namespace available to it
-    /// was the kernel's own. Registering at Apply is what puts modId in scope, and this
-    /// asserts the consequence: the reverse map answers with owner "mod.dualfrontier.weather".
-    ///
-    /// <para>
-    /// This is the cross-mod isolation clause of К-L4 made observable. If the owner here
-    /// were ever "kernel", two mods shipping the same component FullName would silently
-    /// share one id and therefore one store.
-    /// </para>
+    /// The component belongs to the mod and not to the kernel (K-L4). Two mods may name a component alike, and under
+    /// one owner they would share an id and a store. Only the pipeline knows the owner, so it allocates the id.
     /// </summary>
     [Fact]
     public void ModComponent_TakesAnOwnerScopedId_AtApply_NotAKernelOne()
@@ -329,22 +281,14 @@ public sealed class WeatherWaveGateTests
     }
 
     /// <summary>
-    /// ID-A / D3 -- a component type from a collectible load context that was never
-    /// registered is a loud failure at resolution, naming the remedy. The alternative --
-    /// quietly adopting it under the kernel owner -- would merge identities across owners
-    /// and undo the isolation the re-key exists to provide, so the guard refuses instead
-    /// of guessing.
-    ///
-    /// <para>
-    /// The probe deliberately loads the mod's assembly into its OWN collectible context,
-    /// bypassing the pipeline, because bypassing the pipeline is exactly the situation the
-    /// guard exists for: a mod component that never went through IModApi.RegisterComponent.
-    /// </para>
+    /// A component of a mod that never went through <c>IModApi.RegisterComponent</c> is refused, and the message names
+    /// the remedy. Taken in under the owner of the kernel, it would share its identity with one of another mod. The
+    /// test loads the assembly past the pipeline, because that is the case the guard is for.
     /// </summary>
     [Fact]
     public void UnregisteredCollectibleType_Throws_NamingTheRemedy()
     {
-        var probe = new AssemblyLoadContext("id-a-guard-probe", isCollectible: true);
+        var probe = new AssemblyLoadContext("guard-probe", isCollectible: true);
         Assembly modAssembly = probe.LoadFromAssemblyPath(
             Path.Combine(WeatherHarness.WeatherPath, "DualFrontier.Mod.Weather.dll"));
         Type componentType = modAssembly.GetType(ComponentFqn)!;
@@ -367,18 +311,8 @@ public sealed class WeatherWaveGateTests
     }
 
     /// <summary>
-    /// ID-A / D3, the case a collectibility test would have missed (Codex P1 on PR #50). The
-    /// shared-mod load context is deliberately NON-collectible -- shared assemblies must never
-    /// unload mid-session -- yet it holds MOD-authored types. A guard keyed on collectibility
-    /// therefore waved shared components straight into the kernel namespace, and two shared mods
-    /// defining one component FullName would have landed on a single identity and a single native
-    /// store: precisely the isolation this cascade exists to make structural.
-    ///
-    /// <para>
-    /// The probe builds a NON-collectible context of its own, which is what the shared ALC is, and
-    /// asserts the refusal still fires. The precondition is asserted first so the test cannot
-    /// quietly start passing for the wrong reason.
-    /// </para>
+    /// The same for a context that does not unload, as the one of the shared mods is: it holds types of mods too, so a
+    /// guard that asked whether the context is collectible would let them into the namespace of the kernel.
     /// </summary>
     [Fact]
     public void UnregisteredNonCollectibleModType_IsAlsoRefused_NotAdoptedByTheKernel()
@@ -408,10 +342,7 @@ public sealed class WeatherWaveGateTests
                 "a mod type must be refused whether or not its context happens to be collectible");
     }
 
-    /// <summary>
-    /// Resolves the loaded mod's component Type through the registry's own cache, which is
-    /// the only place the reloaded ALC's Type object is reachable from the test side.
-    /// </summary>
+    /// <summary>The component type of the loaded mod, which lives in the load context of that mod alone.</summary>
     private static Type ResolveWeatherComponentType(WeatherHarness h)
     {
         foreach (ActiveModInfo info in h.Pipeline.GetActiveMods())
@@ -456,8 +387,7 @@ public sealed class WeatherWaveGateTests
     {
         using var h = new WeatherHarness();
 
-        // The regular mod alone: its declared shared dependency is absent, so the batch fails
-        // validation and rolls back AFTER pass [2] already registered it as an owner.
+        // Without the shared mod it depends on, so the batch is refused.
         PipelineResult result = h.Pipeline.Apply(new[] { WeatherHarness.WeatherPath });
 
         result.Success.Should().BeFalse("the declared shared dependency is absent from the batch");

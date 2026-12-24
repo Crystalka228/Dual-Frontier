@@ -11,7 +11,8 @@ namespace DualFrontier.Modding.Tests.Menu;
 
 /// <summary>
 /// A mod menu over a real pipeline and real folders. Each mod is an assembly of its own that does nothing, so
-/// only the manifests decide what can be loaded, and a mod can be loaded as often as a test likes.
+/// only the manifests decide what can be loaded, and a mod can be loaded as often as a test likes. The code of a mod
+/// can be broken: then its manifest is as good as before, and its start throws.
 /// </summary>
 internal sealed class DiskMenu : IDisposable
 {
@@ -30,12 +31,7 @@ internal sealed class DiskMenu : IDisposable
     {
         string path = Directory.CreateDirectory(PathOf(manifest.Id)).FullName;
         if (!File.Exists(Path.Combine(path, manifest.Id + ".dll")))
-        {
-            var assembly = new WrittenAssembly(manifest.Id);
-            if (manifest.Kind == ModKind.Regular)
-                assembly.WithEntryPoint(manifest.Id + ".Entry");
-            assembly.SaveTo(path);
-        }
+            PutCode(manifest.Id, manifest.Kind, isBroken: false);
 
         File.WriteAllText(Path.Combine(path, TestManifest.FileName), JsonSerializer.Serialize(new
         {
@@ -53,6 +49,15 @@ internal sealed class DiskMenu : IDisposable
                 id = needed.ModId, version = needed.Version?.ToString(), optional = needed.IsOptional,
             }),
         }));
+    }
+
+    /// <summary>Writes the assembly of a mod whose folder is there, over the one that lies in it.</summary>
+    internal void PutCode(string modId, ModKind kind, bool isBroken)
+    {
+        var assembly = new WrittenAssembly(modId);
+        if (kind == ModKind.Regular)
+            assembly.WithEntryPoint(modId + ".Entry", throwsInInitialize: isBroken);
+        assembly.SaveTo(PathOf(modId));
     }
 
     internal void Delete(string modId) => Directory.Delete(PathOf(modId), recursive: true);

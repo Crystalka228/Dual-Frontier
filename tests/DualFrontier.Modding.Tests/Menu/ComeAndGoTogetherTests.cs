@@ -156,6 +156,17 @@ public sealed class ComeAndGoTogetherTests
         menu.Controller.BeginEditing();
 
         menu.Row(One).Reload!.Others.Should().Equal(Library);
+
+        menu.PutVersion(MenuHarness.Manifest(Library));
+        menu.PutVersion(MenuHarness.Manifest(One, needs: ModDependency.Required(Library)));
+        menu.Controller.Reload(One, withOthers: true).Should().Be(ToggleResult.Toggled);
+        CommitResult result = menu.Controller.Commit();
+        result.Success.Should().BeTrue();
+        result.UnloadedAtFault.Should().Equal(Library);
+        result.ReloadedModIds.Should().Equal([Library, One], "the one at fault does not wait for the commit");
+        result.NewlyInactiveModIds.Should().BeEmpty();
+        result.Warnings.Should().BeEmpty();
+        menu.Engine.ActiveIds().Should().BeEquivalentTo(Library, One);
     }
 
     /// <summary>

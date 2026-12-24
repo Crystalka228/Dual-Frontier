@@ -303,15 +303,15 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.1
+  version: 1.3.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2A 2026-12-24 -- MINOR 1.2.1 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2A 2026-12-24: F-115 says what is left of it.'
+  last_review_event: 'UI_2A 2026-12-24: F-118 and F-119 received; F-58, F-100 and F-115 have a dated line.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -5483,13 +5483,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-22
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: Mod Weather
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the game ships it, switched off.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2A 2026-12-24: it takes back only its own tint.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-WEATHER-CONTRACTS
   path: mods/DualFrontier.Mod.Weather.Contracts/README.md
@@ -5592,7 +5592,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: one unit for each load of a mod; the stamp of its files.'
+  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier

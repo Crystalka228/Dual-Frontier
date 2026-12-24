@@ -47,12 +47,15 @@ public sealed class SteppedCommitTests
         inSteps.Engine.Pipeline.IsRunning.Should().BeTrue();
         inSteps.Engine.ActiveIds().Should().Equal(In);
         steps.Should().Equal(
-            (ModChangeStage.Unloading, Out),
-            (ModChangeStage.WaitingForMemory, Out),
-            (ModChangeStage.Checking, null),
-            (ModChangeStage.Starting, In),
-            (ModChangeStage.Scheduling, null),
-            (ModChangeStage.Seeding, In));
+            [
+                (ModChangeStage.Checking, null),
+                (ModChangeStage.Starting, In),
+                (ModChangeStage.Scheduling, null),
+                (ModChangeStage.Seeding, In),
+                (ModChangeStage.Unloading, Out),
+                (ModChangeStage.WaitingForMemory, Out),
+            ],
+            "nothing is taken out before what comes in has worked");
     }
 
     /// <summary>The mods are real ones, so their loads and the wait for memory are there as well.</summary>
@@ -115,8 +118,10 @@ public sealed class SteppedCommitTests
     public void ARefusedCommitInSteps_LeavesTheSessionOpen()
     {
         using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Out));
         menu.Put(MenuHarness.Manifest(In), _ => throw new InvalidOperationException("deliberate failure"));
         menu.Controller.BeginEditing();
+        menu.Controller.Toggle(Out);
         menu.Controller.Toggle(In);
         menu.Controller.BeginCommit();
         Drive(menu.Controller, _ => { });
@@ -125,6 +130,36 @@ public sealed class SteppedCommitTests
         menu.Controller.LastCommit!.Errors.Should().ContainSingle(error => error.ModId == In);
         menu.Row(In).Change.Should().Be(ModChange.PutIn);
         menu.Engine.Pipeline.IsRunning.Should().BeFalse();
+        menu.Engine.ActiveIds().Should().Equal(Out);
+    }
+
+    /// <summary>
+    /// A mod that is exchanged is loaded and released, so it counts twice, and the count ends at the total. The mods are
+    /// real ones: one of memory has no step for its load.
+    /// </summary>
+    [Fact]
+    public void TheProgressOfAReload_CountsTheLoadAndTheRelease()
+    {
+        using var weather = new WeatherHarness();
+        weather.ApplyWeatherPair().Success.Should().BeTrue();
+        var controller = new ModMenuController(weather.Pipeline, new WeatherOnDisk());
+        controller.BeginEditing();
+        controller.Reload(WeatherOnDisk.Weather);
+        controller.BeginCommit();
+        var seen = new List<(ModChangeStage, int)>();
+
+        Drive(controller, progress =>
+        {
+            progress.Total.Should().Be(2);
+            (ModChangeStage, int) at = (progress.Step.Stage, progress.Done);
+            if (seen.Count == 0 || seen[^1] != at)
+                seen.Add(at);
+        });
+
+        controller.LastCommit!.ReloadedModIds.Should().Equal(WeatherOnDisk.Weather);
+        seen.Should().Equal(
+            (ModChangeStage.Loading, 0), (ModChangeStage.Checking, 1), (ModChangeStage.Starting, 1),
+            (ModChangeStage.Scheduling, 1), (ModChangeStage.Unloading, 1), (ModChangeStage.WaitingForMemory, 2));
     }
 
     /// <summary>

@@ -3,23 +3,19 @@ using DualFrontier.Contracts.Core;
 namespace DualFrontier.Contracts.Modding;
 
 /// <summary>
-/// Resolves a mod-id to a <see cref="ManagedStore{T}"/> instance. The
-/// implementation lives in <c>DualFrontier.Application.Modding.ModRegistry</c>
-/// — knows mod-id → RestrictedModApi mapping; cannot be linked from this
-/// XML doc because Contracts sits below Application in the assembly graph.
-/// Surfaced to <c>SystemExecutionContext</c> via the
-/// <c>ParallelSystemScheduler</c> constructor so system bodies reach per-mod
-/// Path β storage via <c>SystemBase.ManagedStore&lt;T&gt;()</c>.
+/// Finds the <see cref="ManagedStore{T}"/> a mod has registered, so that a system reaches the managed components of
+/// its mod through <c>SystemBase.ManagedStore&lt;T&gt;()</c>.
 ///
-/// Lives in <c>DualFrontier.Contracts.Modding</c> rather than
-/// <c>DualFrontier.Application.Modding</c> so <c>DualFrontier.Core</c> can
-/// reference the abstraction without inverting the assembly dependency
-/// direction (Application depends on Core, not vice versa).
+/// <para>
+/// Two types of <c>DualFrontier.Application.Modding</c> implement it. <c>ModSubScheduler</c> answers for the one load
+/// of a mod that it holds, and the execution context of a system carries that of its own load. <c>ModRegistry</c>
+/// answers by the id of the mod, for a context that carries none.
+/// </para>
 ///
-/// K8.3+K8.4 combined milestone (2026-05-14) introduces this interface.
-/// Implementations return null when the requested type was not registered
-/// by the named mod; SystemBase.ManagedStore&lt;T&gt; surfaces null to
-/// callers so they degrade gracefully.
+/// <para>
+/// It lies in Contracts because Core needs it and does not reference Application. Null means that the mod has not
+/// registered the type.
+/// </para>
 /// </summary>
 public interface IManagedStorageResolver
 {

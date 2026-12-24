@@ -6,23 +6,19 @@ using DualFrontier.Mod.Weather.Contracts;
 namespace DualFrontier.Mod.Weather;
 
 /// <summary>
-/// Turns a weather transition into a whole-scene colour. The visual half of the mechanic: it
-/// reads and writes NO components, it only listens and paints.
+/// Turns a weather transition into a colour over the whole scene. It reads and writes no component: it listens and
+/// paints.
 ///
 /// <para>
-/// <b>Cross-owner subscribe.</b> <c>WeatherChangedEvent</c> belongs to the shared contracts mod,
-/// so this mod manifest declares
-/// <c>mod.dualfrontier.weather.contracts.subscribe:&lt;FQN&gt;</c> and the capability gate
-/// enforces it strictly -- this mod declares capabilities, so it left the v1 grace path.
+/// <c>WeatherChangedEvent</c> belongs to the shared contracts mod, so the manifest of this mod declares
+/// <c>mod.dualfrontier.weather.contracts.subscribe:&lt;full name of the event&gt;</c>, and the capability gate asks
+/// for it.
 /// </para>
 ///
 /// <para>
-/// <b>Why capturing the context here is safe.</b> The freshness law forbids holding the context
-/// across ticks for WORLD access, because a cached world view outlives graph rebuilds that
-/// invalidate it. <c>SetAmbientTint</c> touches no world state at all -- it hands a colour to the
-/// engine presentation sink, which enqueues a render command -- so the captured reference carries
-/// nothing that can go stale. It is additionally safe because the engine re-pushes the subscribing
-/// system execution context around every delivery. Do NOT copy this pattern for component access.
+/// The context is kept for the presentation alone. A system must not keep it for the world, whose views end with the
+/// tick; <c>SetAmbientTint</c> hands a colour to the engine and touches no world state. Do not copy this for the
+/// access to components.
 /// </para>
 /// </summary>
 [SystemAccess(
@@ -32,8 +28,8 @@ namespace DualFrontier.Mod.Weather;
 public sealed class WeatherPresentationSystem : ISimulationSystem
 {
     /// <summary>
-    /// Per-kind base tint: colour plus the strength applied at full intensity. Mod data -- the
-    /// engine has no opinion about what a storm looks like.
+    /// The tint of each kind: the colour and the strength it has at full intensity. The engine has no opinion about
+    /// what a storm looks like.
     /// </summary>
     internal static readonly (float R, float G, float B, float Strength)[] TintTable =
     {
@@ -45,66 +41,41 @@ public sealed class WeatherPresentationSystem : ISimulationSystem
         /* EtherStorm */ (0.72f, 0.35f, 0.95f, 0.85f),
     };
 
-    // Guards against re-subscribing. The scheduler calls Initialize on every graph REBUILD, not
-    // once per instance, so a mod that subscribes here would accumulate a duplicate subscription
-    // each time another mod loads or unloads -- and every weather change would then be painted
-    // twice. Engine-side behaviour, mod-side defence.
-    private bool _subscribed;
-
-    // Held so OnDispose can un-paint. ISimulationSystem.OnDispose() is parameterless -- it receives
-    // no context -- so a mod that leaves presentation state behind has no way to clean it up unless
-    // it keeps the reference itself. Safe for the same reason the subscriber closure is safe:
-    // SetAmbientTint touches no world state, so nothing reachable through this field can go stale.
-    // Do NOT copy this pattern for component access. (The parameterless OnDispose is the G3 shape;
-    // see the ROADMAP finding.)
-    private ISystemContext? _presentation;
+    // Null until this instance has painted: OnDispose gets no context, and it takes back only what this instance has
+    // given.
+    private ISystemContext? _painted;
 
     /// <inheritdoc />
     public void Initialize(ISystemContext context)
     {
-        _presentation = context;
-
-        if (_subscribed)
-            return;
-        _subscribed = true;
-
         context.Subscribe<WeatherChangedEvent>(evt =>
         {
             (float r, float g, float b, float strength) = TintFor(evt.Kind);
+            _painted = context;
 
-            // Intensity scales the base strength, so a mild rain tints less than a downpour.
-            // Clear carries base strength 0, so Clear always restores the untinted scene exactly.
+            // A mild rain tints less than a downpour. The strength of Clear is 0, so it restores the scene exactly.
             context.SetAmbientTint(r, g, b, strength * evt.Intensity);
         });
     }
 
-    /// <summary>Nothing per-tick: this system is purely event-driven.</summary>
+    /// <summary>Does nothing: all of this system's work is in its event handler.</summary>
     public void Tick(ISystemContext context)
     {
     }
 
     /// <summary>
-    /// Teardown. The engine unload chain releases the subscription itself
-    /// (<c>RestrictedModApi.UnsubscribeAll</c>, MOD_OS §9.4 step 1); clearing the guard here
-    /// keeps a re-initialised instance able to subscribe again.
-    ///
-    /// <para>
-    /// It also UN-PAINTS. Dropping the subscription only stops FUTURE tinting; the last tint this
-    /// mod applied would otherwise sit on the scene forever, so unloading during a storm would
-    /// leave the world permanently dark with nothing left to explain it. "Unload removes the
-    /// mechanic entirely" has to include what the mechanic drew.
-    /// </para>
+    /// Takes the tint of this instance off the scene. The end of the subscription only stops later ones, and a mod
+    /// that left during a storm would leave the scene dark. An instance that has painted nothing leaves the tint
+    /// alone: it can be that of the version that runs on, when this one was refused.
     /// </summary>
     public void OnDispose()
     {
-        _subscribed = false;
-
-        // Strength 0 is the identity modulation, so this restores the untinted scene exactly.
-        _presentation?.SetAmbientTint(1f, 1f, 1f, 0f);
-        _presentation = null;
+        // Strength 0 changes no pixel.
+        _painted?.SetAmbientTint(1f, 1f, 1f, 0f);
+        _painted = null;
     }
 
-    /// <summary>Looks up the base tint for a kind, falling back to no-tint for an unknown value.</summary>
+    /// <summary>The tint of a kind, and none for a value that is not in the table.</summary>
     internal static (float R, float G, float B, float Strength) TintFor(WeatherKind kind)
     {
         int index = (int)kind;

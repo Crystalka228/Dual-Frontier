@@ -12,8 +12,9 @@ namespace DualFrontier.Modding.Tests.Menu;
 /// <summary>
 /// The menu and the pipeline agree, whatever a player does: what is offered is accepted, and what is not offered for
 /// a reason between the mods would be refused. The mods lie on a real disk and do nothing, so the manifests are the
-/// only possible reason for a refusal. The rules stand here a second time, in the plainest form, because the two
-/// sides share their code.
+/// only possible reason for a refusal, but for a mod whose code is broken: that one throws when it starts, which no
+/// manifest shows, and then all stays as it was. The rules stand here a second time, in the plainest form, because the
+/// two sides share their code.
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class RandomChoicesTests
@@ -39,6 +40,8 @@ public sealed class RandomChoicesTests
     private int _changes;
     private int _refusals;
     private int _broughtByACapability;
+    private int _refusedCommits;
+    private int _takeOutsThatStayed;
 
     [Fact]
     public void WhatTheMenuOffers_ThePipelineTakes_AndNothingElse()
@@ -56,11 +59,14 @@ public sealed class RandomChoicesTests
         _met.Should().Contain(OtherReasons);
         _changes.Should().BeGreaterThan(Sequences);
         _refusals.Should().BeGreaterThan(Sequences / 4);
+        _refusedCommits.Should().BeGreaterThan(Sequences / 4);
+        _takeOutsThatStayed.Should().BePositive();
     }
 
     private void Play(int seed)
     {
         var random = new Random(seed);
+        var broken = new HashSet<string>();
         using var menu = new DiskMenu(Regular[0]);
         foreach (string modId in All)
             menu.Put(AnyManifest(modId, random));
@@ -71,7 +77,7 @@ public sealed class RandomChoicesTests
             string at = $"seed {seed}, after: {string.Join("; ", done)}";
             if (!menu.Controller.IsEditing)
             {
-                BetweenSessions(menu, random, done);
+                BetweenSessions(menu, random, broken, done);
                 menu.Controller.BeginEditing();
             }
 
@@ -93,7 +99,7 @@ public sealed class RandomChoicesTests
                     break;
                 default:
                     done.Add("commit");
-                    Commit(menu, $"{at}; commit");
+                    Commit(menu, broken, $"{at}; commit");
                     break;
             }
         }
@@ -139,8 +145,15 @@ public sealed class RandomChoicesTests
 
     private static string OwnOf(string modId) => $"mod.{modId}.publish:Some.Event";
 
-    private static void BetweenSessions(DiskMenu menu, Random random, List<string> done)
+    private static void BetweenSessions(DiskMenu menu, Random random, HashSet<string> broken, List<string> done)
     {
+        if (random.Next(2) == 0)
+        {
+            string modId = Regular[random.Next(Regular.Length)];
+            bool isBroken = broken.Add(modId) || !broken.Remove(modId);
+            done.Add($"{(isBroken ? "broken" : "repaired")} code of {modId}");
+            menu.PutCode(modId, ModKind.Regular, isBroken);
+        }
         if (random.Next(2) == 0)
         {
             string modId = All[random.Next(All.Length)];
@@ -156,19 +169,34 @@ public sealed class RandomChoicesTests
         }
     }
 
-    private void Commit(DiskMenu menu, string at)
+    private void Commit(DiskMenu menu, HashSet<string> broken, string at)
     {
         IReadOnlyList<string> pending = menu.Pending();
-        List<string> sharedOnes = menu.Controller.GetEditableState()
-            .Where(row => row.Manifest.Kind == ModKind.Shared).Select(row => row.ModId).ToList();
+        IReadOnlyList<EditableModInfo> rows = menu.Controller.GetEditableState();
+        List<string> sharedOnes = rows.Where(row => row.Manifest.Kind == ModKind.Shared).Select(row => row.ModId).ToList();
+        IReadOnlyList<string> before = menu.Engine.ActiveIds();
+        IReadOnlyList<string> atFault = menu.Engine.Pipeline.GetModsAtFault();
+        string[] breaking = rows.Where(row => row.Change is ModChange.PutIn or ModChange.Reload && broken.Contains(row.ModId))
+            .Select(row => row.ModId).ToArray();
 
-        if (menu.Controller.GetEditableState().Any(row => row.Change != ModChange.None))
+        if (rows.Any(row => row.Change != ModChange.None))
             _changes++;
 
         CommitResult result = menu.Controller.Commit();
 
         string because = $"{at}: {string.Join("; ", result.Errors)}";
-        result.Success.Should().BeTrue(because);
+        result.Success.Should().Be(breaking.Length == 0, because);
+        if (breaking.Length > 0)
+        {
+            _refusedCommits++;
+            if (rows.Any(row => row.Change == ModChange.TakeOut && !atFault.Contains(row.ModId)))
+                _takeOutsThatStayed++;
+            result.Errors.Select(error => error.ModId).Should().BeEquivalentTo(breaking, because);
+            menu.Engine.ActiveIds().Should().Equal(before.Except(atFault), because);
+            result.NewlyInactiveModIds.Should().BeEquivalentTo(atFault, because);
+            menu.Engine.Loader.GetLoaded().Should().BeEquivalentTo(menu.Engine.ActiveIds(), because);
+            return;
+        }
         menu.Engine.ActiveIds().Should().BeEquivalentTo(pending.Except(sharedOnes), because);
         result.Warnings.Should().OnlyContain(
             warning => warning.Kind == ValidationWarningKind.OptionalDependencyAbsent, because);

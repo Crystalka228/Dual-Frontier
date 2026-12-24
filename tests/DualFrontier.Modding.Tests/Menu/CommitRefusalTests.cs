@@ -16,7 +16,7 @@ namespace DualFrontier.Modding.Tests.Menu;
 public sealed class CommitRefusalTests
 {
     private const string Failing = "tests.commit.failing";
-    private const string PutBack = "tests.commit.putback";
+    private const string TakenOut = "tests.commit.takenout";
 
     [Fact]
     public void AThrowingSeeder_IsAFailedCommit_AndTheSessionStaysOpen()
@@ -42,33 +42,35 @@ public sealed class CommitRefusalTests
     }
 
     /// <summary>
-    /// A commit unloads before it applies, so a refused one has already changed the active set.
+    /// What leaves goes behind the commit, so a refused one has not touched it. The player gives up the mod that was
+    /// refused, and the rest of his choice comes true.
     /// </summary>
     [Fact]
-    public void AModThatARefusedCommitUnloaded_CanBePutBack()
+    public void ARefusedCommit_LeavesWhatWasToBeTakenOut()
     {
         using var h = new ApplyHarness();
-        ModManifest manifest = Mods.Manifest(PutBack);
-        h.Add(PutBack, _ => { }, manifest: manifest);
-        h.Apply(PutBack).Success.Should().BeTrue();
+        h.Add(TakenOut, _ => { }, manifest: Mods.Manifest(TakenOut));
+        h.Apply(TakenOut).Success.Should().BeTrue();
         h.Add(Failing, _ => throw new InvalidOperationException("deliberate failure"));
-        var controller = new ModMenuController(h.Pipeline, new Mods(Failing, PutBack));
+        var controller = new ModMenuController(h.Pipeline, new Mods(Failing, TakenOut));
         controller.BeginEditing();
-        controller.Toggle(PutBack);
+        controller.Toggle(TakenOut);
         controller.Toggle(Failing);
-        controller.Commit().Success.Should().BeFalse();
 
-        EditableModInfo row = controller.GetEditableState().Should().ContainSingle(r => r.ModId == PutBack).Subject;
-        row.IsCurrentlyActive.Should().BeFalse();
+        CommitResult first = controller.Commit();
 
-        h.Add(PutBack, _ => { }, manifest: manifest);
+        first.Success.Should().BeFalse();
+        first.NewlyInactiveModIds.Should().BeEmpty();
+        EditableModInfo row = controller.GetEditableState().Should().ContainSingle(r => r.ModId == TakenOut).Subject;
+        row.IsCurrentlyActive.Should().BeTrue();
+        row.Change.Should().Be(ModChange.TakeOut);
+
         controller.Toggle(Failing);
-        controller.Toggle(PutBack);
         CommitResult second = controller.Commit();
 
         second.Success.Should().BeTrue();
-        second.NewlyActiveModIds.Should().Equal(PutBack);
-        h.ActiveIds().Should().Equal(PutBack);
+        second.NewlyInactiveModIds.Should().Equal(TakenOut);
+        h.ActiveIds().Should().BeEmpty();
     }
 
     private sealed class Mods : IModDiscoverer

@@ -120,7 +120,8 @@ public sealed class ModFaultLifetimeTests
     {
         using var h = new ApplyHarness();
         ApplyFaultySystem(h, new Trace());
-        SystemExecutionContext late = h.Scheduler.ContextOfMod("a thread of the mod", Faulty);
+        int load = h.Pipeline.GetActiveModForTests(Faulty)!.Load;
+        SystemExecutionContext late = h.Scheduler.ContextOfMod("a thread of the mod", Faulty, load);
         h.Pipeline.UnloadMod(Faulty);
         var degraded = new List<string>();
         h.Scheduler.OnModQuarantined = (modId, _) => degraded.Add(modId);
@@ -135,6 +136,10 @@ public sealed class ModFaultLifetimeTests
 
         again.Ticks.Should().Be(1);
         h.Faults.ReadFaults().Should().BeEmpty("it is active again");
+
+        late.RouteFault(new InvalidOperationException("later still"), out _);
+        h.Tick();
+        again.Ticks.Should().Be(2, "that thread belongs to the load that has left");
     }
 
     [Fact]

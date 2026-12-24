@@ -49,8 +49,9 @@ internal static class Scenes
             ["question-about-others"] = Question,
             ["commit"] = Commit,
             ["refused"] = Refused,
-            ["refused-after-an-unload"] = RefusedAfterAnUnload,
-            ["left-after-a-refusal"] = language => RefusedAfterAnUnload(language).Press(Key.Escape).Frame(),
+            ["refused-after-a-drain"] = RefusedAfterADrain,
+            ["refused-beside-a-take-out"] = RefusedBesideATakeOut,
+            ["left-after-a-refusal"] = language => RefusedAfterADrain(language).Press(Key.Escape).Frame(),
             ["many-mods"] = language => Many(language).Press(Key.End),
             ["broken-folders"] = BrokenFolders,
             ["buttons-have-the-focus"] = language =>
@@ -154,23 +155,25 @@ internal static class Scenes
     }
 
     private static ScreenHarness Refused(Language language)
-    {
-        MenuHarness mods = Game();
-        mods.Put(
-            Manifest("tests.bad", "Better Beds"),
-            _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'"));
-        return Open(new ScreenHarness(mods, language)).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
-    }
+        => Open(new ScreenHarness(WithOneThatBreaks(Game()), language))
+            .GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
 
-    // One mod leaves before the other breaks while it starts.
-    private static ScreenHarness RefusedAfterAnUnload(Language language)
+    // The mod at fault leaves before the other one breaks while it starts.
+    private static ScreenHarness RefusedAfterADrain(Language language)
+        => Open(new ScreenHarness(WithOneThatBreaks(WithAFault(Game(), "deliberate fault")), language))
+            .GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+
+    // The mod that is taken out waits for the commit, which does not come.
+    private static ScreenHarness RefusedBesideATakeOut(Language language)
+        => Open(new ScreenHarness(WithOneThatBreaks(Game()), language))
+            .GoTo(Broken).Press(Key.Space).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+
+    private static MenuHarness WithOneThatBreaks(MenuHarness mods)
     {
-        MenuHarness mods = Game();
         mods.Put(
             Manifest("tests.bad", "Better Beds"),
             _ => throw new InvalidOperationException("the file beds.json has no entry for 'bed.double'"));
-        return Open(new ScreenHarness(mods, language))
-            .GoTo(Broken).Press(Key.Space).GoTo("tests.bad").Press(Key.Space).Press(Key.Enter).FinishCommit();
+        return mods;
     }
 
     private static ScreenHarness ManyAbsentMods(Language language)

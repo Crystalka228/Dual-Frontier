@@ -61,6 +61,16 @@ internal sealed class MenuHarness : IDisposable
     internal void PutCode(ModManifest manifest, Action<IModApi>? initialize = null)
         => Engine.Add(manifest.Id, initialize ?? (_ => { }), manifest: manifest);
 
+    /// <summary>
+    /// Puts another version of a running mod on the disk, with code that can be loaded once. The manifest is the one
+    /// the next session finds.
+    /// </summary>
+    internal void PutVersion(ModManifest manifest, Action<IModApi>? initialize = null)
+    {
+        PutManifest(manifest);
+        Engine.AddVersion(manifest.Id, initialize ?? (_ => { }), manifest: manifest);
+    }
+
     /// <summary>Puts mods on the disk and makes them active, as the start of the game does.</summary>
     internal void Start(params ModManifest[] manifests)
     {

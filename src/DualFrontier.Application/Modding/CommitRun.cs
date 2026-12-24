@@ -5,13 +5,16 @@ namespace DualFrontier.Application.Modding;
 
 /// <summary>Where a commit is, for a screen.</summary>
 /// <param name="Step">What it does next, or waits for.</param>
-/// <param name="Done">The mods that are out or loaded.</param>
-/// <param name="Total">The mods that it takes out or loads.</param>
+/// <param name="Done">The mods that are loaded, and those that are out. A mod that is exchanged counts twice.</param>
+/// <param name="Total">The mods that it loads and takes out.</param>
 internal readonly record struct CommitProgress(ModChangeStep Step, int Done, int Total);
 
 /// <summary>
-/// A commit of the mod menu as steps: it unloads what leaves, then applies what comes as one batch. It runs on
-/// the thread that owns the mod set, a step at a time, so that the same thread can draw in between.
+/// A commit of the mod menu as steps. One that brings a mod in is one apply: what comes is started beside what
+/// leaves, and what leaves is released only once all of it has worked. One that only takes out unloads a mod after
+/// the other, because it has nothing to prepare (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 1.2, stage ordering and
+/// omission rules). It runs on the thread that owns the mod set, a step at a time, so that the same thread can draw
+/// in between.
 /// </summary>
 internal sealed class CommitRun
 {
@@ -60,8 +63,8 @@ internal sealed class CommitRun
     }
 
     /// <summary>
-    /// Gives the commit up between two steps. A mod is in or out afterwards and never half way. Returns what
-    /// went wrong so far.
+    /// Gives the commit up between two steps. A mod is in or out afterwards and never half way, and the last code
+    /// of each one that is out has run. Returns what went wrong so far.
     /// </summary>
     public IReadOnlyList<ValidationWarning> Abandon()
     {
@@ -81,7 +84,7 @@ internal sealed class CommitRun
     private IEnumerator<ModChangeStep> Steps(
         ModChoice choice, IReadOnlyList<string> leaving, IReadOnlyList<string> arriving)
     {
-        // The disk can have changed since the choice was made, and no unload is undone.
+        // The disk can have changed since the choice was made, and a mod at fault that has left does not come back.
         IReadOnlyList<ValidationError> known = _pipeline.JudgeBatch(leaving, arriving);
         if (known.Count > 0)
         {
@@ -90,74 +93,111 @@ internal sealed class CommitRun
             yield break;
         }
 
+        // Without a mod that comes in, nothing can refuse the commit but the way out itself, and a mod must be able
+        // to leave also when a core system that it replaced cannot come back.
+        bool isExchange = arriving.Count > 0;
         var atFault = new List<string>();
-        var reloaded = new List<string>();
-        foreach (string modId in leaving)
+        if (!isExchange)
         {
-            if (choice.IsAtFault(modId))
-                atFault.Add(modId);
-            if (choice.ChangeOf(modId) == ModChange.Reload)
-                reloaded.Add(modId);
-            foreach (ModChangeStep step in _pipeline.UnloadInSteps(modId, _warnings))
-                yield return step;
-            _done++;
+            foreach (string modId in leaving)
+            {
+                if (choice.IsAtFault(modId))
+                    atFault.Add(modId);
+                foreach (ModChangeStep step in _pipeline.UnloadInSteps(modId, _warnings))
+                    yield return step;
+                _done++;
+            }
         }
 
-        // A mod can fault while another one leaves; it has to go as well, and only an apply takes it out.
+        // Without one that comes in: a mod can fault while another one leaves; it has to go as well, and only an
+        // apply takes it out.
         PipelineResult? applied = null;
-        if (arriving.Count > 0 || _pipeline.GetModsAtFault().Count > 0)
+        if (isExchange || _pipeline.GetModsAtFault().Count > 0)
         {
-            _apply = _pipeline.BeginApply(arriving);
-            bool loading = false;
+            _apply = _pipeline.BeginApply(arriving, isExchange ? leaving : Array.Empty<string>());
+            ModChangeStep begun = default;
             while (_apply.Advance())
             {
-                if (loading)
+                if (isExchange && Counts(begun, leaving))
                     _done++;
-                loading = _apply.Next.Stage == ModChangeStage.Loading;
-                yield return _apply.Next;
+                begun = _apply.Next;
+                yield return begun;
             }
             applied = _apply.Result!;
         }
         _pipeline.EndFaultsOfAbsentMods(_warnings);
 
-        Result = ResultOf(choice, applied, leaving, reloaded, atFault);
+        Result = applied is null || !isExchange
+            ? ResultOfTakingOut(choice, applied, leaving, atFault)
+            : ResultOfAnExchange(choice, applied);
     }
 
-    private CommitResult ResultOf(
-        ModChoice choice, PipelineResult? applied, IReadOnlyList<string> leaving, List<string> reloaded, List<string> atFault)
+    // A mod that has faulted since the choice was made leaves too, and the total does not know it.
+    private static bool Counts(ModChangeStep done, IReadOnlyList<string> leaving) => done.Stage switch
     {
-        bool success = applied is null || applied.Success;
+        ModChangeStage.Loading => true,
+        ModChangeStage.Unloading => Contains(leaving, done.ModId),
+        _ => false,
+    };
+
+    private static bool Contains(IReadOnlyList<string> modIds, string? modId)
+    {
+        foreach (string one in modIds)
+        {
+            if (StringComparer.Ordinal.Equals(one, modId))
+                return true;
+        }
+        return false;
+    }
+
+    private CommitResult ResultOfTakingOut(
+        ModChoice choice, PipelineResult? applied, IReadOnlyList<string> leaving, List<string> atFault)
+    {
+        var inactive = new List<string>(leaving);
         if (applied is not null)
         {
             _warnings.AddRange(applied.Warnings);
             atFault.AddRange(applied.UnloadedAtFault);
-        }
-
-        var inactive = new List<string>(leaving);
-        if (success)
-            inactive.RemoveAll(reloaded.Contains);
-        if (applied is not null)
             inactive.AddRange(applied.UnloadedAtFault);
-
-        var active = new List<string>();
-        if (applied is not null && success)
-        {
-            foreach (string modId in applied.LoadedModIds)
-            {
-                if (!reloaded.Contains(modId))
-                    active.Add(modId);
-            }
         }
 
+        bool success = applied is null || applied.Success;
         return new CommitResult(
             success,
-            applied is null || success ? Array.Empty<ValidationError>() : ById(choice, applied.Errors),
+            success ? Array.Empty<ValidationError>() : ById(choice, applied!.Errors),
             _warnings,
-            active,
+            Array.Empty<string>(),
             inactive)
         {
             UnloadedAtFault = atFault,
-            ReloadedModIds = success ? reloaded : Array.Empty<string>(),
+        };
+    }
+
+    private CommitResult ResultOfAnExchange(ModChoice choice, PipelineResult applied)
+    {
+        _warnings.AddRange(applied.Warnings);
+
+        // In the order in which they left: a mod at fault does not wait for the commit. Nothing is loaded and
+        // nothing released after a refusal, so those are all of them then.
+        var left = new List<string>(applied.UnloadedAtFault);
+        left.AddRange(applied.ReleasedModIds);
+        var reloaded = new List<string>();
+        var inactive = new List<string>();
+        foreach (string modId in left)
+            (Contains(applied.LoadedModIds, modId) ? reloaded : inactive).Add(modId);
+
+        var active = new List<string>();
+        foreach (string modId in applied.LoadedModIds)
+        {
+            if (!reloaded.Contains(modId))
+                active.Add(modId);
+        }
+
+        return new CommitResult(applied.Success, ById(choice, applied.Errors), _warnings, active, inactive)
+        {
+            UnloadedAtFault = applied.UnloadedAtFault,
+            ReloadedModIds = reloaded,
+            WorldMayHaveChanged = applied.WorldMayHaveChanged,
         };
     }
 

@@ -273,6 +273,15 @@ public sealed class MyFirstMod : IMod
 
 `IMod.Unload` must release everything your mod holds; event subscriptions registered via `Subscribe<T>` are removed automatically as part of the unload chain (`RestrictedModApi.UnsubscribeAll`) — no need to track and unsubscribe yourself. Path β managed-component data does not survive a reload — it lives in a per-mod store collected with the `AssemblyLoadContext`.
 
+**Take back only what this instance gave.** A new version of your mod is started BESIDE the old one, and only when all of it has worked is the old one let go (MOD_OS_ARCHITECTURE.md §9.2). So:
+
+- `Initialize` of the new version runs BEFORE `OnDispose` and `IMod.Unload` of the old one.
+- `OnDispose` of a version that was refused runs while the old one goes on.
+
+If your system paints the scene, remember whether THIS instance has painted, and clear the tint in `OnDispose` only then (`WeatherPresentationSystem` in `mods/DualFrontier.Mod.Weather`). What the old version takes back is gone for the new one too, so set such a thing at the first `Tick` or on an event, not in `Initialize`. A synchronous event that you publish in `Initialize` also reaches the handlers of the old version.
+
+When the new version is refused, the old one runs on with its state. What the systems and seeders of the refused one wrote into the world stays there, so a seeder has to look whether its entities exist already.
+
 **You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Switch the mod off and on in the mod menu, or reload it, and the new version runs. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
 
 The exact unload sequence — order, atomic vs. best-effort, timeout behavior — is normative content owned by [MOD_OS_ARCHITECTURE](./MOD_OS_ARCHITECTURE.md); this guide does not restate it, so the two documents cannot drift the way the old MODDING/MOD_PIPELINE/ISOLATION trio did. Practical takeaway: don't leave a reference to your mod's types in another mod's static field — `AssemblyLoadContext.Unload` is collaborative, and a stray external reference is what keeps an assembly pinned after the chain runs.
@@ -295,7 +304,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
-| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. |
+| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. §11: a new version starts beside the old one, and what `OnDispose` may take back. |
 | **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |

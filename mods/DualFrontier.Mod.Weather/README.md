@@ -17,8 +17,8 @@ the publish and subscribe capabilities for the event
 - The next weather depends only on the tick and the current weather. There is no random state.
 - The weather state is one entity this mod creates. After a reload the mod adopts the existing
   entity, so the weather resumes and does not reset.
-- On dispose it removes its tint. Dropping the subscription alone would leave the last tint on
-  the scene.
+- On dispose it removes its tint, when this instance has painted one. Dropping the subscription alone would leave
+  the last tint on the scene; and a version that was refused must leave the tint of the one that runs on.
 - Its component carries no `[ModAccessible]`, so it has no capability token, and another regular
   mod cannot name its type.
 
@@ -35,12 +35,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-12-22
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: null
 title: Mod Weather
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the game ships it, switched off.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24: it takes back only its own tint.'
 reviewer: Crystalka
 ---

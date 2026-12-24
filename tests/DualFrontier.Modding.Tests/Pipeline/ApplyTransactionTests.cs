@@ -11,6 +11,7 @@ using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Core.ECS;
+using DualFrontier.Core.Interop.Marshalling;
 using DualFrontier.Core.Scheduling;
 using DualFrontier.Modding.Tests.Sharing;
 using DualFrontier.Modding.Tests.Vanilla;
@@ -182,6 +183,25 @@ public sealed class ApplyTransactionTests
             .Should().BeTrue();
     }
 
+    /// <summary>The same while the earlier load runs: then its own binding must hold as well.</summary>
+    [Fact]
+    public void ARefusedExchange_KeepsTheComponentRowOfTheLoadThatRuns()
+    {
+        using var h = new ApplyHarness();
+        h.Apply(h.Add(Rejected, api => api.RegisterComponent<RejectedState>())).Success.Should().BeTrue();
+        ComponentTypeRegistry components = h.World.Registry!;
+        components.TryGetCachedId(typeof(RejectedState), out uint before).Should().BeTrue();
+        h.AddVersion(Rejected, api => api.RegisterComponent<RejectedState>());
+
+        h.Exchange(
+            [Rejected, h.Add(Later, _ => throw new InvalidOperationException("deliberate Initialize failure"))], Rejected)
+            .Success.Should().BeFalse();
+
+        components.IsIdentityRegistered("mod." + Rejected, typeof(RejectedState).FullName!).Should().BeTrue();
+        components.TryGetCachedId(typeof(RejectedState), out uint after).Should().BeTrue();
+        after.Should().Be(before);
+    }
+
     [Theory]
     [MemberData(nameof(EveryStage))]
     public void ARefusedBatch_NamesEveryModItHeld(FailAt stage)
@@ -302,9 +322,9 @@ public sealed class ApplyTransactionTests
         string failing = h.Add(Rejected, api =>
         {
             weatherContext = ContextOf(h, weatherId);
-            // The weather mod exports nothing the ledger records, so the test adds an entry.
-            h.Pipeline.GetKernelCapabilitiesForTests()
-                .RegisterOwner("mod." + weatherId, typeof(M72UnloadTestEvent).Assembly);
+            // The weather mod exports nothing the ledger records, so the test adds an entry under its load.
+            h.Pipeline.GetKernelCapabilitiesForTests().RegisterOwner(
+                "mod." + weatherId, h.Loader.TryGetLoaded(weatherId)!.Load, typeof(M72UnloadTestEvent).Assembly);
             Tokens(h).Should().NotEqual(tokensBefore);
             RegisterRejected(api, new Trace(), stage);
         });

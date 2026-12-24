@@ -11,8 +11,8 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Menu;
 
 /// <summary>
-/// An unload is not undone, so a refusal that manifests can show comes before the first one, and a later one says
-/// what has already left (MOD_OS_ARCHITECTURE section 9.2, hot reload through the menu).
+/// The unload of a mod at fault is not undone, so a refusal that manifests can show comes before it, and a later one
+/// says what has already left (MOD_OS_ARCHITECTURE section 9.2, hot reload through the menu).
 /// </summary>
 [Collection("GameLoopSerial")]
 public sealed class EarlyRefusalTests
@@ -102,7 +102,10 @@ public sealed class EarlyRefusalTests
         List<ModChange> Changes() => menu.Controller.GetEditableState().Select(row => row.Change).ToList();
     }
 
-    /// <summary>Only the code of the mod shows this reason, and the others have left by then.</summary>
+    /// <summary>
+    /// Only the code of the mod shows this reason, and the mod at fault has left by then. The one that the player takes
+    /// out waits for the commit, so it is still there.
+    /// </summary>
     [Fact]
     public void ALaterRefusal_SaysWhatHasAlreadyLeft()
     {
@@ -117,9 +120,10 @@ public sealed class EarlyRefusalTests
         CommitResult result = menu.Controller.Commit();
 
         result.Success.Should().BeFalse();
-        result.NewlyInactiveModIds.Should().Equal(AtFault, Out);
+        result.NewlyInactiveModIds.Should().Equal(AtFault);
         result.UnloadedAtFault.Should().Equal(AtFault);
-        menu.Engine.ActiveIds().Should().BeEmpty();
+        menu.Engine.ActiveIds().Should().Equal(Out);
+        menu.Row(Out).Change.Should().Be(ModChange.TakeOut, "the player still wants it");
     }
 
     /// <summary>

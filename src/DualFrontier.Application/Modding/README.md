@@ -36,24 +36,37 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   registered stays ([MOD_OS_ARCHITECTURE](../../../docs/architecture/MOD_OS_ARCHITECTURE.md)
   section 8.3).
 - What a refused batch does leave: its shared mods, the world data that its systems (in `Initialize`)
-  and its seeders wrote together with the component ids of that data, and events it had already queued.
+  and its seeders wrote together with the component ids of that data (`WorldMayHaveChanged`), and events it had
+  already published synchronously. What it had queued is dropped.
+- Mods can leave with an `Apply`, also for another version of themselves (`BeginApply` with `leaving`). What comes is
+  started beside what runs; the commit is one assignment; only behind it is what left released, a dependent first,
+  and then its memory waited for. Until the commit a mod that leaves is only hidden from what comes, in the contract
+  store, the claims and the ledger. Its handlers stay on the bus.
+- `ApplyRun` has two parts, each an iterator of its own. The first ends with the commit or a refusal, and is let go
+  before the second one releases and waits: a local of an iterator would keep an old version in memory.
+- A commit of the menu that brings a mod in is one such `Apply`. One that only takes out unloads mod by mod.
 - The unload of faulted mods at the start of `Apply` is a transition of its own. A refusal of the
-  batch does not bring them back.
+  batch does not bring them back. Their memory is waited for at the end.
 - A batch is validated together with the active mods. A dependency may be active already, and a mod
   that is active cannot be applied again.
 - Every load of a mod has a unit of its own (`ModSubScheduler`): its systems, component claims, queued
   seeders and API (section 4.1 of the same law). The registry, the contract store and the capability ledger
   can hold two loads of one mod and hide the one that is to leave; the bus tells them apart and hides none.
-  The loader numbers the loads and can hold a new version beside the loaded one. The pipeline does not use
-  this: it opens each unit as load 0.
+  The loader numbers the loads and holds a new version beside the loaded one until the commit. Load 0 is a shared
+  mod, or a mod of a test that nobody has numbered.
+- The four ways out of a mod (unload, drain at fault, release behind a commit, discard of a refused batch) share
+  `ReleaseRegistrations` and `UnloadCode`, by load. The native state of a mod is known by its id, so an exchange
+  leaves it alone.
+- `OnDispose` and `IMod.Unload` run in a context of their load, so that the bus knows whose event they queue. The
+  queued events of the load are dropped after both.
 - `ModRegistry` by id means the one unit that is neither hidden nor closed, and refuses the question when
   there are two. `RemoveMod` and `RemoveSubScheduler` take every unit of the id.
 - A unit closes before it is torn down: closing takes out what the load registered, and teardown runs
   `OnDispose` of its systems, once.
 - `ModFileStamp` holds the hashes of the bytes that were loaded, not of what lies on the disk now.
   `ModIntegrationPipeline.StampOf` gives that of an active mod, regular or shared.
-- One id names one mod, across regular and shared mods, because the component identities and the
-  unload know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
+- One id names one mod, across regular and shared mods, because a dependency, a capability and the identity of a
+  component name a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
   both, and `ModMenuController.DiscoveryProblems` names them, as it names a manifest that cannot be read.
 - `ManifestParser` refuses an id that no dependency could name (small letters, digits and dots, at least one
@@ -75,10 +88,12 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   count as active.
 - The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
 - A manifest with no capabilities at all may publish and subscribe, with only a console warning.
-- The first fault of a mod, in a system or in an event handler, is kept as data (`ModFault`) and written once
+- The first fault of a load of a mod, in a system or in an event handler, is kept as data (`ModFault`) and written once
   to standard error; later ones are counted. No exception and no type is kept: it would keep the mod loaded.
   `EngineSession.ReadFaults` also gives the fault of an unloaded mod until it is active again. From then on the scheduler skips the systems
   of the mod, but its event handlers stay subscribed until the unload.
+- A fault ends with its load. A question by id gets that of the newest load at fault, and the quarantine, which goes
+  by the id, ends with the last one.
 - A faulted mod is unloaded at the next `Apply`, and a commit of the menu makes one for it alone. The mods
   that need it stay. The unload ends the skip and the fault, so the same id can run again.
 - Unload is best effort: each step turns a throw into a warning. A context that is not collected
@@ -111,5 +126,5 @@ title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24: one unit for each load of a mod; the stamp of its files.'
+last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads.'
 ---
