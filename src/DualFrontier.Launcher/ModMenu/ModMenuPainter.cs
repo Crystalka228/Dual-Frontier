@@ -43,6 +43,8 @@ internal sealed class ModMenuPainter
             DrawList(canvas, picture, now);
             if (picture.Details is { } details)
                 _details.Draw(canvas, details);
+            if (picture.Restart is { } restart)
+                DrawRestart(canvas, picture, restart);
         }
         else
         {
@@ -77,9 +79,11 @@ internal sealed class ModMenuPainter
         {
             pen = DrawHint(canvas, pen, "↑ ↓", MenuText.KeyChoose);
             pen = DrawHint(canvas, pen, _texts[MenuText.KeySpace], MenuText.KeySwitch);
+            pen = DrawHint(canvas, pen, "R", MenuText.KeyReload);
         }
         pen = DrawHint(canvas, pen, "Tab", MenuText.KeyTab);
-        pen = DrawHint(canvas, pen, "Enter", isAsking ? MenuText.KeyTurnOffTogether : MenuText.KeyApply);
+        MenuText enter = !isAsking ? MenuText.KeyApply : picture.AsksForRestart ? MenuText.KeyReload : MenuText.KeyTurnOffTogether;
+        pen = DrawHint(canvas, pen, "Enter", enter);
         DrawHint(canvas, pen, "F10", MenuText.KeyClose);
     }
 
@@ -329,6 +333,41 @@ internal sealed class ModMenuPainter
         }
     }
 
+    private static void DrawRestart(IUiCanvas canvas, MenuPicture picture, string label)
+    {
+        const float KeyFromTheLeft = 16f;
+        const float LabelFromTheLeft = 36f;
+        const float Around = 8f;
+        UiRect area = MenuLayout.Restart;
+        bool works = picture.RestartWorks;
+        if (works)
+        {
+            bool isHovered = picture.Hovered.Part == MenuPart.Restart;
+            bool isPressed = isHovered && picture.Pressed.Part == MenuPart.Restart;
+            canvas.Fill(area, isPressed ? MenuStyle.Edge : isHovered ? MenuStyle.LineHovered : MenuStyle.Line, ButtonCut);
+        }
+        else
+        {
+            canvas.Border(area, 1f, MenuStyle.Line, ButtonCut);
+        }
+        if (picture.Focus == MenuFocus.Restart)
+            DrawRing(canvas, area);
+
+        float middle = area.Top + area.Height / 2f;
+        canvas.Text(
+            "R", area.Left + KeyFromTheLeft, OnMiddle(canvas, middle, MenuStyle.HintKey), MenuStyle.HintKey,
+            works ? MenuStyle.Accent : MenuStyle.Off);
+        canvas.Text(
+            label, area.Left + LabelFromTheLeft, OnMiddle(canvas, middle, MenuStyle.Button), MenuStyle.Button,
+            works ? MenuStyle.Body : MenuStyle.Off, area.Width - LabelFromTheLeft - Around);
+    }
+
+    private static void DrawRing(IUiCanvas canvas, in UiRect area)
+    {
+        var ring = new UiRect(area.Left - 4f, area.Top - 4f, area.Width + 8f, area.Height + 8f);
+        canvas.Border(ring, 2f, MenuStyle.High, new UiCut(11f, 11f));
+    }
+
     private static void DrawButton(
         IUiCanvas canvas, MenuPicture picture, in UiRect area, MenuPart part, string label, bool works)
     {
@@ -355,10 +394,7 @@ internal sealed class ModMenuPainter
 
         MenuFocus focus = isPrimary ? MenuFocus.Primary : MenuFocus.Secondary;
         if (works && picture.Focus == focus)
-        {
-            var ring = new UiRect(area.Left - 4f, area.Top - 4f, area.Width + 8f, area.Height + 8f);
-            canvas.Border(ring, 2f, MenuStyle.High, new UiCut(11f, 11f));
-        }
+            DrawRing(canvas, area);
         float left = area.Left + (area.Width - canvas.Fonts.Measure(label, MenuStyle.Button)) / 2f;
         canvas.Text(label, left, OnMiddle(canvas, area.Top + area.Height / 2f, MenuStyle.Button), MenuStyle.Button, text);
     }

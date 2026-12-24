@@ -140,6 +140,22 @@ public sealed class MenuTextsTests
     public void TheLanguage_IsTheNamedOne_OrThatOfTheSystem(string? named, string system, string expected)
         => Launcher.ModMenu.Languages.Choose(named, CultureInfo.GetCultureInfo(system)).ToString().Should().Be(expected);
 
+    /// <summary>What the key R answers with stands in one line of the footer.</summary>
+    [Fact]
+    public void WhyThereIsNoRestart_FitsTheFooter()
+    {
+        foreach (Language language in ScreenHarness.Languages)
+        {
+            MenuTexts texts = MenuTexts.In(language);
+            foreach (MenuText text in new[]
+                { MenuText.ReloadNotWhileRunning, MenuText.StartAnew, MenuText.LeavesAtFault, MenuText.NeededByLocked })
+            {
+                ScreenHarness.Fonts.Measure(texts.With(text, Name), MenuStyle.FooterSecond)
+                    .Should().BeLessThanOrEqualTo(MenuLayout.FooterTextWidth, $"{language} {text}");
+            }
+        }
+    }
+
     private static int LinesOf(string text, Place place) => place.Lines == 1
         ? ScreenHarness.Fonts.Measure(text, place.Style) <= place.Width ? 1 : 2
         : ScreenHarness.Fonts.CountLines(text, place.Style, place.Width);
@@ -161,7 +177,7 @@ public sealed class MenuTextsTests
         Add(MenuStyle.Summary, 400f, 1, [], MenuText.BackToGame, MenuText.PleaseWait, MenuText.KeyKeep);
         Add(MenuStyle.HintKey, 60f, 1, [], MenuText.KeySpace);
         Add(MenuStyle.Hint, 200f, 1, [], MenuText.KeyChoose, MenuText.KeySwitch, MenuText.KeyApply, MenuText.KeyTab, MenuText.KeyClose,
-            MenuText.KeyTurnOffTogether);
+            MenuText.KeyTurnOffTogether, MenuText.KeyReload);
         Add(MenuStyle.Column, MenuLayout.VersionWidth, 1, [], MenuText.ColumnMod, MenuText.ColumnVersion);
         Add(MenuStyle.Column, MenuLayout.StateWidth, 1, [], MenuText.ColumnState);
         Add(MenuStyle.Group, MenuLayout.NameWidth, 1, [], MenuText.PartsOfTheGame);
@@ -169,18 +185,22 @@ public sealed class MenuTextsTests
             MenuText.StateRunning, MenuText.StateOff, MenuText.StateBroken, MenuText.StateRefused, MenuText.StateUnreadable,
             MenuText.StateRepeated);
         // Two thirds of the row stay for the name.
-        Add(MenuStyle.Tag, MenuLayout.NameWidth / 3f - 24f, 1, [], MenuText.WillTurnOn, MenuText.WillTurnOff, MenuText.WillReload);
+        Add(MenuStyle.Tag, MenuLayout.NameWidth / 3f - 24f, 1, [], MenuText.WillTurnOn, MenuText.WillTurnOff, MenuText.WillReload,
+            MenuText.NewOnDisk);
         Add(MenuStyle.MessageTitle, Message, 1, [], MenuText.Waiting, MenuText.NoMods, MenuText.DiskFailure);
         Add(MenuStyle.Sentence, Message, 4, [], MenuText.NoModsAdvice, MenuText.DiskFailureAdvice);
         // With a margin to the cut corners.
         Add(MenuStyle.Button, MenuLayout.Secondary.Width - 24f, 1, [], MenuText.Cancel, MenuText.Close, MenuText.Keep);
         Add(MenuStyle.Button, MenuLayout.Primary.Width - 24f, 1, [], MenuText.Apply, MenuText.TurnOffTogether, MenuText.TryAgain);
+        // Behind the key, with a margin to the cut corner.
+        Add(MenuStyle.Button, MenuLayout.Restart.Width - 36f - 8f, 1, [], MenuText.ReloadButton, MenuText.ReloadButtonUndo);
         Add(MenuStyle.Footer, footer, 1, [2, Name, $"{Name}, {Name}"],
             MenuText.NothingChanges, MenuText.On, MenuText.Off, MenuText.OffBroken, MenuText.Reload, MenuText.OnCount, MenuText.OffCount,
-            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.Refused,
-            MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount);
+            MenuText.OffBrokenCount, MenuText.ReloadCount, MenuText.OthersNeedIt, MenuText.OthersNeedItCount, MenuText.ReloadTogether,
+            MenuText.NothingChanged, MenuText.RefusedInPart, MenuText.AlreadyOff, MenuText.AlreadyOffCount, MenuText.OldVersionRunsOn);
         Add(MenuStyle.FooterSecond, footer, 1, [2, Name, $"{Name}, {Name}"],
-            MenuText.HowToAdd, MenuText.OnTogether, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf);
+            MenuText.HowToAdd, MenuText.OnTogether, MenuText.SeeTheReason, MenuText.TurnOffAll, MenuText.RefusedAdvice, MenuText.DoneOf,
+            MenuText.ReloadKeepsWorld, MenuText.WorldWasWritten);
         // It stands in the footer too, which is wider.
         Add(MenuStyle.FooterSecond, Card, 1, [], MenuText.ChoiceLasts);
         Add(MenuStyle.Footer, footer, 1, [Name],
@@ -207,6 +227,8 @@ public sealed class MenuTextsTests
             MenuText.RefusedMod, MenuText.NoteOptional, MenuText.NoteTypes, MenuText.NoteUnload, MenuText.NoteMemory,
             MenuText.CannotBeReadAdvice, MenuText.SeveralTimesAdvice, MenuText.OnAfterRestart, MenuText.NeedsAbsentMods,
             MenuText.RefusedForAnother);
+        // In the details and, without it, as a line of the footer.
+        Add(MenuStyle.Sentence, Box, 4, [], MenuText.NewOnDiskAdvice, MenuText.NewOnDiskShared, MenuText.ReloadNotWhileRunning);
         Add(MenuStyle.Sentence, Box, 1, [55], MenuText.AndMore);
         Add(MenuStyle.Sentence, Card, 3, [2, $"{Name}, {Name}"],
             MenuText.DoneOn, MenuText.DoneOff, MenuText.DoneOffBroken, MenuText.DoneReload);

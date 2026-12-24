@@ -28,7 +28,8 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
   `ManifestRules`). For a switch an optional dependency counts as needed when it is the one that gives a
   capability the mod requires; a reload takes along every running mod that names the reloaded one, because each can
-  hold what it gave. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
+  hold what it gave. `ModChoice` keeps the marks of the player apart from those that came along, so that taking one
+  away takes along only what came with it. The obstacles are data (`SwitchObstacle`), for a screen in any language. The pipeline judges the
   batch again, and names a mod that it cannot load by its path; `CommitResult` names it by its id.
 - The pipeline judges the manifests before it unloads or loads anything, by the same rules. So a refusal that can
   be known leaves everything as it was, the mods at fault included.
@@ -131,5 +132,5 @@ title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version.'
+last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version; whose mark of a reload goes with which.'
 ---

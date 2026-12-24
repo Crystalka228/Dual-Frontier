@@ -15,7 +15,11 @@ public sealed class ModMenuAtRestTests
     [Fact]
     public void AMenuAtRest_KeepsItsDrawing_AndTakesNoMemory()
     {
-        foreach (string scene in new[] { "mockup", "many-mods", "no-mods", "disk-failure", "refused", "mark-of-a-fault", "shipped-game" })
+        foreach (string scene in new[]
+        {
+            "mockup", "many-mods", "no-mods", "disk-failure", "refused", "mark-of-a-fault", "shipped-game", "marked-for-restart",
+            "new-version", "refused-reload",
+        })
         {
             using ScreenHarness screen = Scenes.All[scene](Language.Russian);
             screen.Frame();

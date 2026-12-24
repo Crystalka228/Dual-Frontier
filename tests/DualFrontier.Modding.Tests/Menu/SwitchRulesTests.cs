@@ -240,6 +240,78 @@ public sealed class SwitchRulesTests
     }
 
     [Fact]
+    public void ASecondReload_TakesAwayTheMarksThatCameAlong()
+    {
+        const string Far = "tests.rules.far";
+        using var menu = new MenuHarness();
+        menu.Start(
+            MenuHarness.Manifest(Base),
+            MenuHarness.Manifest(Mod, needs: ModDependency.Optional(Base)),
+            MenuHarness.Manifest(Far, needs: ModDependency.Required(Mod)));
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Base, withOthers: true).Should().Be(ToggleResult.Toggled);
+
+        menu.Row(Base).Reload!.Others.Should().BeEmpty("nothing stands on a mod that came along only because of it");
+        menu.Controller.Reload(Base).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.GetEditableState().Should().OnlyContain(row => row.Change == ModChange.None);
+    }
+
+    [Fact]
+    public void ASecondReload_KeepsAMarkThePlayerMade()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Base), MenuHarness.Manifest(Mod, needs: ModDependency.Optional(Base)));
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Mod).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Reload(Base).Should().Be(ToggleResult.Toggled, "the one that holds it is marked already");
+
+        menu.Controller.Reload(Base).Should().Be(ToggleResult.Toggled);
+
+        menu.Row(Base).Change.Should().Be(ModChange.None);
+        menu.Row(Mod).Change.Should().Be(ModChange.Reload);
+    }
+
+    /// <summary>A mark that the player has taken back is no mark of his any more.</summary>
+    [Fact]
+    public void ASecondReload_TakesAwayAMarkThePlayerHadMadeAndTakenBack()
+    {
+        using var menu = new MenuHarness();
+        menu.Start(MenuHarness.Manifest(Base), MenuHarness.Manifest(Mod, needs: ModDependency.Optional(Base)));
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Mod).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Reload(Mod).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Reload(Base, withOthers: true).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.Reload(Base).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.GetEditableState().Should().OnlyContain(row => row.Change == ModChange.None);
+    }
+
+    [Fact]
+    public void ASecondReload_KeepsAMarkThatAnotherMarkedModTakesAlong()
+    {
+        const string Other = "tests.rules.other";
+        using var menu = new MenuHarness();
+        menu.Start(
+            MenuHarness.Manifest(Base),
+            MenuHarness.Manifest(Other),
+            MenuHarness.Manifest(Mod, needs: [ModDependency.Optional(Base), ModDependency.Optional(Other)]));
+        menu.Controller.BeginEditing();
+        menu.Controller.Reload(Base, withOthers: true).Should().Be(ToggleResult.Toggled);
+        menu.Controller.Reload(Other).Should().Be(ToggleResult.Toggled);
+
+        menu.Controller.Reload(Base).Should().Be(ToggleResult.Toggled);
+
+        menu.Row(Base).Change.Should().Be(ModChange.None);
+        menu.Row(Other).Change.Should().Be(ModChange.Reload);
+        menu.Row(Mod).Change.Should().Be(ModChange.Reload, "it holds what the other one gave it");
+
+        menu.Controller.Reload(Other).Should().Be(ToggleResult.Toggled);
+        menu.Controller.GetEditableState().Should().OnlyContain(row => row.Change == ModChange.None);
+    }
+
+    [Fact]
     public void ASwitchOff_DoesNotTakeThatModAlong()
     {
         using var menu = new MenuHarness();

@@ -20,7 +20,10 @@ internal sealed class MenuItem
 
     public Tone StateTone { get; init; }
 
-    /// <summary>What the commit will do with the mod, in a word; null when nothing.</summary>
+    /// <summary>
+    /// What the commit will do with the mod, in a word, or, when nothing, that the disk holds another version of it;
+    /// null when neither.
+    /// </summary>
     public string? Tag { get; init; }
 
     public Tone TagTone { get; init; }

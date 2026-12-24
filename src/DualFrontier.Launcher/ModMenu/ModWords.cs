@@ -38,8 +38,32 @@ internal sealed class ModWords
             boxes.Add(ReasonsOf(mod));
         if (RemarksOn(mod, warnings) is { } remarks)
             boxes.Add(remarks);
-        return new MenuDetails(item.Name, $"{mod.ModId} {mod.Manifest.Version}", boxes, FactsOf(mod));
+        return new MenuDetails(item.Name, $"{mod.ModId} {mod.Manifest.Version}", boxes, FactsOf(mod))
+        {
+            Description = DescriptionOf(mod.Manifest),
+            HasRestart = mod.Reload is not null,
+        };
     }
+
+    /// <summary>
+    /// What the key of a restart says on a mod that has none to mark; null when there is nothing to say, because it does
+    /// not run or is marked already.
+    /// </summary>
+    internal string? NoRestartOf(MenuItem item)
+    {
+        EditableModInfo mod = item.Mod!;
+        if (mod.Reload is not null)
+            return null;
+        if (mod is { IsCurrentlyActive: true, Manifest.Kind: ModKind.Shared })
+            return _texts[MenuText.ReloadNotWhileRunning];
+        if (!item.IsBroken || mod.Change == ModChange.Reload)
+            return null;
+        return _texts[mod is { IsPendingActive: false, Switch.IsPossible: true } ? MenuText.StartAnew : MenuText.LeavesAtFault];
+    }
+
+    /// <summary>One obstacle to a restart as a sentence.</summary>
+    internal string SentenceOfRestart(SwitchObstacle obstacle, EditableModInfo mod)
+        => obstacle.Kind == SwitchObstacleKind.NeedsRestart ? _texts[MenuText.ReloadNotWhileRunning] : SentenceOf(obstacle, mod);
 
     /// <summary>One obstacle as a sentence.</summary>
     internal string SentenceOf(SwitchObstacle obstacle, EditableModInfo mod)
@@ -171,7 +195,9 @@ internal sealed class ModWords
         IReadOnlyList<string> sentences = error.ModId == mod.ModId
             ? [SentenceOf(error)]
             : [_texts.With(MenuText.RefusedForAnother, _list.NameOf(error.ModId)), SentenceOf(error)];
-        return new DetailsBox(Tone.Bad, _texts[MenuText.NotTurnedOn], sentences, error.Message);
+        // A mod that runs already was to be restarted, and goes on as it was.
+        MenuText title = mod.IsCurrentlyActive ? MenuText.NothingChanged : MenuText.NotTurnedOn;
+        return new DetailsBox(Tone.Bad, _texts[title], sentences, error.Message);
     }
 
     private DetailsBox FaultOf(MenuItem item, EditableModInfo mod, ModFault fault)
@@ -248,6 +274,8 @@ internal sealed class ModWords
     {
         var sentences = new List<string>();
         string? verbatim = null;
+        if (NewVersionOf(mod) is { } newVersion)
+            sentences.Add(_texts[newVersion]);
         foreach (ValidationWarning warning in warnings)
         {
             if (warning.ModId != mod.ModId)
@@ -260,6 +288,29 @@ internal sealed class ModWords
         return sentences.Count == 0 && verbatim is null
             ? null
             : new DetailsBox(Tone.Warning, _texts[MenuText.Notes], sentences, verbatim) { Weight = DetailsWeight.Remarks };
+    }
+
+    // When another version on the disk can be taken. A mod that is marked for a restart takes it anyway, and one that
+    // is turned off or at fault says nothing: it is loaded from the disk when it comes in again.
+    private static MenuText? NewVersionOf(EditableModInfo mod)
+    {
+        if (!mod.NewVersionOnDisk)
+            return null;
+        if (mod.Manifest.Kind == ModKind.Shared)
+            return MenuText.NewOnDiskShared;
+        return mod.Reload switch
+        {
+            { IsPossible: false } => MenuText.ReloadNotWhileRunning,
+            { IsPossible: true } when mod.Change == ModChange.None => MenuText.NewOnDiskAdvice,
+            _ => null,
+        };
+    }
+
+    // In the language of the menu, and as one paragraph: the details break it where their width asks for it.
+    private string DescriptionOf(ModManifest manifest)
+    {
+        string? said = manifest.Description.In(_texts.Language == Language.Russian ? "ru" : "en");
+        return said?.ReplaceLineEndings(" ").Trim() ?? "";
     }
 
     private List<DetailsFact> FactsOf(EditableModInfo mod)

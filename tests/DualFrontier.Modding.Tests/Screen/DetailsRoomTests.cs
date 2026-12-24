@@ -79,6 +79,47 @@ public sealed class DetailsRoomTests
         }
     }
 
+    /// <summary>The button of a restart takes the foot of the details, and the text ends above it.</summary>
+    [Fact]
+    public void WithTheButtonOfARestart_TheTextEndsAboveIt()
+    {
+        foreach (Language language in ScreenHarness.Languages)
+        {
+            using ScreenHarness screen = Scenes.Open(new ScreenHarness(
+                Scenes.WithAFault(Scenes.Game(), string.Join(' ', Enumerable.Repeat("word", 300))), language));
+            screen.GoTo(Scenes.Broken);
+            screen.Picture.Restart.Should().BeNull("a mod at fault has no restart of its own");
+
+            using ScreenHarness runs = Scenes.Open(new ScreenHarness(Scenes.Game(), language)).GoTo(Scenes.Broken);
+            runs.Picture.Restart.Should().NotBeNull();
+            Drawn[] text = [.. runs.Draw().All.Where(drawn => drawn.Shown is { Length: > 0 }
+                && drawn.Area.Left >= MenuLayout.Details.Left && drawn.Area.Top > MenuLayout.Header.Bottom
+                && drawn.Area.Top < MenuLayout.Footer.Top && !MenuLayout.Restart.Contains(drawn.Area.Left, drawn.Area.Top + 2f))];
+            text.Should().OnlyContain(drawn => drawn.Area.Bottom <= 541f);
+        }
+    }
+
+    /// <summary>What a long mod says is more than the smaller room holds, and the button stays where it is.</summary>
+    [Fact]
+    public void TheSmallerRoom_IsKept_WhateverThereIsToSay()
+    {
+        var painter = new DetailsPainter();
+        for (int sentences = 1; sentences <= 12; sentences++)
+        {
+            var canvas = new RecordingCanvas(ScreenHarness.Fonts);
+            string[] said = [.. Enumerable.Range(1, sentences).Select(i => $"Sentence {i} of a box that says a lot about the mod.")];
+            painter.Draw(canvas, new MenuDetails(
+                "Name", "id", [new DetailsBox(Tone.Warning, "Remarks", said) { Weight = DetailsWeight.Remarks }],
+                [new DetailsFact("Author", "Somebody"), new DetailsFact("Needs mods", "none")])
+            {
+                HasRestart = true,
+                Description = string.Join(' ', Enumerable.Repeat("described", 60)),
+            });
+
+            canvas.All.Max(drawn => drawn.Area.Bottom).Should().BeLessThanOrEqualTo(541f, $"{sentences} sentences");
+        }
+    }
+
     /// <summary>Six ids of a common length: the player has to find every one of them.</summary>
     [Fact]
     public void AbsentMods_ShareOneSentence_ThatNamesThemAll()

@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2A 2026-12-24: F-118 and F-119 received; F-58, F-100 and F-115 have a dated line.'
+  last_review_event: 'UI_2A 2026-12-24: F-118 and F-119 received; F-58 and F-100 have a dated line; F-115 closed and moved to the archive.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1477,13 +1477,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-11-22
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 received.'
-  last_review_date: 2026-12-23
+  last_review_event: 'UI_2A 2026-12-24: F-115 received.'
+  last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
   path: docs/MIGRATION_PROGRESS.md
@@ -5592,7 +5592,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version.'
+  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version; whose mark of a reload goes with which.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5738,14 +5738,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-23
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: Launcher mod menu module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: written with the module.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2A 2026-12-24: the key and the button of a restart, the description, what a refusal leaves.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier

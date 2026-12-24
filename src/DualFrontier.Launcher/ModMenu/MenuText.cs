@@ -24,6 +24,7 @@ internal enum MenuText
     KeyClose,
     KeyKeep,
     KeyTurnOffTogether,
+    KeyReload,
 
     // The list.
     ColumnMod,
@@ -39,6 +40,7 @@ internal enum MenuText
     WillTurnOn,
     WillTurnOff,
     WillReload,
+    NewOnDisk,
 
     // In place of the list.
     Waiting,
@@ -54,6 +56,8 @@ internal enum MenuText
     Keep,
     TurnOffTogether,
     TryAgain,
+    ReloadButton,
+    ReloadButtonUndo,
 
     // The footer: what Apply will do, with the names or, when they are too long, with their number.
     NothingChanges,
@@ -71,12 +75,16 @@ internal enum MenuText
     OthersNeedIt,
     OthersNeedItCount,
     TurnOffAll,
+    ReloadKeepsWorld,
+    ReloadTogether,
     ChoiceLasts,
-    Refused,
+    NothingChanged,
     RefusedInPart,
     AlreadyOff,
     AlreadyOffCount,
     RefusedAdvice,
+    OldVersionRunsOn,
+    WorldWasWritten,
 
     // The steps of a commit, with the name of the mod.
     StepUnloading,
@@ -127,6 +135,7 @@ internal enum MenuText
     AsksTooMuch,
     LibraryThatRuns,
     NeededByLocked,
+    ReloadNotWhileRunning,
     IsRepeated,
     IsGone,
 
@@ -159,6 +168,8 @@ internal enum MenuText
     NoteTypes,
     NoteUnload,
     NoteMemory,
+    NewOnDiskAdvice,
+    NewOnDiskShared,
 
     // A folder that holds no mod the game can load.
     CannotBeRead,

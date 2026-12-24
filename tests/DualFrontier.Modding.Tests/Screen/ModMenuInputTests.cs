@@ -132,6 +132,8 @@ public sealed class ModMenuInputTests
     public void Tab_GoesRoundTheButtonsThatWork_AndTheyArePressedWithEnterAndSpace()
     {
         using ScreenHarness screen = Scenes.Open(new ScreenHarness(Scenes.Game()));
+        // A row without the button of a restart, which would be a stop of its own.
+        screen.GoTo(Scenes.Weather);
         screen.Press(Key.Tab).Picture.Focus.Should().Be(MenuFocus.Secondary);
         screen.Press(Key.Tab).Picture.Focus.Should().Be(MenuFocus.List, "Apply can do nothing");
 

@@ -74,6 +74,7 @@ internal sealed class ModChoice
     {
         ReadPipeline();
         _wish.Reload.IntersectWith(_loadOrder);
+        _wish.Marked.IntersectWith(_loadOrder);
         _wish.Chosen.ExceptWith(_spent);
         foreach (string modId in _atFault)
         {
@@ -130,7 +131,10 @@ internal sealed class ModChoice
     /// </summary>
     public ModSwitch? JudgeReload(string modId) => PlanReload(modId)?.Switch;
 
-    /// <summary>Marks the mod and the others for a reload, or takes the mark away.</summary>
+    /// <summary>
+    /// Marks the mod and the others for a reload, or takes the mark away, and with it the marks that came only with
+    /// it.
+    /// </summary>
     public void Reload(string modId)
     {
         if (PlanReload(modId) is not { } plan)
@@ -305,6 +309,7 @@ internal sealed class ModChoice
                 else
                     others.Add(dependent);
             }
+            after.Marked.Add(modId);
             after.Reload.Add(modId);
             after.Reload.UnionWith(others);
         }
@@ -316,8 +321,7 @@ internal sealed class ModChoice
                     && HoldersOf(provider, asItRuns).Contains(modId))
                     others.Add(provider);
             }
-            after.Reload.Remove(modId);
-            after.Reload.ExceptWith(others);
+            Unmark(modId, others, after, asItRuns);
         }
         if (obstacles.Count > 0)
             return PlanOf(obstacles, others, after);
@@ -338,6 +342,29 @@ internal sealed class ModChoice
 
     private static Plan PlanOf(List<SwitchObstacle> obstacles, List<string> others, Wish after)
         => new(new ModSwitch(obstacles, obstacles.Count > 0 ? Array.Empty<string>() : others), after);
+
+    // With the mod go the marks of those it must not stay beside, and then those that came only with one of them. A
+    // mark of the player stays, and so does one that a mod takes along which keeps its own.
+    private void Unmark(string modId, List<string> providers, Wish wish, Wish asItRuns)
+    {
+        var gone = new List<string>(providers) { modId };
+        wish.Marked.ExceptWith(gone);
+        wish.Reload.ExceptWith(gone);
+
+        var cameWithThem = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string one in gone)
+            cameWithThem.UnionWith(HoldersOf(one, asItRuns));
+        cameWithThem.ExceptWith(wish.Marked);
+
+        var heldByTheRest = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string marked in wish.Reload)
+        {
+            if (!cameWithThem.Contains(marked))
+                heldByTheRest.UnionWith(HoldersOf(marked, asItRuns));
+        }
+        cameWithThem.ExceptWith(heldByTheRest);
+        wish.Reload.ExceptWith(cameWithThem);
+    }
 
     private void TakeOut(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
@@ -767,6 +794,9 @@ internal sealed class ModChoice
         /// <summary>Those of them that run and shall be loaded anew.</summary>
         public HashSet<string> Reload { get; private set; } = new(StringComparer.Ordinal);
 
+        /// <summary>Those to be loaded anew that the player marked; the rest of them came with one of these.</summary>
+        public HashSet<string> Marked { get; private set; } = new(StringComparer.Ordinal);
+
         /// <summary>Those that are chosen only because another one needs them.</summary>
         public HashSet<string> CameAlong { get; private set; } = new(StringComparer.Ordinal);
 
@@ -781,6 +811,7 @@ internal sealed class ModChoice
         {
             Chosen = new HashSet<string>(other.Chosen, StringComparer.Ordinal);
             Reload = new HashSet<string>(other.Reload, StringComparer.Ordinal);
+            Marked = new HashSet<string>(other.Marked, StringComparer.Ordinal);
             CameAlong = new HashSet<string>(other.CameAlong, StringComparer.Ordinal);
         }
 
@@ -788,6 +819,7 @@ internal sealed class ModChoice
         {
             Chosen.Remove(modId);
             Reload.Remove(modId);
+            Marked.Remove(modId);
             CameAlong.Remove(modId);
         }
     }

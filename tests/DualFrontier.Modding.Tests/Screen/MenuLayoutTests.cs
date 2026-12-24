@@ -19,6 +19,7 @@ public sealed class MenuLayoutTests
         foreach (UiRect part in new[]
         {
             MenuLayout.Header, MenuLayout.List, MenuLayout.Details, MenuLayout.Footer, MenuLayout.Primary, MenuLayout.Secondary,
+            MenuLayout.Restart,
         })
         {
             part.Left.Should().BeGreaterThanOrEqualTo(panel.Left);
@@ -49,6 +50,20 @@ public sealed class MenuLayoutTests
                     .Should().Be(isShown ? new MenuTarget(MenuPart.Switch, row) : default);
             }
         }
+    }
+
+    /// <summary>The button lies at the foot of the details, and is there only while it is shown.</summary>
+    [Fact]
+    public void TheButtonOfARestart_LiesAtTheFootOfTheDetails_AndIsPointedAtOnlyWhileShown()
+    {
+        UiRect button = MenuLayout.Restart;
+        button.Should().Be(new UiRect(815f, 553f, 190f, 36f));
+        button.Left.Should().Be(MenuLayout.Details.Left);
+        button.Bottom.Should().Be(MenuLayout.Details.Bottom);
+        float x = button.Left + button.Width / 2f, y = button.Top + button.Height / 2f;
+
+        MenuLayout.At(x, y, 0f, Rows, Group, restartShown: true).Should().Be(new MenuTarget(MenuPart.Restart));
+        MenuLayout.At(x, y, 0f, Rows, Group).Should().Be(default(MenuTarget));
     }
 
     [Fact]

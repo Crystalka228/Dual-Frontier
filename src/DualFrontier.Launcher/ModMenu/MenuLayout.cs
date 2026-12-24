@@ -19,6 +19,9 @@ internal enum MenuPart
 
     /// <summary>The right button: what Enter does.</summary>
     Primary,
+
+    /// <summary>The button below the details, which marks a mod for a restart.</summary>
+    Restart,
 }
 
 /// <summary>A place in the menu.</summary>
@@ -50,6 +53,9 @@ internal static class MenuLayout
 
     public static readonly UiRect Primary = new(Panel.Right - 1f - Margin - 190f, 622f, 190f, 42f);
     public static readonly UiRect Secondary = new(Primary.Left - 14f - 130f, Primary.Top, 130f, Primary.Height);
+
+    /// <summary>The button at the foot of the details, shown for a mod that runs; the text ends above it.</summary>
+    public static readonly UiRect Restart = new(Details.Left, Details.Bottom - 36f, 190f, 36f);
 
     public const float NameLeft = 69f;
     public const float NameWidth = 383f;
@@ -109,9 +115,11 @@ internal static class MenuLayout
     /// <summary>How many rows fit into the list.</summary>
     public static int RowsOfAPage => (int)(List.Height / RowHeight);
 
-    /// <summary>What lies at a place of the design.</summary>
-    public static MenuTarget At(float x, float y, float scroll, int rows, int group)
+    /// <summary>What lies at a place of the design; the button of a restart only while <paramref name="restartShown"/>.</summary>
+    public static MenuTarget At(float x, float y, float scroll, int rows, int group, bool restartShown = false)
     {
+        if (restartShown && Restart.Contains(x, y))
+            return new MenuTarget(MenuPart.Restart);
         if (Primary.Contains(x, y))
             return new MenuTarget(MenuPart.Primary);
         if (Secondary.Contains(x, y))

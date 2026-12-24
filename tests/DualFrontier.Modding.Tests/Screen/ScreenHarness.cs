@@ -30,15 +30,18 @@ internal sealed class ScreenHarness : IDisposable
     /// <param name="language">What the menu speaks.</param>
     /// <param name="warnings">What the start has warned about.</param>
     /// <param name="transitions">How long a transition lasts; none by default, so that a frame shows its end.</param>
+    /// <param name="controller">A controller over the engine of the mods, for a test that needs its own.</param>
     internal ScreenHarness(
-        MenuHarness mods, Language language = Language.English, ValidationWarning[]? warnings = null, double transitions = 0d)
+        MenuHarness mods, Language language = Language.English, ValidationWarning[]? warnings = null, double transitions = 0d,
+        ModMenuController? controller = null)
     {
         Mods = mods;
+        Controller = controller ?? mods.Controller;
         _engineLog = new EngineLog(() => TextWriter.Null, () => _log);
         Texts = MenuTexts.In(language);
         Screen = new ModMenuScreen(
             new MenuEngine(
-                mods.Controller, () => Tick, () => mods.Engine.Faults.Revision, mods.Engine.Faults.ReadFaults,
+                Controller, () => Tick, () => mods.Engine.Faults.Revision, mods.Engine.Faults.ReadFaults,
                 warnings ?? [], _engineLog),
             Texts, () => UiViewport.Fit(Window.Width, Window.Height), transitions);
     }
@@ -48,6 +51,9 @@ internal sealed class ScreenHarness : IDisposable
     internal static IReadOnlyList<Language> Languages { get; } = Enum.GetValues<Language>();
 
     internal MenuHarness Mods { get; }
+
+    /// <summary>The controller the menu is over: that of the mods, unless a test brought its own.</summary>
+    internal ModMenuController Controller { get; }
     internal ModMenuScreen Screen { get; }
     internal MenuTexts Texts { get; }
     internal long Tick { get; set; } = 3000;
@@ -75,7 +81,7 @@ internal sealed class ScreenHarness : IDisposable
 
     internal ScreenHarness Frame(float seconds = FrameTime)
     {
-        Mods.Controller.Update();
+        Controller.Update();
         Screen.Update(seconds);
         return this;
     }
@@ -86,7 +92,7 @@ internal sealed class ScreenHarness : IDisposable
         SpinWait.SpinUntil(() =>
         {
             Frame();
-            return Mods.Controller.State != ModMenuState.Committing;
+            return Controller.State != ModMenuState.Committing;
         }, Patience).Should().BeTrue();
         return this;
     }

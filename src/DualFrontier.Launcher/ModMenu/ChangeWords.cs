@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using DualFrontier.Application.Modding;
 
 namespace DualFrontier.Launcher.ModMenu;
@@ -40,15 +41,31 @@ internal static class ChangeWords
     }
 
     /// <summary>
-    /// What has become of a refused commit: whether anything of it was done, and which mods are off by it. A
-    /// refusal undoes no unload.
+    /// What has become of a refused commit: whether anything of it was done, which mods are off by it, and which run on
+    /// in the version they were to be loaded anew from. A refusal turns off nothing but the mods at fault.
     /// </summary>
     public static IReadOnlyList<ChangeClause> Refused(CommitResult result, MenuList list, MenuTexts texts)
     {
-        bool isUndone = result.NewlyInactiveModIds.Count == 0;
-        string what = texts[isUndone ? MenuText.Refused : MenuText.RefusedInPart];
+        bool hasTurnedNothingOff = result.NewlyInactiveModIds.Count == 0;
+        string what = texts[hasTurnedNothingOff ? MenuText.NothingChanged : MenuText.RefusedInPart];
         var clauses = new List<ChangeClause> { new(Tone.Bad, what, what) };
         Add(clauses, Tone.Warning, list.NamesOf(result.NewlyInactiveModIds), MenuText.AlreadyOff, MenuText.AlreadyOffCount, texts);
+
+        var old = new List<string>();
+        foreach (MenuItem item in list.Items)
+        {
+            // The mark of a restart stays after a refusal.
+            if (item.Mod is { Change: ModChange.Reload, IsCurrentlyActive: true })
+                old.Add(item.Name);
+        }
+        if (old.Count > 0)
+        {
+            string text = texts.Counted(MenuText.OldVersionRunsOn, old.Count, texts.List(old));
+            string shorter = old.Count == 1
+                ? text
+                : texts.Counted(MenuText.OldVersionRunsOn, old.Count, old.Count.ToString(CultureInfo.InvariantCulture));
+            clauses.Add(new ChangeClause(Tone.Plain, text, shorter));
+        }
         return clauses;
     }
 

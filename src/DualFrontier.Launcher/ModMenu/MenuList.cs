@@ -162,7 +162,8 @@ internal sealed class MenuList
             ModChange.PutIn => (MenuText.WillTurnOn, Tone.Good),
             ModChange.TakeOut => (MenuText.WillTurnOff, Tone.Warning),
             ModChange.Reload => (MenuText.WillReload, Tone.Accent),
-            _ => ((MenuText?)null, Tone.Quiet),
+            // A row has one tag, and what the commit will do goes before what is on the disk.
+            _ => mod.NewVersionOnDisk ? (MenuText.NewOnDisk, Tone.Warning) : ((MenuText?)null, Tone.Quiet),
         };
         return new MenuItem
         {
