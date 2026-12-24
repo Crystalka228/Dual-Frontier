@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.Marshalling;
@@ -160,12 +161,7 @@ public sealed class WeatherWaveGateTests
     public void ARefusedReloadOfWeather_LeavesTheTintOfTheStorm()
     {
         using var h = new ApplyHarness();
-        h.Apply(WeatherHarness.ContractsPath, WeatherHarness.WeatherPath).Success.Should().BeTrue();
-        while (h.Sink.Calls.Count == 0 || h.Sink.Calls[^1].Strength == 0f)
-        {
-            h.Ticks.CurrentTick.Should().BeLessThan(TicksPastFirstTransition * 20, "a weather that shows has to come");
-            h.Tick();
-        }
+        TickUntilTheWeatherShows(h);
         int painted = h.Sink.Calls.Count;
         string breaking = h.Add("tests.weather.breaking", api => api.RegisterWorldSeeder(
             _ => throw new InvalidOperationException("deliberate seeder failure")));
@@ -179,6 +175,45 @@ public sealed class WeatherWaveGateTests
             h.Tick();
         h.Sink.Calls.Should().HaveCountGreaterThan(painted, "the weather goes on");
         h.World.EntityCount.Should().Be(1);
+    }
+
+    /// <summary>
+    /// The earlier version takes its colour off when it is released, and the weather goes on. So the new one paints
+    /// what it finds. It is no change of the weather, and nobody may hear of one.
+    /// </summary>
+    [Fact]
+    public void AnAcceptedReloadOfWeather_KeepsTheTintOfTheStorm_AfterOneTick()
+    {
+        using var h = new ApplyHarness();
+        TickUntilTheWeatherShows(h);
+        (float R, float G, float B, float Strength) storm = h.Sink.Calls[^1];
+        int painted = h.Sink.Calls.Count;
+        int changes = 0;
+        ListenToTheWeather(h, () => changes++);
+
+        h.Exchange([WeatherHarness.WeatherPath], RegularId).Success.Should().BeTrue();
+        h.Tick();
+
+        h.Sink.Calls[^1].Should().Be(storm);
+        for (int i = 0; i < 20; i++)
+            h.Tick();
+        h.Sink.Calls.Should().HaveCount(painted + 2, "the one that left has cleared it, and the new one paints it once");
+        changes.Should().Be(0);
+        while (changes == 0 && h.Ticks.CurrentTick < TicksPastFirstTransition * 20)
+            h.Tick();
+        changes.Should().Be(1, "a listener that hears nothing would prove nothing");
+    }
+
+    [Fact]
+    public void AFirstStart_InClearWeather_PaintsNothing()
+    {
+        using var h = new WeatherHarness();
+        h.ApplyWeatherPair().Success.Should().BeTrue();
+
+        h.Tick(200);
+
+        h.World.EntityCount.Should().Be(1, "the weather is there, and it is clear");
+        h.Sink.Calls.Should().BeEmpty();
     }
 
     /// <summary>
@@ -341,6 +376,26 @@ public sealed class WeatherWaveGateTests
             .WithMessage("*IModApi.RegisterComponent*",
                 "a mod type must be refused whether or not its context happens to be collectible");
     }
+
+    private static void TickUntilTheWeatherShows(ApplyHarness h)
+    {
+        h.Apply(WeatherHarness.ContractsPath, WeatherHarness.WeatherPath).Success.Should().BeTrue();
+        while (h.Sink.Calls.Count == 0 || h.Sink.Calls[^1].Strength == 0f)
+        {
+            h.Ticks.CurrentTick.Should().BeLessThan(TicksPastFirstTransition * 20, "a weather that shows has to come");
+            h.Tick();
+        }
+    }
+
+    // The event is of a mod, so the test cannot name its type.
+    private static void ListenToTheWeather(ApplyHarness h, Action onChange)
+        => typeof(WeatherWaveGateTests)
+            .GetMethod(nameof(Listen), BindingFlags.Static | BindingFlags.NonPublic)!
+            .MakeGenericMethod(h.Loader.TryGetLoadedShared(SharedId)!.Assembly.GetType(EventFqn)!)
+            .Invoke(null, [h.Services.Pawns, onChange]);
+
+    private static void Listen<TEvent>(IEventBus bus, Action onChange) where TEvent : IEvent
+        => bus.Subscribe<TEvent>(_ => onChange());
 
     /// <summary>The component type of the loaded mod, which lives in the load context of that mod alone.</summary>
     private static Type ResolveWeatherComponentType(WeatherHarness h)

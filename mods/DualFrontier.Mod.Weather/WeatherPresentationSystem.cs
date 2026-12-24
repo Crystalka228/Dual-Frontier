@@ -1,13 +1,15 @@
 using System;
 using DualFrontier.Contracts.Attributes;
+using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Mod.Weather.Contracts;
 
 namespace DualFrontier.Mod.Weather;
 
 /// <summary>
-/// Turns a weather transition into a colour over the whole scene. It reads and writes no component: it listens and
-/// paints.
+/// Turns the weather into a colour over the whole scene. It listens for each change and paints it, and at its first
+/// tick it looks once whether there is a weather already: a mod that is loaded again finds the one it left behind, and
+/// no event tells of that, because nothing has changed.
 ///
 /// <para>
 /// <c>WeatherChangedEvent</c> belongs to the shared contracts mod, so the manifest of this mod declares
@@ -22,9 +24,9 @@ namespace DualFrontier.Mod.Weather;
 /// </para>
 /// </summary>
 [SystemAccess(
-    reads:  new Type[0],
+    reads:  new[] { typeof(WeatherStateComponent) },
     writes: new Type[0])]
-[TickRate(TickRates.NORMAL)]
+[TickRate(TickRates.REALTIME)]
 public sealed class WeatherPresentationSystem : ISimulationSystem
 {
     /// <summary>
@@ -45,22 +47,44 @@ public sealed class WeatherPresentationSystem : ISimulationSystem
     // given.
     private ISystemContext? _painted;
 
+    private bool _knowsTheWeather;
+
     /// <inheritdoc />
     public void Initialize(ISystemContext context)
-    {
-        context.Subscribe<WeatherChangedEvent>(evt =>
+        => context.Subscribe<WeatherChangedEvent>(evt =>
         {
-            (float r, float g, float b, float strength) = TintFor(evt.Kind);
-            _painted = context;
-
-            // A mild rain tints less than a downpour. The strength of Clear is 0, so it restores the scene exactly.
-            context.SetAmbientTint(r, g, b, strength * evt.Intensity);
+            _knowsTheWeather = true;
+            Paint(context, evt.Kind, evt.Intensity);
         });
-    }
 
-    /// <summary>Does nothing: all of this system's work is in its event handler.</summary>
+    /// <summary>
+    /// Paints, once, the weather that was there before this instance. Not in <see cref="Initialize"/>: the version that
+    /// this one replaces takes its colour off behind that. Each tick asks, so that the scene is not without its colour
+    /// until a slower rate is due.
+    /// </summary>
     public void Tick(ISystemContext context)
     {
+        if (_knowsTheWeather)
+            return;
+        _knowsTheWeather = true;
+
+        using SpanScope<WeatherStateComponent> span = context.AcquireSpan<WeatherStateComponent>();
+        foreach ((EntityId _, WeatherStateComponent state) in span.Pairs)
+        {
+            // The scene is clear as it is.
+            if ((WeatherKind)state.Kind != WeatherKind.Clear)
+                Paint(context, (WeatherKind)state.Kind, state.Intensity);
+            return;
+        }
+    }
+
+    private void Paint(ISystemContext context, WeatherKind kind, float intensity)
+    {
+        (float r, float g, float b, float strength) = TintFor(kind);
+        _painted = context;
+
+        // A mild rain tints less than a downpour. The strength of Clear is 0, so it restores the scene exactly.
+        context.SetAmbientTint(r, g, b, strength * intensity);
     }
 
     /// <summary>

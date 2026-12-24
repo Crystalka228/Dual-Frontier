@@ -5489,7 +5489,7 @@ documents:
   title: Mod Weather
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: it takes back only its own tint.'
+  last_review_event: 'UI_2A 2026-12-24: it takes back only its own tint and paints the weather it finds.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-WEATHER-CONTRACTS
   path: mods/DualFrontier.Mod.Weather.Contracts/README.md
