@@ -183,6 +183,24 @@ internal sealed class ModIntegrationPipeline
         return result;
     }
 
+    /// <summary>
+    /// The files that an active mod was loaded from, regular or shared, to compare them with what lies on the disk
+    /// now. Null when no active mod has the id, and for a mod that was built in memory.
+    /// </summary>
+    internal ModFileStamp? StampOf(string modId)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        if (FindActiveMod(modId) is { } regular)
+            return regular.Files;
+
+        foreach (LoadedSharedMod shared in _activeShared)
+        {
+            if (StringComparer.Ordinal.Equals(shared.ModId, modId))
+                return shared.Files;
+        }
+        return null;
+    }
+
     /// <summary>The ids of the active mods at fault, which the next <see cref="Apply"/> unloads.</summary>
     internal IReadOnlyList<string> GetModsAtFault()
     {

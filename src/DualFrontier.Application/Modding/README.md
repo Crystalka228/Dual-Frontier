@@ -51,6 +51,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - A unit closes before it is torn down: closing takes out what the load registered, and teardown runs
   `OnDispose` of its systems, once.
 - `ModFileStamp` holds the hashes of the bytes that were loaded, not of what lies on the disk now.
+  `ModIntegrationPipeline.StampOf` gives that of an active mod, regular or shared.
 - One id names one mod, across regular and shared mods, because the component identities and the
   unload know a mod by its id alone (section 1.5 of the same law). A shared mod holds its id for the session.
 - Two directories with one id: discovery offers neither. The start refuses the folder; the menu goes on without
