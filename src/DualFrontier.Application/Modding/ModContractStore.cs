@@ -12,6 +12,9 @@ internal sealed class ModContractStore : IModContractStore
 {
     private readonly Dictionary<Type, List<Entry>> _entries = new();
     private readonly HashSet<(string ModId, int Load)> _hidden = new();
+
+    // The loads that were hidden when they left. Their last code runs behind that and can still ask.
+    private readonly HashSet<(string ModId, int Load)> _leftHidden = new();
     private long _published;
 
     // What was published behind this mark came with the last change of the mods that began, or since.
@@ -64,7 +67,7 @@ internal sealed class ModContractStore : IModContractStore
     public bool TryGet<T>(string modId, int load, out T? contract) where T : class, IModContract
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
-        if (!_hidden.Contains((modId, load)))
+        if (!_hidden.Contains((modId, load)) && !_leftHidden.Contains((modId, load)))
             return TryGet(out contract);
 
         contract = _entries.TryGetValue(typeof(T), out List<Entry>? entries)
@@ -78,7 +81,12 @@ internal sealed class ModContractStore : IModContractStore
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         Drop(entry => entry.ModId == modId);
-        _hidden.RemoveWhere(hidden => hidden.ModId == modId);
+        foreach ((string ModId, int Load) hidden in _hidden)
+        {
+            if (hidden.ModId == modId)
+                _leftHidden.Add(hidden);
+        }
+        _hidden.ExceptWith(_leftHidden);
     }
 
     /// <inheritdoc />
@@ -86,11 +94,16 @@ internal sealed class ModContractStore : IModContractStore
     {
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         Drop(entry => entry.IsOf(modId, load));
-        _hidden.Remove((modId, load));
+        if (_hidden.Remove((modId, load)))
+            _leftHidden.Add((modId, load));
     }
 
     /// <inheritdoc />
-    public void BeginHiding() => _publishedBeforeTheHiding = _published;
+    public void BeginHiding()
+    {
+        _publishedBeforeTheHiding = _published;
+        _leftHidden.Clear();
+    }
 
     /// <inheritdoc />
     public void Hide(string modId, int load)

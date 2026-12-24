@@ -190,6 +190,38 @@ public sealed class LeavingModsTests
         foundOther.Should().BeFalse("the library that runs gives none");
     }
 
+    /// <summary>
+    /// What a mod asks for in its last code it wants to clean up. The object of the new version is not its own, but
+    /// one of a mod that stays can hold something of it.
+    /// </summary>
+    [Fact]
+    public void TheLastCodeOfAnOldVersion_IsNotGivenTheContractOfTheNewOne()
+    {
+        using var h = new ApplyHarness();
+        IModApi? own = null;
+        Contract? found = null;
+        bool? foundTheOther = null;
+        MustApply(
+            h, h.Add(Library, api => api.PublishContract(new OtherContract())),
+            h.Add(One, api =>
+            {
+                own = api;
+                api.PublishContract(new Contract("old"));
+            }, unload: () =>
+            {
+                own!.TryGetContract(out found);
+                foundTheOther = own.TryGetContract(out OtherContract? _);
+            }));
+        h.AddVersion(One, api => api.PublishContract(new Contract("new")));
+
+        h.Exchange([One], One).Success.Should().BeTrue();
+
+        found.Should().BeNull();
+        foundTheOther.Should().BeTrue();
+        h.Contracts.TryGet(out Contract? now).Should().BeTrue();
+        now!.Of.Should().Be("new");
+    }
+
     [Fact]
     public void AModThatRunsUntilTheCommit_StillFindsTheContractsOfTheModsThatStay()
     {

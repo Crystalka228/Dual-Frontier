@@ -180,6 +180,26 @@ public sealed class ContractStoreLoadsTests
         Answer().Should().BeSameAs(_new);
     }
 
+    /// <summary>The last code of a mod runs behind the step that revokes its contracts, beside the new version.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHiddenLoadThatHasLeft_IsNotGivenTheContractOfTheOneThatCame(bool byLoad)
+    {
+        _store.Publish<IGiven>(Out, 1, _old);
+        _store.BeginHiding();
+        _store.Hide(Out, 1);
+        _store.Publish<IGiven>(In, 2, _new);
+
+        if (byLoad)
+            _store.RevokeAll(Out, 1);
+        else
+            _store.RevokeAll(Out);
+
+        AnswerFor(Out, 1).Should().BeNull();
+        Answer().Should().BeSameAs(_new);
+    }
+
     /// <summary>A load that could not be shown again stays hidden for good, and the next change is one of its own.</summary>
     [Fact]
     public void ALoadThatStaysHidden_DoesNotHideFromALaterChangeWhatWasThereBeforeIt()

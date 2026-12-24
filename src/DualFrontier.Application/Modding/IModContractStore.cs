@@ -36,7 +36,7 @@ internal interface IModContractStore
     /// <summary>
     /// The same for a load of a mod that asks. One that is hidden runs on beside the loads that come, and it may run
     /// on for good: it gets what it would have got before they came, from another hidden load too, and nothing of
-    /// theirs.
+    /// theirs. The same holds for its last code, which runs behind <see cref="RevokeAll(string, int)"/>.
     /// </summary>
     bool TryGet<T>(string modId, int load, out T? contract) where T : class, IModContract;
 
