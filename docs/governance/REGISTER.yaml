@@ -3632,6 +3632,21 @@ documents:
   title: 'UI_1, stage 1 -- the mod menu: the game draws text and panels, takes the keyboard and the mouse, and shows which mod broke and why'
   authored_by: Claude Opus (architect session)
   basis: 'operator, chat, 2026-12-23: rulings K-21 to K-26; recon recon/U1.md, prototype proto/REPORT.md, mockup mock/ and rulings U-1 to U-9 in /mnt/Work/Temporal/ui1-run/; facts measured at b81b6cc8'
+- register_id: DOC-D-UI_2A_BRIEF
+  path: tools/briefs/UI_2A_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: Draft
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-24
+  last_modified: 2026-12-24
+  content_language: en
+  next_review_due: 
+  title: 'UI_1, stage 2, part A -- a change of the mods is one transaction: the old version runs until the new one is proven'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-24: rulings K-38 to K-42, K-47, K-48; design DESIGN.md with the reviews reports/D1.md and reports/D2.md and rulings V-12 to V-20 in /mnt/Work/Temporal/ui2-run/; facts read at 65b94a97'
 - register_id: DOC-D-V0_A
   path: tools/briefs/V0_A_EXECUTION_BRIEF.md
   project: Dual Frontier
