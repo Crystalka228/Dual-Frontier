@@ -111,7 +111,7 @@ void     SetAmbientTint(float r, float g, float b, float strength);   // whole-s
 
 Two rules about the context itself, and they differ:
 
-- **Do NOT hold the context, or anything you reach through it, across ticks.** It is a per-tick view; a cached one survives graph rebuilds and hot-reloads that invalidate it.
+- **Do NOT hold the context, or anything you reach through it, across ticks.** It is a per-tick view; a cached one survives graph rebuilds and hot-reloads that invalidate it. One exception: a system that paints the scene keeps the context it painted with, to take its own tint back in `OnDispose`, which is given none (§11). It is for that call alone and never for the world.
 - **DO feel free to hold an `EntityId` across ticks.** An id is world IDENTITY, not an engine reference — the W3 Weather mod keeps its singleton id for the life of the world. Just probe it with `IsEntityAlive` before use, because the entity may be gone.
 
 ## 4. Allowed and forbidden actions
@@ -282,7 +282,7 @@ If your system paints the scene, remember whether THIS instance has painted, and
 
 When the new version is refused, the old one runs on with its state. What the systems and seeders of the refused one wrote into the world stays there, so a seeder has to look whether its entities exist already.
 
-**You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Mark the mod in the mod menu with R and press Apply, or switch it off and on again, and the new version runs; when it does not start, a reload leaves the old one running. While the menu is open it marks a mod as a new version when other bytes lie there. A reload takes along every running mod that names yours as a dependency, an optional one too. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
+**You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Mark the mod in the mod menu with R and press Apply, or switch it off, apply, and switch it on again, and the new version runs; when it does not start, a reload leaves the old one running. While the menu is open it marks a mod as a new version when other bytes lie there, and reads the manifests again then: a dependency that is new in yours shows before you apply. Whenever your mod is loaded, by a reload or by a switch on, every running mod that names yours as a dependency, an optional one too, is loaded anew with it; if one of them says `hotReload: false`, neither goes while the game runs. When `OnDispose` or `IMod.Unload` of the old version throws, the unload goes on, the menu says that something of your mod may have stayed, and the log of the engine has the text of the exception. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
 
 The exact unload sequence — order, atomic vs. best-effort, timeout behavior — is normative content owned by [MOD_OS_ARCHITECTURE](./MOD_OS_ARCHITECTURE.md); this guide does not restate it, so the two documents cannot drift the way the old MODDING/MOD_PIPELINE/ISOLATION trio did. Practical takeaway: don't leave a reference to your mod's types in another mod's static field — `AssemblyLoadContext.Unload` is collaborative, and a stray external reference is what keeps an assembly pinned after the chain runs.
 
@@ -304,7 +304,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
-| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. §11: a new version starts beside the old one, what `OnDispose` may take back, and who is reloaded along. |
+| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. §3.1: the one context a system may keep. §11: a new version starts beside the old one, what `OnDispose` may take back, who is loaded anew along, and when the menu reads your manifest. |
 | **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |

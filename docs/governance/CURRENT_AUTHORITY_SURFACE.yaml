@@ -22,7 +22,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.0
+  version: 1.4.1
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
@@ -250,7 +250,7 @@ documents:
   category: C
   tier: 2
   lifecycle: Live
-  version: 2.5.0
+  version: 2.6.0
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
   category: C

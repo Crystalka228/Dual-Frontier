@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.0
+version: 1.4.1
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -92,8 +92,8 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | `WriteBatch<T>` | The opening system's T3 worker | Nobody; record and `Flush` on the owner thread only. Managed guards throw on misuse (`WriteBatch<T>.ThrowIfNotActive`) |
 | `DependencyGraph` / installed phase list | T1 at composition (`EngineComposer.CreateSession`, empty since W4) and at the boot `Apply`; menu path for later `Rebuild` | T2 reads `_graph` every tick (`ParallelSystemScheduler.ExecuteTick`). `Rebuild` is legal **only** while the loop stands still under the hold of the engine (`ModMenuController`), before it starts, or after the shutdown fence. ⚠ Convention only; no runtime check |
 | `TickScheduler` | T2 (`Advance` after the last phase) | T3 workers call `ShouldRun` inside phases (read-only: one counter that only `Advance` writes) |
-| `GameServices` + its one `DomainEventBus` | Constructed on T1 in `EngineComposer.CreateSession`; held by `EngineSession` | Subscriber lists guarded by `lock (list)` (`Subscribe`, `Unsubscribe`, `DeliverSync`, `FlushDeferred`); `Publish` from any in-phase T3 worker; `FlushDeferred` from T2 only, at the phase boundary (`ParallelSystemScheduler.ExecutePhase` → `GameServices.FlushDeferred`); `DropDeferred` from T1 after the shutdown fence |
-| Deferred queue (one, in the single bus) | — (MPSC by convention) | `ConcurrentQueue<DeferredItem>` (`DomainEventBus`): many T3 producers, single T2 consumer. ⚠ Unbounded |
+| `GameServices` + its one `DomainEventBus` | Constructed on T1 in `EngineComposer.CreateSession`; held by `EngineSession` | Subscriber lists guarded by `lock (list)` (`Subscribe`, `Unsubscribe`, `DeliverSync`, `FlushDeferred`); `Publish` from any in-phase T3 worker; `FlushDeferred` from T2 only, at the phase boundary (`ParallelSystemScheduler.ExecutePhase` → `GameServices.FlushDeferred`); on T1 `DropHandlersOf` and `DropDeferredOf` for each load of a mod that leaves (menu path and shutdown, simulation stopped), and `DropDeferred` after the shutdown fence |
+| Deferred queue (one, in the single bus) | — (MPSC by convention) | `ConcurrentQueue<DeferredItem>` (`DomainEventBus`): many T3 producers, single T2 consumer while the simulation runs. While it stands still T1 is the only one at the queue: the code of a mod that starts or leaves can publish into it, and `DropDeferredOf` takes the events of one load out and puts the others back. That is right only because nobody else publishes meanwhile. ⚠ Unbounded |
 | `_modeCache` of the `DomainEventBus` instance (delivery mode per event type) | — | `ConditionalWeakTable` (weak keys), read-mostly (`DomainEventBus`) |
 | `SystemExecutionContext` current-context slot | The thread it is pushed on | `ThreadLocal<T>` per scheduler thread (THREADING §(execution context)); push/pop strictly scoped in `finally` (`ParallelSystemScheduler.cs`). The async ban exists because `await` breaks this affinity (THREADING §8 (async ban)) |
 | `GameLoop` control: `SimulationRequests` (pause bits of the three owners, the "work waits" bit, the queue) and `_speedMultiplier` | -- (any thread asks) | One `volatile` word that T2 reads in each gap between ticks; the bits change by `Interlocked`. The queue has a leaf lock (§5.1), taken only when there is work. The engine, the development bridge and the focus of the window each release their own hold alone |
@@ -295,6 +295,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.1 | 2026-12-24 | **PATCH -- UI_2A.** §2.2: what T1 does with the handlers and the queued events of a mod that leaves, while the simulation stands still. |
 | 1.4.0 | 2026-12-23 | **MINOR -- UI_1.** §1 T7, §2.4 and §5.1: one engine log, with one thread and a leaf lock, puts out every line. §7: the record of a core fault is two lines of it. §1.1, §2.2 and §2.4: the menu path begins only when the tick in progress has ended, and runs in steps between frames. §1 T1, §1.1, §2.2 and §2.3: input goes to the open screen, the frame goes on with the mod menu, and the focus holds the pause too. §1 T9 and §2.3: a pool thread reads the files of the views at the start. §1 T7 and §2.4: the last word of the engine, and a stuck stream without another write. §1 T7: the two waits at the end of the process. |
 | 1.3.0 | 2026-12-23 | **MINOR -- GRAPH_B.** §3.1, §4, §5.1, §8: strings, and the tables of maps, sets and composites, may be used from any thread; the elements of one object belong to the component that holds it. §8 counts no rules. |
 | 1.2.4 | 2026-12-23 | **PATCH -- GRAPH_A.** The snapshot item drops a line anchor that named no file. |

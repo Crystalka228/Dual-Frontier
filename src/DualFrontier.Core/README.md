@@ -50,7 +50,7 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 - The capability ledger starts empty: the engine owns no component or event type. Its rows are kept by
   owner and load, and a hidden load answers nobody but itself.
 - Contexts, fault reports, handlers and queued events carry the number of the load of their mod. It is 0
-  for the core and where the host gives none, as the pipeline does today.
+  for the core and where the host gives none.
 - `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 
 ## Tests
@@ -74,5 +74,5 @@ title: DualFrontier.Core module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24: contexts, the bus and the ledger know the load of a mod.'
+last_review_event: 'UI_2A 2026-12-24: contexts, handlers, events and capability rows know the load of their mod, and the pipeline gives it.'
 ---

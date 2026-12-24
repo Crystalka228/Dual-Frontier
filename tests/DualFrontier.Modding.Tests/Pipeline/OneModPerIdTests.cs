@@ -112,6 +112,31 @@ public sealed class OneModPerIdTests
         MustApply(h, TestModPaths.SharedEvents);
     }
 
+    /// <summary>
+    /// The one that holds the id leaves with the same change. For a regular mod that is an exchange, and a shared one
+    /// has the id for the rest of the session then.
+    /// </summary>
+    [Theory]
+    [InlineData("regular")]
+    [InlineData("shared")]
+    public void AModOfEitherKind_TakesTheIdOfARegularModThatLeavesWithTheChange(string kind)
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        MustApply(h, h.Add(SharedEventsId, _ => { }));
+        int before = h.Pipeline.GetActiveModForTests(SharedEventsId)!.Load;
+
+        PipelineResult result = h.Exchange([OnDisk(mods, kind)], SharedEventsId);
+
+        result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+        bool isShared = kind == "shared";
+        (h.Loader.TryGetLoadedShared(SharedEventsId) is not null).Should().Be(isShared);
+        LoadedMod? regular = h.Pipeline.GetActiveModForTests(SharedEventsId);
+        (regular is null).Should().Be(isShared);
+        if (!isShared)
+            regular!.Load.Should().NotBe(before, "it is another load of the mod");
+    }
+
     [Fact]
     public void ARegularMod_CannotTakeTheIdOfAnActiveRegularMod()
     {
