@@ -34,33 +34,31 @@ internal sealed class SharedModLoadContext : AssemblyLoadContext
     }
 
     /// <summary>
-    /// Loads a shared mod assembly from the given absolute path into this
-    /// context and indexes it by simple name. Subsequent
+    /// Loads a shared mod assembly into this context and indexes it by simple
+    /// name. Subsequent
     /// <see cref="TryGetCachedAssembly"/> calls return the cached instance,
     /// which is how regular <see cref="ModLoadContext"/>s preserve type
     /// identity across mods.
     /// </summary>
-    /// <param name="assemblyPath">Absolute path to a shared mod assembly.</param>
+    /// <param name="file">The assembly file of a shared mod.</param>
     /// <returns>The loaded assembly.</returns>
-    /// <exception cref="ArgumentNullException">When <paramref name="assemblyPath"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">When <paramref name="file"/> is null.</exception>
     /// <exception cref="InvalidOperationException">
     /// When an assembly with the same simple name has already been loaded
-    /// into the shared ALC.
+    /// into the shared ALC, also one of an earlier version or of a mod that
+    /// was refused then: nothing leaves this context.
     /// </exception>
-    public Assembly LoadSharedAssembly(string assemblyPath)
+    public Assembly LoadSharedAssembly(ModAssemblyFile file)
     {
-        if (assemblyPath is null) throw new ArgumentNullException(nameof(assemblyPath));
+        if (file is null) throw new ArgumentNullException(nameof(file));
 
-        Assembly asm = LoadFromAssemblyPath(assemblyPath);
-        string simpleName = asm.GetName().Name
-            ?? throw new InvalidOperationException(
-                $"Assembly at '{assemblyPath}' has no simple name.");
-
-        if (_assemblies.ContainsKey(simpleName))
+        // Before the load, which would answer a second version of a name with a text of its own.
+        if (file.ReadSimpleName() is { } simpleName && _assemblies.ContainsKey(simpleName))
             throw new InvalidOperationException(
-                $"Shared assembly '{simpleName}' is already loaded.");
+                $"Shared assembly '{simpleName}' is already loaded and stays so until the game is restarted.");
 
-        _assemblies[simpleName] = asm;
+        Assembly asm = file.LoadInto(this);
+        _assemblies[asm.GetName().Name!] = asm;
         return asm;
     }
 

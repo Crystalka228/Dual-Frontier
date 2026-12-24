@@ -21,7 +21,8 @@ internal sealed class PublishedFolder
     // What a published folder is made from. Documents and the native selftest are not in it.
     private static readonly string[] Sources =
     [
-        "src", "mods", "distribution", "native", "assets/shaders", "tools/DualFrontier.Mod.ManifestRewriter",
+        "src", "mods", "distribution", "native", "assets/shaders", "assets/fonts", "tools/font-atlas/fonts",
+        "tools/DualFrontier.Mod.ManifestRewriter",
         "game.manifest.json", "global.json", "Directory.*", ":!*.md", ":!native/*/test",
     ];
 

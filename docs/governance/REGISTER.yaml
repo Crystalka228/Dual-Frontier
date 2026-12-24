@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- MINOR 1.2.4 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DIST_1 2026-12-23 -- MINOR 1.1.3 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -339,7 +339,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.5
+  version: 1.2.6
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -349,7 +349,7 @@ documents:
   - DOC-A-EVENT_BUS
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.2.4 -> 1.2.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.2.5 -> 1.2.6. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-EVENT_BUS per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; code-truth body with the session capacity/fault-isolation facts pinned.
 - register_id: DOC-A-EXECUTION_AUTHORITY_MATRIX
@@ -359,7 +359,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.3.1
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -368,7 +368,7 @@ documents:
   last_modified_commit: b4bcfa4
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DIST_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.3.0 -> 1.3.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).
 - register_id: DOC-A-FEEDBACK_LOOPS
@@ -504,7 +504,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.4
+  version: 1.1.5
   first_authored: 2026-07-18
   last_modified: 2026-12-23
   content_language: en
@@ -512,7 +512,7 @@ documents:
   title: Game Distribution & Vanilla Boundary -- the composition law (engine = simulation OS; the game = its first distribution; game code exists only as mods)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: 'DIST_1 2026-12-23 -- PATCH 1.1.3 -> 1.1.4: B-5 names the project that assembles the folder of a player. No lifecycle transition (LOCKED).'
+  last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5: B-5 names the optional mods and the screens of the engine itself. No lifecycle transition (LOCKED).'
   reviewer: Crystalka
 - register_id: DOC-A-GODOT_INTEGRATION
   path: docs/architecture/historical/GODOT_INTEGRATION.md
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.3
+  version: 1.5.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.4.2 -> 1.4.3. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.4.3 -> 1.5.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -605,7 +605,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.9
+  version: 1.4.10
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -615,7 +615,7 @@ documents:
   - DOC-A-KERNEL
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.4.8 -> 1.4.9. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.4.9 -> 1.4.10. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   requirements_authored:
   - REQ-K-L1
@@ -821,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.1.4
+  version: 1.1.5
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -832,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.9.0
+  version: 1.10.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- MINOR 1.8.0 -> 1.9.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.9.0 -> 1.10.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.5
+  version: 2.0.6
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- PATCH 2.0.4 -> 2.0.5. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- PATCH 2.0.5 -> 2.0.6. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1139,7 +1139,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1148,7 +1148,7 @@ documents:
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1228,7 +1228,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.2
+  version: 1.3.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1238,7 +1238,7 @@ documents:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_A 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1264,7 +1264,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 4.2.3
+  version: 4.3.4
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1272,7 +1272,7 @@ documents:
   title: Coding standards
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 4.3.3 -> 4.2.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 4.3.3 -> 4.3.4 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-B-DEVELOPMENT_HYGIENE
   path: docs/methodology/DEVELOPMENT_HYGIENE.md
@@ -1281,7 +1281,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 3.3.3
+  version: 3.3.4
   first_authored: 2026-06-29
   last_modified: 2026-12-23
   content_language: en
@@ -1289,7 +1289,7 @@ documents:
   title: Development hygiene
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 3.3.2 -> 3.3.3 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 3.3.3 -> 3.3.4 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   risks_referenced:
   - RISK-011
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.1
+  version: 2.4.6
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-23
-  last_review_event: PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.5 -> 2.4.6 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'GRAPH_B 2026-12-23: F-111 and F-112 enter; F-43 takes a stale native library, F-61 the state of the declarations.'
+  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 closed; F-113 to F-117 enter.'
   last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1482,8 +1482,8 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- archive
   review_cadence: on-closure+quarterly
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: row form and ascending order checked over both ledger documents; F-36 received.'
-  last_review_date: 2026-12-22
+  last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 received.'
+  last_review_date: 2026-12-23
   reviewer: Crystalka
 - register_id: DOC-C-MIGRATION_PROGRESS
   path: docs/MIGRATION_PROGRESS.md
@@ -1510,7 +1510,7 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.4.0
+  version: 2.5.0
   first_authored: 2026-07-15
   last_modified: 2026-12-23
   content_language: en
@@ -1520,7 +1520,7 @@ documents:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
   last_review_date: 2026-12-23
-  last_review_event: GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.
+  last_review_event: UI_1 2026-12-23 -- MINOR 2.4.0 -> 2.5.0. Stage 1 of UI_1 is done; stage 2 is the main menu with the asset baker.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -3617,6 +3617,21 @@ documents:
   risks_referenced: []
   capa_entries_referenced: []
   special_case_rationale: "Standing-Law Cascade execution brief — converts the drifted methodology layer (v1.0 sketches claiming phantom enforcement) into standing law that briefs cite instead of restating, carrying zero roadmap load, with every normative claim naming an on-disk enforcer (brief §8 truth law). Clears the A'.9.1 Phase β runway: the suppression law (CODING_STANDARDS §5.3 DFK-WAIVER) and the mutability license (RESERVED_SURFACE_MUTABILITY) must pre-exist Phase β triage or it reproduces Phase α's halt traffic at larger scale (brief §1). DOC-D Category D Tier 4 per the empirical execution-brief register convention (sister к DOC-D-DOC_DRIFT_RECONNAISSANCE_BRIEF; the brief frontmatter self-declared tier 3 — enrolled at the observed DOC-D tier 4 convention, Skeleton-revisions-class deviation recorded in the C9 commit body). Single PENDING-COMMIT exception this cascade: the register header self-reference (C9's own hash), backfilled at C10 per the established Option-B amendment-integrity practice — zero other placeholders created; C1-C8 hashes recorded real."
+- register_id: DOC-D-UI_1_BRIEF
+  path: tools/briefs/UI_1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: 'UI_1, stage 1 -- the mod menu: the game draws text and panels, takes the keyboard and the mouse, and shows which mod broke and why'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23: rulings K-21 to K-26; recon recon/U1.md, prototype proto/REPORT.md, mockup mock/ and rulings U-1 to U-9 in /mnt/Work/Temporal/ui1-run/; facts measured at b81b6cc8'
 - register_id: DOC-D-V0_A
   path: tools/briefs/V0_A_EXECUTION_BRIEF.md
   project: Dual Frontier
@@ -5375,7 +5390,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'DIST_1 2026-12-23: written with the module.'
+  last_review_event: 'UI_1 2026-12-23: the optional mods; the font atlas; the pictures of the mod menu.'
 - register_id: DOC-F-MODS
   path: mods/README.md
   project: Dual Frontier
@@ -5390,8 +5405,8 @@ documents:
   next_review_due: 
   title: Mods directory index
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the Weather pair is shipped.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-EXAMPLE
   path: mods/DualFrontier.Mod.Example/README.md
@@ -5436,13 +5451,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Vanilla Scenario
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: where a fault shows.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-WEATHER
   path: mods/DualFrontier.Mod.Weather/README.md
@@ -5453,13 +5468,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Weather
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the game ships it, switched off.'
   reviewer: Crystalka
 - register_id: DOC-F-MODS-WEATHER-CONTRACTS
   path: mods/DualFrontier.Mod.Weather.Contracts/README.md
@@ -5470,13 +5485,13 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-22
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Mod Weather Contracts
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the game ships it, switched off.'
   reviewer: Crystalka
 - register_id: DOC-F-NATIVE-CORE
   path: native/DualFrontier.Core.Native/MODULE.md
@@ -5521,14 +5536,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: DualFrontier.Application module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents without rules of their own are removed.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the unused seam for input is gone.'
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   project: Dual Frontier
@@ -5545,7 +5560,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1 2026-12-23: posted work, the two owners of the pause, the step and the probe.'
+  last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found; the focus holds the pause.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5555,14 +5570,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: Application Modding submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the menu waits for the tick, a commit in steps, faults as data; the screen that opens it; one set of rules for manifests, asked before anything is unloaded.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5606,14 +5621,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: DualFrontier.Core module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents are removed.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the engine log; the unload takes every handler of a mod off the bus.'
 - register_id: DOC-F-SRC-CORE-INTEROP
   path: src/DualFrontier.Core.Interop/MODULE.md
   project: Dual Frontier
@@ -5664,7 +5679,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1 2026-12-23: written with the module.'
+  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5698,7 +5713,24 @@ documents:
   review_cadence: phase-led
   reviewer: Crystalka
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1 2026-12-23: the command line and the development bridge.'
+  last_review_event: 'UI_1 2026-12-23: the engine log; where input goes, and the menu in the frame; the mod menu and its language.'
+- register_id: DOC-F-SRC-LAUNCHER-MODMENU
+  path: src/DualFrontier.Launcher/ModMenu/MODULE.md
+  project: Dual Frontier
+  category: F
+  tier: 4
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: Launcher mod menu module
+  review_cadence: on-source-commit+quarterly
+  reviewer: Crystalka
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: written with the module.'
 - register_id: DOC-F-SRC-LAUNCHER-PROCEDURAL-ATLAS
   path: src/DualFrontier.Launcher/LauncherProceduralAtlas.cs
   project: Dual Frontier
@@ -5766,8 +5798,8 @@ documents:
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5795,15 +5827,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 2027-Q2
   title: DualFrontier.Runtime.Native — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (enroll F/4); real git provenance.
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the keyboard extension of xcb.'
 - register_id: DOC-F-SRC-SYSTEMS
   path: src/DualFrontier.Systems/README.md
   project: Dual Frontier
@@ -5813,14 +5845,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-22
+  last_modified: 2026-12-23
   content_language: en
   next_review_due: 
   title: DualFrontier.Systems module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short form of a module document, each claim checked against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: where a fault shows.'
 - register_id: DOC-F-TESTS
   path: tests/README.md
   project: Dual Frontier
@@ -5835,8 +5867,8 @@ documents:
   next_review_due: 
   title: Tests module index
   review_cadence: on-source-commit+quarterly
-  last_review_date: 2026-12-22
-  last_review_event: 'REV_5B: rewritten in the short module-document form against the code.'
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: the shared virtual display; the recording canvas; the tests of the mod menu.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-BRIEFS
   path: tools/briefs/MODULE.md
@@ -5870,7 +5902,24 @@ documents:
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-23
-  last_review_event: 'DEVBRIDGE_1: written with the two tools.'
+  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+  reviewer: Crystalka
+- register_id: DOC-F-TOOLS-FONT_ATLAS
+  path: tools/font-atlas/MODULE.md
+  project: Dual Frontier
+  category: F
+  tier: 4
+  lifecycle: Live
+  owner: Crystalka
+  version: Live
+  first_authored: 2026-12-23
+  last_modified: 2026-12-23
+  content_language: en
+  next_review_due: 
+  title: Font atlas tool module
+  review_cadence: on-source-commit+quarterly
+  last_review_date: 2026-12-23
+  last_review_event: 'UI_1 2026-12-23: written with the tool.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-GOVERNANCE
   path: tools/governance/MODULE.md
@@ -7521,7 +7570,7 @@ requirements:
   verification_date: 2026-05-19
   verification_milestone: V0.C.1 closure
 - id: REQ-V0-C-1-INPUT_EVENTS
-  title: Input event types complete (Key/MouseButton enums + 6 event records + VirtualKeyMapper)
+  title: Input event types complete (Key/MouseButton enums + event records + the mappers of a key)
   source_document: DOC-D-V0_C_1
   source_section: S-LOCK-10; V0.C.1 brief Commit 13
   requirement_text: >
@@ -7531,12 +7580,12 @@ requirements:
         Backspace/Delete/Home/End/PageUp/PageDown + F1-F12 + A-Z + Digit0-Digit9.
     (b) MouseButton enum: Left, Right, Middle.
 
-    (c) 6 event records implementing IInputEvent:
-         KeyPressedEvent(Key), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
-         MouseButtonEvent(MouseButton, bool Pressed), MouseWheelEvent(int Delta),
-         WindowFocusEvent(bool Focused).
-    (d) VirtualKeyMapper.Map(int vkCode) → Key: maps Win32 virtual key codes к Key enum via
-         switch с range patterns for letters (0x41-0x5A) + digits (0x30-0x39); unmapped → Key.Unknown.
+    (c) Event records implementing IInputEvent:
+         KeyPressedEvent(Key, KeyModifiers, bool Repeat), KeyReleasedEvent(Key), MouseMovedEvent(int X, int Y),
+         MouseButtonEvent(MouseButton, bool Pressed, int X, int Y), MouseWheelEvent(int Delta, int X, int Y),
+         PointerLeftEvent, WindowFocusEvent(bool Focused).
+    (d) A key is named by its place and not by the layout: ScanCodeMapper.Map(int scanCode, bool extended) → Key
+         for Windows, XkbKeyNameMapper.Map(string name) → Key for X11; unmapped → Key.Unknown.
   verified_by:
   - file: src/DualFrontier.Runtime/Input/Key.cs
     verification_type: code_inspection
@@ -7554,13 +7603,15 @@ requirements:
     verification_type: code_inspection
   - file: src/DualFrontier.Runtime/Input/WindowFocusEvent.cs
     verification_type: code_inspection
-  - file: src/DualFrontier.Runtime/Input/VirtualKeyMapper.cs
+  - file: src/DualFrontier.Runtime/Input/ScanCodeMapper.cs
     verification_type: code_inspection
-  - file: tests/DualFrontier.Runtime.Tests/Input/VirtualKeyMapperTests.cs
+  - file: src/DualFrontier.Runtime/Input/XkbKeyNameMapper.cs
+    verification_type: code_inspection
+  - file: tests/DualFrontier.Runtime.Tests/Input/KeyPlaceTests.cs
     verification_type: managed_test
   verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_date: 2026-12-23
+  verification_milestone: UI_1
 - id: REQ-V0-C-1-WIN32_INPUT_DISPATCH
   title: Win32 message dispatch (WM_KEYDOWN/UP/MOUSEMOVE/L|R|MBUTTONDOWN/UP/MOUSEWHEEL/SETFOCUS/KILLFOCUS → InputEventQueue)
   source_document: DOC-D-V0_C_1
@@ -7568,7 +7619,7 @@ requirements:
   requirement_text: >
     Win32Window.cs WindowProcedure extended с keyboard/mouse/focus dispatch:
 
-    (a) WM_KEYDOWN/WM_SYSKEYDOWN → VirtualKeyMapper.Map(vk) → KeyPressedEvent (if not Unknown).
+    (a) WM_KEYDOWN/WM_SYSKEYDOWN → ScanCodeMapper.Map(scan code, prefix) → KeyPressedEvent (if not Unknown).
 
     (b) WM_KEYUP/WM_SYSKEYUP → KeyReleasedEvent.
 
@@ -7576,15 +7627,11 @@ requirements:
         short к preserve sign).
     (d) WM_L|R|MBUTTONDOWN/UP → MouseButtonEvent с (MouseButton, Pressed=true|false).
 
-    (e) WM_MOUSEWHEEL → MouseWheelEvent с normalized delta (rawDelta / WHEEL_DELTA=120).
+    (e) WM_MOUSEWHEEL → MouseWheelEvent in whole notches; parts of a notch (WHEEL_DELTA=120) add up.
 
     (f) WM_SETFOCUS → WindowFocusEvent(true); WM_KILLFOCUS → WindowFocusEvent(false).
 
-    Win32Constants.cs extended с WM_SYSKEYDOWN/UP, WM_RBUTTONDOWN/UP, WM_MBUTTONDOWN/UP,
-
-    WM_MOUSEWHEEL, VK_BACK/TAB/RETURN/SHIFT/CONTROL/MENU/ESCAPE/SPACE/PRIOR/NEXT/END/HOME/
-
-    LEFT/UP/RIGHT/DOWN/DELETE/F1-F12, WHEEL_DELTA.
+    (g) WM_MOUSELEAVE → PointerLeftEvent.
   verified_by:
   - file: src/DualFrontier.Runtime/Window/Win32Window.cs
     verification_type: code_inspection
@@ -7592,9 +7639,9 @@ requirements:
     verification_type: code_inspection
   - file: tests/DualFrontier.Runtime.SmokeTest/Program.cs
     verification_type: smoke_test
-  verification_status: VERIFIED
-  verification_date: 2026-05-19
-  verification_milestone: V0.C.1 closure
+  verification_status: PARTIAL
+  verification_date: 2026-12-23
+  verification_milestone: UI_1 (the changed dispatch compiles and has not run on Windows)
 risks:
 - id: RISK-001
   title: Component struct refactor scope underestimated
@@ -16877,3 +16924,86 @@ audit_trail:
     - F-61
     - F-111
     - F-112
+- id: EVT-2026-12-23-UI_1
+  date: 2026-12-23
+  event: UI_1 stage 1 executed -- the mod menu. F10 opens it over the running game, in Russian and English, for keyboard and mouse; it shows the state of each mod, switches those that can be switched, gives a reason for each that cannot, and shows which mod broke and why.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-LEDGER-ARCHIVE
+  - DOC-C-ROADMAP
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-EVENT_BUS_V2
+  - DOC-A-EXECUTION_AUTHORITY_MATRIX
+  - DOC-A-GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-KERNEL_ARCHITECTURE
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-B-CODING_STANDARDS
+  - DOC-B-DEVELOPMENT_HYGIENE
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-UI_1_BRIEF
+  - DOC-F-DISTRIBUTION
+  - DOC-F-MODS
+  - DOC-F-MODS-VANILLA-SCENARIO
+  - DOC-F-MODS-WEATHER
+  - DOC-F-MODS-WEATHER-CONTRACTS
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-CORE
+  - DOC-F-SRC-DEVBRIDGE
+  - DOC-F-SRC-LAUNCHER
+  - DOC-F-SRC-LAUNCHER-MODMENU
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-SRC-RUNTIME-NATIVE
+  - DOC-F-SRC-SYSTEMS
+  - DOC-F-TESTS
+  - DOC-F-TOOLS-DEVBRIDGE
+  - DOC-F-TOOLS-FONT_ATLAS
+  - DOC-G-README
+  commits:
+    range: b81b6cc..(the closure commit carries this entry)
+    key_commits:
+    - 481cf26
+    - a9967b9
+    - dad3bac
+    - 3ca524e
+    - 1933f8f
+    - b183c92
+    - c0c0281
+    - c36580f
+    - 2101a50
+    - 029b226
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23: fonts under open licences, two languages, two stages, a look in blue (K-21, K-23); the graphics placed over the stages (K-22, K-24); contracts and modules, with capabilities on demand (K-25); Weather shipped and switched off (K-26); large cascades in Workflow mode after their design (K-27). Merging alone through 2026-12-24 (K-24). Windows is no priority (K-28). Rulings U-1 to U-24 are in the run home.
+
+
+    MEASUREMENT. A prototype came before the brief. The menu at rest adds a tenth of a millisecond to a frame at the most and allocates nothing; closed it draws nothing, and the first picture of the game is the one of before, byte for byte. The longest frame during a commit is ten milliseconds. The sprites are recorded in about half the time, because memory is mapped once.
+
+
+    LEDGER. F-97, F-102 and F-110 closed. F-113 to F-117 enter: what does not last over a restart, a system that counts as initialized too early, no description of a mod, no run on a real desktop, and the files of the game itself, which stay mapped while it runs.
+
+
+    REVIEW. Three lenses over the engine, the screen and the law gave twenty-eight findings, all repaired. The largest: the menu offered changes that the pipeline refused after it had unloaded others, and a reason could vanish from a card that was too small. A fourth read the repairs and gave six more, repaired as well. From it came the largest repair: a file of a mod that was written over while the game ran ended the process.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 3276 total = 3269 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 125 passed and 4 skipped, Core.Interop.Tests 276 passed. Live, the assembled folder on the graphics card: Weather switched on by the keyboard and off by the mouse, 2500 ticks, healthy, a clean stop; the first picture the same as before the cascade.
+
+
+    FRICTION. The hosted list of expected skips names tests by name, so renaming one would have failed the run; it was found by reading. A helper of the cascade before had set two versions back.
+  cross_references:
+    ledger_rows:
+    - F-97
+    - F-102
+    - F-110
+    - F-113
+    - F-114
+    - F-115
+    - F-116
+    - F-117

@@ -27,7 +27,7 @@ public sealed class OperationTests
 
         var hello = tool.Ask(DevBridgeOp.Hello).As<DevBridgeHello>();
 
-        hello.ContractVersion.Should().Be((1u << 16) | 0u);
+        hello.ContractVersion.Should().Be((1u << 16) | 1u);
         hello.ProcessId.Should().Be((uint)Environment.ProcessId);
         hello.HasNativeProvider.Should().Be(1);
         hello.AbiVersion.Should().Be(AbiVersionOfTheLoadedLibrary());
@@ -60,7 +60,7 @@ public sealed class OperationTests
     [InlineData(0x0106u)]
     [InlineData(0x0204u)]
     [InlineData(0x0308u)]
-    [InlineData(0x0405u)]
+    [InlineData(0x0407u)]
     [InlineData(0x0501u)]
     [InlineData(0x10201u)]
     public void AnOperationNobodyHas_IsUnsupported_AndTheConnectionGoesOn(uint op)

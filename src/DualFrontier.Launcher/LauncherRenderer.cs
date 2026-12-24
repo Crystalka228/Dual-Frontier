@@ -5,6 +5,7 @@ using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Rendering;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Sprite;
+using DualFrontier.Runtime.Ui;
 
 namespace DualFrontier.Launcher;
 
@@ -53,9 +54,13 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
         _mapView = mapView ?? throw new ArgumentNullException(nameof(mapView));
     }
 
+    /// <summary>What is drawn over the game, or null, which costs a frame nothing. It stays the caller's.</summary>
+    public IUiView? Screen { get; set; }
+
     /// <summary>
     /// Centres the camera on the map and creates the synchronization objects, which
-    /// <see cref="Shutdown"/> releases. The atlas texture stays the caller's.
+    /// <see cref="Shutdown"/> releases. The atlas texture stays the caller's. It also waits for the files a
+    /// screen is drawn with, so that a game without them is refused here and not when a player opens one.
     /// </summary>
     public void Initialize()
     {
@@ -72,6 +77,7 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
         _imageAvailable = new VulkanSemaphore(_runtime.VulkanDevice);
         _renderFinished = new PerImageSemaphores(_runtime.VulkanDevice, _runtime.Swapchain.ImageCount);
         _frameFence = new VulkanFence(_runtime.VulkanDevice);
+        _runtime.Ui.FinishLoading();
 
         _initialized = true;
     }
@@ -125,7 +131,8 @@ internal sealed class LauncherRenderer : IRenderer, IDisposable
                 BaseClearColor.X * ambient.X,
                 BaseClearColor.Y * ambient.Y,
                 BaseClearColor.Z * ambient.Z,
-                BaseClearColor.W));
+                BaseClearColor.W),
+            Screen);
         _runtime.FrameCapture?.Record(_commandBuffer, (int)imageIndex);
         _commandBuffer.End();
 

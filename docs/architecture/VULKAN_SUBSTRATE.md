@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.2
+version: 1.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_A 2026-12-23 -- PATCH 1.2.1 -> 1.2.2. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -58,10 +58,10 @@ The following decisions are committed foundation. Departure requires an explicit
 |---|---|---|---|
 | L1 | GPU API | Vulkan 1.3 + async-compute queue family mandate (К-L19; consumed by К-L16 pipeline depth) | Enforced at two sites — §0.1 |
 | L2 | Vulkan bindings | Pure P/Invoke to the platform Vulkan loader (`[LibraryImport]`), no third-party C# binding library | Shipped — 86 `LibraryImport` declarations in `Native/Vulkan/VkApi.cs`. The declared library name stays `vulkan-1.dll` on every platform; `Native/Vulkan/VulkanLibraryResolver.cs` maps it to `libvulkan.so.1` on Linux, so the Windows arm keeps working on untouched default probing (LINUX_PRESENT_1, 2026-08-26) |
-| L3 | Window/OS surface | Pure P/Invoke, one backend per windowing system, no windowing library | Shipped — Windows: **14** declarations (13 `[LibraryImport]` + 1 `[DllImport]`; 12 `user32.dll` + 2 `kernel32.dll`) in `Native/Win32/Win32Api.cs`. Linux: **31** declarations in `Native/Xcb/` (18 `libxcb.so.1`, 1 `libc.so.6`, 8 `libxkbcommon.so.0`, 4 `libxkbcommon-x11.so.0`). Selected at `Window/PlatformWindow.cs` (LINUX_PRESENT_1, 2026-08-26) |
+| L3 | Window/OS surface | Pure P/Invoke, one backend per windowing system, no windowing library | Shipped — Windows: **18** declarations (17 `[LibraryImport]` + 1 `[DllImport]`; 16 `user32.dll` + 2 `kernel32.dll`) in `Native/Win32/Win32Api.cs`. Linux: **28** declarations in `Native/Xcb/` (18 `libxcb.so.1`, 1 `libc.so.6`, 4 `libxkbcommon.so.0`, 3 `libxkbcommon-x11.so.0`, 2 `libxcb-xkb.so.1`, which `libxkbcommon-x11` needs itself). Selected at `Window/PlatformWindow.cs` (LINUX_PRESENT_1, 2026-08-26) |
 | L4 | Math | `System.Numerics` (BCL only) | Shipped |
 | L5 | PNG loading | Manual decoder + `System.IO.Compression.DeflateStream` (BCL) | Shipped — `Assets/PngDecoder.cs`; the encoder beside it writes through `ZLibStream` (`Assets/PngEncoder.cs`) |
-| L6 | Shader strategy | Build-time GLSL → SPIR-V via committed `tools/glslangValidator.exe`, both graphics and compute | Shipped — §1.4 |
+| L6 | Shader strategy | Build-time GLSL → SPIR-V via committed `tools/glslangValidator.exe` on Windows and `glslangValidator` from the PATH elsewhere, both graphics and compute; the results are committed | Shipped — §1.4 |
 | L7 | Initial platform | Windows first (matches the К-L19 tier baseline); Linux shipped 2026-08-26 | **Superseded in part.** LINUX_PRESENT_1 shipped the Linux arm by the manual route — XCB over XWayland, no SDL2 — so the Launcher opens, renders and shuts down on both platforms. macOS remains unaddressed. OQ-V14 narrowed accordingly |
 | L8 | Threading | Window+render thread merged; simulation thread preserved | In force — §2.4 |
 | L9 | Migration approach | Parallel dual-backend until rendering cutover | **Completed and fully retired**: cutover 2026-05-23 (К-extensions cascade #2); the remaining inert Godot file surface (including the root `project.godot`) was deleted in the Godot Eradication Cascade, 2026-06-29/30 (F-5 CLOSED). No Godot artifact exists at HEAD. |
@@ -117,7 +117,8 @@ src/
     Window/  IWindow.cs / Window.cs / WindowOptions.cs / InputEventQueue.cs
     Input/   IInputEvent.cs / KeyPressedEvent.cs / KeyReleasedEvent.cs / MouseMovedEvent.cs
              MouseButtonEvent.cs / MouseWheelEvent.cs / WindowResizeEvent.cs / WindowFocusEvent.cs
-             Key.cs / MouseButton.cs / VirtualKeyMapper.cs
+             PointerLeftEvent.cs / Key.cs / KeyModifiers.cs / MouseButton.cs
+             ScanCodeMapper.cs / XkbKeyNameMapper.cs                       // a key is named by its place
 
     Graphics/
       VulkanInstance.cs / VulkanDevice.cs / VulkanSurface.cs / VulkanSwapchain.cs / SwapchainImage.cs
@@ -140,6 +141,12 @@ src/
       VulkanSpritePipeline.cs / SpriteRenderer.cs                        // batched Begin/Submit/End
       TileMap.cs / Camera2D.cs
 
+    Ui/                                // views over the sprites (§2.9)
+      IUiView.cs / IUiCanvas.cs / UiCanvasText.cs                        // what a view is, and what it draws on
+      UiRect.cs / UiCut.cs / UiColour.cs / UiTextStyle.cs / UiFont.cs / UiFonts.cs / UiViewport.cs
+      UiAtlas.cs / UiFace.cs / UiAssets.cs / UiDrawList.cs / UiInstance.cs / UiRun.cs
+      UiRenderer.cs / UiDeviceState.cs / VulkanUiPipeline.cs             // the side of the card
+
     Assets/  PngDecoder.cs / PngEncoder.cs / PngCrc32.cs / PngImage.cs / PngChunk.cs / PngDecoderException.cs
              AssetManager.cs / AssetPath.cs
     Diagnostic/  ValidationLog.cs      // the ONLY diagnostic type; no FrameTimer/DebugOverlay (§1.6)
@@ -150,6 +157,10 @@ src/
     Game.cs                            // the parts of a running game: Runtime.Create + EngineComposer + renderer
     LauncherRenderer.cs                // IRenderer impl: bridge drain → dispatch → RecordSpritesFrame (§2.3, §5.3)
     RenderCommandDispatcher.cs / SceneState.cs / LauncherProceduralAtlas.cs / PawnSpriteEntry.cs
+    MapView.cs / DistributionAssemblyProbe.cs
+    InputRouter.cs / IInputScreen.cs    // where input goes (§2.2)
+    LauncherDevBridge.cs / BridgeInput.cs                              // in a build with the development bridge only
+    ModMenu/                           // the mod menu, an IInputScreen and an IUiView (MODULE.md)
 
 tests/
   DualFrontier.Runtime.Tests/          // §1.5
@@ -161,15 +172,16 @@ tools/
     sprite.vert / sprite.frag          //   sprite pipeline
     noop.comp                          //   V0 empty-dispatch test shader
     diffusion.comp                     //   V1 substrate shader   (no wave.comp — V2 not on disk)
+    ui.vert / ui.frag                  //   views over the sprites
+  font-atlas/                          // bakes assets/fonts/ui.dfatlas from the fonts beside it (MODULE.md)
   glslangValidator.exe                 // committed Khronos compiler (build-time)
   scaffold-runtime.ps1                 // idempotent runtime-directory materializer
 
 assets/
-  shaders/                             // compiled SPIR-V mirror (six .spv files)
+  shaders/                             // compiled SPIR-V, and sources.sha256 (§1.4)
+  fonts/                               // ui.dfatlas, the glyphs of all text (§2.9)
   kenney/                              // art packs
   sprites/  scenes/                    // production sprite assets + scene samples
-                                       // (the cinzel/ font pack recorded by the predecessor no longer exists —
-                                       //  removed with the unshipped text scope; no font assets at HEAD)
 
 mods/                                  // strict-v3 skeletons + example (§3.2)
   DualFrontier.Mod.Example/
@@ -194,10 +206,11 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 - `Native.Win32`, `Native.Vulkan` — pure P/Invoke declaration layers; `internal` to Runtime; neither OS surface leaks beyond the Runtime project.
 - `Window` — Win32 window lifecycle + message pump; owns `InputEventQueue` (the type lives in `Window/`).
-- `Input` — typed input events + `VirtualKeyMapper`; consumed by polling.
+- `Input` — typed input events, and the two mappers that name a key by its place (`ScanCodeMapper`, `XkbKeyNameMapper`); consumed by polling.
 - `Graphics` — Vulkan rendering primitives with idiomatic `IDisposable` lifetimes. **Consumed on disk by `Sprite`, `Compute`, and `Diagnostic`** (the predecessor's "used by Sprite, Text, Diagnostic" listed a `Text` module that has never existed — corrected to disk truth; §1.6).
 - `Compute` — compute pipeline, descriptors, dispatch wrapper, native pipeline registration (`FieldStorageBinding`), the shipped V1 primitive. Shares the one `VkInstance`/`VkDevice` with `Graphics`.
 - `Sprite` — atlas-based batched 2D rendering; `SpriteRenderer` (`BeginFrame`/`Submit`/`EndFrame`), `TileMap`, `Camera2D`.
+- `Ui` — an `IUiView` drawn over the sprites on an `IUiCanvas`: shapes, text, a clip area (§2.9). It knows no screen and no mod.
 - `Assets` — manual PNG decoder + asset path resolution (§2.7).
 - `Diagnostic` — `ValidationLog` only: a thread-safe ring buffer (1024-message cap) receiving validation-layer callbacks from any driver thread; its `ErrorCount == 0` is the smoke-test exit criterion (`Diagnostic/ValidationLog.cs:1-16`).
 - `DualFrontier.Launcher` — production presentation host; composes the engine session (via `EngineComposer`, whose content arrives from the distribution manifest's root mods) with Runtime; owns "what to draw" (`SceneState` + `RenderCommandDispatcher`); §2.2–§2.4.
@@ -206,13 +219,13 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 - **Rule 1.** `DualFrontier.Runtime` MUST compile and pass tests without any reference to Domain gameplay projects. Its only permitted project reference is `DualFrontier.Core.Interop` (the native kernel bridge, required for K9 field binding). Verified: the csproj carries exactly that one reference (`src/DualFrontier.Runtime/DualFrontier.Runtime.csproj:8`).
 - **Rule 2.** Domain ↔ Runtime communication happens ONLY through the `DualFrontier.Launcher` host (consumer chain `PresentationBridge` drain → `RenderCommandDispatcher` → `SceneState` → `Runtime.RecordSpritesFrame`) and through the field/compute bridge (`DualFrontier.Core.Interop`, plus the `IModApi` v3 surface for mods when wired — §3). Domain knows nothing of Runtime; Runtime knows nothing of Domain gameplay.
-- **Rule 3.** Within Runtime, dependency direction respects layering: `Native.Win32`/`Native.Vulkan` → `Window`/`Input`/`Assets` → `Graphics` → `Compute` → `Sprite` → `Diagnostic` → `Runtime.cs` facade.
+- **Rule 3.** Within Runtime, dependency direction respects layering: `Native.Win32`/`Native.Vulkan` → `Window`/`Input`/`Assets` → `Graphics` → `Compute` → `Sprite` → `Ui` → `Diagnostic` → `Runtime.cs` facade.
 - **Rule 4.** No layer skipping (`Diagnostic` does not import `Native.Vulkan` directly; it goes through `Graphics`).
 - **Rule 5.** Runtime exposes a minimal public API; implementation details are `internal`. Vulkan/Win32 struct names keep canonical spec naming (`VkInstanceCreateInfo`, `WNDCLASSEX`); C# wrappers are Pascal-case per the coding-standards law.
 
 ### 1.4 Shader set and build pipeline
 
-**Build-time SPIR-V compilation** runs as the `CompileShaders` MSBuild target in the root `Directory.Build.props` (`Directory.Build.props:22-38`): `BeforeTargets="Build"`, conditioned on the `DualFrontier.Runtime` project, executing the committed `tools/glslangValidator.exe` so developer machines need no Vulkan SDK install. One toolchain compiles both graphics and compute shaders. The complete compilation set at HEAD — six shaders, sources in `tools/shaders/`, `.spv` outputs in `assets/shaders/`:
+**Build-time SPIR-V compilation** runs as the `CompileShaders` target of the root `Directory.Build.props`, before the build of `DualFrontier.Runtime`. It compiles every `.vert`, `.frag` and `.comp` in `tools/shaders/` and replaces a file in `assets/shaders/` only when its bytes differ. Windows uses the committed `tools/glslangValidator.exe`; other systems use `glslangValidator` from the PATH. Without it the build says so and the committed files stand. When it compiles, it also writes `assets/shaders/sources.sha256`: the hash of the text of each source, whatever its line endings. `ShaderSourceTests` compares that file with the sources on every computer, so a source that nobody has compiled since its last change is found without a compiler; where the compiler has the version of the committed one, it also compares the compiled files byte for byte. The set, sources in `tools/shaders/`:
 
 | Shader | Role |
 |---|---|
@@ -220,10 +233,11 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 | `sprite.vert` / `sprite.frag` | Production sprite pipeline |
 | `noop.comp` | V0 empty-dispatch test shader |
 | `diffusion.comp` | V1 substrate shader (one template serving isotropic + anisotropic — §4.3) |
+| `ui.vert` / `ui.frag` | Views over the sprites: shapes and distance-field text, one instance for each primitive (§2.9) |
 
-`mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll` + pre-compiled `.spv` files; no shader-compiler dependency ships.
+`mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll`, the pre-compiled `.spv` files and `assets/fonts/ui.dfatlas`, without which the start is refused; no shader-compiler dependency ships.
 
-> **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). A V2 `wave.comp` line joins the `CompileShaders` target when V2 ships. Planned — see [ROADMAP §V substrate](../ROADMAP.md).
+> **FENCED (target / planned — not current truth):** Mod-side compute shader compilation per К-L9 «vanilla = mods»: each vanilla mod compiles its compute shader during the mod build with the same `glslangValidator.exe` toolchain, embeds the `.spv` bytes into mod assets, and registers through the `IModApi.ComputePipelines` surface at startup (§3.1). `CompileShaders` takes a V2 `wave.comp` as soon as it lies in `tools/shaders/`. Planned — see [ROADMAP §V substrate](../ROADMAP.md).
 
 ### 1.5 Test surface
 
@@ -231,8 +245,9 @@ Domain tests are untouched by substrate work (L10). The substrate's own suites, 
 
 - **Assets:** `PngDecoderTests`, `PngEncoderTests`, `AssetManagerTests` — synthetic PNG → RGBA expectations; the upward search for the root.
 - **Sprite:** `SpriteRendererTests`, `SpriteDrawPixelTests` (draws off screen and reads the pixels back), `VertexBufferRingTests`, `TileMapTests`, `SpriteVertexTests`, `SpriteIndexBufferTests`, `AtlasRegionTests`, `Camera2DTests`.
-- **Input:** `VirtualKeyMapperTests`.
+- **Input:** `KeyPlaceTests`, `InputRouterTests`, `WindowEventDecodeTests`, and `XcbInputTests`, which moves the keyboard and the mouse of an X server of its own; `MenuFrameTests`: a frame goes on with the mod menu.
 - **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, `SwapchainUsageTests` (the create info, without a device), `ImageReadbackTests` (channel order for every readable format), per-wrapper lifecycle suites.
+- **Views:** `UiViewportTests`, `UiAtlasTests`, `UiFontsTests`, `UiDrawListTests` (no device), `UiRendererTests` (draws off screen, reads the pixels back and counts the allocated bytes), `ShaderSourceTests` (§1.4). `tests/Shared/RecordingCanvas.cs` records what a view draws.
 - **Frame capture:** `LauncherCaptureTests` takes pictures from the real `LauncherRenderer` on a real window: the
   colours, the one buffer, a resize while a request waits, and a silent validation layer.
 - **Compute:** `ComputePipelineRegistrationTests` (register/dispatch round-trip), `FieldStorageBindingTests`, `DiffusionPushConstantsTests`, `V1DiffusionFactoryTests`, `V1DiffusionIntegrationTests`, and `V1DiffusionEquivalenceTests` — CPU oracle vs GPU output on synthetic grids, tolerance-bounded (§6.2). A V2 equivalence suite is bound to land with V2 (§6.4 law).
@@ -245,11 +260,9 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 
 | Absent surface | Truth | Owner section |
 |---|---|---|
-| `Text/` module, bitmap font renderer, font assets | Never shipped; no `Text/` directory, no font asset pack on disk (the predecessor's tree still listed `assets/cinzel/` — never committed: git-ignored via `.gitignore` `/assets/Cinzel/`; no font asset is tracked at HEAD, though ignored local copies may persist in working directories) | §8 (font/UI open decisions); ROADMAP |
 | `DebugOverlay`, `FrameTimer` | Never shipped; FPS measurement lives in the smoke-test executable | ROADMAP |
 | `wave.comp` (V2) | Not on disk | §4.4 FENCED |
-| Input forwarding into Domain | Does not exist — the Launcher drains and discards (§2.2) | §2.2; §8 |
-| Focus → pause coupling | Not wired (§2.2) | §2.2 FENCED; §8 |
+| Input forwarding into Domain | Does not exist — input reaches the open screen only (§2.2) | §2.2; §8 |
 | Mod compute-pipeline registration | Contract placeholder; production returns `null` (§3.2) | §3 |
 | Native `df_vulkan_unload_mod_resources` | No native symbol on disk; managed placeholder only (§3.3) | §3.3 |
 | Runtime CPU-fallback dispatcher | Design option only, never built (§6.1) | §6.1 FENCED |
@@ -272,7 +285,7 @@ Things a reader of the predecessor might believe exist, stated plainly as absent
 
 Two corrections to the predecessor's queue story, to disk truth: (a) there is **no separate copy/transfer queue** — the predecessor's §2.3.1 listed a third "Copy/transfer queue" for asset transfers; on disk, transfers ride the graphics queue through `TextureUploader`; (b) the predecessor's "Graphics queue not used for compute" holds only when a dedicated compute-only family exists — the К-L19 *check* requires a compute-capable family to be resolvable (`HardwareCapabilityCheck.ShortfallOf`), and the selection logic accepts the graphics family as that family when nothing dedicated exists. What К-L19 guarantees is therefore *an addressable compute queue*, with dedicated-family async execution as the preferred topology, not a universal hardware fact.
 
-**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` (→ `FrameCapture`, only when `RuntimeOptions.EnableFrameCapture` is set) → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
+**Composition and teardown.** `Runtime.Create` composes, in order: `InputEventQueue` → `Window` → `VulkanInstance` (+ `ValidationLayer`) → `VulkanDevice` → **К-L19 gate** → `VulkanSurface` → **F06 present-support gate** → `VulkanSwapchain` (→ `FrameCapture`, only when `RuntimeOptions.EnableFrameCapture` is set) → `VulkanRenderPass` + per-image `VulkanFramebuffer`s → graphics + compute `VulkanCommandPool`s → `MemoryAllocator` (bump allocator) → `ComputePipelineRegistry` → asset/sampler/uploader → sprite shaders + descriptor-set layout + pipeline layout + pipeline → batched `SpriteRenderer` (65,536 sprites per frame) → `UiRenderer`, which holds nothing on the card yet (§2.9) → `Camera2D`. Any construction failure disposes every partially-constructed component before rethrowing — the «no leaked Vulkan handles» exit criterion. `Runtime.Dispose` waits for the device with `WaitIdleForTeardown`, then tears down in strict reverse construction order.
 
 **Sprite batch.** A frame's sprites go into one batch, grouped by texture. A renderer serves at most 64 textures over its whole life, disposed ones included; the next one throws. The index buffer covers 10,000 quads from vertex 0, so a longer group is drawn in several calls that differ only in their vertex offset. The vertices live in a ring with one slot per swapchain image of the first swapchain. The ring refuses a slot whose batch is recorded and not submitted; that the GPU has finished with a submitted batch is known only to the caller's frame fence (§5.3).
 
@@ -290,24 +303,13 @@ Direct-`LibraryImport` dispatch (rather than `vkGetInstanceProcAddr` procedure-a
 
 **Window.** One backend per windowing system behind `IWindow`, selected at `Window/PlatformWindow.cs`. On Windows `Win32Window` registers the class, creates the window, and pumps messages; on Linux `XcbWindow` opens an xcb connection, creates the window, registers WM_DELETE_WINDOW, and drains `xcb_poll_for_event`. Either way the pump runs on the thread that owns the window — in production, the Launcher main thread — and lifecycle events (close, resize, focus) and raw input are translated into typed events and enqueued. `IWindow` carries no platform-tagged handle: surface creation lives behind the window (`IWindow.CreateVulkanSurface`), because Win32 needs an HINSTANCE plus an HWND while XCB needs a connection plus a window id. The resize decode — skip 0×0, skip unchanged — is stated once in `Window/WindowEventDecode.cs` and obeyed by both (LINUX_PRESENT_1, 2026-08-26).
 
-**Input event surface (shipped).** `InputEventQueue` is an **unbounded `ConcurrentQueue<IInputEvent>`** channel (`src/DualFrontier.Runtime/Window/InputEventQueue.cs:13`) with `Enqueue`/`TryDequeue`/`Count`. Event types cover keyboard, mouse button/move/wheel, window resize, and window focus; `WM_SETFOCUS`/`WM_KILLFOCUS` are translated and enqueued as `WindowFocusEvent(Focused: true/false)` (`Window/Win32Window.cs`; the XCB arm mirrors it on FOCUS_IN/FOCUS_OUT).
+**Input event surface (shipped).** `InputEventQueue` is an **unbounded `ConcurrentQueue<IInputEvent>`** channel (`src/DualFrontier.Runtime/Window/InputEventQueue.cs:13`) with `Enqueue`/`TryDequeue`/`Count`. Event types cover keyboard, mouse button/move/wheel, the pointer leaving, window resize, and window focus; `WM_SETFOCUS`/`WM_KILLFOCUS` are translated and enqueued as `WindowFocusEvent(Focused: true/false)` (`Window/Win32Window.cs`; the XCB arm mirrors it on FOCUS_IN/FOCUS_OUT).
 
-**Input consumption truth (stated plainly).** The input → simulation path **does not exist**. The production Launcher drains the queue every frame and discards every event:
-
-```csharp
-// 2. Drain InputQueue → forward к Application.
-//    Future cascade — InputBridge wiring TBD; events discarded for now.
-while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
-{
-    // Future cascade will forward к Application input bridge here.
-}
-```
-
-(`src/DualFrontier.Launcher/Program.cs`.) Every shipped input event — including the focus events that the designed pause coupling needs — dead-ends at this drain. No contract document governs input routing yet; the gap is recorded as a session finding (N-18) and carried as an open question (§8).
+**Where input goes.** Keys are named by their place, a press says whether it repeats and which modifiers are held, and every mouse event carries its position. `InputRouter` in the Launcher empties the queue once a frame: to the open screen (`IInputScreen`), otherwise to nobody; a closed screen sees first presses of keys, to find the one that opens it. The loss of the focus pauses the simulation, its return releases it, and a window that never had it runs on (`Program.FollowFocus`). A game with an open development bridge does not follow the focus. F10 is kept from Windows, which would open the menu of the window. The input → simulation path **does not exist** (§8).
 
 **Presentation bridge (shipped, one-way).** The Domain → render channel is `PresentationBridge`: an **unbounded `ConcurrentQueue<IRenderCommand>`** (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`), enqueued from any domain thread, drained only by the render backend's main thread via `DrainCommands` (`PresentationBridge.cs:45-52`). The link is strictly one-way; `QueueDepth` is the only diagnostic surface. There is no backpressure mechanism on either queue — both are unbounded by construction; the sole consumer discipline is the per-frame drain.
 
-> **FENCED (target / planned — not current truth):** Input forwarding — an input bridge carries drained events from the Launcher loop into Application (the "Future cascade" of `Program.cs`), giving Domain systems a typed input stream. Focus → pause coupling — the main thread reacts to `WindowFocusEvent(Focused: false)` by calling `loop.SetPaused(true)` (the pattern proven on the retired Godot path); all ingredients ship today except the wiring. Both Planned — see [ROADMAP §UI_1](../ROADMAP.md); the input-routing *contract* (ownership, ordering, bounding) is an open architecture question (§8).
+> **FENCED (target / planned — not current truth):** Input forwarding into the Domain — an input bridge carries events from the Launcher loop into Application and gives Domain systems a typed input stream. Planned — see [ROADMAP](../ROADMAP.md), Native foundation tracks; the *contract* of it (ownership, ordering, bounding) is an open architecture question (§8).
 
 ### 2.3 Swapchain and recreation
 
@@ -330,7 +332,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 │  Main thread (Launcher: window + render — MERGED, L8)            │
 │    Win32 message pump (Window.PumpMessages)                      │
 │      → InputEventQueue (typed events incl. focus)                │
-│    InputQueue drain — events DISCARDED (no forwarding — §2.2)    │
+│    InputRouter — to the open screen, else dropped (§2.2)         │
 │    LauncherRenderer.RenderFrame:                                 │
 │      drain PresentationBridge → RenderCommandDispatcher          │
 │        → SceneState → Runtime.RecordSpritesFrame                 │
@@ -357,7 +359,7 @@ The prepare-before-reclaim recreation transaction (build new swapchain/views/fra
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-**Cross-thread channels.** Exactly two substrate-adjacent queues cross threads: `PresentationBridge` (simulation → render, drained per frame) and `InputEventQueue` (window → consumer; today drained and discarded on the same thread that fills it — §2.2). Compute dispatch, when a consumer exists, is a *synchronous* call on the dispatching thread: `V1DiffusionPipeline.ExecuteIteration` → native `dispatch_compute_field` → returns after the fence signals (§5.1) — so a subsequent `FieldHandle<T>.ReadCell` on that thread sees the dispatched result. The opt-in К-L7.1 pipeline-managed alternative (bounded one-tick slot-tail lag) is §2.5/§5.2. Thread-ownership rows for every GPU-adjacent object are tabulated in [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §2.3.
+**Cross-thread channels.** Exactly two substrate-adjacent queues cross threads: `PresentationBridge` (simulation → render, drained per frame) and `InputEventQueue` (window → consumer; today emptied by `InputRouter` on the same thread that fills it — §2.2). Compute dispatch, when a consumer exists, is a *synchronous* call on the dispatching thread: `V1DiffusionPipeline.ExecuteIteration` → native `dispatch_compute_field` → returns after the fence signals (§5.1) — so a subsequent `FieldHandle<T>.ReadCell` on that thread sees the dispatched result. The opt-in К-L7.1 pipeline-managed alternative (bounded one-tick slot-tail lag) is §2.5/§5.2. Thread-ownership rows for every GPU-adjacent object are tabulated in [CONCURRENCY_AND_MEMORY_MODEL.md](./CONCURRENCY_AND_MEMORY_MODEL.md) §2.3.
 
 ### 2.5 Pipeline depth and slots (К-L16, К-L7.1)
 
@@ -426,6 +428,18 @@ disk PNG file
 ### 2.8 Relationship to the K substrate
 
 The V substrate (this document) and the native ECS kernel are two independent native layers under the managed Application layer, symmetric by design: pure P/Invoke each (`vulkan-1.dll` for V; `DualFrontier.Core.Native.dll` for K), thin managed adapters, single ownership boundary, direction-disciplined. Rendering knows nothing of ECS storage; the kernel knows nothing of Vulkan. The single integration point is field compute: **storage is K's** (`RawTileField` — [FIELDS.md](./FIELDS.md)), **compute is V's**, and the binding is `FieldStorageBinding` handing Vulkan handles to the kernel via `df_world_attach_vulkan` (§4.3). Native-side C ABI conventions (status codes, exception swallowing at the boundary) are the kernel document's law and apply unchanged to the compute entry points.
+
+### 2.9 Views over the sprites
+
+`Runtime.Ui` draws an `IUiView`: `LauncherRenderer.Screen` names it, and null draws nothing. It draws in the render pass of the sprites, after them, with a pipeline of its own, so that neither the ambient tint nor the grouping by texture touches it.
+
+- **The contract.** A view draws on `IUiCanvas`: filled shapes with cut corners, borders, lines, text, one clip area. What is drawn later lies above. Lengths are in units of a design of 1280 by 720, which one factor scales to the window and which stands in the middle; `Window` is the whole window in these units. Edges go to whole pixels.
+- **When it draws.** The view is asked only when its `Revision` or the size of the window has changed. In between, its last instances are recorded again, and the frame allocates nothing for them. Each piece between two changes of the clip area is one draw call.
+- **Text** comes from one atlas of distances with one channel (`assets/fonts/ui.dfatlas`), so one size serves every size of text. Characters in a row that a face lacks are one empty box. It is baked offline from fonts under the Open Font License by `tools/font-atlas` and committed; the published game carries the licences.
+- **On the card.** Pipeline, atlas and one buffer of instances are made with the first view and kept until the runtime is disposed, because the allocator gives nothing back. The buffer is written after the fence of the last frame (§5.3); a new drawing over a recording that is not submitted throws.
+- **Loading.** The atlas and the two shaders are read on another thread while the game starts, and `LauncherRenderer.Initialize` waits for them, so a game without these files is refused at its start.
+- **Colour.** Colours are given in sRGB. On a swapchain that is not sRGB the shader of the views encodes them itself, and what is translucent comes out a little darker. The sprites have no such handling.
+- **Mapping.** `MemoryAllocator.Map` is the only place that maps memory. It maps a block once and keeps it mapped, because buffers that do not know each other share it.
 
 ---
 
@@ -605,7 +619,7 @@ The production frame loop (`LauncherRenderer`) keeps one frame in flight: one **
 
 ### 5.4 Device-wide waitIdle census
 
-`vkDeviceWaitIdle` is deliberately rare. Every **production** call site, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation (`LauncherRenderer.RecreateSwapchain`), renderer shutdown (`LauncherRenderer.Shutdown`) and runtime disposal (`Runtime.Dispose`). Recreation uses `WaitIdle`, which throws on any failure, so nothing is replaced under a busy device. The other two use `WaitIdleForTeardown`, which writes a failure to standard error and lets the release go on: teardown has no old state to keep (ENGINE_LIFECYCLE_AND_TRANSACTIONS §1.1, corollary 2). Device loss throws from both. The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
+`vkDeviceWaitIdle` is deliberately rare. Every **production** call site, exhaustively (the manual SmokeTest executable additionally device-idles between scenes): swapchain recreation (`LauncherRenderer.RecreateSwapchain`), renderer shutdown (`LauncherRenderer.Shutdown`) and runtime disposal (`Runtime.Dispose`). Recreation uses `WaitIdle`, which throws on any failure, so nothing is replaced under a busy device. The other two use `WaitIdleForTeardown`, which hands a failure to the log of the host (`RuntimeOptions.Log`; standard error without one) and lets the release go on: teardown has no old state to keep (ENGINE_LIFECYCLE_AND_TRANSACTIONS §1.1, corollary 2). Device loss throws from both. The tick path never device-idles — compute uses the per-dispatch fence (§5.1), graphics the per-frame fence (§5.3). The predecessor's phrasing "waitIdle … only used for save snapshots and shutdown" is corrected on both ends: **no save path exists to use it** (§7), and **recreation uses it** in addition to shutdown. On the normal exit path the two shutdown-path calls (renderer, runtime) run after the shutdown transaction has joined the simulation thread and destroyed the native world ([ENGINE_LIFECYCLE_AND_TRANSACTIONS.md](./ENGINE_LIFECYCLE_AND_TRANSACTIONS.md) §2.6 (world shutdown)); the exception path has no ruled order (ledger F-98).
 
 ### 5.5 Why relaxed read visibility is acceptable (carried rationale)
 
@@ -627,7 +641,7 @@ buffer. After present the image is no longer the application's. The order is:
 4. a barrier from transfer writes to host reads, which the fence alone does not give.
 
 The pixels are read on the render thread after the frame fence (section 5.3), so one frame in flight needs one buffer.
-The capture owns its allocator, since the shared one frees nothing and its block may be mapped only once at a time.
+The capture owns its allocator, since the shared one frees nothing.
 The buffer has the size of the swapchain and is replaced when that changes. One allocator block of 64 MiB bounds a picture at 16,777,216 pixels (`FrameCapture.MaxPixels`). A larger window is drawn and not copied.
 
 A request stays open until a frame is drawn, presented and read. A frame skipped at acquire, one whose present was out of date, or one too large
@@ -698,7 +712,7 @@ The «stop, escalate, lock» rule applies: when implementation meets a design qu
 | # | Decision | Trigger to resolve |
 |---|---|---|
 | OQ-V1 | Device-lost policy (fail-fast v1 vs device re-creation) — §6.3 | **CLOSED by D1 (EQ_A4): fail-fast v1 ratified and Realized (§6.3); no recovery in v1** |
-| OQ-V2 | Input routing contract (forwarding, ownership, ordering, queue bounding) + focus→pause wiring — §2.2 | Input-bridge cascade authoring |
+| OQ-V2 | Input into the Domain (forwarding, ownership, ordering, queue bounding) — §2.2. Routing to a screen and the pause of the focus are built (UI_1) | Input-bridge cascade authoring |
 | OQ-V3 | Swapchain recreation transaction (adopt prepare-before-reclaim protocol) — §2.3 | **CLOSED by M6 (EQ_A4): §2.3 prepare-before-reclaim Realized** |
 | OQ-V4 | Present-queue-family selection (surface-aware device selection; today: require graphics-family present, F06) — §0.1 | First hardware report of a split graphics/present topology, or proactive hardening brief |
 | OQ-V5 | Fence-poll integration (`df_pipeline_check_fences` stub → real `vkGetFenceStatus` wiring) — §2.5 | First pipeline-managed consumer (Phase.Compute activation) |
@@ -707,7 +721,7 @@ The «stop, escalate, lock» rule applies: when implementation meets a design qu
 | OQ-V8 | Domain B (entity-keyed bulk compute) substrate disposition — §4.1/§4.7 | Projectile-reactivation amendment authoring |
 | OQ-V9 | Hybrid V1↔V2 broken-node coupling — §4.4 | Water demonstration amendment authoring |
 | OQ-V10 | Navigation mode threshold N (~10 placeholder) — §4.6 | Movement-mod authoring (gameplay tuning) |
-| OQ-V11 | Font system (bitmap vs TrueType) and UI architecture (retained vs immediate) — §1.6 | Text/UI brief authoring |
+| OQ-V11 | Font system and UI architecture — §2.9 | **CLOSED by UI_1:** one distance-field atlas, baked offline; a view is laid out on a change and kept otherwise |
 | OQ-V12 | Vulkan dispatch mechanism (`LibraryImport` vs `vkGetInstanceProcAddr`) — §2.1 | Post-foundation, if profiling demands |
 | OQ-V13 | Atlas metadata format (code vs JSON/TOML) — §2.7 | When the atlas outgrows the procedural generator |
 | OQ-V14 | Cross-platform support — §0.2 L7. **Narrowed 2026-08-26 (LINUX_PRESENT_1):** the SDL2-vs-manual question is answered for Linux — manual XCB shipped, over XWayland on a Wayland session. What remains open is a Wayland-NATIVE backend (ledgered) and macOS/Cocoa | Wayland-native and macOS each need their own milestone |
@@ -750,6 +764,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |
 | 2026-12-22 | LEDGER_1 (v1.0.9 -> v1.1.0 MINOR): §2.1 describes the sprite batch: one per frame, up to 65,536 sprites and 64 textures, a ring slot guarded until its batch is submitted. §2.3: a recreation rebuilds framebuffers and per-image semaphores, and a failed wait stops it. §5.3 and §5.4 name the one frame in flight, its fence, and the two idle waits. Line numbers into source files that moved are gone; files and members are named. |
+| 2026-12-23 | UI_1 (v1.2.2 -> v1.3.0 MINOR): §5.4: the runtime speaks through the log that its host gives it. §0.2 L3, §1.2, §1.3, §1.5, §1.6, §2.2, §2.4 and OQ-V2: a key is named by its place, input goes to the open screen, and the loss of the focus pauses the simulation. §0.2 L6, §1.2 to §1.6, §2.1, §2.9 and OQ-V11: views over the sprites, text from one distance-field atlas, and shaders that every system with the compiler builds, with the hashes of their sources. §2.9: characters that a face lacks. §1.2, §1.4 and §2.2: the files of the Launcher, the atlas the start needs, and where the input bridge stands in the plan. |
 | 2026-12-23 | GRAPH_A (v1.2.1 -> v1.2.2 PATCH): the anchor of `FieldRegistry.Register` names the member. |
 | 2026-12-23 | DIST_1 (v1.2.0 -> v1.2.1 PATCH): section 0.1, the two startup gates read the loader and the device and refuse with a sentence, and hardware of the tier is chosen first; section 1.4, what the mods targets do; the asset root is found from the manifest upwards. |
 | 2026-12-23 | DEVBRIDGE_1 (v1.1.0 -> v1.2.0 MINOR): section 5.6, reading a frame back; section 2.3 names the usage of the swapchain images; sections 0.2, 1.2, 1.5 and 2.1 list the capture and the PNG encoder. section 5.6 names the bound of a picture. |

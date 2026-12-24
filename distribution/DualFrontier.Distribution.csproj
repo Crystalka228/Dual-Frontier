@@ -12,8 +12,9 @@
 
   <!--
     For the build order only. The Launcher and the mods do not know each other
-    (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY section 2, rule B-5); this project is where they meet. The mods are the
-    root mods of game.manifest.json, held to it by RootModListTests.
+    (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY section 2, rule B-5); this project is where they meet. The root mods are
+    those of game.manifest.json, held to it by RootModListTests. The optional mods lie in the folder and are not
+    started: a player switches them on.
   -->
   <ItemGroup>
     <ProjectReference Include="..\src\DualFrontier.Launcher\DualFrontier.Launcher.csproj" ReferenceOutputAssembly="false" Private="false" />
@@ -24,11 +25,16 @@
     <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Combat\DualFrontier.Mod.Vanilla.Combat.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
     <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Magic\DualFrontier.Mod.Vanilla.Magic.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
     <ProjectReference Include="..\mods\DualFrontier.Mod.Vanilla.Scenario\DualFrontier.Mod.Vanilla.Scenario.csproj" ReferenceOutputAssembly="false" Private="false" RootMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Weather.Contracts\DualFrontier.Mod.Weather.Contracts.csproj" ReferenceOutputAssembly="false" Private="false" OptionalMod="true" />
+    <ProjectReference Include="..\mods\DualFrontier.Mod.Weather\DualFrontier.Mod.Weather.csproj" ReferenceOutputAssembly="false" Private="false" OptionalMod="true" />
   </ItemGroup>
 
   <!-- The assets the game loads. assets/ also holds pictures nothing reads and packs that are not tracked. -->
   <ItemGroup>
     <_DistributionAsset Include="..\assets\shaders\*.spv" RelativePath="assets/shaders/%(Filename)%(Extension)" />
+    <_DistributionAsset Include="..\assets\fonts\*.dfatlas" RelativePath="assets/fonts/%(Filename)%(Extension)" />
+    <!-- The atlas is made of these fonts, and their licence has to go along with it. -->
+    <_DistributionAsset Include="..\tools\font-atlas\fonts\*-OFL.txt" RelativePath="assets/fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Inside a target, where it wins over a property from the command line: this folder is deleted. -->
@@ -61,11 +67,11 @@
     build of a library leaves it out too.
   -->
   <Target Name="GatherDistribution">
-    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' != 'true'"
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' != 'true' and '%(ProjectReference.OptionalMod)' != 'true'"
              Targets="PublishItemsOutputGroup">
       <Output TaskParameter="TargetOutputs" ItemName="_GivenFile" />
     </MSBuild>
-    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' == 'true'"
+    <MSBuild Projects="@(ProjectReference)" Condition="'%(ProjectReference.RootMod)' == 'true' or '%(ProjectReference.OptionalMod)' == 'true'"
              Targets="GetRuntimeModFiles" RemoveProperties="RuntimeIdentifier;SelfContained">
       <Output TaskParameter="TargetOutputs" ItemName="_GivenFile" />
     </MSBuild>

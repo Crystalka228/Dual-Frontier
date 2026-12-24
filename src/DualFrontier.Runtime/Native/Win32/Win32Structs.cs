@@ -39,3 +39,12 @@ internal struct POINT
     internal int x;
     internal int y;
 }
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct TRACKMOUSEEVENT
+{
+    internal uint cbSize;
+    internal uint dwFlags;
+    internal IntPtr hwndTrack;
+    internal uint dwHoverTime;
+}

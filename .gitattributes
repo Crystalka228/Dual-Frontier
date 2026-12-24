@@ -1,6 +1,11 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
 
-# Binary files (V0.B additions per S-LOCK-5)
+# Binary files
 tools/glslangValidator.exe binary
 assets/shaders/*.spv binary
+assets/fonts/*.dfatlas binary
+*.ttf binary
+
+# Licence texts of others: their blanks at the end of a line are not ours to change.
+tools/font-atlas/fonts/*-OFL.txt -whitespace

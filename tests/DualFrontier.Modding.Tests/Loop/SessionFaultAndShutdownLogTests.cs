@@ -10,6 +10,7 @@ using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Scheduling;
@@ -69,7 +70,7 @@ public sealed class SessionFaultAndShutdownLogTests
     public void TheShutdownSaysWhatItDroppedUnloadedAndWarnedAbout()
     {
         var log = new StringWriter();
-        EngineSession session = Compose(new ShutdownTransactionHooks { Log = log });
+        EngineSession session = Compose(new ShutdownTransactionHooks { Log = LogTo(log) });
         Parts parts = Parts.Of(session);
         parts.Load(Mod, new FaultySystem(throws: false));
         parts.Pipeline.OnModReleased = _ => throw new InvalidOperationException("two\nlines");
@@ -91,7 +92,7 @@ public sealed class SessionFaultAndShutdownLogTests
         var log = new StringWriter();
         EngineSession session = Compose(new ShutdownTransactionHooks
         {
-            Log = log,
+            Log = LogTo(log),
             WorldTeardownOverride = () => new WorldTeardownResult(Destroyed: false, ActiveSpans: 1, ActiveBatches: 0),
             OnAbort = _ => { },
         });
@@ -107,7 +108,7 @@ public sealed class SessionFaultAndShutdownLogTests
         var log = new StringWriter();
         log.Dispose();
         var steps = new List<ShutdownStep>();
-        EngineSession session = Compose(new ShutdownTransactionHooks { Log = log, OnStep = steps.Add });
+        EngineSession session = Compose(new ShutdownTransactionHooks { Log = LogTo(log), OnStep = steps.Add });
         Parts parts = Parts.Of(session);
         parts.Load(Mod, new FaultySystem(throws: false));
         parts.Pipeline.OnModReleased = _ => throw new InvalidOperationException("a warning to write");
@@ -173,6 +174,8 @@ public sealed class SessionFaultAndShutdownLogTests
 
         steps.Should().StartWith(ShutdownStep.FencePassed).And.EndWith(ShutdownStep.WorldDisposed);
     }
+
+    private static EngineLog LogTo(TextWriter writer) => new(() => TextWriter.Null, () => writer);
 
     private static EngineSession Compose(ShutdownTransactionHooks? hooks = null)
         => EngineComposer.CreateSession(

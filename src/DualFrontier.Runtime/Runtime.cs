@@ -5,6 +5,7 @@ using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Sprite;
+using DualFrontier.Runtime.Ui;
 using DualFrontier.Runtime.Window;
 
 namespace DualFrontier.Runtime;
@@ -46,6 +47,9 @@ public sealed class Runtime : IDisposable
     public VulkanSpritePipeline SpritePipeline { get; private set; } = null!;
     public SpriteRenderer SpriteRenderer { get; private set; } = null!;
 
+    /// <summary>Draws views over the sprites; the graphics card holds nothing for it before the first.</summary>
+    public UiRenderer Ui { get; private set; } = null!;
+
     public Camera2D Camera { get; private set; } = null!;
 
     private readonly List<VulkanFramebuffer> _framebuffers = new();
@@ -83,6 +87,7 @@ public sealed class Runtime : IDisposable
             }
 
             runtime.VulkanDevice = new VulkanDevice(runtime.VulkanInstance);
+            runtime.VulkanDevice.Log = options.Log ?? runtime.VulkanDevice.Log;
 
             // К-L19: refuse the device before anything is built on it.
             HardwareCapabilityCheck.Verify(runtime.VulkanDevice);
@@ -153,6 +158,14 @@ public sealed class Runtime : IDisposable
                 runtime.SpritePipeline,
                 runtime.Swapchain.Images.Count,
                 MaxSpritesPerFrame);
+            runtime.Ui = new UiRenderer(
+                runtime.VulkanDevice,
+                runtime.MemoryAllocator,
+                runtime.TextureUploader,
+                runtime.RenderPass,
+                runtime.Swapchain.Format,
+                runtime.SpriteDescriptorSetLayout,
+                runtime.AssetManager.RootDirectory);
 
             runtime.Camera = new Camera2D
             {
@@ -276,16 +289,20 @@ public sealed class Runtime : IDisposable
         VkApi.vkCmdEndRenderPass(commandBuffer.Handle);
     }
 
-    /// <summary>Records a whole frame, render pass included, as seen by <paramref name="camera"/>.</summary>
+    /// <summary>
+    /// Records a whole frame, render pass included: the sprites as seen by <paramref name="camera"/>, and over
+    /// them the view, when there is one.
+    /// </summary>
     public unsafe void RecordSpritesFrame(
         VulkanCommandBuffer commandBuffer,
         int imageIndex,
         IEnumerable<Sprite.Sprite> sprites,
         Camera2D camera,
-        Vector4 clearColor)
+        Vector4 clearColor,
+        IUiView? view = null)
     {
         ArgumentNullException.ThrowIfNull(camera);
-        RecordSpritesFrame(commandBuffer, imageIndex, sprites, camera.ViewProjectionMatrix, clearColor);
+        RecordSpritesFrame(commandBuffer, imageIndex, sprites, camera.ViewProjectionMatrix, clearColor, view);
     }
 
     /// <summary>
@@ -299,7 +316,8 @@ public sealed class Runtime : IDisposable
         int imageIndex,
         IEnumerable<Sprite.Sprite> sprites,
         Matrix4x4 mvp,
-        Vector4 clearColor)
+        Vector4 clearColor,
+        IUiView? view = null)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
         ArgumentNullException.ThrowIfNull(sprites);
@@ -355,6 +373,12 @@ public sealed class Runtime : IDisposable
         }
         SpriteRenderer.EndFrame(commandBuffer, mvp);
 
+        // In this pass and not in one of its own, which would clear the sprites.
+        if (view is not null)
+        {
+            Ui.Record(commandBuffer, view, framebuffer.Width, framebuffer.Height);
+        }
+
         VkApi.vkCmdEndRenderPass(commandBuffer.Handle);
     }
 
@@ -395,7 +419,7 @@ public sealed class Runtime : IDisposable
             {
                 throw new FileNotFoundException(
                     $"Diffusion shader not found at '{spirvPath}'. The compiled shader is committed " +
-                    "under the asset root; only a Windows build regenerates it.", spirvPath);
+                    "under the asset root, and a build regenerates it.", spirvPath);
             }
             _v1DiffusionSpirvCache = File.ReadAllBytes(spirvPath);
         }
@@ -412,6 +436,7 @@ public sealed class Runtime : IDisposable
 
         VulkanDevice?.WaitIdleForTeardown();
 
+        Ui?.Dispose();
         SpriteRenderer?.Dispose();
         SpritePipeline?.Dispose();
         SpritePipelineLayout?.Dispose();

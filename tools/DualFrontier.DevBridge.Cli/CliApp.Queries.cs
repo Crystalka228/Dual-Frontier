@@ -139,6 +139,48 @@ internal sealed partial class CliApp
         }).ConfigureAwait(false);
     }
 
+    private Task<Outcome> KeyAsync()
+    {
+        _args.Allow(1, 1, "action", "with", "count");
+        KeyInput input = KeyInput.Read(
+            _args.Words[0], _args.Value("action"), _args.Value("with"), _args.Int("count", Limits.InputCount));
+        return InputAsync($"the key {input.Key} was sent", client => client.SendKeyAsync(input));
+    }
+
+    private Task<Outcome> ClickAsync()
+    {
+        int? count = _args.Int("count", Limits.InputCount);
+        string? button = _args.Value("button");
+        return MouseAsync("the mouse was clicked", 2, (x, y) => MouseInput.Click(x, y, button, count), "button", "count");
+    }
+
+    private Task<Outcome> WheelAsync()
+        => MouseAsync("the wheel was turned", 3, (x, y) => MouseInput.Wheel(
+            x, y, CliArguments.ParseInt("the number of notches", _args.Words[2], Limits.WheelNotches)));
+
+    private Task<Outcome> MouseAsync(string did, int words, Func<int, int, MouseInput> read, params string[] options)
+    {
+        _args.Allow(words, words, options);
+        MouseInput input = read(
+            CliArguments.ParseInt("X", _args.Words[0], Limits.Pixel),
+            CliArguments.ParseInt("Y", _args.Words[1], Limits.Pixel));
+        return InputAsync(did, client => client.SendMouseAsync(input));
+    }
+
+    private Task<Outcome> InputAsync(string did, Func<DevBridgeClient, Task<BridgeResult<InputSent>>> send)
+        => WithEngineAsync(async attachment =>
+        {
+            BridgeResult<InputSent> sent = await send(attachment.Client!).ConfigureAwait(false);
+            return sent.IsOk
+                ? new Outcome
+                {
+                    Verdict = attachment.Tracked.AsIntended(did, "input"),
+                    Text = ReplyText.Of(sent.Value!),
+                    Result = JsonSerializer.SerializeToNode(sent.Value, JsonOptions),
+                }
+                : Problem(attachment, sent, _commandLine);
+        });
+
     private async Task<Outcome> ComponentsAsync()
     {
         _args.Allow(0, 0);

@@ -31,6 +31,13 @@ internal sealed class WrittenAssembly
                 assemblyName + ".IAbsent", TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract)
             .CreateType();
 
+    /// <summary>A public interface, for a type of another assembly to be built on.</summary>
+    internal WrittenAssembly WithInterface(string name, out Type type)
+    {
+        type = _module.DefineType(name, TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract).CreateType();
+        return this;
+    }
+
     /// <summary>A public component that other mods may read.</summary>
     internal WrittenAssembly WithReadableComponent(string name, params Type[] more)
     {

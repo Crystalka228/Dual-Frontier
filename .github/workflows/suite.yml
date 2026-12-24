@@ -121,9 +121,14 @@ jobs:
           # They need the Khronos validation layer, which is no part of a driver and is not installed here.
           DualFrontier.Runtime.Tests.Graphics.ValidationLayerTests.Each_layer_logs_the_messages_of_its_own_instance
           DualFrontier.Runtime.Tests.LauncherCaptureTests.The_validation_layer_has_nothing_to_say_about_a_capture
+          DualFrontier.Runtime.Tests.LauncherCaptureTests.The_validation_layer_has_nothing_to_say_about_a_screen_a_resize_and_the_end_of_the_runtime
           DualFrontier.Runtime.Tests.RuntimeCompositionTests.Create_with_validation_enabled_composes_validation_layer
           DualFrontier.Runtime.Tests.Sprite.SpriteRendererConstructionTests.A_buffer_and_an_image_that_are_refused_memory_destroy_themselves
           DualFrontier.Runtime.Tests.Sprite.SpriteRendererConstructionTests.A_renderer_that_fails_after_its_vertex_ring_releases_the_ring
+          DualFrontier.Runtime.Tests.Ui.UiRendererTests.A_first_view_that_finds_no_memory_leaves_nothing_behind
+          DualFrontier.Runtime.Tests.Ui.UiRendererTests.The_validation_layer_has_nothing_to_say_about_views
+          # It needs the shader compiler in the version of tools/glslangValidator.exe, and no package here has that.
+          DualFrontier.Runtime.Tests.Graphics.ShaderSourceTests.The_compiled_files_are_what_the_sources_give
           LIST
           comm -13 "$RUNNER_TEMP/passed" "$RUNNER_TEMP/skipped" \
             | diff --unified=0 --label "expected to be skipped" --label "skipped" "$RUNNER_TEMP/expected" -

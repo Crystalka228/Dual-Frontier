@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.9
+version: 1.4.10
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-KERNEL
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.4.8 -> 1.4.9. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.4.9 -> 1.4.10. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 requirements_authored:
 - REQ-K-L1
@@ -403,7 +403,7 @@ Canonical-text location is the ratified Q-N-8-2 hybrid: the full thesis (Causali
 
 **Falsifiability**: mod load/unload without the precondition check; a precondition bypass (helper API succeeding without verification); the Item 42 V-cleanup placeholder regressing.
 
-**Implementation artifacts**: `native/DualFrontier.Core.Native/src/mod_unload.cpp` (+ `include/mod_unload.h` — T0–T7 sequence; no scheduler critical section is taken, and T4 to T7 are stubs); `include/pipeline_slot.h:117` (`df_pipeline_is_quiescent`); `src/DualFrontier.Application/Loop/SimulationStateController.cs` (helper API); `Application/Modding/ModMenuController.cs` (pause hook; predecessor's `Application/UI/` path corrected); `Application/Bridge/VResourceCleanup.cs` (Step 3.6 V placeholder — managed-side; predecessor's native `vulkan_mod_cleanup.cpp` does not exist). Chain detail defers to [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md).
+**Implementation artifacts**: `native/DualFrontier.Core.Native/src/mod_unload.cpp` (+ `include/mod_unload.h` — T0–T7 sequence; no scheduler critical section is taken, and T4 to T7 are stubs); `include/pipeline_slot.h:117` (`df_pipeline_is_quiescent`); `src/DualFrontier.Application/Loop/SimulationStateController.cs` (helper API); `Application/Modding/ModMenuController.cs` (the hold of the loop through `ISimulationHold`; predecessor's `Application/UI/` path corrected); `Application/Bridge/VResourceCleanup.cs` (Step 3.6 V placeholder — managed-side; predecessor's native `vulkan_mod_cleanup.cpp` does not exist). Chain detail defers to [MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md).
 
 **DF rule**: **DFK018** — DEFERRED to the К-L21 LOCK cascade; no rule on disk (predecessor "Error, Active" claim withdrawn — Annex A-4).
 
@@ -511,7 +511,7 @@ The analyzer rules in force, with their severities, are in ANALYZER_RULES §1.1.
 4. **The core system set is EMPTY by construction** (`Array.Empty<SystemBase>()`). The ten gameplay systems are registered by the mod.
 5. **Dual scheduler registration**: the managed `DependencyGraph` is built empty and rebuilt with the real set by `ModIntegrationPipeline.Apply`; the native registration loop iterates the empty core set, so `SystemGraphInterop` receives NOTHING and `ComputeStaticGraph()` runs over nothing. Before W4 it held ten systems with empty access sets. That is a regression in К-L12's direction of travel and is ledgered as **F-70**, not sanctioned here.
 6. Mod stack (`ModLoader`/`ModFaultHandler`/`SystemMetadataBuilder`); `ParallelSystemScheduler`; `ModIntegrationPipeline` + `DefaultModDiscoverer` + `ModMenuController`.
-7. `ManagedBusBridge`, `GameLoop`, the menu pause hooks and `EngineSession`; the scheduler's `OnModQuarantined` is wired to `EngineSession.ReportDegraded`.
+7. `ManagedBusBridge`, `GameLoop`, the hold of the menu (`LoopHold`) and `EngineSession`; the scheduler's `OnModQuarantined` is wired to `EngineSession.ReportDegraded`.
 8. **Boot-time mod load** (`LoadRootMods`): the manifest's root mod ids are resolved through the discoverer; then the composer reads the references of the root mods from their metadata and refuses the start when an assembly is missing (`DistributionAssemblies`); then the mods are applied ONCE. A missing or refusing root mod is fatal, and the session is disposed before the throw escapes: a `CannotStartException` when a file is missing, unreadable or of a version that does not fit, an `InvalidOperationException` for every other refusal, which is a defect. `CreateSession` returns the `EngineSession`.
 
 Mod (re)load happens post-bootstrap through `ModIntegrationPipeline.Apply` under the К-L18 quiescence protocol ([MOD_OS_ARCHITECTURE.md](./MOD_OS_ARCHITECTURE.md)); the native bootstrap graph is startup-only and never rebuilds.
@@ -663,6 +663,7 @@ Amendments per [FRAMEWORK.md](../governance/FRAMEWORK.md) §7.2 (Tier 1 protocol
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.10 | 2026-12-23 | **PATCH -- UI_1.** К-L18 and Phase M: the mod menu holds the loop through `ISimulationHold`. Invariant text UNCHANGED. |
 | 1.4.9 | 2026-12-23 | **PATCH -- GRAPH_B.** Part 0, К-L12: the rule line names `DFK012_A` and `DFK012_B`, which hold a system to its declaration. Invariant text UNCHANGED. Part 0 points at the registry of the analyzer and counts no rules. |
 | 1.4.8 | 2026-12-23 | **PATCH -- GRAPH_A.** Annex A row A-2 names `GameBootstrap` as removed where it gave lines of it. |
 | 1.4.7 | 2026-12-23 | **PATCH -- DIST_1.** Phase N and phase M step 8 say what refuses a start and with which exception; the anchors of K-L19 name members. |

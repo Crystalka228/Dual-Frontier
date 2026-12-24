@@ -459,7 +459,7 @@ public sealed class EngineComposerIntegrationTests
     [Fact]
     public void MenuFlow_BeginEditing_PausesGameLoop()
     {
-        // The pipeline's own flag does not stop the loop; the composer's hook does
+        // The pipeline's own flag does not stop the loop; the hold that the composer gives the menu does
         // (MOD_OS_ARCHITECTURE section 9.2, hot reload through the menu).
         using var d = Distribution.WithModsDirectory();
         using EngineSession session = Compose(d);
@@ -482,7 +482,7 @@ public sealed class EngineComposerIntegrationTests
         session.Controller.Cancel();
 
         session.Loop.IsPaused.Should().BeFalse(
-            "Cancel fires OnEditingEnded which calls loop.SetPaused(false)");
+            "the end of the session releases the hold on the loop");
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public sealed class EngineComposerIntegrationTests
 
         result.Success.Should().BeTrue("no toggles applied — Commit on a clean session is a no-op");
         session.Loop.IsPaused.Should().BeFalse(
-            "successful Commit fires OnEditingEnded which calls loop.SetPaused(false)");
+            "the end of the session releases the hold on the loop");
     }
 
     [Fact]

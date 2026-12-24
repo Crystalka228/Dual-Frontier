@@ -2,12 +2,13 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using DualFrontier.Core.Interop.DevBridge;
+using DualFrontier.Launcher;
 
 namespace DualFrontier.DevBridge.Tests.Bridge;
 
 /// <summary>
 /// A window of 2 by 1 pixels whose picture shows the number of its frame in every byte, and which can
-/// lose frames.
+/// lose frames. Its input takes the way it has in the game, to a menu that opens with F10.
 /// </summary>
 internal sealed class FakeScreen : IBridgeScreen
 {
@@ -19,6 +20,10 @@ internal sealed class FakeScreen : IBridgeScreen
 
     /// <summary>What the window says of its size; the pictures stay as small as they are.</summary>
     public (int Width, int Height) PictureSize { get; set; } = (2, 1);
+
+    public (int Width, int Height) WindowSize => (1280, 720);
+
+    public FakeMenu Input { get; } = new();
 
     public int PicturesAskedFor { get; private set; }
 
@@ -84,4 +89,10 @@ internal sealed class FakeScreen : IBridgeScreen
     }
 
     public void MoveCamera(float x, float y, float zoom) => Camera = Camera with { X = x, Y = y, Zoom = zoom };
+
+    public string? FindKey(string name) => BridgeInput.FindKey(name);
+
+    public DevBridgeInputSent SendKey(string key, DevBridgeInputKeyRequest ask) => Input.FromTheBridge.SendKey(key, ask);
+
+    public DevBridgeInputSent SendMouse(DevBridgeInputMouseRequest ask) => Input.FromTheBridge.SendMouse(ask);
 }

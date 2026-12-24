@@ -34,6 +34,12 @@ internal static class ReplyReader
         return new CameraView(camera.X, camera.Y, camera.Zoom, camera.ViewportWidth, camera.ViewportHeight);
     }
 
+    public static InputSent InputSent(byte[] payload)
+    {
+        DevBridgeInputSent sent = Exactly<DevBridgeInputSent>(payload);
+        return new InputSent(sent.Events, sent.Taken);
+    }
+
     public static uint EntityCount(byte[] payload) => Exactly<DevBridgeEntityCount>(payload).Alive;
 
     public static bool Nothing(byte[] payload)

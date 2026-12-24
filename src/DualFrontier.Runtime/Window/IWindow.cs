@@ -1,48 +1,43 @@
 namespace DualFrontier.Runtime.Window;
 
 /// <summary>
-/// Platform-neutral window abstraction: lifecycle, event pump, and Vulkan surface creation.
+/// A window: its life, its events and the Vulkan surface for it.
 ///
-/// <para>The interface carries no platform-tagged handle. A Vulkan surface needs different
-/// inputs on every window system — Win32 wants an HINSTANCE and an HWND, XCB wants a
-/// connection pointer and a window id — and only the implementation knows its own. Exposing
-/// one <c>IntPtr</c> would force every additional backend to widen the contract, so surface
-/// creation lives BEHIND the window instead (<see cref="CreateVulkanSurface"/>).</para>
+/// <para>
+/// It shows no handle of the system. A surface needs other things on every window system, on Windows a module and
+/// a window, on X11 a connection and a number, so the window makes the surface itself.
+/// </para>
 /// </summary>
 public interface IWindow : IDisposable
 {
-    /// <summary>Current client width in pixels. Written by <see cref="PumpMessages"/>.</summary>
+    /// <summary>The width of the inside in pixels. Written by <see cref="PumpMessages"/>.</summary>
     int Width { get; }
 
-    /// <summary>Current client height in pixels. Written by <see cref="PumpMessages"/>.</summary>
+    /// <summary>The height of the inside in pixels. Written by <see cref="PumpMessages"/>.</summary>
     int Height { get; }
 
-    /// <summary>True after successful construction; transitions к false when the window system
-    /// reports the window closed (the platform's close/destroy/quit sequence).</summary>
+    /// <summary>True from the construction until the window system says that the window was closed.</summary>
     bool IsOpen { get; }
 
     void Show();
     void Hide();
 
     /// <summary>
-    /// Drains every pending OS event for this window. Sole writer of <see cref="Width"/>,
-    /// <see cref="Height"/> and <see cref="IsOpen"/> during steady state, and the sole producer
-    /// of input events into the queue the window was constructed with. Call once per frame from
-    /// the thread that created the window.
+    /// Takes every event that waits for this window, writes <see cref="Width"/>, <see cref="Height"/> and
+    /// <see cref="IsOpen"/>, and puts the input into the queue the window was made with. Call it once for each
+    /// frame, on the thread that made the window. Without an event it allocates nothing.
     /// </summary>
     void PumpMessages();
 
     /// <summary>
-    /// Creates a <c>VkSurfaceKHR</c> for this window against <paramref name="instanceHandle"/>,
-    /// using whichever window-system extension the implementation is built on. The caller owns
-    /// the returned handle and destroys it with <c>vkDestroySurfaceKHR</c>
-    /// (see <c>VulkanSurface</c>).
+    /// Makes a <c>VkSurfaceKHR</c> for this window. The caller owns it and destroys it before the window
+    /// (<c>VulkanSurface</c>).
     /// </summary>
-    /// <param name="instanceHandle">A live <c>VkInstance</c>. The instance must have been created
-    /// with the surface extension this window's platform requires — see <c>VulkanInstance</c>,
-    /// which selects it by the same platform predicate the window factory uses.</param>
-    /// <returns>A non-zero <c>VkSurfaceKHR</c> handle.</returns>
-    /// <exception cref="InvalidOperationException">Surface creation failed; the message carries
-    /// the platform's own diagnostics.</exception>
+    /// <param name="instanceHandle">
+    /// A living <c>VkInstance</c> with the surface extension of this window system, as <c>VulkanInstance</c>
+    /// makes it.
+    /// </param>
+    /// <returns>The handle, never zero.</returns>
+    /// <exception cref="InvalidOperationException">The window is not open, or the system made no surface.</exception>
     IntPtr CreateVulkanSurface(IntPtr instanceHandle);
 }

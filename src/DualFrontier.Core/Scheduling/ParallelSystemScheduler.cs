@@ -189,7 +189,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
             }
             catch (Exception ex)
             {
-                if (ctx.RouteFault(ex, out _, "Update") == FaultDisposition.RethrowCore)
+                if (ctx.RouteFault(ex, out _, ModActivity.Update) == FaultDisposition.RethrowCore)
                     throw;
             }
             finally
@@ -203,13 +203,16 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
     }
 
     /// <summary>
-    /// Passes the fault on and skips the systems of the mod from the next system start on.
+    /// Passes the fault on and skips the systems of the mod from the next system start on. A mod that is not
+    /// loaded is not skipped: the skip would meet its next load.
     /// </summary>
-    void IModFaultSink.ReportFault(string modId, string message)
+    bool IModFaultSink.ReportFault(ModFaultReport report)
     {
-        _faultSink.ReportFault(modId, message);
-        if (_quarantine.Quarantine(modId))
-            OnModQuarantined?.Invoke(modId, (long)_ticks.CurrentTick);
+        if (!_faultSink.ReportFault(report))
+            return false;
+        if (_quarantine.Quarantine(report.ModId))
+            OnModQuarantined?.Invoke(report.ModId, _ticks.CurrentTick);
+        return true;
     }
 
     /// <summary>Lets the systems of a mod run again. The pipeline calls it when a mod is unloaded.</summary>
@@ -289,14 +292,12 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
         SystemBase system,
         IReadOnlyDictionary<SystemBase, SystemMetadata> metadata)
     {
-        Type systemType = system.GetType();
-
         // Through the SystemBase hook, not the type: SystemAdapter<T> forwards the declaration of
         // the system it wraps.
         SystemAccessAttribute? attr = system.AccessDeclaration;
         if (attr is null)
             throw new InvalidOperationException(
-                $"System '{systemType.FullName}' is missing [SystemAccess]. " +
+                $"System '{system.ReportedName}' is missing [SystemAccess]. " +
                 "The scheduler cannot build an execution context without a declaration.");
 
         SystemOrigin origin = SystemOrigin.Core;
@@ -307,7 +308,7 @@ internal sealed class ParallelSystemScheduler : IModFaultSink
             modId = meta.ModId;
         }
 
-        return NewContext(systemType.FullName ?? systemType.Name, origin, modId);
+        return NewContext(system.ReportedName, origin, modId);
     }
 
     /// <summary>

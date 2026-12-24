@@ -105,7 +105,10 @@ public enum ValidationErrorKind
 /// <param name="ModId">Identifier of the mod the error belongs to.</param>
 /// <param name="Kind">Category of the failure.</param>
 /// <param name="Message">Human-readable diagnostic for the UI and the log.</param>
-/// <param name="ConflictingModId">Partner mod in a conflict, when applicable.</param>
+/// <param name="ConflictingModId">
+/// The other mod, when applicable: the partner in a conflict, a dependency that is absent, or the other side of a
+/// version that does not fit.
+/// </param>
 /// <param name="ConflictingComponent">Component type involved in a write-write conflict, when applicable.</param>
 public sealed record ValidationError(
     string ModId,
@@ -123,6 +126,28 @@ public sealed record ValidationError(
     public bool FileAtFault { get; init; }
 }
 
+/// <summary>What a <see cref="ValidationWarning"/> is about, for a reader in another language than its message.</summary>
+public enum ValidationWarningKind
+{
+    /// <summary>Only the message says it.</summary>
+    Other,
+
+    /// <summary>An optional dependency is absent; <see cref="ValidationWarning.OtherModId"/> names it.</summary>
+    OptionalDependencyAbsent,
+
+    /// <summary>The mod runs without types of its own that do not load.</summary>
+    TypesLeftOut,
+
+    /// <summary>The mod was unloaded, and something it had registered may have stayed.</summary>
+    UnloadIncomplete,
+
+    /// <summary>The mod was unloaded, and its memory comes back only when the game is restarted.</summary>
+    MemoryNotReleased,
+
+    /// <summary>The mod was wanted and not loaded, because its id occurs more than once on the disk.</summary>
+    RepeatedId,
+}
+
 /// <summary>
 /// Something worth telling about a mod that did not stop the load or the unload.
 /// </summary>
@@ -130,4 +155,11 @@ public sealed record ValidationError(
 /// <param name="Message">Human-readable advisory text.</param>
 public sealed record ValidationWarning(
     string ModId,
-    string Message);
+    string Message)
+{
+    /// <summary>What it is about.</summary>
+    public ValidationWarningKind Kind { get; init; }
+
+    /// <summary>The other mod it is about; null when there is none.</summary>
+    public string? OtherModId { get; init; }
+}

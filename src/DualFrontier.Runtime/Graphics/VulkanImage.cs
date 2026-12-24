@@ -183,10 +183,12 @@ public sealed class VulkanImage : IDisposable
 public enum VkFormatPublic : int
 {
     Undefined = 0,
+    R8_UNorm = 9,
     R8G8B8A8_UNorm = 37,
     R8G8B8A8_SRgb = 43,
     B8G8R8A8_UNorm = 44,
     B8G8R8A8_SRgb = 50,
+    A8B8G8R8_SRgb_Pack32 = 57,
     R32_SFloat = 100,
     R32G32_SFloat = 103,
     R32G32B32A32_SFloat = 109,

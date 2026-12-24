@@ -4,43 +4,37 @@ using System.Collections.Generic;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Outcome of <see cref="ModMenuController.Commit"/>. Aggregates results
-/// across the per-removed-mod <c>UnloadMod</c> calls and the single
-/// <c>Apply</c> call for added mods. On success the simulation has been
-/// resumed; on failure it stays paused so the user can fix the pending
-/// state and retry (per MOD_OS_ARCHITECTURE §9.2 + the M7.5.A AD #4
-/// deliberate interpretation registered in ROADMAP).
+/// Outcome of a commit of the mod menu (MOD_OS_ARCHITECTURE section 9.2, hot reload through the menu). After a
+/// success the simulation goes on. After a failure the session stays open and the simulation paused. A failure that
+/// the manifests show comes before anything is unloaded; after a later one, what was unloaded stays unloaded.
 /// </summary>
 /// <param name="Success">
-/// True iff <c>Apply</c> returned <c>Success: true</c> — or, when no
-/// add-paths were involved, true unconditionally (only-removals path).
-/// Per §9.5.1 best-effort, an <c>UnloadMod</c> warning does not by
-/// itself fail the commit; only an <c>Apply</c> validation error flips
-/// this to false.
+/// Whether every mod that was put in is active. A warning does not make a failure, and a commit that puts
+/// nothing in succeeds.
 /// </param>
 /// <param name="Errors">
-/// Validation errors from <c>Apply</c> — empty on success. Empty when
-/// commit only had removals (no Apply call).
+/// Why the mods that were put in were refused, each by the id of its mod; empty on success.
 /// </param>
-/// <param name="Warnings">
-/// Aggregated <see cref="ValidationWarning"/> entries from every per-mod
-/// <c>UnloadMod</c> plus <c>Apply</c>'s own warnings list. Best-effort
-/// signals that should surface to the user but do not block.
-/// </param>
+/// <param name="Warnings">What went wrong without stopping the commit.</param>
 /// <param name="NewlyActiveModIds">
-/// Mods that became active as a result of this commit (from
-/// <c>Apply</c>'s <c>LoadedModIds</c>). Empty on the failure path and
-/// when only removals were committed.
+/// The regular mods that are active now and were not before. Empty on a failure.
 /// </param>
 /// <param name="NewlyInactiveModIds">
-/// Mods that became inactive as a result of this commit. Records each
-/// mod the controller passed to <c>UnloadMod</c>; the list is unchanged
-/// regardless of per-mod warnings since the mod is removed from the
-/// active set regardless per §9.5.1.
+/// The mods that were active and are not any more, in the order in which they left; after a failure, what it had
+/// already unloaded. A reloaded one is here only when it did not come back.
 /// </param>
 public sealed record CommitResult(
     bool Success,
     IReadOnlyList<ValidationError> Errors,
     IReadOnlyList<ValidationWarning> Warnings,
     IReadOnlyList<string> NewlyActiveModIds,
-    IReadOnlyList<string> NewlyInactiveModIds);
+    IReadOnlyList<string> NewlyInactiveModIds)
+{
+    /// <summary>
+    /// The mods that were unloaded because they were at fault, whether the player had touched them or not.
+    /// </summary>
+    public IReadOnlyList<string> UnloadedAtFault { get; init; } = Array.Empty<string>();
+
+    /// <summary>The mods that were unloaded and loaded anew.</summary>
+    public IReadOnlyList<string> ReloadedModIds { get; init; } = Array.Empty<string>();
+}

@@ -12,12 +12,12 @@ public sealed class ProtocolTests
 {
     private static readonly string[] Names =
     [
-        "game_start", "game_stop", "screenshot", "sim_pause", "sim_step", "camera", "entities_query",
-        "component_read", "status", "log_tail", "frame_compare",
+        "game_start", "game_stop", "screenshot", "sim_pause", "sim_step", "camera", "key_send",
+        "mouse_send", "entities_query", "component_read", "status", "log_tail", "frame_compare",
     ];
 
     [UnixFact]
-    public async Task ElevenTools_AreListedWithWhenToUseThemAndTheirParameters()
+    public async Task EveryTool_IsListedWithWhenToUseThemAndTheirParameters()
     {
         using McpHarness mcp = new();
         await mcp.StartServerAsync();
@@ -49,6 +49,8 @@ public sealed class ProtocolTests
                      ("sim_pause", new { session = "x", paused = true }),
                      ("sim_step", new { session = "x", ticks = 1 }),
                      ("camera", new { session = "x" }),
+                     ("key_send", new { session = "x", key = "F10" }),
+                     ("mouse_send", new { session = "x", action = "move", x = 1, y = 1 }),
                      ("entities_query", new { session = "x" }),
                      ("component_read", new { session = "x", entity = "1:1", component = "A" }),
                      ("status", new { session = "x" }),
@@ -87,6 +89,15 @@ public sealed class ProtocolTests
                      ("screenshot", new { session, max_width = 0 }, "`max_width` is a whole number"),
                      ("camera", new { session, zoom = 0 }, "`zoom` is a number above 0"),
                      ("camera", new { session, x = "left" }, "`x` is a number"),
+                     ("key_send", new { session }, "`key` is needed"),
+                     ("key_send", new { session, key = "F10", count = 101 }, "`count` is a whole number from 1 to 100"),
+                     ("key_send", new { session, key = "F10", action = "hit" }, "tap, press or release"),
+                     ("mouse_send", new { session, action = "click", x = -1, y = 2 }, "`x` is a whole number of 0 or more"),
+                     ("mouse_send", new { session, action = "drag", x = 1, y = 2 }, "move, click or wheel"),
+                     ("mouse_send", new { session, action = "move", x = 1, y = 2, count = 2 }, "belong to a click"),
+                     ("mouse_send", new { session, action = "wheel", x = 1, y = 2 }, "the wheel needs `notches`"),
+                     ("mouse_send", new { session, action = "wheel", x = 1, y = 2, notches = 0 }, "at least one notch"),
+                     ("mouse_send", new { session, action = "click", x = 1, y = 2, notches = 1 }, "nothing else takes them"),
                      ("entities_query", new { session, limit = 0 }, "`limit` is a whole number from 1"),
                      ("component_read", new { session, entity = "first", component = "A" }, "index:version"),
                      ("component_read", new { session, entity = "1:1" }, "`component` is needed"),

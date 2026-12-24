@@ -26,6 +26,15 @@ internal static class ExceptionText
         return WithCauses(TypeAndText(described), described, MaxDepth);
     }
 
+    /// <summary>
+    /// <see cref="Describe"/> in its two parts: the full name of the type, and what follows it.
+    /// </summary>
+    internal static (string Kind, string Text) Split(Exception exception)
+    {
+        string kind = LookThrough(exception).GetType().ToString();
+        return (kind, Describe(exception).Substring(kind.Length + ": ".Length));
+    }
+
     private static string WithCauses(string text, Exception exception, int depth)
     {
         if (depth == 0) return text;

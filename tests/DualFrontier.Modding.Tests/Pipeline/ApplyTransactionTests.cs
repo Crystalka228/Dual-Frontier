@@ -238,7 +238,7 @@ public sealed class ApplyTransactionTests
         using var h = new ApplyHarness();
         var trace = new Trace();
         ApplyIncumbent(h, trace);
-        h.Pipeline.GetFaultHandlerForTests().ReportFault(Incumbent, "deliberate fault");
+        h.Pipeline.GetFaultHandlerForTests().ReportFault(Faults.Report(Incumbent, "deliberate fault"));
 
         ApplyRejected(h, new Trace(), FailAt.ModInitialize).Success.Should().BeFalse();
         h.Tick();

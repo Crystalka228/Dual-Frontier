@@ -5,7 +5,7 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.4.0
+version: 2.5.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -15,7 +15,7 @@ supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- MINOR 2.3.0 -> 2.4.0. Stage B of PROJECT_GRAPH is done; what is left of it stands before W5.'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 2.4.0 -> 2.5.0. Stage 1 of UI_1 is done; stage 2 is the main menu with the asset baker.'
 reviewer: Crystalka
 ---
 
@@ -35,7 +35,7 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | UI_1 | the operator's answer to its opening question; it brings the input bridge with it |
+| 1 | UI_1, stage 2: the main menu | nothing |
 | 2 | W5 | UI_1, and the answer to its open question |
 | 3 | W6 | W5, and the K-L17 layer framework |
 | 4 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
@@ -67,12 +67,15 @@ W5 rewrites the ten running systems, and each is held to its declaration from it
 
 ## UI_1
 
-The mod menu as one vertical slice. It opens with a question to the operator: its charter.
+Stage 1, the mod menu, is done: text and shapes over the game, keyboard and mouse, F10, two languages, and the fault of a mod shown in the
+game.
 
-- A second sprite renderer, a glyph atlas, the mod menu screen, protection of root mods.
-- A contained mod fault becomes visible in the game: F-97.
-- What V0 left open: text and UI primitives, a debug overlay with a frame timer, pause on focus loss, and input
-  forwarding (see the input bridge below).
+- **Stage 2, the main menu.** The same look: new game, mods, quit; what does not exist yet is shown as such. An asset baker turns pictures, fonts and
+  frames of an animation into what the card reads, outside the game; it takes over the script that bakes the glyph atlas. The background is a live
+  shader, its first user a planet. A settings file of the player: language, transitions, the choice of mods (F-113).
+- A debug overlay with a frame timer.
+- A description of a mod in its manifest: F-115.
+- Particles, light and glow of the world come with the layer framework, at W6.
 
 ## Vanilla-separation track (W0-W8)
 
@@ -143,7 +146,7 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
   ([CONCURRENCY_AND_MEMORY_MODEL](/docs/architecture/CONCURRENCY_AND_MEMORY_MODEL.md) section 9).
 - Input bridge: drained input events reach the simulation
   ([TIME_AND_CONSISTENCY_MODEL](/docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 7).
-  UI_1 needs it.
+  Input reaches screens since UI_1, and no system.
 - One code owner for the five identity registries: EXECUTION_AUTHORITY_MATRIX row R11, after the
   section 1 amendments of
   [IDENTITY_AND_ABI_CONTRACT](/docs/architecture/IDENTITY_AND_ABI_CONTRACT.md).

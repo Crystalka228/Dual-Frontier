@@ -21,7 +21,7 @@ one-way bridge to presentation. The Launcher is its host. The game reaches it on
   `TickAdvancedCommand` every tick and nothing draws it.
 - `SaveSystem` looks like an implementation: `Save` and `Load` both throw. Application does not
   reference Persistence.
-- `IInputSource` has no implementer. The Launcher drains input and discards it.
+- No input reaches it but the focus of the window, which holds the pause of the loop.
 - `BusFacade` is dormant: it is never constructed, and its native dispatch switch is off.
   `ManagedBusBridge` does run: the loop drains the native background tier through it and
   shutdown clears the native bus. Production registers no native subscriber
@@ -48,12 +48,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: DualFrontier.Application module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B 2026-12-22: rewritten in the short module form; the subfolder documents without rules of their own are removed.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: the unused seam for input is gone.'
 ---

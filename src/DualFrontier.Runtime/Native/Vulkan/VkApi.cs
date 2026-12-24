@@ -96,9 +96,6 @@ internal static unsafe partial class VkApi
         uint flags,
         out IntPtr ppData);
 
-    [LibraryImport(VulkanLib, EntryPoint = "vkUnmapMemory")]
-    internal static partial void vkUnmapMemory(IntPtr device, IntPtr memory);
-
     [LibraryImport(VulkanLib, EntryPoint = "vkCreateBuffer")]
     internal static partial VkResult vkCreateBuffer(
         IntPtr device,

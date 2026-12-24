@@ -34,4 +34,8 @@ internal sealed record LoadedSharedMod(
     ModManifest Manifest,
     AssemblyLoadContext Context,
     Assembly Assembly,
-    IReadOnlyList<Type> ExportedTypes);
+    IReadOnlyList<Type> ExportedTypes)
+{
+    /// <summary>The full path of the file the assembly was read from. The assembly itself does not know it.</summary>
+    public string AssemblyPath { get; init; } = string.Empty;
+}

@@ -95,7 +95,7 @@ internal static class EngineComposer
         SystemGraphInterop.ComputeStaticGraph();
 
         var modLoader = new ModLoader();
-        var faultHandler = new ModFaultHandler();
+        var faultHandler = new ModFaultHandler(shutdownHooks?.Log, () => ticks.CurrentTick);
         modLoader.SetFaultHandler(faultHandler);
 
         IReadOnlyDictionary<SystemBase, SystemMetadata> initialMetadata =
@@ -118,28 +118,24 @@ internal static class EngineComposer
 
         string modsRoot = Path.Combine(distributionRoot, ModsDirectoryName);
         var discoverer = new DefaultModDiscoverer(modsRoot);
-        var controller = new ModMenuController(pipeline, discoverer);
-
         // The loop drains the native Background tier through it on every tick (К-L15).
         var busBridge = new ManagedBusBridge();
 
         var loop = new GameLoop(scheduler, ticks, bridge, busBridge);
+        var controller = new ModMenuController(pipeline, discoverer, new LoopHold(loop), manifest.RootMods);
 
         var session = new EngineSession(
             nativeWorld, busBridge, pipeline, services, loop, controller, scheduler, faultHandler,
             shutdownHooks);
 
-        controller.OnEditingBegan = () => loop.SetPaused(true);
-        controller.OnEditingEnded = () =>
-        {
-            loop.SetPaused(false);
-            session.NoteModSetChanged();
-        };
+        controller.OnEditingEnded = session.NoteModSetChanged;
 
         // ENGINE_LIFECYCLE_AND_TRANSACTIONS section 4.1: a quarantined mod degrades the session
         // until it is unloaded.
         scheduler.OnModQuarantined = (modId, tickId) =>
             session.ReportDegraded(DegradedReason.ForQuarantinedMod(modId, tickId));
+        modLoader.OnModFaultReported = modId =>
+            session.ReportDegraded(DegradedReason.ForReportedMod(modId, ticks.CurrentTick));
         pipeline.OnModReleased = modId =>
         {
             // First, because an observer of the health may throw.
@@ -150,7 +146,7 @@ internal static class EngineComposer
         bool composed = false;
         try
         {
-            LoadRootMods(pipeline, discoverer, manifest.RootMods, modsRoot, distributionRoot);
+            session.NoteStart(LoadRootMods(pipeline, discoverer, manifest.RootMods, modsRoot, distributionRoot));
             composed = true;
         }
         finally
@@ -173,21 +169,21 @@ internal static class EngineComposer
 
     /// <summary>
     /// Resolves each declared root mod id to the path the pipeline accepts, then applies the
-    /// whole set once, in the manifest's order.
+    /// whole set once, in the manifest's order. Returns what it did not stop for.
     ///
     /// <para>
     /// The ids are resolved here and not left to <c>Apply</c>, because <c>Apply</c> knows paths: an
     /// id that is absent would be reported without the name the distribution gave it.
     /// </para>
     /// </summary>
-    private static void LoadRootMods(
+    private static StartReport LoadRootMods(
         ModIntegrationPipeline pipeline,
         IModDiscoverer discoverer,
         IReadOnlyList<string> rootModIds,
         string modsRoot,
         string distributionRoot)
     {
-        if (rootModIds.Count == 0) return;
+        if (rootModIds.Count == 0) return StartReport.Empty;
 
         ModDiscovery discovery;
         try
@@ -275,6 +271,7 @@ internal static class EngineComposer
                     "reported success for a batch it did not fully apply.");
             }
         }
+        return new StartReport(result.Warnings, discovery.Problems);
     }
 
     private static string Unreadable(IReadOnlyList<ModDiscoveryProblem> problems)

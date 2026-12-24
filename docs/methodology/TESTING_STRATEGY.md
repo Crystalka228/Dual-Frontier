@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.1
+version: 2.4.6
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'PATCH 2.4.5 -> 2.4.1 2026-12-23 (GRAPH_B). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.5 -> 2.4.6 2026-12-23 (UI_1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -72,7 +72,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 |---|---|---|
 | `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the opt-in load probes (section 2.6) | section 3.1, section 3.7 |
 | `DualFrontier.Core.Interop.Tests` | P/Invoke boundary suite | section 3.2 |
-| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates | section 3.3, section 3.4 |
+| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates; the mod menu of the Launcher over the real controller, without a window | section 3.3, section 3.4 |
 | `DualFrontier.Runtime.Tests` | Runtime and presentation substrate; carries the host-capability-gated tests (section 2.6 item 3) | section 3.1, section 3.3 |
 | `DualFrontier.Application.Tests` | Application layer: bridge, loop, display | section 3.3 |
 | `DualFrontier.Mod.ManifestRewriter.Tests` | Tooling suite for the manifest rewriter | section 3.1 |
@@ -80,7 +80,7 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 | `DualFrontier.Systems.Tests` | Systems smoke and the native-world fixture; thin | section 3.1 |
 | `DualFrontier.Analyzers.Tests` | Per-rule analyzer verifiers plus the census meta-tests | section 3.5, section 3.8 |
 | `DualFrontier.DevBridge.Tests` | The development bridge over a real session and socket (bridge build only); that a normal build has neither its host nor its native export (every build) | section 3.3 |
-| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, six broken copies, a picture | section 3.1, section 3.3 |
+| `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, broken copies, an optional mod that goes in and out, the mod menu, pictures | section 3.1, section 3.3 |
 | `DualFrontier.DevBridge.Client.Tests` | The bridge client, the rule of a verdict and the command line, against a fake engine and scripted processes; needs bash, setsid and `/proc`, no display | section 3.1 |
 | `DualFrontier.DevBridge.Mcp.Tests` | The bridge server for agents as a process, spoken to over its pipes, against a fake engine; needs the same | section 3.1 |
 | `DualFrontier.Governance.Tests` | The governance tool: gate failability fixtures, schema and cross-reference gates, authority surface, boundary ratchet | section 3.8 |
@@ -98,9 +98,9 @@ A closure report that says "all tests pass" refers to the section 2.1 projects p
 
 ### §2.3 — Fixture mod projects
 
-The `tests/Fixture.*` projects feed the Modding suite. All are members of `DualFrontier.sln` (`ls -d tests/Fixture.*` is the measure):
+The `tests/Fixture.*` projects feed the Modding suite; `Fixture.FaultyMod` also goes into a copy of the published game. All are members of `DualFrontier.sln` (`ls -d tests/Fixture.*` is the measure):
 
-- the named fixtures: `Fixture.SharedEvents`, `Fixture.PublisherMod`, `Fixture.SubscriberMod`, `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative`;
+- the named fixtures: `Fixture.SharedEvents`, `Fixture.PublisherMod`, `Fixture.SubscriberMod`, `Fixture.BadRegularMod`, `Fixture.BadSharedMod_WithIMod`, `Fixture.FaultyMod` (its system throws), `Fixture.VanillaMod_HotReloadOverride`, `Fixture.WeatherGateNegative`;
 - the `Fixture.RegularMod_*` family (pulled when `DualFrontier.Modding.Tests` builds): `BadApiVersion`, `CyclicA`, `CyclicB`, `DependedOn`, `DependsOnAnother`, `DependsOnBadApi`, `DepsBadVersion`, `MissingOptional`, `MissingRequired`, `ReplacesCombat`, `ReplacesCombat_Alt`, `ReplacesProtected`, `ReplacesUnknown`.
 
 The wiring is the **cross-ALC projection pattern**: `DualFrontier.Modding.Tests.csproj` references the fixtures and the mods with `<ReferenceOutputAssembly>false</ReferenceOutputAssembly>`, so their binaries are built and copied for the suite to load through real `AssemblyLoadContext` machinery while their types stay out of the test assembly's compile-time graph. This is what makes the isolation tests honest — the test project cannot accidentally hold compile-time references to what the ALC boundary is supposed to block.
@@ -137,11 +137,13 @@ the class alone, so no other heavy class shares the testhost, and allow at least
 3. Host-capability skips -- skipped by design where the host lacks the capability, never failed. Tests
    carrying the capability-probing attributes of
    `tests/DualFrontier.Runtime.Tests/TestInfrastructure/PlatformFacts.cs` (`RequiresVulkanFact`,
-   `RequiresVulkanTheory`, `RequiresDisplayFact`, `RequiresXcbFact`, `RequiresVulkanValidationFact`)
+   `RequiresVulkanTheory`, `RequiresDisplayFact`, `RequiresXcbFact`, `RequiresVulkanValidationFact`,
+   `RequiresVirtualDisplayFact`, `RequiresVirtualDisplayTheory`) and `RequiresShaderCompilerFact` beside them
    probe the host -- a Vulkan loader, a reachable X display (an xcb connection is actually opened), the
-   Khronos validation layer -- and skip with a stated reason when it is absent. On the reference host
-   none skips. On the hosted runner those with `RequiresVulkanValidationFact` skip, because the
-   validation layer is not installed there. A skip of this
+   Khronos validation layer, an Xvfb for a display of the test's own, the shader compiler in the version of the
+   committed one -- and skip with a stated reason when it is absent. On the reference host
+   none skips. On the hosted runner those with `RequiresVulkanValidationFact` and `RequiresShaderCompilerFact` skip,
+   because neither the validation layer nor that compiler is installed there. A skip of this
    class is a host fact, not a defect, and the closure report names it. Without a reachable `DISPLAY`
    the display-gated tests also skip, so the baseline of section 2.7 is only comparable from a session that
    has one.
@@ -286,10 +288,11 @@ assert shape, not behavior.
 Current state (2026-07-02): realized. CensusMetaTests (tests/DualFrontier.Analyzers.Tests/CensusMetaTests.cs,
 landed at A'.9.1 Phase beta) asserts the §4 census pins -- reserved-surface (§4.1), the five marker
 families (§4.2), and the DFK-WAIVER count (§4.3) -- from inside the compiled suite at every run; the
-registered rg expressions remain the closure-audit cross-check (§7). Two ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
+registered rg expressions remain the closure-audit cross-check (§7). Other ratchets stand beside it in the same project. `CommentLawMetaTests` pins the provenance families and
 the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
 holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
-unloaded mod's load context alive; a new one is made weak or is listed with its reason. The fixture-deployment guard
+unloaded mod's load context alive; a new one is made weak or is listed with its reason. `ConsoleMetaTests` lets nothing in `src/` but the engine log
+name the console, and lists the exceptions. The fixture-deployment guard
 (FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) takes the fixtures from the references of the test project, asserts that no fixture project is missing there, and that each one is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
 (§2.3). (Supersedes the dated "NONE exist" record -- the pre-beta survey state, closed as F-28(a).)
@@ -349,7 +352,7 @@ One census per doc-tag family registered in `CODING_STANDARDS.md §5.2`. Pattern
 | Family | Census expression | Baseline (matches / files) |
 |---|---|---|
 | `stub` | `rg --count-matches -i '\bstub\b' src/ --type cs` | 37 / 17 |
-| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 63 / 41 |
+| `deferred` | `rg --count-matches -i '\bdeferred\b' src/ --type cs` | 61 / 39 |
 | `TODO` (case-sensitive) | `rg --count-matches '\bTODO\b' src/ --type cs` | 132 / 51 |
 | `Phase 6` (literal) | `rg --count-matches 'Phase 6' src/ --type cs` | 23 / 11 |
 | `not yet` | `rg --count-matches -i 'not yet' src/ --type cs` | 8 / 7 |
@@ -584,7 +587,9 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 
 ### §9.2 — Change history
 
-**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2: the pin of `deferred`. Section 2: the suite is a required check.
+**v2.4.6 -- 2026-12-23 -- UI_1 (PATCH).** Section 3.8 names `ConsoleMetaTests`. The version goes on from 2.4.5: the pins landing of GRAPH_B had set it back to 2.4.1, and its entry of that number stands in 2.4.5 now. Section 4.2 pins: `deferred` 63/41 -> 62/40. Section 2.1: the optional mod of the published game. Section 4.2 pins: `deferred` 62/40 -> 61/39. Sections 2.1 and 2.3: the mod menu of the published game, and a mod that breaks. Section 2.6 item 3: tests that need a virtual display or the shader compiler. Section 2.1: the mod menu in the mod tests.
+
+**v2.4.5 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 5.2: the rules run over `mods/` too. Section 4.3: so does the census of the waivers. Section 4.2 pins: `deferred` 62/41 -> 63/41. Section 2: the suite is a required check.
 
 **v2.4.4 -- 2026-12-23 -- GRAPH_A (PATCH).** Sections 2.3, 3.4, 3.8 and 8: one harness for the mod pipeline, the list of fixtures from the project file, the shared sources of the tests. Section 8: `DotnetHost.Build` turns the shared compiler off as well.
 
@@ -593,8 +598,6 @@ Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_M
 **v2.4.2 -- 2026-12-23 -- LOST_BATCH (PATCH).** Section 4.2 pins: `deferred` 63/41 -> 61/40.
 
 **v2.4.1 -- 2026-12-23 -- DEVBRIDGE_1 (PATCH).** Section 2.1 lists the three test projects of the development bridge. Section 1.3: the suite workflow tests the bridge too.
-
-**v2.4.1 -- 2026-12-23 -- GRAPH_B (PATCH).** Section 4.2 pins: `deferred` 62/41 -> 63/41.
 
 **v2.4.0 -- 2026-12-22 -- LEDGER_1 (MINOR).** Section 1.3 states the CI truth with `.github/workflows/suite.yml` in it. Section 4.2 pins: `not yet` 10/9 -> 9/8. Section 4.1 pin 34/13 -> 32/13. Section 4.2 pins: `stub` 51/20 -> 39/19, `deferred` 86/53 -> 80/48. Section 4.2 pins: `deferred` 80/48 -> 77/47, `not yet` 9/8 -> 8/7. Sections 2.6 and 8: the five load probes are opt-in through `DF_EXTREME_LOAD=1`; a child build is bounded. Section 4.2 pins: `deferred` 77/47 -> 74/44. Section 4.2 pins: `stub` 39/19 -> 38/18, `deferred` 74/44 -> 65/43. Section 4.2 pins: `deferred` 65/43 -> 64/42. Section 4.2 pins: `stub` 38/18 -> 37/17, `deferred` 64/42 -> 63/41. Sections 3.8 and 4.5: the comment-law and type-container ratchets.
 

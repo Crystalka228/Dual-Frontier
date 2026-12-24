@@ -17,6 +17,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DualFrontier.Modding.Tests" />
+    <InternalsVisibleTo Include="DualFrontier.Distribution.Tests" />
+    <!-- It tests the Launcher, whose frame goes on with the mod menu. -->
+    <InternalsVisibleTo Include="DualFrontier.Runtime.Tests" />
     <InternalsVisibleTo Include="DualFrontier.Launcher" />
     <!-- Not shipped; it measures TopoSortRegularMods and CheckDependencyPresence of the pipeline. -->
     <InternalsVisibleTo Include="DualFrontier.Core.Benchmarks" />

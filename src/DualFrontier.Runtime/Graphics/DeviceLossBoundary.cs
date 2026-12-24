@@ -8,13 +8,18 @@ namespace DualFrontier.Runtime.Graphics;
 public sealed class DeviceLossBoundary
 {
     private readonly Action<DeviceLostDiagnostic>? _onDeviceLost;
+    private readonly Action? _beforeTheEnd;
 
     /// <param name="onDeviceLost">
     /// Test seam: replaces the end of the process. Production passes <see langword="null"/>.
     /// </param>
-    public DeviceLossBoundary(Action<DeviceLostDiagnostic>? onDeviceLost = null)
+    /// <param name="beforeTheEnd">
+    /// Called right before the process ends. The host puts out there what its log still holds.
+    /// </param>
+    public DeviceLossBoundary(Action<DeviceLostDiagnostic>? onDeviceLost = null, Action? beforeTheEnd = null)
     {
         _onDeviceLost = onDeviceLost;
+        _beforeTheEnd = beforeTheEnd;
     }
 
     /// <summary>
@@ -39,6 +44,7 @@ public sealed class DeviceLossBoundary
 
             // It writes the message and the exception to standard error. No release step runs
             // (RESOURCE_OWNERSHIP_AND_LIFETIME section 4.2, device loss).
+            _beforeTheEnd?.Invoke();
             Environment.FailFast(diagnostic.Describe(), ex);
         }
     }

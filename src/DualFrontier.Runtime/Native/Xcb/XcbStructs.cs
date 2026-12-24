@@ -2,15 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace DualFrontier.Runtime.Native.Xcb;
 
-// ===========================================================================
-// XCB wire structures. Every layout below is fixed by the X11 protocol, so the
-// byte offsets are stable across libxcb versions. All events are delivered in a
-// 32-byte buffer; the smaller structs simply leave the tail unread.
-// ===========================================================================
+// The X11 protocol fixes every layout below, so the offsets are the same in every version of libxcb. An event
+// comes in a buffer of 32 bytes; a shorter struct leaves the rest unread.
 
 /// <summary>
-/// xcb_screen_t (40 bytes). Only <c>root</c>, <c>root_visual</c> and <c>root_depth</c> are read,
-/// but the whole layout is declared so the pointer arithmetic in the iterator stays honest.
+/// xcb_screen_t (40 bytes). Few of the fields are read; the others keep those in their place.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbScreen
@@ -33,7 +29,7 @@ internal struct XcbScreen
     internal byte allowed_depths_len;
 }
 
-/// <summary>xcb_screen_iterator_t (16 bytes) — returned by value from xcb_setup_roots_iterator.</summary>
+/// <summary>xcb_screen_iterator_t (16 bytes).</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbScreenIterator
 {
@@ -42,9 +38,7 @@ internal struct XcbScreenIterator
     internal int index;
 }
 
-/// <summary>
-/// xcb_intern_atom_cookie_t / xcb_void_cookie_t — a single sequence number passed by value.
-/// </summary>
+/// <summary>xcb_intern_atom_cookie_t, the number of the request.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbInternAtomCookie
 {
@@ -69,7 +63,7 @@ internal struct XcbInternAtomReply
     internal uint atom;
 }
 
-/// <summary>xcb_generic_event_t (32 bytes) — the common head every event shares.</summary>
+/// <summary>xcb_generic_event_t (32 bytes, and the full number of the request that libxcb adds).</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbGenericEvent
 {
@@ -106,8 +100,8 @@ internal struct XcbConfigureNotifyEvent
 }
 
 /// <summary>
-/// xcb_client_message_event_t (32 bytes). <c>data</c> is a 20-byte union; the WM_PROTOCOLS
-/// convention puts the protocol atom in its first 32-bit word, which is all this backend reads.
+/// xcb_client_message_event_t (32 bytes). Its data is a union of 20 bytes; a message of WM_PROTOCOLS has the
+/// atom of the protocol in the first word.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbClientMessageEvent
@@ -125,9 +119,8 @@ internal struct XcbClientMessageEvent
 }
 
 /// <summary>
-/// xcb_key_press_event_t (32 bytes). xcb_key_release_event_t, xcb_button_press_event_t,
-/// xcb_button_release_event_t and xcb_motion_notify_event_t are byte-identical in layout —
-/// only the meaning of <c>detail</c> differs (keycode / button number / motion hint).
+/// xcb_key_press_event_t (32 bytes). The events of a key release, of a button and of a motion have the same
+/// layout, and <c>detail</c> is the key code or the button.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct XcbInputEvent
@@ -160,4 +153,31 @@ internal struct XcbFocusEvent
     internal byte pad0;
     internal byte pad1;
     internal byte pad2;
+}
+
+/// <summary>xcb_leave_notify_event_t (32 bytes).</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct XcbLeaveEvent
+{
+    internal byte response_type;
+    internal byte detail;
+    internal ushort sequence;
+    internal uint time;
+    internal uint root;
+    internal uint @event;
+    internal uint child;
+    internal short root_x;
+    internal short root_y;
+    internal short event_x;
+    internal short event_y;
+    internal ushort state;
+    internal byte mode;
+    internal byte same_screen_focus;
+}
+
+/// <summary>xcb_xkb_per_client_flags_cookie_t.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct XcbXkbPerClientFlagsCookie
+{
+    internal uint sequence;
 }

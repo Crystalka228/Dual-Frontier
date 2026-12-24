@@ -7,6 +7,7 @@ using DualFrontier.Contracts.Bus;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
 using AwesomeAssertions;
@@ -55,22 +56,62 @@ public sealed class RestrictedModApiV2Tests
     [Fact]
     public void Publish_ManifestWithNoCapabilities_LogsWarningAndProceeds()
     {
-        var (api, _) = BuildApi(ManifestCapabilities.Empty);
         var output = new StringWriter();
-        TextWriter originalOut = Console.Out;
-        try
-        {
-            Console.SetOut(output);
-            Action act = () => api.Publish(new TestCombatEvent(1));
-            act.Should().NotThrow();
-        }
-        finally
-        {
-            Console.SetOut(originalOut);
-        }
+        var log = new EngineLog(() => output, () => TextWriter.Null);
+        var (api, _) = BuildApi(ManifestCapabilities.Empty, log);
+
+        Action act = () => api.Publish(new TestCombatEvent(1));
+
+        act.Should().NotThrow();
+        log.FlushBeforeTheEnd().Should().BeTrue();
         output.ToString().Should().Contain($"[WARNING][{TestModId}]")
             .And.Contain("declares no capabilities")
             .And.NotContain("v1 manifest", "the parser refuses such a manifest, so none gets here");
+    }
+
+    /// <summary>The tools and a player read these lines, on standard output.</summary>
+    [Theory]
+    [InlineData(ModLogLevel.Debug, "[DEBUG]")]
+    [InlineData(ModLogLevel.Info, "[INFO]")]
+    [InlineData(ModLogLevel.Warning, "[WARNING]")]
+    [InlineData(ModLogLevel.Error, "[ERROR]")]
+    public void Log_IsOneLineOnStandardOutput_WithTheLevelAndTheMod(ModLogLevel level, string begins)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var log = new EngineLog(() => output, () => error);
+        var (api, _) = BuildApi(ManifestCapabilities.Empty, log);
+
+        api.Log(level, "two\nlines");
+
+        log.FlushBeforeTheEnd().Should().BeTrue();
+        output.ToString().Should().Be($"{begins}[{TestModId}] two lines{Environment.NewLine}");
+        error.ToString().Should().BeEmpty();
+    }
+
+    /// <summary>A mod logs inside a tick, and its output can be a pipe that nobody reads.</summary>
+    [Fact]
+    public async Task Log_ToAnOutputThatNobodyReads_ComesBack()
+    {
+        var never = new TaskCompletionSource();
+        var log = new EngineLog(
+            () =>
+            {
+                never.Task.Wait();
+                return TextWriter.Null;
+            },
+            () => TextWriter.Null);
+        var (api, _) = BuildApi(ManifestCapabilities.Empty, log);
+
+        Task logging = Task.Run(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+                api.Log(ModLogLevel.Info, "still here");
+        });
+        Task first = await Task.WhenAny(logging, Task.Delay(TimeSpan.FromSeconds(60)));
+        never.SetResult();
+
+        first.Should().BeSameAs(logging);
     }
 
     [Fact]
@@ -350,7 +391,8 @@ public sealed class RestrictedModApiV2Tests
             nativeWorld: new NativeWorld());
     }
 
-    private static (RestrictedModApi api, GameServices services) BuildApi(ManifestCapabilities caps)
+    private static (RestrictedModApi api, GameServices services) BuildApi(
+        ManifestCapabilities caps, EngineLog? log = null)
     {
         var manifest = new ModManifest { Id = TestModId, Capabilities = caps };
         var services = new GameServices();
@@ -360,7 +402,8 @@ public sealed class RestrictedModApiV2Tests
             new ModRegistry(),
             new ModContractStore(),
             services,
-            new KernelCapabilityRegistry());
+            new KernelCapabilityRegistry(),
+            log: log);
         return (api, services);
     }
 

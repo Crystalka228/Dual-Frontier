@@ -13,7 +13,7 @@ next_review_due: null
 title: DevBridge client, command line and server module
 review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1: written with the two tools.'
+last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
 reviewer: Crystalka
 ---
 
@@ -55,9 +55,9 @@ the game running between calls.
   directory. The command line and the server call them and keep no rule of their own about what is a breakage;
   a new front end does the same.
 - **One home for the limits and the texts.** `Limits` holds what a caller may ask for (ticks, entities, lines
-  of the log, tolerance, zoom, seconds) with the defaults, `WholeNumber` the sentence for a number outside, and
+  of the log, tolerance, zoom, seconds, how often a key or a button is sent, notches of the wheel) with the defaults, `WholeNumber` the sentence for a number outside, and
   `Replies/ReplyText` the text below a verdict. An argument outside its limit is refused before the engine is
-  asked. One answer lists 1000 entities or lines at most: `--offset` leads to the other entities, and the
+  asked; whether a place is inside the window, and whether a key has that name, only the engine knows. One answer lists 1000 entities or lines at most: `--offset` leads to the other entities, and the
   whole log is `engine.log` in the directory of the run.
 - **A crash, a kill and an end nobody saw** are three failures (`engine-crashed`, `killed-from-outside`,
   `exit-unseen`). A test that wants a crash by a signal sends SIGABRT twice, with a short pause between
@@ -101,8 +101,8 @@ the game running between calls.
 
 ## Commands
 
-`start`, `status`, `shot`, `pause`, `resume`, `step`, `camera`, `components`, `entities`, `read`,
-`log`, `compare`, `stop`. `--help` gives each with its options and examples.
+`start`, `status`, `shot`, `pause`, `resume`, `step`, `camera`, `key`, `move`, `click`, `wheel`,
+`components`, `entities`, `read`, `log`, `compare`, `stop`. `--help` gives each with its options and examples.
 
 Every command takes `--json` (one object, the verdict first), `--state` (the state directory)
 and `--wait` (seconds to wait for the engine).
@@ -142,6 +142,8 @@ and holds one engine at a time, from `game_start` to `game_stop`; every other to
 | `sim_pause` | `paused` |
 | `sim_step` | `ticks` |
 | `camera` | `x`, `y`, `zoom` (none: read) |
+| `key_send` | `key`, `action`, `modifiers`, `count` |
+| `mouse_send` | `action`, `x`, `y`, `button`, `count`, `notches` |
 | `entities_query` | `component`, `limit`, `offset` (no component: the component types) |
 | `component_read` | `entity`, `component` |
 | `status` | none |

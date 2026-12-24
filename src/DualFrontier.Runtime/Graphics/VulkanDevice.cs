@@ -23,6 +23,9 @@ public sealed class VulkanDevice : IDisposable
     // The driver's wait behind both idle waits; a test substitutes its result.
     internal Func<IntPtr, VkResult> DeviceWaitIdle { get; set; } = VkApi.vkDeviceWaitIdle;
 
+    /// <summary><see cref="RuntimeOptions.Log"/>.</summary>
+    internal Action<string> Log { get; set; } = static line => Console.Error.WriteLine(line);
+
     public IntPtr Handle => _device;
     public IntPtr PhysicalDevice => _physicalDevice;
     public IntPtr GraphicsQueue => _graphicsQueue;
@@ -313,7 +316,7 @@ public sealed class VulkanDevice : IDisposable
     }
 
     /// <summary>
-    /// The wait before final release. A failure other than device loss is written to standard error and
+    /// The wait before final release. A failure other than device loss is written to <see cref="Log"/> and
     /// the release goes on: teardown can run while another exception unwinds, and a throw here would
     /// hide that one and leak every handle.
     /// </summary>
@@ -322,7 +325,7 @@ public sealed class VulkanDevice : IDisposable
     {
         if (_device != IntPtr.Zero)
         {
-            ReportUnlessIdle(DeviceWaitIdle(_device), Console.Error);
+            ReportUnlessIdle(DeviceWaitIdle(_device), Log);
         }
     }
 
@@ -335,12 +338,12 @@ public sealed class VulkanDevice : IDisposable
         }
     }
 
-    internal static void ReportUnlessIdle(VkResult result, TextWriter log)
+    internal static void ReportUnlessIdle(VkResult result, Action<string> log)
     {
         DeviceLost.ThrowIfLost(result, new DeviceLostContext(VulkanCall.DeviceWaitIdle));
         if (result != VkResult.VK_SUCCESS)
         {
-            log.WriteLine($"vkDeviceWaitIdle failed during teardown: {result}; releasing GPU resources anyway.");
+            log($"vkDeviceWaitIdle failed during teardown: {result}; releasing GPU resources anyway.");
         }
     }
 

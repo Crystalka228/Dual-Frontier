@@ -140,7 +140,7 @@ public sealed class OneModPerIdTests
 
         PipelineResult other = h.Apply(mods.CopyFixture(SharedEventsId));
         other.Success.Should().BeFalse("its types would silently be those of the first one");
-        ApplyHarness.Describe(other).Should().Contain(resident.Assembly.Location);
+        ApplyHarness.Describe(other).Should().Contain(System.IO.Path.Combine(TestModPaths.SharedEvents, SharedEventsId + ".dll"));
     }
 
     /// <summary>Which of the two comes first makes no difference: neither gets in.</summary>
@@ -230,7 +230,7 @@ public sealed class OneModPerIdTests
     }
 
     [Fact]
-    public void ARefusedSharedMod_StaysRefused_WhenOnlyItsFileIsMended()
+    public void ASharedModThatItsManifestRefuses_IsNotLoaded_SoAMendedFileIsEnough()
     {
         using var h = new ApplyHarness();
         using var mods = new TemporaryMods();
@@ -240,7 +240,22 @@ public sealed class OneModPerIdTests
 
         WriteSharedManifest(directory);
 
-        h.Apply(directory).Success.Should().BeFalse("the loaded manifest still names the absent mod");
+        MustApply(h, directory);
+    }
+
+    /// <summary>The batch was refused after the load, and the shared mod stays loaded with the manifest it came with.</summary>
+    [Fact]
+    public void ASharedModOfARefusedBatch_IsJudgedByTheManifestOfItsLoad()
+    {
+        using var h = new ApplyHarness();
+        using var mods = new TemporaryMods();
+        string directory = mods.CopyFixture("tests.shared.events");
+        h.Apply(directory, h.Add("tests.failing", _ => throw new InvalidOperationException("deliberate failure")))
+            .Success.Should().BeFalse();
+
+        WriteSharedManifest(directory, "\"dependencies\":[{\"id\":\"tests.absent\"}]");
+
+        MustApply(h, directory);
     }
 
     [Fact]

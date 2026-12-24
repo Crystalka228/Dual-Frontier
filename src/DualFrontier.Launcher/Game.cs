@@ -1,6 +1,7 @@
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Application.Loop;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Runtime;
 using DualFrontier.Runtime.Assets;
 using DualFrontier.Runtime.Graphics;
@@ -48,7 +49,15 @@ internal sealed class Game
             AssetsDirectory = manifest.AssetRoots[0],
             AssetSearchStart = distributionRoot,
             EnableFrameCapture = captureFrames,
+            Log = line =>
+            {
+                EngineLog.Shared.Write(EngineLogLevel.Warning, "runtime", line);
+
+                // It speaks during the release of the device, and a driver can end the process there.
+                EngineLog.Shared.Flush();
+            },
         });
+        Runtime.Ui.BeginLoading();
 
         PngImage atlasImage = LauncherProceduralAtlas.GenerateAtlas();
         VulkanImage atlasVkImage = VulkanImage.CreateFromPngImage(

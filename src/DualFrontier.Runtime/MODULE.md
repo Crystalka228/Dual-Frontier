@@ -14,14 +14,14 @@ title: DualFrontier.Runtime — module doc
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-last_review_date: '2026-12-22'
-last_review_event: 'REV_6 (CORPUS_REVISION_1) 2026-12-22: read against the module and its tests; nothing false found.'
+last_review_date: '2026-12-23'
+last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
 ---
 
 # DualFrontier.Runtime
 
 ## Purpose
-The 2D Vulkan substrate: window, device, swapchain, batched sprites, asset loading, input events
+The 2D Vulkan substrate: window, device, swapchain, batched sprites, views over them, asset loading, input events
 and field compute. The Launcher is its production user.
 
 ## Boundaries
@@ -37,8 +37,17 @@ and field compute. The Launcher is its production user.
   owns the image and the sampler it was given, all before the runtime.
 - Window calls belong to the thread that created the window.
 - Validation is on by default in Debug, and startup fails if the layer is not installed.
-- Shaders are compiled only by a Windows build. On Linux the committed `.spv` files are what runs,
-  so editing shader source there changes nothing.
+- Shaders are compiled by the build where the compiler is found: in the repository on Windows, on the PATH
+  elsewhere. Otherwise the committed `.spv` files are used, and editing a source changes nothing but the test
+  that compares it with `assets/shaders/sources.sha256`.
+- Only `MemoryAllocator.Map` maps memory. A block is mapped once and stays mapped, because buffers that do not
+  know each other share it.
+- `Runtime.Ui` draws an `IUiView` over the sprites, in their pass. Nothing of it is on the card before the first
+  view, and what is made then stays. The view is asked to draw when its `Revision` or the window has changed; an
+  unchanged one allocates nothing.
+- All views share one memory for their instances. It is written after the fence of the last frame; a new drawing
+  over a recording that is not submitted throws.
+- On a swapchain that is not sRGB the shader of the views encodes the colours itself. The sprites do not.
 - A relative asset root is looked for from `RuntimeOptions.AssetSearchStart` upwards, else from the
   directory of the program, and the first that holds `shaders/` counts. The working directory plays no part. The search is
   `ProgramDirectory.FindUpwards` of Core.Interop, as for the distribution manifest.
@@ -69,10 +78,12 @@ and field compute. The Launcher is its production user.
 - A recreated swapchain needs its framebuffers and per-image semaphores rebuilt before the next
   frame (`RecreateFramebuffersForSwapchain`, `PerImageSemaphores.Resize`). A render pass over the
   old framebuffers crashes in the driver.
-- `VulkanDevice.WaitIdle` throws when the device did not become idle; `WaitIdleForTeardown` reports
-  it on standard error and lets the release go on. Device loss throws from both.
+- `VulkanDevice.WaitIdle` throws when the device did not become idle; `WaitIdleForTeardown` hands
+  it to `RuntimeOptions.Log`, or to standard error without one, and lets the release go on. Device loss throws from both.
 - `ValidationLog` is written from driver threads and is thread-safe.
 - Input events queue without bound until someone drains them.
+- A key is named by its place and is no text: the letter a player reads depends on his layout.
+- A key held when the focus goes sends no release. Nobody publishes the focus of a window that opens without it.
 
 ## Tests
 `tests/DualFrontier.Runtime.Tests`; GPU scenes in `tests/DualFrontier.Runtime.SmokeTest`.

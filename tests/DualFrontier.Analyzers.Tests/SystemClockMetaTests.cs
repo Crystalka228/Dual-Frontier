@@ -14,7 +14,10 @@ namespace DualFrontier.Analyzers.Tests;
 public sealed class SystemClockMetaTests
 {
     // They write down when something happened and compare it with nothing.
-    private static readonly string[] TimeStamps = { "src/DualFrontier.Runtime/Diagnostic/ValidationLog.cs" };
+    private static readonly string[] TimeStamps =
+    [
+        "src/DualFrontier.Core/Diagnostics/EngineLog.cs", "src/DualFrontier.Runtime/Diagnostic/ValidationLog.cs",
+    ];
 
     private static readonly Regex SystemClock = new(@"\bDateTime(Offset)?\s*\.\s*(Utc)?Now\b|\bEnvironment\s*\.\s*TickCount");
 

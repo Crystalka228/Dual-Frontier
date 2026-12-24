@@ -28,6 +28,8 @@ internal sealed partial class EngineHost
             "sim_pause" => Pause(running, args, cancellation),
             "sim_step" => Step(running, args, cancellation),
             "camera" => Camera(running, args, cancellation),
+            "key_send" => Key(running, args, cancellation),
+            "mouse_send" => Mouse(running, args, cancellation),
             "entities_query" => Entities(running, args, cancellation),
             "component_read" => Component(running, args, cancellation),
             "screenshot" => Screenshot(running, args, cancellation),
@@ -110,6 +112,50 @@ internal sealed partial class EngineHost
             return ToolAnswer.Of(
                 running.Tracked.AsIntended($"the camera was {did}", "camera"), ReplyText.Of(camera.Value!));
         };
+    }
+
+    private Func<DevBridgeClient, Task<CallToolResult>> Key(Running running, ToolArguments args, CancellationToken cancellation)
+    {
+        KeyInput input = KeyInput.Read(
+            args.RequiredText("key"), args.Text("action"), args.Text("modifiers"), args.Whole("count", Limits.InputCount));
+        return client => InputAsync(
+            running, client.SendKeyAsync(input, cancellation), $"the key {input.Key} was sent", "key_send");
+    }
+
+    private Func<DevBridgeClient, Task<CallToolResult>> Mouse(Running running, ToolArguments args, CancellationToken cancellation)
+    {
+        int x = args.RequiredWhole("x", Limits.Pixel), y = args.RequiredWhole("y", Limits.Pixel);
+        string action = args.RequiredText("action");
+        string? button = args.Text("button");
+        int? count = args.Whole("count", Limits.InputCount);
+        int? notches = args.Whole("notches", Limits.WheelNotches);
+        if (action != "click" && (button is not null || count is not null))
+        {
+            throw new UsageException("`button` and `count` belong to a click");
+        }
+
+        if (action == "wheel" != notches is not null)
+        {
+            throw new UsageException("the wheel needs `notches`, and nothing else takes them");
+        }
+
+        (MouseInput input, string did) = action switch
+        {
+            "move" => (MouseInput.Move(x, y), "the mouse was moved"),
+            "click" => (MouseInput.Click(x, y, button, count), "the mouse was clicked"),
+            "wheel" => (MouseInput.Wheel(x, y, notches!.Value), "the wheel was turned"),
+            _ => throw new UsageException($"the action of the mouse is move, click or wheel, not \"{action}\""),
+        };
+        return client => InputAsync(running, client.SendMouseAsync(input, cancellation), did, "mouse_send");
+    }
+
+    private static async Task<CallToolResult> InputAsync(
+        Running running, Task<BridgeResult<InputSent>> sending, string did, string tool)
+    {
+        BridgeResult<InputSent> sent = await sending.ConfigureAwait(false);
+        return sent.IsOk
+            ? ToolAnswer.Of(running.Tracked.AsIntended(did, tool), ReplyText.Of(sent.Value!))
+            : Problem(running, sent, tool);
     }
 
     private Func<DevBridgeClient, Task<CallToolResult>> Entities(Running running, ToolArguments args, CancellationToken cancellation)

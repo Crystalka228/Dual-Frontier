@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using DualFrontier.Application.Loop;
 using DualFrontier.Contracts.Core;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Core.Interop.DevBridge;
 using DualFrontier.Core.Interop.Marshalling;
@@ -123,6 +124,8 @@ internal sealed unsafe class ManagedProvider : IDisposable
         DevBridgeOp.FrameCapture => FrameCapture(request, ref reply),
         DevBridgeOp.CameraGet => CameraGet(request, ref reply),
         DevBridgeOp.CameraSet => CameraSet(request, ref reply),
+        DevBridgeOp.InputKey => InputKey(request, ref reply),
+        DevBridgeOp.InputMouse => InputMouse(request, ref reply),
         DevBridgeOp.Quit => request.IsEmpty ? DevBridgeStatus.Ok : DevBridgeStatus.ErrSizeMismatch,
         _ => DevBridgeStatus.ErrUnsupported,
     };
@@ -317,6 +320,120 @@ internal sealed unsafe class ManagedProvider : IDisposable
         reply.Append(_screen.ReadCamera());
         return DevBridgeStatus.Ok;
     }
+
+    private DevBridgeStatus InputKey(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeInputKeyRequest ask, out ReadOnlySpan<byte> text)
+            || text.Length != ask.NameLength)
+        {
+            return DevBridgeStatus.ErrSizeMismatch;
+        }
+
+        const uint Modifiers =
+            DevBridgeContract.ModifierShift | DevBridgeContract.ModifierControl | DevBridgeContract.ModifierAlt;
+        if (ask.Action is < DevBridgeContract.KeyPress or > DevBridgeContract.KeyPressAndRelease)
+            return Refuse(DevBridgeStatus.ErrInvalidArgument, $"There is no action {ask.Action} of a key.");
+        if ((ask.Modifiers & ~Modifiers) != 0)
+            return Refuse(DevBridgeStatus.ErrInvalidArgument, $"{ask.Modifiers} is no set of modifiers.");
+        if (ask.Count is 0 or > DevBridgeContract.MaxInputCount)
+        {
+            return Refuse(DevBridgeStatus.ErrInvalidArgument,
+                $"A key is sent 1 to {DevBridgeContract.MaxInputCount} times, not {ask.Count}.");
+        }
+        if (ask.Action == DevBridgeContract.KeyRelease && (ask.Modifiers != 0 || ask.Count != 1))
+            return Refuse(DevBridgeStatus.ErrInvalidArgument, "A key is released once and without modifiers.");
+
+        string name = Encoding.UTF8.GetString(text);
+        if (_screen.FindKey(name) is not { } key)
+        {
+            return Refuse(DevBridgeStatus.CondNotFound,
+                $"No key has the name '{name}'. A key is A to Z, Digit0 to Digit9, F1 to F12, Left, Right, Up, Down, " +
+                "Enter, Escape, Space, Tab, Backspace, Delete, Home, End, PageUp, PageDown, Shift, Control or Alt.");
+        }
+
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeInputSent));
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        DevBridgeInputSent sent = _screen.SendKey(key, ask);
+        string action = ask.Action switch
+        {
+            DevBridgeContract.KeyPress => "press",
+            DevBridgeContract.KeyRelease => "release",
+            _ => "press and release",
+        };
+        LogInput($"key {ModifiersText(ask.Modifiers)}{key}, {action}, count {ask.Count}", sent);
+        reply.Append(sent);
+        return DevBridgeStatus.Ok;
+    }
+
+    private DevBridgeStatus InputMouse(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (!TryReadHead(request, out DevBridgeInputMouseRequest ask, out ReadOnlySpan<byte> rest) || !rest.IsEmpty)
+            return DevBridgeStatus.ErrSizeMismatch;
+
+        (int width, int height) = _screen.WindowSize;
+        if (ask.X < 0 || ask.X >= width || ask.Y < 0 || ask.Y >= height)
+        {
+            return Refuse(DevBridgeStatus.ErrInvalidArgument,
+                $"The place {ask.X}, {ask.Y} is outside the window of {width} by {height} pixels.");
+        }
+
+        const int Most = (int)DevBridgeContract.MaxInputCount;
+        string? why = ask.Action switch
+        {
+            DevBridgeContract.MouseMove => ask.Count == 0 ? null : "A move has the count 0.",
+            DevBridgeContract.MouseClick => ask.Count is >= 1 and <= Most
+                ? null
+                : $"A button is clicked 1 to {Most} times, not {ask.Count}.",
+            DevBridgeContract.MouseWheel => ask.Count is not 0 and >= -Most and <= Most
+                ? null
+                : $"The wheel turns 1 to {Most} notches either way, not {ask.Count}.",
+            _ => $"There is no action {ask.Action} of the mouse.",
+        };
+        bool fits = ask.Action == DevBridgeContract.MouseClick
+            ? ask.Button is >= DevBridgeContract.ButtonLeft and <= DevBridgeContract.ButtonMiddle
+            : ask.Button == 0;
+        why ??= fits
+            ? null
+            : $"The button {ask.Button} does not fit the action: a click has 1, 2 or 3, the others 0.";
+        if (why is not null)
+            return Refuse(DevBridgeStatus.ErrInvalidArgument, why);
+
+        DevBridgeStatus status = reply.Reserve(sizeof(DevBridgeInputSent));
+        if (status != DevBridgeStatus.Ok)
+            return status;
+        DevBridgeInputSent sent = _screen.SendMouse(ask);
+        string did = ask.Action switch
+        {
+            DevBridgeContract.MouseMove => "move",
+            DevBridgeContract.MouseWheel => $"wheel {ask.Count}",
+            _ => $"click {ask.Button switch
+            {
+                DevBridgeContract.ButtonLeft => "left",
+                DevBridgeContract.ButtonRight => "right",
+                _ => "middle",
+            }}, count {ask.Count}",
+        };
+        LogInput($"mouse at {ask.X}, {ask.Y}, {did}", sent);
+        reply.Append(sent);
+        return DevBridgeStatus.Ok;
+    }
+
+    /// <summary>
+    /// The mark in the log of the run: this input came from a tool and not from a hand. The line is out before the
+    /// answer, so that the tool finds it when it asks for the log next.
+    /// </summary>
+    private static void LogInput(string what, DevBridgeInputSent sent)
+    {
+        EngineLog.Shared.Write(
+            EngineLogLevel.Info, "devbridge", $"input: {what}; {sent.Events} events, {sent.Taken} taken", mark: "[DEVBRIDGE]");
+        EngineLog.Shared.Flush();
+    }
+
+    private static string ModifiersText(uint modifiers)
+        => ((modifiers & DevBridgeContract.ModifierControl) != 0 ? "Control+" : "")
+           + ((modifiers & DevBridgeContract.ModifierAlt) != 0 ? "Alt+" : "")
+           + ((modifiers & DevBridgeContract.ModifierShift) != 0 ? "Shift+" : "");
 
     /// <summary>The world and the component a request names. The world is lent for this call.</summary>
     private DevBridgeStatus Borrow(ReadOnlySpan<byte> name, out NativeWorld? world, out NamedComponent component)

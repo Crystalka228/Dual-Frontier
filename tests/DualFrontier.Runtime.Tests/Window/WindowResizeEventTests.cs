@@ -5,14 +5,8 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Window;
 
 /// <summary>
-/// Pins the resize law every windowing backend obeys (<c>WindowEventDecode</c>): skip a 0×0
-/// report, skip an unchanged report, accept anything else.
-///
-/// <para>These tests were previously three <c>[WindowsOnlyFact]</c> cases that opened a live
-/// HWND and injected a synthetic <c>WM_SIZE</c> through the test-only <c>SendMessage</c>
-/// P/Invoke. There is no portable analogue of calling a window procedure directly, so the
-/// decode was extracted as a pure function instead and <c>SendMessageW</c> retired with its
-/// only caller. The assertions are the same three behaviours, now ungated on every host.</para>
+/// Which report of a size both windowing backends take (<c>WindowEventDecode</c>): every one but an empty size
+/// and the size the window has already.
 /// </summary>
 public sealed class WindowResizeEventTests
 {

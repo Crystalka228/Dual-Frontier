@@ -11,8 +11,10 @@
   <ItemGroup>
     <Compile Include="..\Shared\BoundedChildProcess.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\DotnetHost.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\RecordingCanvas.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\TempDirectory.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\VirtualDisplay.cs" LinkBase="Shared" />
     <Using Include="DualFrontier.Tests.Shared" />
   </ItemGroup>
   <ItemGroup>

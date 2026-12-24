@@ -18,7 +18,7 @@ public sealed class ModFaultHandlerTests
     {
         var handler = new ModFaultHandler();
 
-        handler.ReportFault("tests.fault.mod-a", "isolation violation");
+        handler.ReportFault(Faults.Report("tests.fault.mod-a", "isolation violation"));
 
         IReadOnlyList<string> faulted = handler.GetFaultedMods();
         faulted.Should().ContainSingle().Which.Should().Be("tests.fault.mod-a");
@@ -30,8 +30,8 @@ public sealed class ModFaultHandlerTests
         // One tick can report several faults of a mod.
         var handler = new ModFaultHandler();
 
-        handler.ReportFault("tests.fault.mod-a", "first");
-        handler.ReportFault("tests.fault.mod-a", "second");
+        handler.ReportFault(Faults.Report("tests.fault.mod-a", "first"));
+        handler.ReportFault(Faults.Report("tests.fault.mod-a", "second"));
 
         IReadOnlyList<string> faulted = handler.GetFaultedMods();
         faulted.Should().ContainSingle().Which.Should().Be("tests.fault.mod-a");
@@ -43,7 +43,7 @@ public sealed class ModFaultHandlerTests
         // A throw here would hide the fault that was being reported.
         var handler = new ModFaultHandler();
 
-        Action act = () => handler.ReportFault(null!, "anything");
+        Action act = () => handler.ReportFault(Faults.Report(null!, "anything"));
 
         act.Should().NotThrow();
         handler.GetFaultedMods().Should().BeEmpty();
@@ -63,7 +63,7 @@ public sealed class ModFaultHandlerTests
     public void ClearFault_RemovesFromSet()
     {
         var handler = new ModFaultHandler();
-        handler.ReportFault("tests.fault.mod-a", "msg");
+        handler.ReportFault(Faults.Report("tests.fault.mod-a", "msg"));
 
         handler.ClearFault("tests.fault.mod-a");
 
@@ -91,7 +91,7 @@ public sealed class ModFaultHandlerTests
         Parallel.For(0, distinctMods * duplicatesPerMod, i =>
         {
             int modIndex = i % distinctMods;
-            handler.ReportFault($"tests.fault.mod-{modIndex:D3}", $"hit {i}");
+            handler.ReportFault(Faults.Report($"tests.fault.mod-{modIndex:D3}", $"hit {i}"));
         });
 
         IReadOnlyList<string> faulted = handler.GetFaultedMods();
@@ -103,7 +103,7 @@ public sealed class ModFaultHandlerTests
     {
         using var h = new ApplyHarness();
         ModFaultHandler handler = h.Pipeline.GetFaultHandlerForTests();
-        handler.ReportFault("tests.fault.queued", "queued for drain");
+        handler.ReportFault(Faults.Report("tests.fault.queued", "queued for drain"));
         handler.GetFaultedMods().Should().ContainSingle();
 
         PipelineResult result = h.Pipeline.Apply(Array.Empty<string>());

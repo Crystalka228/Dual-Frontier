@@ -40,4 +40,11 @@ public sealed record RuntimeOptions
     /// passes the directory of its manifest, so that it does not run on the assets of another one.
     /// </summary>
     public string? AssetSearchStart { get; init; }
+
+    /// <summary>
+    /// Receives a line that the runtime has to say, such as a failure its teardown goes on after; null
+    /// means standard error. It must not throw. The runtime does not know the log of the engine, so the host
+    /// hands it in.
+    /// </summary>
+    public Action<string>? Log { get; init; }
 }

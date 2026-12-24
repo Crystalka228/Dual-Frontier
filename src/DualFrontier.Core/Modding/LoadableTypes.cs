@@ -58,8 +58,9 @@ internal static class LoadableTypes
     /// The types that did not load, by name, each with what the system says about it, as text for the
     /// author of the mod; null when all did.
     /// </summary>
-    /// <param name="assembly">An assembly that was loaded from a file.</param>
-    internal static string? LeftOutOf(Assembly assembly)
+    /// <param name="assembly">The assembly of a mod.</param>
+    /// <param name="image">The bytes it was loaded from.</param>
+    internal static string? LeftOutOf(Assembly assembly, byte[] image)
     {
         try
         {
@@ -72,7 +73,7 @@ internal static class LoadableTypes
         }
 
         var namesByReason = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        using var file = new PEReader(File.OpenRead(assembly.Location));
+        using var file = new PEReader(new MemoryStream(image));
         MetadataReader metadata = file.GetMetadataReader();
         foreach (TypeDefinitionHandle handle in metadata.TypeDefinitions)
         {

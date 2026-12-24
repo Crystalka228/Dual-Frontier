@@ -2,35 +2,52 @@ using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Application.Modding;
 
+/// <summary>What the next commit does with a mod.</summary>
+internal enum ModChange
+{
+    None,
+    PutIn,
+    TakeOut,
+
+    /// <summary>It is taken out and loaded anew from the disk.</summary>
+    Reload,
+}
+
 /// <summary>
-/// Per-mod row in the editing session, returned by
-/// <see cref="ModMenuController.GetEditableState"/>. Combines the
-/// session-start active-set snapshot with the current pending state
-/// and the §9.6 hot-reload restriction so the UI (M7.5.B) can render
-/// rows without re-computing flags itself.
+/// One mod in the editing session, as <see cref="ModMenuController.GetEditableState"/> shows it: what it is
+/// now, what the commit will do with it, and what can still be chosen.
 /// </summary>
-/// <param name="ModId">Manifest id.</param>
-/// <param name="Manifest">Parsed manifest.</param>
+/// <param name="ModId">The id of the manifest.</param>
+/// <param name="Manifest">
+/// The manifest: of an active mod the one it was loaded with, of another one that on the disk.
+/// </param>
 /// <param name="IsCurrentlyActive">
-/// True iff the mod was active at <see cref="ModMenuController.BeginEditing"/>
-/// time. Stable across the editing session — the snapshot is taken at
-/// Begin and never updated until Commit/Cancel close the session.
+/// Whether the mod is loaded: a regular one runs, a shared one lends its types.
 /// </param>
-/// <param name="IsPendingActive">
-/// True iff the mod is in the pending active set (will be active after
-/// a successful <see cref="ModMenuController.Commit"/>). Mutates as the
-/// user toggles.
+/// <param name="IsPendingActive">Whether the mod will be active after a commit that succeeds.</param>
+/// <param name="IsRoot">Whether the distribution names it as a root mod.</param>
+/// <param name="Change">What the commit will do.</param>
+/// <param name="Switch">What stands between the mod and its other state.</param>
+/// <param name="Reload">
+/// The same for a reload; null for a mod that is not running or is about to leave.
 /// </param>
-/// <param name="CanToggle">
-/// False when §9.6 forbids the toggle: a currently-active mod with
-/// <see cref="ModManifest.HotReload"/> = false. The UI greys out the
-/// toggle button and shows the "restart required" tooltip when this
-/// flag is false. <see cref="ModMenuController.Toggle"/> additionally
-/// rejects the call defensively for misrouted UI inputs.
+/// <param name="Fault">
+/// The fault of the mod, or that with which it was unloaded in this run of the game; null when it has none.
 /// </param>
-public sealed record EditableModInfo(
+internal sealed record EditableModInfo(
     string ModId,
     ModManifest Manifest,
     bool IsCurrentlyActive,
     bool IsPendingActive,
-    bool CanToggle);
+    bool IsRoot,
+    ModChange Change,
+    ModSwitch Switch,
+    ModSwitch? Reload,
+    ModFault? Fault)
+{
+    /// <summary>
+    /// Whether <see cref="ModMenuController.Toggle"/> would accept the mod, alone or with the others that
+    /// <see cref="Switch"/> names.
+    /// </summary>
+    public bool CanToggle => Switch.IsPossible;
+}

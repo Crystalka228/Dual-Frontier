@@ -15,6 +15,9 @@ internal interface IBridgeScreen
     /// <summary>Pixels of a picture of the window as it is now.</summary>
     (int Width, int Height) PictureSize { get; }
 
+    /// <summary>Pixels of the inside of the window, in which the place of the pointer is given.</summary>
+    (int Width, int Height) WindowSize { get; }
+
     /// <summary>
     /// Asks for a picture of a frame that is drawn after this call. A picture asked for before and not taken
     /// is given up.
@@ -27,6 +30,18 @@ internal interface IBridgeScreen
     DevBridgeCamera ReadCamera();
 
     void MoveCamera(float x, float y, float zoom);
+
+    /// <summary>The key of that name, as the window writes it; null when there is none.</summary>
+    string? FindKey(string name);
+
+    /// <summary>
+    /// Puts the events of a request into the queue of the window and lets the game take them. The request is
+    /// checked: <paramref name="key"/> came from <see cref="FindKey"/>.
+    /// </summary>
+    DevBridgeInputSent SendKey(string key, DevBridgeInputKeyRequest ask);
+
+    /// <summary>The same for the mouse, with a place inside the window.</summary>
+    DevBridgeInputSent SendMouse(DevBridgeInputMouseRequest ask);
 }
 
 /// <summary>One picture of the window.</summary>

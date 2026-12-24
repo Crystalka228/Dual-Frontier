@@ -9,21 +9,15 @@ using Xunit;
 namespace DualFrontier.Runtime.Tests.Window;
 
 /// <summary>
-/// Behavioural pins for the XCB backend against a live X server. Gated on
-/// <c>RequiresXcbFact</c>, not the platform-neutral display gate: this suite names XcbWindow
-/// directly, so it must be skipped on Windows rather than merely "where a window can open".
-///
-/// <para>The two load-bearing pins are the close protocol and the resize path. Both are driven
-/// by synthesising the real protocol traffic — a WM_DELETE_WINDOW client message and an
-/// xcb_configure_window request — rather than by calling the backend's own decode, so they fail
-/// if the wiring between the X event and the window's state is broken.</para>
+/// The XCB window on a living X server: it opens, is shown, changes its size and closes. The message to close
+/// and the change of the size are real traffic of the protocol, so a break between the X event and the state of
+/// the window is seen. Its input is tested in <see cref="XcbInputTests"/>.
 /// </summary>
 public sealed class XcbWindowTests
 {
     /// <summary>
-    /// Pumps until <paramref name="condition"/> holds or the budget expires. X is asynchronous:
-    /// a request is answered by an event that arrives some round-trips later, so a single pump
-    /// would be a race rather than a test.
+    /// Pumps until <paramref name="condition"/> holds or the time is over. X answers a request by an event that
+    /// comes later, so one pump would not be enough.
     /// </summary>
     private static bool PumpUntil(XcbWindow window, Func<bool> condition, int budgetMilliseconds = 3000)
     {
@@ -79,8 +73,7 @@ public sealed class XcbWindowTests
         window.Hide();
         window.PumpMessages();
 
-        // The connection surviving both operations is the assertion: an X protocol error would
-        // put it into the error state, which the pump reports by closing the window.
+        // The pump closes a window whose connection has an error.
         XcbApi.xcb_connection_has_error(window.Connection).Should().Be(0);
         window.IsOpen.Should().BeTrue();
     }
@@ -96,7 +89,7 @@ public sealed class XcbWindowTests
         SendDeleteWindowMessage(window);
 
         PumpUntil(window, () => !window.IsOpen).Should().BeTrue(
-            "the WM_DELETE_WINDOW client message is the close-button contract and must clear IsOpen");
+            "this message is what the button to close sends");
         window.IsOpen.Should().BeFalse();
     }
 
@@ -107,14 +100,12 @@ public sealed class XcbWindowTests
         var queue = new InputEventQueue();
         using var window = new XcbWindow(opts, queue);
 
-        // Deliberately NOT mapped: an unmapped window still reports geometry changes on
-        // StructureNotify, and no window manager is in a position to override the request, so
-        // the pin measures the backend rather than the desktop's resize policy.
+        // The window is not shown: it hears of its size all the same, and no window manager may change
+        // the request.
         ConfigureSize(window, 500, 400);
 
         PumpUntil(window, () => window.Width == 500 && window.Height == 400).Should().BeTrue(
-            "CONFIGURE_NOTIFY must drive Width/Height — the swapchain recreate path reads them, " +
-            "and the caps.currentExtent clamp would otherwise mask a missing update");
+            "the renderer reads the size from the window when it makes the swapchain anew");
 
         window.Width.Should().Be(500);
         window.Height.Should().Be(400);
@@ -131,7 +122,7 @@ public sealed class XcbWindowTests
         PumpUntil(window, () => window.Width == 512 && window.Height == 384).Should().BeTrue();
 
         WindowResizeEvent? resize = DequeueFirst<WindowResizeEvent>(queue);
-        resize.Should().NotBeNull("the XCB arm publishes WindowResizeEvent for parity with WM_SIZE");
+        resize.Should().NotBeNull("a new size is an event as well");
         resize!.NewWidth.Should().Be(512);
         resize.NewHeight.Should().Be(384);
     }
@@ -143,8 +134,7 @@ public sealed class XcbWindowTests
         var queue = new InputEventQueue();
         using var window = new XcbWindow(opts, queue);
 
-        // X sends CONFIGURE_NOTIFY for moves as well as resizes, so the unchanged-size case is
-        // ordinary traffic, not a corner case.
+        // X sends the same event when a window is only moved.
         ConfigureSize(window, 320, 240);
         PumpUntil(window, () => false, budgetMilliseconds: 300);
 
@@ -171,8 +161,7 @@ public sealed class XcbWindowTests
     {
         var queue = new InputEventQueue();
 
-        // 65536 would narrow to 0 and 70000 to 4464 — silently, because the CreateWindow
-        // request is unchecked and X reports protocol errors asynchronously.
+        // The request has 16 bits for each, so these would become 0 and 4464 without a word.
         Action tooWide = () => new XcbWindow(
             new WindowOptions { Title = "XCB wide", Width = 65536, Height = 240 }, queue);
         Action tooTall = () => new XcbWindow(
@@ -196,66 +185,8 @@ public sealed class XcbWindowTests
         negativeHeight.Should().Throw<ArgumentOutOfRangeException>();
     }
 
-    [RequiresXcbFact]
-    public void Key_identity_does_not_change_when_a_modifier_is_held()
-    {
-        // The invariant: a keycode names the same Key whether or not Shift is down. Resolving
-        // through the ACTIVE modifier state breaks it -- Shift+1 yields `exclam` and Shift+Tab
-        // yields `ISO_Left_Tab`, neither of which is a Key, so those presses would be dropped
-        // while the Win32 arm (modifier-independent virtual keys) reports them.
-        //
-        // Written layout-agnostically: it asserts that resolution is UNCHANGED under Shift,
-        // whatever this host's layout happens to produce, plus a non-vacuity floor so a keymap
-        // that mapped nothing could not pass it silently.
-        var opts = new WindowOptions { Title = "XCB key identity", Width = 320, Height = 240 };
-        var queue = new InputEventQueue();
-        using var window = new XcbWindow(opts, queue);
-
-        const int FirstKeycode = 8;      // X11 keycodes start at 8 (evdev code + 8)
-        const int LastKeycode = 128;
-
-        byte shiftKeycode = 0;
-        var unmodified = new Dictionary<byte, Key>();
-        int mappedCount = 0;
-        for (int keycode = FirstKeycode; keycode <= LastKeycode; keycode++)
-        {
-            Key key = window.MapKeycode((byte)keycode);
-            unmodified[(byte)keycode] = key;
-            if (key != Key.Unknown)
-            {
-                mappedCount++;
-            }
-            if (key == Key.Shift && shiftKeycode == 0)
-            {
-                shiftKeycode = (byte)keycode;
-            }
-        }
-
-        shiftKeycode.Should().NotBe((byte)0, "the keymap must carry a Shift key to hold");
-        mappedCount.Should().BeGreaterThan(20,
-            "a standard keymap maps letters and digits -- a near-empty result would make the " +
-            "comparison below vacuous");
-
-        XkbApi.xkb_state_update_key(window.XkbState, shiftKeycode, XkbApi.XKB_KEY_DOWN);
-        try
-        {
-            foreach (KeyValuePair<byte, Key> entry in unmodified)
-            {
-                window.MapKeycode(entry.Key).Should().Be(entry.Value,
-                    "keycode {0} must resolve to the same Key with Shift held", entry.Key);
-            }
-        }
-        finally
-        {
-            XkbApi.xkb_state_update_key(window.XkbState, shiftKeycode, XkbApi.XKB_KEY_UP);
-        }
-    }
-
-    // --- protocol helpers -------------------------------------------------------------------
-
     private static void ConfigureSize(XcbWindow window, uint width, uint height)
     {
-        // value_list follows the value_mask bits in ascending order: WIDTH (0x04), HEIGHT (0x08).
         var values = new uint[2];
         values[0] = width;
         values[1] = height;
@@ -281,7 +212,7 @@ public sealed class XcbWindowTests
             data0 = window.WmDeleteWindowAtom,
         };
 
-        // xcb_send_event always reads a 32-byte event buffer regardless of the event's own size.
+        // libxcb reads 32 bytes of every event.
         const int XcbEventBytes = 32;
         IntPtr buffer = Marshal.AllocHGlobal(XcbEventBytes);
         try

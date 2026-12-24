@@ -66,9 +66,10 @@ public sealed class ModLoader
             throw new FileNotFoundException(
                 $"Mod '{manifest.Id}' entry assembly not found: {assemblyPath}");
 
-        Assembly asm = context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+        ModAssemblyFile file = ModAssemblyFile.Read(assemblyPath);
+        Assembly asm = file.LoadInto(context);
 
-        string? leftOut = LoadableTypes.LeftOutOf(asm);
+        string? leftOut = LoadableTypes.LeftOutOf(asm, file.Image);
         if (leftOut is not null && absentOptional is not { Count: > 0 })
             throw new TypeLoadException(
                 $"Mod '{manifest.Id}' has types in '{assemblyPath}' that do not load: {leftOut}");
@@ -122,13 +123,14 @@ public sealed class ModLoader
             throw new FileNotFoundException(
                 $"Shared mod '{manifest.Id}' assembly not found: {assemblyPath}");
 
-        Assembly asm = sharedAlc.LoadSharedAssembly(Path.GetFullPath(assemblyPath));
+        ModAssemblyFile file = ModAssemblyFile.Read(assemblyPath);
+        Assembly asm = sharedAlc.LoadSharedAssembly(file);
 
         // It throws when one of them does not load. That is wanted: other mods compile against these
         // types, so a part of them is of no use (MOD_OS_ARCHITECTURE section 5.3, loader rules).
         Type[] exported = asm.GetExportedTypes();
 
-        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported);
+        var loaded = new LoadedSharedMod(manifest.Id, manifest, sharedAlc, asm, exported) { AssemblyPath = file.Path };
         _sharedLoaded[manifest.Id] = loaded;
         return loaded;
     }
@@ -217,6 +219,12 @@ public sealed class ModLoader
     }
 
     /// <summary>
+    /// Called with the id of the mod after <see cref="HandleModFault"/> has recorded a fault of a mod that is
+    /// loaded, on the thread of the caller. Such a fault passes the scheduler by, so whoever keeps the health of the session hears of it here.
+    /// </summary>
+    internal Action<string>? OnModFaultReported { get; set; }
+
+    /// <summary>
     /// Reports a fault of a mod to the installed handler, so that the next <c>Apply</c> unloads the
     /// mod. Unlike a fault that the scheduler contains, it does not stop the mod's systems until
     /// then (MOD_OS_ARCHITECTURE section 9.5, the fault path).
@@ -226,7 +234,10 @@ public sealed class ModLoader
         if (modId is null) throw new ArgumentNullException(nameof(modId));
         if (exception is null) throw new ArgumentNullException(nameof(exception));
 
-        _faultHandler?.ReportFault(modId, ExceptionText.Describe(exception));
+        bool isLoaded = _faultHandler?.ReportFault(
+            ModFaultReport.Of(modId, system: null, ModActivity.Other, eventType: null, exception)) ?? true;
+        if (isLoaded)
+            OnModFaultReported?.Invoke(modId);
     }
 
     /// <summary>

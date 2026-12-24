@@ -11,15 +11,9 @@ using Xunit;
 namespace DualFrontier.Core.Tests.Bus;
 
 /// <summary>
-/// EQ_A1 / M4 — deferred/sync fault-crossing parity under the D2 origin-asymmetric
-/// policy (CONCURRENCY_AND_MEMORY_MODEL §7). Before this cascade the two delivery
-/// modes were asymmetric: <c>DeliverSync</c> caught every subscriber fault and
-/// swallowed it to <c>Console.WriteLine</c> (invisible to the mod-fault lifecycle),
-/// while <c>InvokeDeferred</c> had no catch at all (a faulting deferred handler
-/// killed the simulation thread). These tests pin the new law in BOTH modes and
-/// assert the RECORDING surface (the <see cref="IModFaultSink"/>), not just the
-/// propagation shape. No existing test exercised a throwing handler (recon
-/// REC-R2.6), so this is first coverage, not a rewrite.
+/// A throwing event handler, in both ways of delivery (CONCURRENCY_AND_MEMORY_MODEL section 7, fault policy): the
+/// fault of a mod is contained and reported, that of the core is rethrown. The report is asserted beside the
+/// throw, because a delivery that swallowed a fault would also throw nothing.
 /// </summary>
 public sealed class BusFaultIsolationTests : IDisposable
 {
@@ -61,8 +55,7 @@ public sealed class BusFaultIsolationTests : IDisposable
     [Fact]
     public void SyncCoreFault_RecordedAndPropagates()
     {
-        // Behavior-change pin: the former swallow-everything sync path now records
-        // and RETHROWS a core-origin fault (fail-fast). CMM §7 executed, not a regression.
+        // A half-run handler of the core leaves an undefined state, so the fault must not be masked.
         var bus = new DomainEventBus();
         var sink = new RecordingFaultSink();
 
@@ -128,7 +121,7 @@ public sealed class BusFaultIsolationTests : IDisposable
         bus.Publish(new DeferredEvent());
         Action flush = () => bus.FlushDeferred();
 
-        flush.Should().NotThrow("a mod-origin deferred handler fault must be contained (the pre-EQ_A1 crash)");
+        flush.Should().NotThrow("a mod-origin deferred handler fault must be contained and must not end the simulation thread");
         secondRan.Should().BeTrue("the remaining deferred subscriber must still be dispatched");
         sink.Reports.Should().ContainSingle()
             .Which.ModId.Should().Be("test.mod.alpha");
@@ -137,8 +130,7 @@ public sealed class BusFaultIsolationTests : IDisposable
     [Fact]
     public void DeferredCoreFault_Propagates()
     {
-        // InvokeDeferred previously had NO catch; a core-origin deferred fault now
-        // records and propagates (fail-fast) rather than being a silent thread kill.
+        // The rule is that of the synchronous delivery, although another method applies it.
         var bus = new DomainEventBus();
         var sink = new RecordingFaultSink();
 
@@ -179,9 +171,13 @@ public sealed class BusFaultIsolationTests : IDisposable
 
     private sealed class RecordingFaultSink : IModFaultSink
     {
-        public readonly List<(string ModId, string Message)> Reports = new();
+        public readonly List<ModFaultReport> Reports = new();
 
-        public void ReportFault(string modId, string message) => Reports.Add((modId, message));
+        public bool ReportFault(ModFaultReport report)
+        {
+            Reports.Add(report);
+            return true;
+        }
     }
 
     internal sealed record PlainEvent : IEvent;

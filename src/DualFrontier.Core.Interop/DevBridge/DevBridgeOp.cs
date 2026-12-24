@@ -29,4 +29,6 @@ public enum DevBridgeOp : uint
     CameraGet = 0x0402,
     CameraSet = 0x0403,
     Quit = 0x0404,
+    InputKey = 0x0405,
+    InputMouse = 0x0406,
 }

@@ -1,4 +1,7 @@
 namespace DualFrontier.Runtime.Input;
 
-/// <summary>Mouse move event. Coordinates in client area pixel space. Emitted on WM_MOUSEMOVE.</summary>
+/// <summary>
+/// The pointer moved. The position is in pixels of the inside of the window, from its upper left corner. With a
+/// button held it can lie outside.
+/// </summary>
 public sealed record MouseMovedEvent(int X, int Y) : IInputEvent;

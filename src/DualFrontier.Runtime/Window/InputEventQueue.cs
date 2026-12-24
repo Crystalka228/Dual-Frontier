@@ -4,9 +4,9 @@ using DualFrontier.Runtime.Input;
 namespace DualFrontier.Runtime.Window;
 
 /// <summary>
-/// Cross-thread input event channel. Window thread enqueues (V0.C), simulation thread dequeues.
-/// V0.A: placeholder only — Window class WindowProcedure does not yet enqueue events; concrete
-/// enqueue logic lands V0.C alongside WM_KEYDOWN/WM_MOUSEMOVE/etc. dispatch.
+/// The events of the window in the order they happened. The pump of the window fills it, and whoever drives
+/// the frames has to empty it in every frame, because it has no limit. Looking into an empty queue allocates
+/// nothing.
 /// </summary>
 public sealed class InputEventQueue
 {

@@ -38,8 +38,8 @@ internal sealed class ModLoadContext : AssemblyLoadContext
     /// dependent mods see the same <see cref="Type"/> instance for shared
     /// types (MOD_OS_ARCHITECTURE §5.3). Otherwise returns <see langword="null"/>
     /// and lets the parent default ALC handle <c>DualFrontier.Contracts</c>
-    /// and the rest. The mod's own assemblies (loaded via
-    /// <c>LoadFromAssemblyPath</c>) remain in this private context — keeping
+    /// and the rest. The mod's own assemblies (loaded through
+    /// <see cref="ModAssemblyFile"/>) remain in this private context — keeping
     /// them isolated and collectible.
     /// </summary>
     protected override Assembly? Load(AssemblyName assemblyName)

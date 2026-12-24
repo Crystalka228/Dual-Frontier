@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
 using DualFrontier.Contracts.Core;
-using DualFrontier.Core.Bus;
 using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
-using DualFrontier.Core.Modding;
 
 namespace DualFrontier.Core.ECS;
 
@@ -89,18 +89,20 @@ public sealed class SystemExecutionContext
     /// </summary>
     /// <param name="ex">The exception.</param>
     /// <param name="modId">The mod at fault, or null when the caller must rethrow.</param>
-    /// <param name="during">What the system was running, for the report.</param>
-    internal FaultDisposition RouteFault(Exception ex, out string? modId, string during = "an event handler")
+    /// <param name="activity">What the system was doing.</param>
+    /// <param name="eventType">The full name of the event a handler got; null otherwise.</param>
+    internal FaultDisposition RouteFault(
+        Exception ex, out string? modId, ModActivity activity = ModActivity.EventHandler, string? eventType = null)
     {
         if (_origin == SystemOrigin.Mod && _modId is not null)
         {
-            _faultSink.ReportFault(_modId, $"system '{_systemName}' in {during}: {ExceptionText.Describe(ex)}");
+            _faultSink.ReportFault(ModFaultReport.Of(_modId, _systemName, activity, eventType, ex));
             modId = _modId;
             return FaultDisposition.ContainedMod;
         }
 
         modId = null;
-        WriteCoreFault(ex, during);
+        WriteCoreFault(ex, ModFaultReport.During(activity, eventType));
         return FaultDisposition.RethrowCore;
     }
 
@@ -114,14 +116,11 @@ public sealed class SystemExecutionContext
         if (Interlocked.Exchange(ref _coreFaultWritten, 1) != 0)
             return;
 
-        try
-        {
-            Console.Error.WriteLine($"[FAULT][core] system '{_systemName}' in {during}: {ex}");
-        }
-        catch (Exception)
-        {
-            // A broken standard error must not replace the fault that the caller rethrows.
-        }
+        EngineLog.Shared.WriteWithStack(
+            EngineLogLevel.Error, "core", $"system '{_systemName}' in {during}", ex, "[FAULT][core]");
+
+        // The rethrow can end the process.
+        EngineLog.Shared.Flush();
     }
 
     /// <summary>

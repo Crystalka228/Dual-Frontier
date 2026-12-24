@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.4
+version: 1.1.5
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -55,7 +55,7 @@ public interface IMod
 }
 ```
 
-`ModLoader.LoadRegularMod` (`ModLoader.cs`) loads your entry assembly by path, locates the class implementing `IMod` via reflection, constructs it. `Initialize` must return quickly — other mods' loading waits on it; no blocking I/O. `Unload` must release everything your mod holds; see §11.
+`ModLoader.LoadRegularMod` (`ModLoader.cs`) loads your entry assembly from memory (the file is free again at once, see §11), locates the class implementing `IMod` via reflection, constructs it. `Initialize` must return quickly — other mods' loading waits on it; no blocking I/O. `Unload` must release everything your mod holds; see §11.
 
 ## 3. `IModApi` — what a mod may do
 
@@ -127,6 +127,7 @@ Two rules about the context itself, and they differ:
 | Register a field | Depends | `IModApi.Fields` — `null` in production today (§3) |
 | Register a compute pipeline | Depends | `IModApi.ComputePipelines` — always `null` today (§3) |
 | Obtain a reference to `NativeWorld` or any concrete system | No | Not in the reference surface (§1) |
+| Read files from the folder of the mod | No | The assembly does not know its place, and `IModApi` does not say it (§11) |
 | Cast `IModApi` to its concrete type | No | `internal sealed`; unresolvable from a mod ALC |
 | Reference another mod's assembly directly | No | Different ALCs; use `IModContract` (§8) or a shared mod (§9) |
 
@@ -163,7 +164,7 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
-- `id`, `name`, `version`, `author` — required strings (`ManifestParser.ReadRequiredString`; `author` optional, defaults `""`). An `id` consists of small letters, digits and dots, with at least one dot; any other is refused. An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
+- `id`, `name`, `version`, `author` — required strings (`ManifestParser.ReadRequiredString`; `author` optional, defaults `""`). The `version` is three numbers, `MAJOR.MINOR.PATCH`; any other text is refused, such as `1.0` or `1.0.0-beta`. An `id` consists of small letters, digits and dots, with at least one dot; any other is refused. An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
 - **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — read as a caret constraint, written with a `^` or without one (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current`, so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs`).
@@ -266,11 +267,13 @@ public sealed class MyFirstMod : IMod
 3. **Write the `IMod` implementation** — as in §9.
 4. **Write `mod.manifest.json`** — `manifestVersion: "3"`, `apiVersion` with a caret range, the shared mod in `dependencies`, and `capabilities.required` naming every event you publish/subscribe under its owner (§7).
 5. **Build and place in `mods/com.example.myfirstmod/`** (and `mods/com.example.myfirstmod.events/` if used) — each directory holds its built `.dll` alongside its `mod.manifest.json`.
-6. **List the ids in `rootMods` of `game.manifest.json` and launch the game.** The Launcher loads that set, the shared mod included, from the distribution root's `mods/` directory once at boot, and refuses to start if one of them fails. No mod menu UI drives `ModMenuController`, so nothing else is loaded (MOD_OS_ARCHITECTURE.md owns the pipeline).
+6. **List the ids in `rootMods` of `game.manifest.json` and launch the game.** The Launcher loads that set, the shared mod included, from the distribution root's `mods/` directory once at boot, and refuses to start if one of them fails. Nothing else is loaded at the start. A mod that lies in `mods/` and is not listed is switched on in the mod menu (F10), until the game is closed; it can be switched off again when its manifest says `hotReload: true` (MOD_OS_ARCHITECTURE.md §9.2).
 
 ## 11. Unload and reload
 
 `IMod.Unload` must release everything your mod holds; event subscriptions registered via `Subscribe<T>` are removed automatically as part of the unload chain (`RestrictedModApi.UnsubscribeAll`) — no need to track and unsubscribe yourself. Path β managed-component data does not survive a reload — it lives in a per-mod store collected with the `AssemblyLoadContext`.
+
+**You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Switch the mod off and on in the mod menu, or reload it, and the new version runs. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
 
 The exact unload sequence — order, atomic vs. best-effort, timeout behavior — is normative content owned by [MOD_OS_ARCHITECTURE](./MOD_OS_ARCHITECTURE.md); this guide does not restate it, so the two documents cannot drift the way the old MODDING/MOD_PIPELINE/ISOLATION trio did. Practical takeaway: don't leave a reference to your mod's types in another mod's static field — `AssemblyLoadContext.Unload` is collaborative, and a stray external reference is what keeps an assembly pinned after the chain runs.
 
@@ -292,6 +295,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |
 | **1.1.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The bare contracts version is read as a caret constraint. §3 says when a registration is accepted, and §6 that an id names one mod and that a conflict of `replaces` counts active mods. Line numbers into source files that moved are gone; files and members are named. |

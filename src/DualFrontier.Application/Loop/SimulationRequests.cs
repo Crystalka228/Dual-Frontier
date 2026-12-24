@@ -16,10 +16,10 @@ namespace DualFrontier.Application.Loop;
 internal sealed class SimulationRequests
 {
     /// <summary>The bits of <see cref="Signals"/> that hold the pause.</summary>
-    internal const int AnyPause = (int)(PauseOwners.Bridge | PauseOwners.Engine);
+    internal const int AnyPause = (int)(PauseOwners.Bridge | PauseOwners.Engine | PauseOwners.Focus);
 
     /// <summary>The bit of <see cref="Signals"/> that says that the queue is not empty.</summary>
-    internal const int WorkWaiting = 4;
+    internal const int WorkWaiting = 8;
 
     private readonly object _lock = new();
     private readonly Queue<SimulationWork> _work = new();

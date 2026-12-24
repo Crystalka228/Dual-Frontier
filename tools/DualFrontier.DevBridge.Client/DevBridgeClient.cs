@@ -263,6 +263,35 @@ public sealed class DevBridgeClient : IAsyncDisposable
         return await SetCameraAsync(x ?? now.X, y ?? now.Y, zoom ?? now.Zoom, cancellation).ConfigureAwait(false);
     }
 
+    /// <summary>Presses or releases a key of the game. The answer comes when the game has taken it.</summary>
+    public Task<BridgeResult<InputSent>> SendKeyAsync(KeyInput input, CancellationToken cancellation = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(input.Count);
+        byte[] name = Encoding.UTF8.GetBytes(input.Key);
+        return CallAsync(
+            DevBridgeOp.InputKey,
+            Request(
+                new DevBridgeInputKeyRequest
+                {
+                    Action = input.Action, Modifiers = input.Modifiers, Count = (uint)input.Count,
+                    NameLength = (uint)name.Length,
+                },
+                name),
+            ReplyReader.InputSent,
+            cancellation);
+    }
+
+    /// <summary>Moves the mouse of the game to a place in its window, and clicks or turns the wheel there.</summary>
+    public Task<BridgeResult<InputSent>> SendMouseAsync(MouseInput input, CancellationToken cancellation = default)
+        => CallAsync(
+            DevBridgeOp.InputMouse,
+            Request(new DevBridgeInputMouseRequest
+            {
+                X = input.X, Y = input.Y, Action = input.Action, Button = input.Button, Count = input.Count,
+            }),
+            ReplyReader.InputSent,
+            cancellation);
+
     /// <summary>Asks the engine to end in good order; it answers first and then closes.</summary>
     public Task<BridgeResult<bool>> QuitAsync(CancellationToken cancellation = default)
         => CallAsync(DevBridgeOp.Quit, default, ReplyReader.Nothing, cancellation);

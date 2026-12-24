@@ -4,9 +4,8 @@ using DualFrontier.Runtime.Native.Vulkan;
 namespace DualFrontier.Runtime.Graphics;
 
 /// <summary>
-/// Copies a colour image into memory the CPU can read. It owns that memory: the runtime's shared
-/// allocator frees nothing, and Vulkan lets a block be mapped only once at a time. One buffer serves
-/// every copy and is replaced when the image size changes.
+/// Copies a colour image into memory the CPU can read. It owns that memory, because the runtime's shared
+/// allocator frees nothing. One buffer serves every copy and is replaced when the image size changes.
 /// </summary>
 internal sealed class ImageReadback : IDisposable
 {
@@ -120,25 +119,11 @@ internal sealed class ImageReadback : IDisposable
             throw new InvalidOperationException("Nothing was copied, so there is nothing to read.");
         }
 
-        VkResult result = VkApi.vkMapMemory(
-            _device.Handle, Buffer.Allocation.DeviceMemory, Buffer.Allocation.Offset,
-            Buffer.Size, 0, out IntPtr mapped);
-        if (result != VkResult.VK_SUCCESS)
-        {
-            throw new InvalidOperationException($"vkMapMemory failed: {result}");
-        }
-        try
-        {
-            // The memory is usually not cached, and a read of it costs the same for four bytes as for a
-            // whole vector: copy first, convert after.
-            byte[] rgba = new ReadOnlySpan<byte>((void*)mapped, _pixelCount * BytesPerPixel).ToArray();
-            ToOpaqueRgba(MemoryMarshal.Cast<byte, uint>(rgba.AsSpan()), _blueFirst);
-            return rgba;
-        }
-        finally
-        {
-            VkApi.vkUnmapMemory(_device.Handle, Buffer.Allocation.DeviceMemory);
-        }
+        // The memory is usually not cached, and a read of it costs the same for four bytes as for a
+        // whole vector: copy first, convert after.
+        byte[] rgba = new ReadOnlySpan<byte>((void*)Buffer.Map(), _pixelCount * BytesPerPixel).ToArray();
+        ToOpaqueRgba(MemoryMarshal.Cast<byte, uint>(rgba.AsSpan()), _blueFirst);
+        return rgba;
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.0
+version: 1.3.1
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -14,7 +14,7 @@ title: Execution Authority Matrix — sole-authority map, cutover gates, deletio
 last_modified_commit: b4bcfa4
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DIST_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- PATCH 1.3.0 -> 1.3.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A0 cross-cutting contract — sole-authority matrix, cutover gates GATE-S1..S4/GATE-B1..B4, deletion triggers; ratified standalone with the fold path recorded as a forward amendment queue (ARCHITECTURE §2-fold, KERNEL Part 0 §3-annotations, FRAMEWORK §14.7 §4-amendment).'
 ---
@@ -82,13 +82,13 @@ Column semantics: **Sole authority (target)** is the ratification-target owner. 
 | R5 | Event routing, subscriptions, queues | Native three-tier bus (K-L15, KERNEL_ARCHITECTURE.md Part 0) | **One managed `DomainEventBus`** behind the `IGameServices` genre getters (`GameServices`; EVENT_BUS.md §1, §4), with the native bus beside it: `BusFacade.UseNativeBusForDispatch = false`, `BusFacade` not constructed in production (EVENT_BUS.md §4 (BusFacade dormant)). The managed-to-native cutover is open (F-57) | `BusFacade` (dormant), `ManagedBusBridge` (Background drain and the shutdown clear), `RestrictedModApi` (capability check, then publish) | The managed `DomainEventBus` as a second router after the §3.2 cutover |
 | R6 | Event delivery invocation (when handlers actually run) | Per K-L15: publisher-thread sync (Fast), phase-boundary batched callbacks (Normal), idle-slot budget drain (Background) | On the one managed `DomainEventBus` behind the genre getters: `Publish` delivers sync, `IDeferredFlush.FlushDeferred` delivers after each phase barrier (EVENT_BUS.md §2 (deferred delivery; captured-context)). On the native bus beside it, the one live delivery is `GameLoop.RunLoop`'s Background drain each tick | `GameServices` aggregator (`IDeferredFlush`) | Two flush drivers for the same queue class; a facade that re-times delivery |
 | R7 | Vulkan resources, queues, swapchain | `DualFrontier.Runtime` composition — `Runtime.Create` owns `VulkanInstance`/`VulkanDevice`/`Surface`/`Swapchain` (`src/DualFrontier.Runtime/Runtime.cs`), K-L19 fail-fast at `Runtime.cs` | **Same** — Runtime, per VULKAN_SUBSTRATE.md §2 | `LauncherRenderer` (Launcher); `df_vulkan_unload_mod_resources` K-L18 Step 3.6 placeholder (vacuous success today) | The C++ kernel DLL — `DualFrontier.Core.Native` owns zero GPU objects |
-| R8 | Window & input pump | Launcher main thread — `runtime.Window.PumpMessages()` (`src/DualFrontier.Launcher/Program.cs`) | **Same**, with an honesty note: input is drained-and-discarded (`Program.cs`) | `InputQueue` (Runtime) | A second message pump anywhere; the simulation thread touching the window |
+| R8 | Window & input pump | Launcher main thread — `runtime.Window.PumpMessages()` (`src/DualFrontier.Launcher/Program.cs`) | **Same**; input is routed by `InputRouter` to the open screen, else dropped | `InputQueue` (Runtime) | A second message pump anywhere; the simulation thread touching the window |
 | R9 | Engine lifecycle & composition | `EngineSession` (`src/DualFrontier.Application/Loop/`), built by `EngineComposer.CreateSession`: composition and the shutdown transaction | **Same** for the session root and the shutdown transaction: `Program.Main` calls `EngineComposer.CreateSession` and disposes the returned `EngineSession`, under ENGINE_LIFECYCLE_AND_TRANSACTIONS.md and RESOURCE_OWNERSHIP_AND_LIFETIME.md. The session state machine (ENGINE_LIFECYCLE_AND_TRANSACTIONS.md §3.2) is an open target: no type represents it | `Program.Main` | A second composition root; subsystems self-composing at static-init time |
 | R10 | Simulation time & tick | `GameLoop` fixed-step, `TargetTps = 30f` (`GameLoop.cs`) + `TickScheduler` monotonic counter | **Same** — managed; the native side holds no tick counter authority | Render loop reads via `PresentationBridge`; K-L16 slot tail defines the *display's view* of time, not its owner | The render loop ticking the sim (`Program.cs` step-3 comment already forbids); any second tick counter |
 | R11 | Identity registries (entity / component-type / event-type / field / mod ids) | IDENTITY_AND_ABI_CONTRACT.md — the **LOCKED umbrella authority** (ratified 2026-07-17, citable as law) | Fragmented across five minting rules (see note below) — the mint implementations converge on the umbrella as its §1/§2 amendments land (§2 shipped, see [IDENTITY_AND_ABI_CONTRACT](./IDENTITY_AND_ABI_CONTRACT.md) §2) | n/a | A second mint for any of the five id spaces |
 | R12 | Persistence snapshot (what is saved, when, by whom) | **Contract skeleton at PERSISTENCE_SNAPSHOT_CONTRACT.md (AUTHORED, held).** An implementation owner must still be named before any save cascade | Nobody (see note below) | Snapshot records exist unused (`src/DualFrontier.Persistence/Snapshots/`) | Everything, until an owner is named — two snapshot formats emerging independently is the failure this row exists to forbid |
 | R13 | Configuration constants | **SETTLED at W4** — the distribution manifest | `game.manifest.json` + `DistributionManifestLoader` -> `ScenarioConfig` (`src/DualFrontier.Contracts/Distribution/ScenarioConfig.cs`) | The manifest (L4) | Per-subsystem config files introduced piecemeal beside the manifest |
-| R14 | Packaging: which files are the game, and where in its folder each lies | The distribution project (`distribution/DualFrontier.Distribution.csproj`), from the root mods that `game.manifest.json` names (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md section 2, rule B-5) | **Same** -- `dotnet publish distribution -c Release` makes `dist/` | `mods/Directory.Build.targets` (`GetRuntimeModFiles`: what one mod gives) and the publish list of the Launcher, which report and decide nothing; the copies beside the Launcher in `bin/` serve a development build | A copy rule in a mod project or in the Launcher that ships a file past the distribution project; a folder gathered from `bin/` |
+| R14 | Packaging: which files are the game, and where in its folder each lies | The distribution project (`distribution/DualFrontier.Distribution.csproj`), from the root mods that `game.manifest.json` names and the optional mods it marks itself (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY.md section 2, rule B-5) | **Same** -- `dotnet publish distribution -c Release` makes `dist/` | `mods/Directory.Build.targets` (`GetRuntimeModFiles`: what one mod gives) and the publish list of the Launcher, which report and decide nothing; the copies beside the Launcher in `bin/` serve a development build | A copy rule in a mod project or in the Launcher that ships a file past the distribution project; a folder gathered from `bin/` |
 
 Reading rule: a row where target = de-facto and an owner is named is **settled** (R1, R4, R7, R8, R9, R10, R13, R14; for R9 the session state machine stays an open target). A row where they differ is **split** and demands §3 (R2, R3, R5, R6). R11 is **doc-owned, implementation pending** — the authority document is LOCKED while the code-side owner remains unbuilt (the versions surface shipped, F-59 in [LEDGER_ARCHIVE](../LEDGER_ARCHIVE.md); the owner did not). A row marked TBD/ownerless is **vacant** and demands an ownership decision before any feature lands in it (R12).
 
@@ -223,7 +223,7 @@ The pattern is exact and worth stating: **the two split rows (R2, R5) are also t
 - **Q2:** Who owns R12 — Application, the Persistence assembly, or the kernel (whose Background queue already carries save-integrated serialization, `background_queue.cpp:209` / EVENT_BUS.md §6 (Background-tier capacity))? Two save formats are already latent.
 - **Q3:** Is `TickScheduler` part of the R2 scheduling authority (dies with the managed planner at GATE-S4) or a legitimate declarer-facade over TimerWake rates?
 - **Q4:** Must the version-0 `EntityId` idiom (`EntityEncoder`; the composition-root site went with `GameBootstrap` at W4) be outlawed before R12 gains an owner, since persisted index-only ids make generation validation unrecoverable?
-- **Q5:** Where does the input→sim contract live when R8's discard loop (`Program.cs`) is finally wired — a new matrix row, or an extension of R8?
+- **Q5:** Where does the input→sim contract live when input shall reach a system (`InputRouter` gives it to screens only) — a new matrix row, or an extension of R8?
 - **Q6:** Does the §4 precedence amendment ride the register-inversion Cascade B (FRAMEWORK §14.9) or a standalone §14.7 amendment?
 
 ---
@@ -234,6 +234,7 @@ The pattern is exact and worth stating: **the two split rows (R2, R5) are also t
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.1** | 2026-12-23 | **PATCH -- UI_1.** Row R14: the distribution project also ships optional mods, which are not started. Row R8 and Q5: input goes to the open screen. |
 | **1.3.0** | 2026-12-23 | **MINOR -- DIST_1.** Row R14, packaging: the distribution project decides which files are the game. |
 | **1.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** Line numbers into source files that moved are gone; files and members are named. |
 | **1.2.1** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The amendment queue is recorded in section "Deferred fold path"; `docs/ROADMAP.md` points here. The two citations of EQ-b name what shipped, where it is recorded. P3 of section 4 and the R5/R6 note follow the move of the К-L texts into KERNEL_ARCHITECTURE Part 0 and the closing of K_CLOSURE_REPORT as an EXECUTED record; the rule of P3 is the same. No row of the matrix changes its authority. |

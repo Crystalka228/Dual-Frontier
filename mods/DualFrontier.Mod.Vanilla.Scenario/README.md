@@ -18,10 +18,10 @@ because a mod's load context cannot find them in the mod directory.
 - The colony is seeded once, marked by a component of this mod's own. Terrain is scattered at every
   initialization, because the grid is new each time.
 - Unloading leaves the colony entities in the world.
-- The gameplay systems subscribe to the bus outside the mod's records, so unload does not
-  remove those subscriptions ([ledger](/docs/LEDGER.md) F-102).
+- The gameplay systems subscribe to the bus outside the API of the mod. The unload takes their handlers off
+  the bus by the context they were subscribed in.
 - A throw in one system, in its update or in an event handler, quarantines this mod, which stops
-  all of the game's systems; only a line on standard error says so ([ledger](/docs/LEDGER.md) F-97).
+  all of the game's systems; a mark over the game says so, and the mod menu says why.
 - The presentation system compares the world with what it last drew, and does not subscribe to
   events. Only colonists are drawn; items are not.
 
@@ -39,12 +39,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-12-22
-last_modified: 2026-12-22
+last_modified: 2026-12-23
 content_language: en
 next_review_due: null
 title: Mod Vanilla Scenario
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-22
-last_review_event: 'REV_5B: authored in the short module-document form against the code.'
+last_review_date: 2026-12-23
+last_review_event: 'UI_1 2026-12-23: where a fault shows.'
 reviewer: Crystalka
 ---

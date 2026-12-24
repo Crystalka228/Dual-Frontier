@@ -11,7 +11,7 @@ extern "C" {
 
 /*
  * The development bridge: how a tool outside the game asks a running engine
- * what it is doing, steps it and gets a picture of it. It exists for
+ * what it is doing, steps it, gets a picture of it and presses its keys. It exists for
  * development only; a shipped game does not contain it.
  *
  * WHO TALKS TO WHOM
@@ -52,7 +52,7 @@ extern "C" {
  * (MAJOR << 16) | MINOR. The two sides work together when MAJOR is equal.
  */
 #define DF_DEVBRIDGE_VERSION_MAJOR 1
-#define DF_DEVBRIDGE_VERSION_MINOR 0
+#define DF_DEVBRIDGE_VERSION_MINOR 1
 
 /*
  * Status codes. 0 is success, a negative code is a mistake of the caller that
@@ -148,6 +148,7 @@ DF_API df_status df_devbridge_native_table(df_world_handle world,
  */
 #define DF_DEVBRIDGE_MAX_PAYLOAD_BYTES 67108864   /* one message on the socket, without its header */
 #define DF_DEVBRIDGE_MAX_STEP_TICKS 1000          /* one DF_DEVBRIDGE_OP_SIM_STEP */
+#define DF_DEVBRIDGE_MAX_INPUT_COUNT 100          /* presses, clicks or notches of one input operation */
 
 /*
  * OPERATIONS
@@ -307,8 +308,8 @@ typedef struct {
  */
 
 /*
- * The four operations of time reply with df_devbridge_sim_state. The answer
- * comes from the simulation thread, so no tick is running when it is written.
+ * The operations of time reply with df_devbridge_sim_state. The answer comes
+ * from the simulation thread, so no tick is running when it is written.
  */
 typedef struct {
     int64_t  tick;           /* ticks finished */
@@ -361,8 +362,8 @@ typedef struct {
 } df_devbridge_sim_step_request;
 
 /*
- * The next three read the world, so they too answer DF_COND_BUSY while the engine
- * holds the pause to edit mods. They name a component. A name is the full type name that
+ * The operations that name a component read the world, so they too answer
+ * DF_COND_BUSY while the engine holds the pause to edit mods. A name is the full type name that
  * DF_DEVBRIDGE_OP_COMPONENT_LIST gives, or its last part when only one component
  * ends so. DF_ERR_INVALID_ARGUMENT means that the name fits several components.
  *
@@ -478,6 +479,74 @@ typedef struct {
  * Request: none.  Reply: empty.
  */
 #define DF_DEVBRIDGE_OP_QUIT 0x0404
+
+/*
+ * The operations of input put events into the queue that the window fills, and
+ * let the game take them before they reply. So the frame that is drawn next shows
+ * what they did. Every request leaves one line in the log of the engine.
+ *
+ * They reply with df_devbridge_input_sent. The game drops an event that nothing
+ * on the screen takes; that is no mistake, and taken says it.
+ */
+typedef struct {
+    uint32_t events;   /* put into the queue */
+    uint32_t taken;    /* of these, taken by something that is open on the screen */
+} df_devbridge_input_sent;
+
+/*
+ * A key of the keyboard. A key has the name of its place on an English (US) keyboard,
+ * whatever the layout in force writes there: A to Z, Digit0 to Digit9, F1 to F12,
+ * Left, Right, Up, Down, Enter, Escape, Space, Tab, Backspace, Delete, Home, End,
+ * PageUp, PageDown, Shift, Control, Alt. Large and small letters are the same.
+ * Request: df_devbridge_input_key_request, then the name.
+ * Reply: df_devbridge_input_sent.
+ * Status: DF_COND_NOT_FOUND when no key has the name; DF_ERR_INVALID_ARGUMENT for
+ * an action or a modifier that is not named here, a count of 0 or above
+ * DF_DEVBRIDGE_MAX_INPUT_COUNT, and a release with a modifier or a count above 1.
+ */
+#define DF_DEVBRIDGE_OP_INPUT_KEY 0x0405
+
+typedef struct {
+    uint32_t action;        /* DF_DEVBRIDGE_KEY_ */
+    uint32_t modifiers;     /* DF_DEVBRIDGE_MODIFIER_ bits, held beside the key; no events of their own */
+    uint32_t count;
+    uint32_t name_length;
+} df_devbridge_input_key_request;
+
+#define DF_DEVBRIDGE_KEY_PRESS 1               /* one press, then count - 1 repeats of a held key */
+#define DF_DEVBRIDGE_KEY_RELEASE 2
+#define DF_DEVBRIDGE_KEY_PRESS_AND_RELEASE 3   /* count times */
+
+#define DF_DEVBRIDGE_MODIFIER_SHIFT 1
+#define DF_DEVBRIDGE_MODIFIER_CONTROL 2
+#define DF_DEVBRIDGE_MODIFIER_ALT 4
+
+/*
+ * The mouse. Every action moves the pointer to the place first, as a hand does. The
+ * place is in pixels of the inside of the window, from its upper left corner.
+ * Request: df_devbridge_input_mouse_request.
+ * Reply: df_devbridge_input_sent.
+ * Status: DF_ERR_INVALID_ARGUMENT for a place outside the window, for an action or a
+ * button that is not named here, and for a count that does not fit the action.
+ */
+#define DF_DEVBRIDGE_OP_INPUT_MOUSE 0x0406
+
+typedef struct {
+    int32_t  x;
+    int32_t  y;
+    uint32_t action;   /* DF_DEVBRIDGE_MOUSE_ */
+    uint32_t button;   /* DF_DEVBRIDGE_BUTTON_ for a click, else 0 */
+    int32_t  count;    /* MOVE: 0. CLICK: how often, from 1. WHEEL: notches, positive for
+                          up, and not 0. At most DF_DEVBRIDGE_MAX_INPUT_COUNT either way */
+} df_devbridge_input_mouse_request;
+
+#define DF_DEVBRIDGE_MOUSE_MOVE 1
+#define DF_DEVBRIDGE_MOUSE_CLICK 2   /* a press and a release */
+#define DF_DEVBRIDGE_MOUSE_WHEEL 3
+
+#define DF_DEVBRIDGE_BUTTON_LEFT 1
+#define DF_DEVBRIDGE_BUTTON_RIGHT 2
+#define DF_DEVBRIDGE_BUTTON_MIDDLE 3
 
 /*
  * THE SOCKET

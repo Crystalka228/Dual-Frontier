@@ -12,6 +12,7 @@ internal static class GameWindow
     private const string Xcb = "libxcb.so.1";
     private const byte ClientMessage = 33;
     private const byte ZPixmap = 2;
+    private const uint NoWindow = 0;
 
     // The size the game opens its window with.
     private const ushort Width = 1280;
@@ -35,6 +36,19 @@ internal static class GameWindow
         free(image);
         return pixels;
     }) ?? [];
+
+    /// <summary>
+    /// Gives the window the focus, or takes it away, as a window manager does when the player goes to another
+    /// program; false as long as there is no window that is shown.
+    /// </summary>
+    public static bool Focus(string display, bool focused) => WithTheWindow(display, (connection, window) =>
+    {
+        xcb_set_input_focus(connection, revertTo: 0, focused ? window : NoWindow, time: 0);
+        IntPtr reply = xcb_get_input_focus_reply(connection, xcb_get_input_focus(connection), IntPtr.Zero);
+        uint now = (uint)Marshal.ReadInt32(reply, 8);
+        free(reply);
+        return now == (focused ? window : NoWindow);
+    });
 
     /// <summary>Asks the one window of the display to close; false as long as there is none.</summary>
     public static bool AskToClose(string display) => WithTheWindow(display, (connection, window) =>
@@ -144,6 +158,15 @@ internal static class GameWindow
     [DllImport(Xcb)]
     private static extern uint xcb_send_event(
         IntPtr connection, byte propagate, uint destination, uint mask, in CloseMessage message);
+
+    [DllImport(Xcb)]
+    private static extern uint xcb_set_input_focus(IntPtr connection, byte revertTo, uint window, uint time);
+
+    [DllImport(Xcb)]
+    private static extern uint xcb_get_input_focus(IntPtr connection);
+
+    [DllImport(Xcb)]
+    private static extern IntPtr xcb_get_input_focus_reply(IntPtr connection, uint cookie, IntPtr error);
 
     [DllImport(Xcb)]
     private static extern uint xcb_get_image(

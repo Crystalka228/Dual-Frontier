@@ -2,9 +2,13 @@ using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using DualFrontier.Application.Loop;
+using DualFrontier.Application.Modding;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
+using DualFrontier.Launcher.ModMenu;
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Input;
+using DualFrontier.Runtime.Ui;
+using DualFrontier.Runtime.Window;
 
 namespace DualFrontier.Launcher;
 
@@ -113,20 +117,17 @@ internal static class Program
     /// <param name="from">Where to look for the source tree instead of the directory of the program.</param>
     internal static bool WriteRefusal(CannotStartException refusal, string? from = null)
     {
-        try
+        EngineLog.Shared.Write(
+            EngineLogLevel.Error, "start", refusal.Message, mark: CannotStartException.Marker);
+        if (refusal.DeveloperHint is not null
+            && ProgramDirectory.FindUpwards("DualFrontier.sln", File.Exists, out _, from) is not null)
         {
-            Console.Error.WriteLine($"{CannotStartException.Marker} {refusal.Message}");
-            if (refusal.DeveloperHint is not null
-                && ProgramDirectory.FindUpwards("DualFrontier.sln", File.Exists, out _, from) is not null)
-            {
-                Console.Error.WriteLine($"For a developer: {refusal.DeveloperHint}");
-            }
+            EngineLog.Shared.Write(
+                EngineLogLevel.Error, "start", refusal.DeveloperHint, mark: "For a developer:");
         }
-        catch (Exception)
-        {
-            // The exit code still says it, and a broken standard error must not keep the rest from being
-            // released.
-        }
+
+        // The release that follows can hang or end the process.
+        EngineLog.Shared.Flush();
         return true;
     }
 
@@ -164,14 +165,9 @@ internal static class Program
 
     private static void WriteFailure(Exception failure)
     {
-        try
-        {
-            Console.Error.WriteLine($"[FATAL] the main loop failed; the session is released first: {failure}");
-        }
-        catch (Exception)
-        {
-            // A broken standard error must not keep the session from being released.
-        }
+        EngineLog.Shared.WriteWithStack(
+            EngineLogLevel.Error, "launcher", "the main loop failed; the session is released first", failure, "[FATAL]");
+        EngineLog.Shared.Flush();
     }
 
     /// <summary>
@@ -182,14 +178,23 @@ internal static class Program
     private static void RunMainLoop(
         Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer, LauncherDevBridge? devBridge)
     {
-        devBridge?.Open(runtime, session);
+        // A tool drives a game with an open bridge, also while the player looks at something else.
+        Action<bool>? focusChanged = devBridge is null ? FollowFocus(session.Loop) : null;
 #else
     private static void RunMainLoop(Runtime.Runtime runtime, EngineSession session, LauncherRenderer renderer)
     {
+        Action<bool> focusChanged = FollowFocus(session.Loop);
+#endif
+        IWindow window = runtime.Window;
+        var menu = new ModMenuScreen(
+            MenuEngine.Of(session), MenuTexts.In(Languages.OfThisComputer()), () => ViewportOf(window));
+        var input = new InputRouter(runtime.InputQueue, menu, focusChanged);
+#if DF_DEVBRIDGE
+        devBridge?.Open(runtime, session, input);
 #endif
         session.Loop.Start();
 
-        var deviceLoss = new DeviceLossBoundary();
+        var deviceLoss = new DeviceLossBoundary(beforeTheEnd: () => EngineLog.Shared.FlushBeforeTheEnd());
         long frameIndex = 0;
         var clock = new FrameClock();
         while (runtime.Window.IsOpen)
@@ -197,18 +202,40 @@ internal static class Program
             float deltaSeconds = clock.Update();
 
             runtime.Window.PumpMessages();
-
-            // Nothing consumes input yet, and the queue must not grow.
-            while (runtime.InputQueue.TryDequeue(out IInputEvent? _))
-            {
-            }
+            BetweenFrames(input, session.Controller);
+            menu.Update(deltaSeconds);
 
 #if DF_DEVBRIDGE
             if (devBridge is not null && !devBridge.Serve())
                 break;
 #endif
 
+            // Behind the bridge, whose input can open the menu too.
+            renderer.Screen = menu.View;
             deviceLoss.RunGuarded(frameIndex++, () => renderer.RenderFrame(deltaSeconds));
         }
     }
+
+    /// <summary>
+    /// What a frame does before it is drawn. The input goes where it belongs, and then the mod menu goes on, so
+    /// that what a key has asked for begins in the same frame. The menu changes the mods here because nothing
+    /// else uses them now: this thread owns them, and it is not in the middle of a picture
+    /// (CONCURRENCY_AND_MEMORY_MODEL section 1.1, the menu path). Without the call a menu that is opened
+    /// during a tick never opens, and a commit never ends.
+    /// </summary>
+    internal static void BetweenFrames(InputRouter input, ModMenuController mods)
+    {
+        input.Route();
+        mods.Update();
+    }
+
+    // A window that is put away can be empty for a while.
+    private static UiViewport ViewportOf(IWindow window)
+        => UiViewport.Fit((uint)Math.Max(1, window.Width), (uint)Math.Max(1, window.Height));
+
+    /// <summary>
+    /// The simulation stands still while the window has lost the focus. Only a loss pauses: a window that
+    /// never had the focus, as on a display without a window manager, tells of none, and its game runs.
+    /// </summary>
+    internal static Action<bool> FollowFocus(GameLoop loop) => focused => loop.SetPausedByFocus(!focused);
 }

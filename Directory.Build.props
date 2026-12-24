@@ -7,35 +7,83 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: Missing XML comment for publicly visible type or member. -->
-    <!-- Отключаем на уровне всего решения — XML docs обязательны только для публичных контрактов. -->
+    <!-- Off for the whole solution: only the public contracts have to carry XML docs. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <Company>DualFrontier</Company>
     <Product>Dual Frontier</Product>
   </PropertyGroup>
 
   <!--
-    V0.B SPIR-V toolchain integration (per S-LOCK-5).
-    Compiles GLSL shaders in tools/shaders/ к SPIR-V in assets/shaders/ before the
-    Runtime project builds. Uses in-repo tools/glslangValidator.exe (committed binary) —
-    developer machine doesn't need VULKAN_SDK installed для shader compilation.
-    On non-Windows hosts the target is skipped: the committed assets/shaders/*.spv
-    are the artifacts (regeneration with a system glslang would byte-drift them).
+    Compiles every shader in tools/shaders to SPIR-V in assets/shaders before the Runtime project builds. The
+    compiled files are committed, so a computer without the compiler builds and runs the game all the same; one that
+    has it replaces a file only when it comes out different. Windows uses the compiler of the repository, which is
+    a Windows program, and other systems use the one on the PATH.
   -->
-  <Target Name="CompileShaders" BeforeTargets="Build"
-          Condition="'$(MSBuildProjectName)' == 'DualFrontier.Runtime' and '$(OS)' == 'Windows_NT'">
-    <PropertyGroup>
-      <GlslangValidatorExe>$(MSBuildThisFileDirectory)tools\glslangValidator.exe</GlslangValidatorExe>
-      <ShaderSourceDir>$(MSBuildThisFileDirectory)tools\shaders</ShaderSourceDir>
-      <ShaderOutputDir>$(MSBuildThisFileDirectory)assets\shaders</ShaderOutputDir>
+  <Target Name="FindShaders">
+    <ItemGroup>
+      <ShaderSource Include="$(MSBuildThisFileDirectory)tools/shaders/*.vert;$(MSBuildThisFileDirectory)tools/shaders/*.frag;$(MSBuildThisFileDirectory)tools/shaders/*.comp" />
+      <ShaderSource>
+        <Compiled>$(IntermediateOutputPath)shaders/%(Filename)%(Extension).spv</Compiled>
+        <Committed>$(MSBuildThisFileDirectory)assets/shaders/%(Filename)%(Extension).spv</Committed>
+      </ShaderSource>
+    </ItemGroup>
+    <PropertyGroup Condition="'$(OS)' == 'Windows_NT'">
+      <ShaderCompiler>$(MSBuildThisFileDirectory)tools\glslangValidator.exe</ShaderCompiler>
     </PropertyGroup>
-    <MakeDir Directories="$(ShaderOutputDir)" Condition="!Exists('$(ShaderOutputDir)')" />
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\clearcolor.vert&quot; -o &quot;$(ShaderOutputDir)\clearcolor.vert.spv&quot;" />
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\clearcolor.frag&quot; -o &quot;$(ShaderOutputDir)\clearcolor.frag.spv&quot;" />
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\noop.comp&quot; -o &quot;$(ShaderOutputDir)\noop.comp.spv&quot;" />
-    <!-- V0.C.1 sprite shaders -->
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\sprite.vert&quot; -o &quot;$(ShaderOutputDir)\sprite.vert.spv&quot;" />
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\sprite.frag&quot; -o &quot;$(ShaderOutputDir)\sprite.frag.spv&quot;" />
-    <!-- V1 diffusion compute shader (isotropic + anisotropic via per-cell D in conductivity buffer) -->
-    <Exec Command="&quot;$(GlslangValidatorExe)&quot; -V &quot;$(ShaderSourceDir)\diffusion.comp&quot; -o &quot;$(ShaderOutputDir)\diffusion.comp.spv&quot;" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'" Command="command -v glslangValidator" ConsoleToMSBuild="true"
+          StandardOutputImportance="low" IgnoreExitCode="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="ShaderCompiler" />
+    </Exec>
+    <Message Condition="'$(ShaderCompiler)' == ''" Importance="high"
+             Text="Shaders are not compiled: glslangValidator is not on the PATH. The files in assets/shaders are used as they are." />
+  </Target>
+
+  <Target Name="CompileChangedShaders" DependsOnTargets="FindShaders"
+          Inputs="@(ShaderSource)" Outputs="@(ShaderSource->'%(Compiled)')">
+    <MakeDir Condition="'$(ShaderCompiler)' != ''" Directories="$(IntermediateOutputPath)shaders" />
+    <Exec Condition="'$(ShaderCompiler)' != ''" StandardOutputImportance="low"
+          Command="&quot;$(ShaderCompiler)&quot; -V &quot;%(ShaderSource.FullPath)&quot; -o &quot;%(ShaderSource.Compiled)&quot;" />
+  </Target>
+
+  <Target Name="CompileShaders" BeforeTargets="Build" DependsOnTargets="CompileChangedShaders"
+          Condition="'$(MSBuildProjectName)' == 'DualFrontier.Runtime'">
+    <!-- Without a compiler, what an earlier build compiled may be older than the committed file. -->
+    <ItemGroup Condition="'$(ShaderCompiler)' == ''">
+      <ShaderSource Remove="@(ShaderSource)" />
+    </ItemGroup>
+    <GetFileHash Files="%(ShaderSource.Compiled)" Condition="Exists('%(ShaderSource.Compiled)')">
+      <Output TaskParameter="Items" ItemName="_CompiledShader" />
+    </GetFileHash>
+    <GetFileHash Files="%(ShaderSource.Committed)" Condition="Exists('%(ShaderSource.Committed)')">
+      <Output TaskParameter="Items" ItemName="_CommittedShader" />
+    </GetFileHash>
+    <ItemGroup>
+      <_ShaderContent Include="@(_CompiledShader->'%(Filename)%(Extension) %(FileHash)')" Source="%(FullPath)" />
+      <_ShaderContent Remove="@(_CommittedShader->'%(Filename)%(Extension) %(FileHash)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ShaderContent->'%(Source)')" DestinationFolder="$(MSBuildThisFileDirectory)assets/shaders" />
+
+    <!-- What each file was compiled from, in the form of sha256sum. A computer without the compiler sees from it that a
+         source has changed and nobody has compiled it. The hash is that of the text with the line endings of Unix,
+         so that a checkout with others gives the same. The file is written only when a line differs, whatever
+         their order. -->
+    <PropertyGroup>
+      <_ShaderHashFile>$(MSBuildThisFileDirectory)assets/shaders/sources.sha256</_ShaderHashFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <ShaderSource>
+        <TextHash>$([MSBuild]::StableStringHash($([System.IO.File]::ReadAllText('%(FullPath)').Replace('%0D', '')), 'Sha256'))</TextHash>
+      </ShaderSource>
+      <_ShaderHash Include="@(ShaderSource->'%(TextHash)  %(Filename)%(Extension)')" />
+    </ItemGroup>
+    <ReadLinesFromFile File="$(_ShaderHashFile)">
+      <Output TaskParameter="Lines" ItemName="_ShaderHashOfBefore" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_ShaderHashThatDiffers Include="@(_ShaderHash)" Exclude="@(_ShaderHashOfBefore)" />
+      <_ShaderHashThatDiffers Include="@(_ShaderHashOfBefore)" Exclude="@(_ShaderHash)" />
+    </ItemGroup>
+    <WriteLinesToFile Condition="'$(ShaderCompiler)' != '' and '@(_ShaderHashThatDiffers)' != ''"
+                      File="$(_ShaderHashFile)" Lines="@(_ShaderHash)" Overwrite="true" />
   </Target>
 </Project>

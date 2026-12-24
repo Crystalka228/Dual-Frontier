@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.3.0
 first_authored: 2026-07-15
 last_modified: 2026-12-23
 content_language: en
@@ -14,7 +14,7 @@ title: Time & Consistency Model — canonical time vocabulary, visibility table,
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
 last_review_date: 2026-12-23
-last_review_event: 'DEVBRIDGE_1 2026-12-23 -- MINOR 1.1.0 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -121,7 +121,7 @@ One row per producer class. "Publication boundary" is the moment after which the
 | 9 | Native Normal-tier event | Batch drain: `df_bus_drain_normal_batch` at a phase boundary (EVENT_BUS §3 (native tiers)) | Post-drain, atomic-from-observer within the drained batch (K-L7-within-batch, EVENT_BUS §3). Dormant: no production call site today — production events travel the managed path (EVENT_BUS §4 (division of labor)) |
 | 10 | Native Background-tier event | Coalesce by `(type_id, coalesce_key)` + idle-slot dispatch within remaining tick budget (`df_background_queue_dispatch_idle_slot(budget_micros)`, EVENT_BUS §3; drained after every fixed step, `GameLoop.cs`; EVENT_BUS §4) | Eventually, coalesced; no per-event deadline; drop-oldest with warning counter at the size cap (default 10 MB, warn at 80%) |
 | 11 | Presentation command | `PresentationBridge.Enqueue` into an **unbounded** `ConcurrentQueue` (`src/DualFrontier.Application/Bridge/PresentationBridge.cs:21`); one `TickAdvancedCommand` per SimTick (`GameLoop.cs`) | Next FrameIndex drain on the render main thread (`DrainCommands`); strictly one-way; queue depth observable but uncapped |
-| 12 | Player input | **TODAY: never.** The Launcher pumps and drains `InputEventQueue`, then discards every event — "Future cascade will forward" (`Program.cs`; VULKAN §2.2 (window and input truth)) | Nothing reaches the simulation. The K-L17 intent overlay reads input at display time (≤16 ms, VULKAN §2.6 (display composition)) but no input→sim boundary exists; marked explicitly as a hole, §7.3 |
+| 12 | Player input | **TODAY: never.** `InputRouter` in the Launcher gives the events to the open screen and drops the rest (VULKAN §2.2 (window and input truth)); the focus alone reaches the loop, as a hold on the pause (§4.1) | Nothing reaches the simulation. The K-L17 intent overlay reads input at display time (≤16 ms, VULKAN §2.6 (display composition)) but no input→sim boundary exists; marked explicitly as a hole, §7.3 |
 
 Reading rules for the table:
 
@@ -156,11 +156,11 @@ Reading rules for the table:
 
 ## 4. Pause, save, load boundaries
 
-### 4.1 Pause — two owners, two strengths
+### 4.1 Pause — three owners, two strengths
 
 - **Flag pause**: `GameLoop.SetPaused(true)` takes the hold of the engine on the pause; the in-flight tick completes, a catch-up batch ends with it, and the loop then sleeps without advancing. Fire-and-forget -- the caller gets no acknowledgement that the tick finished.
-- **Two owners**: the engine (the mod menu) and the development bridge hold the pause apart from each other. The simulation runs only while neither does, and neither can release the other.
-- **Acknowledged pause and step**: work posted to the simulation thread runs between two ticks (CONCURRENCY_AND_MEMORY_MODEL §4, edge 13). `GameLoop.PauseForBridge` called there answers when no tick is running. `GameLoop.Step(n)` then runs n ticks through the method the loop uses; it is refused unless the bridge alone holds the pause, and ends early, between two ticks, only on a shutdown or when the engine takes the pause. It says nothing about pipeline slots and promises no replay (class D0).
+- **Three owners**: the engine (the mod menu), the development bridge and the focus of the window hold the pause apart from each other. The simulation runs only while none does, and none can release another. The focus holds it from the loss of the focus to its return; a window that never had it holds nothing, and a game with an open bridge does not follow it.
+- **Acknowledged pause and step**: work posted to the simulation thread runs between two ticks (CONCURRENCY_AND_MEMORY_MODEL §4, edge 13). `GameLoop.PauseForBridge` called there answers when no tick is running. `GameLoop.Step(n)` then runs n ticks through the method the loop uses; it is refused unless the bridge holds the pause and the engine does not (the hold of the focus hinders no step), and ends early, between two ticks, only on a shutdown or when the engine takes the pause. It says nothing about pipeline slots and promises no replay (class D0).
 - **Acknowledged quiesce** (K-L18): `SimulationStateController.PauseAsync → WaitForQuiescenceAsync(timeout)` (К-L18; THREADING §8). The native predicate is `df_pipeline_is_quiescent` — quiescent ⇔ every slot is `Empty` or `ReadableAsTail`, none `Dispatched`/`FenceCompleted` (`pipeline_slot.h:112-117`; consumed by the mod-unload primitive, `native/DualFrontier.Core.Native/src/mod_unload.cpp:65-67`; historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 41).
 - Pause converges naturally: sim completes the current tick, dispatches nothing new, pipeline depth absorbs already-dispatched work (VULKAN §7.1 (GPU save protocol); historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34).
 - Mod load/unload requires acknowledged quiesce, never just the flag (K-L18 precondition: `sim_state == Paused && pipeline_slots_quiescent()`).
@@ -278,7 +278,7 @@ island to draw only from streams keyed to captured inputs, in a deterministic or
 
 1. **FIELDS "non-blocking" wording — RESOLVED by the rework.** The predecessor's "field dispatches are non-blocking" (retired; historical/FIELDS.md) was corrected by the FIELDS successor §10 (CPU/GPU exclusion — sync-dispatch fence semantics): "Sync dispatch blocks; it does not return early" — exactly this contract's proposed amendment, landed. Rows 7/8 of §2 and the successor agree; no live conflict remains.
 2. **COMBO vs VULKAN determinism class conflict — REFRAMED.** Both LOCKED texts now defer to this contract: the COMBO successor §4 hedges to design-intent and states "aspirational D2, effective D0" citing §5.2 C1–C6; VULKAN §7.2 keeps "single-player, no replays" but cedes the class vocabulary here. The Option A/B decision is owned by this contract — a live decision, no longer a LOCKED-vs-LOCKED contradiction. FEEDBACK_LOOPS §4 ("correct replay") amends in the same stroke as the chosen option.
-3. **Input path absent.** Row 12: input is drained and discarded (`Program.cs`); no input→sim visibility contract exists, while K-L17 already grants input a *display*-side latency contract (≤16 ms). When the input bridge lands (ROADMAP §Native foundation tracks), its row in §2 must state the boundary. Proposal: enqueue to sim, visible at the next SimTick start, before its first PhaseId.
+3. **Input reaches screens, not the simulation.** The Launcher empties the queue of the window once for each frame, after the pump (`InputRouter`): an open screen takes every event in order, a closed one sees first presses of keys, and the rest is dropped. The focus alone reaches the loop, as a hold on the pause (§4.1), visible in the next gap between two ticks. No event reaches a system, while K-L17 already grants input a *display*-side latency contract (≤16 ms). When one shall (ROADMAP §Native foundation tracks), its row in §2 must state the boundary. Proposal: enqueue to sim, visible at the next SimTick start, before its first PhaseId.
 4. **K-L16 row vs Item 34 save-drain wording — STILL LIVE, reconciliation delegated.** "Pipeline drain orderly at save/pause" (К-L16, KERNEL_ARCHITECTURE Part 0) vs "pipeline drain не required" at save (historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34; VULKAN §7.1). §4.2 resolves by specificity; the K-L16 row should say "drain at pause; tail snapshot without drain at save" — and VULKAN §7.1 now explicitly delegates the reconciliation to PERSISTENCE_SNAPSHOT_CONTRACT §1 (PS-2).
 5. **Dangling phase vocabulary — RESOLVED by the rework.** The predecessor "Phase 5"/"Phase 4" anchors are retired (historical/FEEDBACK_LOOPS.md, historical/COMBO_RESOLUTION.md); THREADING §7 now owns the tick-boundary anchor for the snapshot copy and the COMBO successor §2 carries the phase-numbering disambiguation footnote. The copy-pass mechanism itself is still unbuilt (THREADING §7 "Not implemented", citing CONCURRENCY_AND_MEMORY_MODEL §9 item 4) — a build item, not a vocabulary dangle.
 6. **Deferred-queue residue at save.** Deferred-from-deferred events pending at tick end are unpersisted (managed queues have no save path; Item 31 covers only the native Background tier). Either flush-to-empty becomes a save precondition (drain FlushGenerations until quiescent) or the residue must serialize.
@@ -290,6 +290,7 @@ island to draw only from streams keyed to captured inputs, in a deterministic or
 
 | Version | Date | Change |
 |---|---|---|
+| **1.3.0** | 2026-12-23 | **MINOR -- UI_1.** §4.1: the focus of the window is the third owner of the pause. Row 12 and §7: input reaches an open screen and no system. |
 | **1.2.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §4.1 and §4.3: the owners of the pause, the acknowledged pause and the step. |
 | **1.1.0** | 2026-12-22 | **MINOR -- LEDGER_1.** Section 6 is law for the engine-side random service and `MovementSystem`; the SDK member, the analyzer ban and the seed in the save header stay a proposal. Sections 4.3, 5 and 7 follow. Line numbers into source files that moved are gone; files and members are named. |
 | **1.0.2** | 2026-12-22 | **PATCH -- REV_6 (CORPUS_REVISION_1).** The forward amendment queue is recorded in this document; `docs/ROADMAP.md`, section Pending amendments, points here. No queue entry changes. |

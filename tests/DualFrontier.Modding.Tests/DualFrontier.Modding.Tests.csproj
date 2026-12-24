@@ -5,11 +5,14 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <CarriesNativeLibrary>true</CarriesNativeLibrary>
+    <!-- Loop/DyingGame.cs is the entry point: some tests start this assembly as a process that ends badly. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
   <!-- Helpers that the test projects have in common: tests/README.md. -->
   <ItemGroup>
     <Compile Include="..\Shared\BoundedChildProcess.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\DotnetHost.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\RecordingCanvas.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\TempDirectory.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\UnixFactAttribute.cs" LinkBase="Shared" />
@@ -25,6 +28,9 @@
        project is no engine assembly, and rule B-1 of GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY does not bind it. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DualFrontier.Application\DualFrontier.Application.csproj" />
+    <!-- The mod menu, tested over the real controller and mods on the disk. A reference to an executable brings no
+         entry point along. -->
+    <ProjectReference Include="..\..\src\DualFrontier.Launcher\DualFrontier.Launcher.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.Components\DualFrontier.Components.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.Events\DualFrontier.Events.csproj" />
     <ProjectReference Include="..\..\src\DualFrontier.Systems\DualFrontier.Systems.csproj" />
@@ -88,6 +94,10 @@
       <Private>false</Private>
     </ProjectReference>
     <ProjectReference Include="..\Fixture.SubscriberMod\Fixture.SubscriberMod.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\Fixture.FaultyMod\Fixture.FaultyMod.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>

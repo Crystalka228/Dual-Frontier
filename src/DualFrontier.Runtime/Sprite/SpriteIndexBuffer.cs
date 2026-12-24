@@ -1,5 +1,4 @@
 using DualFrontier.Runtime.Graphics;
-using DualFrontier.Runtime.Native.Vulkan;
 
 namespace DualFrontier.Runtime.Sprite;
 
@@ -47,22 +46,9 @@ public sealed class SpriteIndexBuffer : IDisposable
             VkMemoryPropertyFlagsPublic.HostVisible | VkMemoryPropertyFlagsPublic.HostCoherent,
             VkBufferUsageFlagsPublic.IndexBuffer);
 
-        VkResult mapResult = VkApi.vkMapMemory(
-            device.Handle,
-            _buffer.Allocation.DeviceMemory,
-            _buffer.Allocation.Offset,
-            totalBytes,
-            0,
-            out IntPtr mappedPtr);
-        if (mapResult != VkResult.VK_SUCCESS)
-        {
-            _buffer.Dispose();
-            throw new InvalidOperationException($"vkMapMemory (index buffer pre-pop) failed: {mapResult}");
-        }
-
         try
         {
-            ushort* indices = (ushort*)mappedPtr;
+            ushort* indices = (ushort*)_buffer.Map();
             for (int q = 0; q < quadCapacity; q++)
             {
                 int baseVertex = q * 4;
@@ -75,9 +61,10 @@ public sealed class SpriteIndexBuffer : IDisposable
                 indices[baseIndex + 5] = (ushort)(baseVertex + 0);
             }
         }
-        finally
+        catch
         {
-            VkApi.vkUnmapMemory(device.Handle, _buffer.Allocation.DeviceMemory);
+            _buffer.Dispose();
+            throw;
         }
     }
 
