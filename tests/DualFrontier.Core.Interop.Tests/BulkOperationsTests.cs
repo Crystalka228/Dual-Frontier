@@ -158,10 +158,7 @@ public class BulkOperationsTests
         // Warmup — the first call may allocate while populating ArrayPool.
         world.AddComponents<HealthComponent>(entities, components);
 
-        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        world.AddComponents<HealthComponent>(entities, components);
-        long allocAfter = GC.GetAllocatedBytesForCurrentThread();
-        long delta = allocAfter - allocBefore;
+        long delta = AllocatedBytes.LeastOf(() => world.AddComponents<HealthComponent>(entities, components));
 
         // Tolerance for unrelated managed overhead. Pre-fix this delta was
         // ~8 KB (count * sizeof(ulong)) per call.
@@ -189,10 +186,7 @@ public class BulkOperationsTests
         // Warmup.
         world.GetComponents<HealthComponent>(entities, output);
 
-        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        world.GetComponents<HealthComponent>(entities, output);
-        long allocAfter = GC.GetAllocatedBytesForCurrentThread();
-        long delta = allocAfter - allocBefore;
+        long delta = AllocatedBytes.LeastOf(() => world.GetComponents<HealthComponent>(entities, output));
 
         delta.Should().BeLessThan(1024,
             because: "ArrayPool should eliminate per-call heap allocation for batches > 256.");

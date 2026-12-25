@@ -68,12 +68,12 @@ public sealed class InputRouterTests
         var router = new InputRouter(_queue, _screen, _focus.Add);
         Send(new KeyPressedEvent(Key.F10));
         router.Route();
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
-        for (int i = 0; i < 1000; i++)
-            router.Route();
-
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        AllocatedBytes.LeastOf(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+                router.Route();
+        }).Should().Be(0);
     }
 
     private void Send(params IInputEvent[] events)

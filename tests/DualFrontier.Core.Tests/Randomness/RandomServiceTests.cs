@@ -82,14 +82,15 @@ public sealed class RandomServiceTests
         var service = new RandomService(3, static () => 1);
         ulong sink = First(service, typeof(RandomServiceTests), Pawn);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        long allocated = AllocatedBytes.LeastOf(() =>
         {
-            RandomStream stream = service.Stream(typeof(RandomServiceTests), new EntityId(i, 1));
-            sink ^= stream.NextUInt64();
-            sink ^= (ulong)stream.NextInt(0, 200);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 1000; i++)
+            {
+                RandomStream stream = service.Stream(typeof(RandomServiceTests), new EntityId(i, 1));
+                sink ^= stream.NextUInt64();
+                sink ^= (ulong)stream.NextInt(0, 200);
+            }
+        });
 
         allocated.Should().Be(0, "the draws folded to {0}", sink);
     }

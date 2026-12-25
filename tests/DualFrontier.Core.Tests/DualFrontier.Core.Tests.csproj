@@ -10,6 +10,7 @@
   </PropertyGroup>
   <!-- Helpers that the test projects have in common: tests/README.md. -->
   <ItemGroup>
+    <Compile Include="..\Shared\AllocatedBytes.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\BoundedChildProcess.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\DotnetHost.cs" LinkBase="Shared" />
     <Using Include="DualFrontier.Tests.Shared" />

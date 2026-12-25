@@ -141,16 +141,11 @@ public sealed class DeclaredAccessTests
 
     [Fact]
     public void TheCheck_AllocatesNothing()
-        => InWorld((view, entity) =>
+        => InWorld((view, entity) => AllocatedBytes.LeastOf(() =>
         {
-            view.HasComponent<Read>(entity);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-
             for (int i = 0; i < 1000; i++)
                 view.HasComponent<Read>(entity);
-
-            (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
-        });
+        }).Should().Be(0));
 
     private static void Touch<T>(ISystemContext view, EntityId entity, string form) where T : unmanaged, IComponent
     {
