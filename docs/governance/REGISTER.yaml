@@ -3647,6 +3647,21 @@ documents:
   title: 'UI_1, stage 2, part A -- a change of the mods is one transaction: the old version runs until the new one is proven'
   authored_by: Claude Opus (architect session)
   basis: 'operator, chat, 2026-12-24: rulings K-38 to K-42, K-47, K-48; design DESIGN.md with the reviews reports/D1.md and reports/D2.md and rulings V-12 to V-20 in /mnt/Work/Temporal/ui2-run/; facts read at 65b94a97'
+- register_id: DOC-D-UI_2B1_BRIEF
+  path: tools/briefs/UI_2B1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: Draft
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-24
+  last_modified: 2026-12-24
+  content_language: en
+  next_review_due: 
+  title: 'UI_1, stage 2, part B1 -- what the engine gives to a main menu: scenes in a row, a start with chosen mods, settings, the planet, a bridge without a scene'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23 and 2026-12-24: rulings K-22 to K-24, K-31, K-38, K-42; design DESIGN.md with the reviews reports/D1.md and reports/D2.md and rulings V-12 to V-20 in /mnt/Work/Temporal/ui2-run/; facts read at 65b94a97'
 - register_id: DOC-D-V0_A
   path: tools/briefs/V0_A_EXECUTION_BRIEF.md
   project: Dual Frontier
