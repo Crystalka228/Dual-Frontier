@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.2.1 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -821,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -832,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -1139,16 +1139,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Time & Consistency Model — canonical time vocabulary, visibility table, determinism classes D0/D1/D2, RNG law (the A4 contract)
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2B1 2026-12-24: F-43 has a dated line.'
+  last_review_event: 'UI_2B1 2026-12-24: F-43 and F-98 have a dated line; F-120 is new.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -5583,14 +5583,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: Application Loop submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found; the focus holds the pause.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: one session after another, a start with chosen mods, what the end reports, the fourth owner of the pause.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5607,7 +5607,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it.'
+  last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it; the shared context goes with the session.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier

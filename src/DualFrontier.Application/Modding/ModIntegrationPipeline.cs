@@ -70,9 +70,9 @@ public sealed record PipelineResult(
 /// <see cref="Apply"/> is one transaction (MOD_OS_ARCHITECTURE section 8.3, the commit guarantee).
 /// What the manifests alone can refuse is refused before anything is unloaded or loaded. A batch that fails at any
 /// stage is discarded: its registrations and load contexts go, the graph that ran before runs again, and no active
-/// mod is touched. Three things outlive a refused batch: a shared mod, because the shared context cannot unload
-/// (section 5.2, the shared ALC), whatever its systems and world seeders wrote into the world before the failure,
-/// and the events it had published.
+/// mod is touched. Three things outlive a refused batch: a shared mod, because the shared context lasts as long as
+/// the session (section 5.2, the shared ALC), whatever its systems and world seeders wrote into the world before the
+/// failure, and the events it had published.
 /// </para>
 ///
 /// <para>
@@ -99,6 +99,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
     // Stands for the mod in an error that belongs to the batch as a whole.
     private const string GraphPseudoId = "<graph>";
     private const string BatchPseudoId = "<batch>";
+    private const string SharedPseudoId = "<shared>";
 
     private const int Step7TimeoutMs = 10_000;
     private const int Step7PollIntervalMs = 100;
@@ -200,7 +201,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
 
     /// <summary>
     /// A snapshot of the shared mods that active mods can use. They hold types and run no code, and none of them
-    /// leaves before the game ends (MOD_OS_ARCHITECTURE section 5.2, the shared ALC).
+    /// leaves before the session ends (MOD_OS_ARCHITECTURE section 5.2, the shared ALC).
     /// </summary>
     public IReadOnlyList<ActiveModInfo> GetSharedMods()
     {
@@ -1648,7 +1649,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
 
     /// <summary>
     /// Unloads every active regular mod, a dependent before what it depends on and otherwise the last loaded
-    /// first. Returns the warnings of all of them. The shared mods stay
+    /// first. Returns the warnings of all of them. The shared mods stay until <see cref="ReleaseShared"/>
     /// (MOD_OS_ARCHITECTURE section 8.5, UnloadAll).
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="IsRunning"/> is true.</exception>
@@ -1667,6 +1668,32 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             InstallGraph(_activeMods);
 
         return warnings;
+    }
+
+    /// <summary>
+    /// Gives the shared context back, for the end of the session, once <see cref="UnloadAll"/> has taken out the
+    /// regular mods. No mod can be loaded afterwards. A failure costs memory and nothing else, so it is a warning.
+    /// </summary>
+    internal void ReleaseShared(List<ValidationWarning> warnings)
+    {
+        if (warnings is null) throw new ArgumentNullException(nameof(warnings));
+
+        _activeShared.Clear();
+        _loader.ForgetShared();
+        try
+        {
+            _sharedAlc.Release();
+        }
+        catch (Exception ex)
+        {
+            // A handler of the Unloading event of the context can throw, and a mod can have put one there.
+            warnings.Add(new ValidationWarning(
+                SharedPseudoId,
+                $"The load context of the shared mods was not released cleanly: {ExceptionText.Describe(ex)}")
+            {
+                Kind = ValidationWarningKind.UnloadIncomplete,
+            });
+        }
     }
 
     private IReadOnlyList<string> SnapshotActiveModIds() => InOrderOfLeaving(CollectModIds(_activeMods));

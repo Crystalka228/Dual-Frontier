@@ -12,7 +12,7 @@ using DualFrontier.Core.Scheduling;
 namespace DualFrontier.Application.Loop;
 
 /// <summary>
-/// The steps of the shutdown transaction, in the order <see cref="EngineSession.Dispose"/> takes
+/// The steps of the shutdown transaction, in the order <see cref="EngineSession.Close"/> takes
 /// them. A test records them through <see cref="ShutdownTransactionHooks.OnStep"/>.
 /// </summary>
 internal enum ShutdownStep
@@ -20,6 +20,7 @@ internal enum ShutdownStep
     FencePassed,
     DeferredDropped,
     ModsUnloaded,
+    SharedModsReleased,
     NativeSchedulerCleared,
     NativeBusCleared,
     WorldDisposed,
@@ -97,7 +98,7 @@ internal sealed class ShutdownTransactionHooks
 /// (GAME_DISTRIBUTION_AND_VANILLA_BOUNDARY, rule B-5); <see cref="EngineComposer"/> builds it.
 ///
 /// <para>
-/// <see cref="Dispose"/> is the law of К-L20, quiesce, fence, teardown, with the step order of
+/// <see cref="Close"/> is the law of К-L20, quiesce, fence, teardown, with the step order of
 /// RESOURCE_OWNERSHIP_AND_LIFETIME section 4.1 (the eight steps). No native state is dismantled
 /// while the simulation thread may still run: a missed fence ends the process instead, because a
 /// leak on exit is harmless and a use after free is not.
@@ -126,7 +127,8 @@ internal sealed class EngineSession : IDisposable
     private readonly List<DegradedReason> _degradedReasons = new();
 
     private EngineProbe? _probe;
-    private bool _disposed;
+    private bool _isClosed;
+    private SessionEnd _end = SessionEnd.Nothing;
 
     public EngineSession(
         NativeWorld world,
@@ -154,13 +156,13 @@ internal sealed class EngineSession : IDisposable
             isPipelineQuiescentOverride: hooks?.PipelineQuiescentOverride);
     }
 
-    /// <summary>The simulation loop. The host starts it; <see cref="Dispose"/> stops it.</summary>
+    /// <summary>The simulation loop. The host starts it; <see cref="Close"/> stops it.</summary>
     public GameLoop Loop => _loop;
 
     /// <summary>The editing session of the mod menu.</summary>
     public ModMenuController Controller => _controller;
 
-    /// <summary>What the start did not stop for. The composer sets it once the root mods are loaded.</summary>
+    /// <summary>What the start did not stop for. The composer sets it once the mods are loaded.</summary>
     public StartReport Start { get; private set; } = StartReport.Empty;
 
     /// <summary>
@@ -198,6 +200,12 @@ internal sealed class EngineSession : IDisposable
             _log.Write(EngineLogLevel.Warning, warning.ModId, warning.Message, mark: $"[START][WARNING][{warning.ModId}]");
         foreach (ModDiscoveryProblem problem in report.Problems)
             _log.Write(EngineLogLevel.Warning, "mods", problem.Message, mark: "[START][WARNING][mods]");
+        foreach (ModLeftOut mod in report.LeftOut)
+        {
+            _log.Write(
+                EngineLogLevel.Warning, mod.ModId, $"The scene starts without it ({mod.Kind}): {mod.Reason}",
+                mark: $"[START][WARNING][{mod.ModId}]");
+        }
     }
 
     /// <summary>
@@ -282,14 +290,15 @@ internal sealed class EngineSession : IDisposable
     }
 
     /// <summary>
-    /// Runs the shutdown transaction. What it dropped and what warned goes to the log, with
-    /// one closing line that is written only when every step has run. A second call does nothing.
+    /// Runs the shutdown transaction and says what it dropped and what warned. The same goes to the log, with
+    /// one closing line that is written only when every step has run. A second call does nothing and gives the
+    /// answer of the first. The thread that owns the session calls it, and that need not be the one that made it.
     /// </summary>
-    public void Dispose()
+    public SessionEnd Close()
     {
-        if (_disposed)
-            return;
-        _disposed = true;
+        if (_isClosed)
+            return _end;
+        _isClosed = true;
 
         // S1 and S2: stop the intake, then the fence. Its two waits share one deadline, so the
         // second gets what the first left.
@@ -303,13 +312,17 @@ internal sealed class EngineSession : IDisposable
         if (!threadStopped || !quiescent)
         {
             Abort(new ShutdownAbortReport(threadStopped, quiescent, deadline));
-            return;
+            return _end;
         }
         Step(ShutdownStep.FencePassed);
 
         // S3: no handler may run any more, so what is queued is dropped and not delivered.
         int droppedEvents = _services.DropDeferred();
         Step(ShutdownStep.DeferredDropped);
+
+        // Behind the fence that is true, and the native part of an unload refuses without it. Other code of the
+        // process can have left the flag in any state.
+        ModUnloadInterop.SetSimPaused(true);
 
         // S4. A commit of the mod menu can be half done, because the window can close between two of its
         // steps. What it had begun to load is no active mod yet, so it has to leave first.
@@ -320,9 +333,14 @@ internal sealed class EngineSession : IDisposable
         _pipeline.Pause();
         int unloadedMods = _pipeline.GetActiveMods().Count;
         warnings.AddRange(_pipeline.UnloadAll());
+        Step(ShutdownStep.ModsUnloaded);
+
+        // Behind the regular mods, whose types are built on those of the shared ones.
+        _pipeline.ReleaseShared(warnings);
         foreach (ValidationWarning warning in warnings)
             WriteLog(EngineLogLevel.Warning, $"[SHUTDOWN][WARNING][{warning.ModId}]", warning.Message);
-        Step(ShutdownStep.ModsUnloaded);
+        _end = new SessionEnd(droppedEvents, unloadedMods, warnings, ModsThatKeptTheirMemory(warnings));
+        Step(ShutdownStep.SharedModsReleased);
 
         // S5.
         SystemGraphInterop.Clear();
@@ -342,7 +360,7 @@ internal sealed class EngineSession : IDisposable
         {
             Abort(ShutdownAbortReport.ForBusyWorld(
                 teardown.ActiveSpans, teardown.ActiveBatches, deadline));
-            return;
+            return _end;
         }
         Step(ShutdownStep.WorldDisposed);
 
@@ -350,6 +368,21 @@ internal sealed class EngineSession : IDisposable
             EngineLogLevel.Info, "[SHUTDOWN]",
             $"session closed: {droppedEvents} deferred event(s) dropped, " +
             $"{unloadedMods} mod(s) unloaded, {warnings.Count} warning(s).");
+        return _end;
+    }
+
+    /// <summary><see cref="Close"/> for a caller that does not ask what was dropped.</summary>
+    public void Dispose() => Close();
+
+    private static List<string> ModsThatKeptTheirMemory(IReadOnlyList<ValidationWarning> warnings)
+    {
+        var modIds = new List<string>();
+        foreach (ValidationWarning warning in warnings)
+        {
+            if (warning.Kind == ValidationWarningKind.MemoryNotReleased && !modIds.Contains(warning.ModId))
+                modIds.Add(warning.ModId);
+        }
+        return modIds;
     }
 
     /// <summary>

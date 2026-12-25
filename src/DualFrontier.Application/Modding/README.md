@@ -117,7 +117,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   [Loop](../Loop/README.md)); a mod from the menu is not asked for.
 - World seeders run once, outside the graph, after the systems are initialized and before the mods
   count as active.
-- The shared context is never unloaded; a resident shared mod is reused on the next `Apply`.
+- The shared context lasts as long as the session: `ReleaseShared` gives it back behind `UnloadAll`. A resident shared mod is reused on the next `Apply`.
 - A manifest with no capabilities at all may publish and subscribe, with only a console warning.
 - The first fault of a load of a mod, in a system or in an event handler, is kept as data (`ModFault`) and written once
   to standard error; later ones are counted. No exception and no type is kept: it would keep the mod loaded.
@@ -157,5 +157,5 @@ title: Application Modding submodule
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: 2026-12-24
-last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it.'
+last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it; the shared context goes with the session.'
 ---

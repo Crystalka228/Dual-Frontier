@@ -1,10 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Application.Loop;
+using DualFrontier.Application.Modding;
+using DualFrontier.Contracts.Attributes;
+using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
+using DualFrontier.Contracts.Modding;
+using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.Interop;
+using DualFrontier.Modding.Tests.Menu;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
@@ -54,6 +65,7 @@ public sealed class EngineSessionTransactionTests
             ShutdownStep.FencePassed,
             ShutdownStep.DeferredDropped,
             ShutdownStep.ModsUnloaded,
+            ShutdownStep.SharedModsReleased,
             ShutdownStep.NativeSchedulerCleared,
             ShutdownStep.NativeBusCleared,
             ShutdownStep.WorldDisposed);
@@ -113,6 +125,73 @@ public sealed class EngineSessionTransactionTests
             "the world is disposed exactly once across repeated Dispose calls");
     }
 
+    /// <summary>Whoever starts the next scene needs what the log says, and must not have to read it there.</summary>
+    [Fact]
+    public void Close_ReportsWhatTheClosingLineSays_AndGivesTheSameAnswerAgain()
+    {
+        using var game = new ScenesOnDisk();
+        game.CopyTheWeather();
+        var log = new StringWriter();
+        EngineSession session = game.Start(
+            new PresentationBridge(), [WeatherOnDisk.Weather],
+            hooks: new ShutdownTransactionHooks { Log = new EngineLog(() => TextWriter.Null, () => log) });
+        ServicesOf(session).Pawns.Publish(new Forgotten());
+        WeakReference library = LibraryOf(session);
+
+        SessionEnd end = session.Close();
+
+        (end.DroppedEvents, end.UnloadedMods).Should().Be((1, 1));
+        end.Warnings.Should().BeEmpty();
+        end.ModsThatKeptTheirMemory.Should().BeEmpty();
+        log.ToString().Should().Contain("session closed: 1 deferred event(s) dropped, 1 mod(s) unloaded, 0 warning(s).");
+        session.Close().Should().BeSameAs(end);
+        ModUnloadAssertions.AssertAlcReleasedWithin(library, context: "whoever still has the session holds no mod with it");
+        GC.KeepAlive(session);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference LibraryOf(EngineSession session)
+        => new(System.Linq.Enumerable.Single(ScenesOnDisk.SharedContextOf(session).Assemblies));
+
+    /// <summary>
+    /// The host still holds something of the mod, so its memory cannot come back. The session ends all the same, and
+    /// names the mod.
+    /// </summary>
+    [Fact]
+    public void Close_NamesAModThatKeptItsMemory()
+    {
+        using var game = new ScenesOnDisk();
+        game.CopyFixture("Fixture.FaultyMod");
+        var steps = new List<ShutdownStep>();
+        EngineSession session = game.Start(
+            new PresentationBridge(), ["tests.faulty"], hooks: new ShutdownTransactionHooks { OnStep = steps.Add });
+        IMod held = ScenesOnDisk.InstanceOf(session, "tests.faulty");
+
+        SessionEnd end = session.Close();
+
+        end.ModsThatKeptTheirMemory.Should().Equal("tests.faulty");
+        end.Warnings.Should().ContainSingle().Which.Kind.Should().Be(ValidationWarningKind.MemoryNotReleased);
+        steps.Should().EndWith(ShutdownStep.WorldDisposed);
+        GC.KeepAlive(held);
+    }
+
+    /// <summary>A mod can put a handler on the shared context, and what that throws costs memory and not the end.</summary>
+    [Fact]
+    public void Close_WhenTheSharedContextIsNotReleasedCleanly_WarnsAndGoesOn()
+    {
+        using var game = new ScenesOnDisk();
+        game.CopyTheWeather();
+        var steps = new List<ShutdownStep>();
+        EngineSession session = game.Start(
+            new PresentationBridge(), [WeatherOnDisk.Weather], hooks: new ShutdownTransactionHooks { OnStep = steps.Add });
+        ScenesOnDisk.SharedContextOf(session).Unloading += _ => throw new InvalidOperationException("not so fast");
+
+        SessionEnd end = session.Close();
+
+        end.Warnings.Should().Contain(warning => warning.Message.Contains("not so fast"));
+        steps.Should().EndWith(ShutdownStep.WorldDisposed);
+    }
+
     [Fact]
     public void Dispose_AfterAMenuEditLeftThePipelineRunning_StillUnloads()
     {
@@ -161,6 +240,14 @@ public sealed class EngineSessionTransactionTests
         abort.ActiveSpans.Should().Be(2);
         abort.ActiveBatches.Should().Be(1);
     }
+
+    private static GameServices ServicesOf(EngineSession session)
+        => (GameServices)typeof(EngineSession).GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(session)!;
+
+    /// <summary>Queued, and never delivered, because no phase follows.</summary>
+    [Deferred]
+    private sealed record Forgotten : IEvent;
 }
 
 /// <summary>

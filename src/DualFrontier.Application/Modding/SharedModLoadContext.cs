@@ -7,29 +7,22 @@ using System.Runtime.Loader;
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Single, process-wide <see cref="AssemblyLoadContext"/> that owns every
-/// shared-mod assembly. The shared ALC is the solution to the cross-ALC type
-/// identity problem (MOD_OS_ARCHITECTURE §5): when several regular mods
-/// reference the same shared type, all of their isolated
-/// <see cref="ModLoadContext"/> instances must resolve that type to the same
-/// <c>Type</c> instance. They achieve this by delegating to this context for
-/// any assembly name it has cached.
+/// The one <see cref="AssemblyLoadContext"/> of a session for the assemblies of all its shared mods. Several regular
+/// mods that name a type of a shared mod must get the same <c>Type</c> for it, so each <see cref="ModLoadContext"/>
+/// asks this context first (MOD_OS_ARCHITECTURE section 5.2, the shared ALC).
 ///
-/// Lifecycle invariant (§1.4): <c>IsCollectible = false</c> — the shared ALC
-/// is loaded once at game start and never unloaded during the session.
+/// <para>
+/// Nothing leaves it while the session runs. It ends with the session, by <see cref="Release"/>: a process runs scene
+/// after scene, and the runtime keeps a context that is not collectible for ever.
+/// </para>
 /// </summary>
 internal sealed class SharedModLoadContext : AssemblyLoadContext
 {
     private readonly Dictionary<string, Assembly> _assemblies = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Creates the shared context. The base name <c>"shared"</c> matches the
-    /// canonical name used in MOD_OS_ARCHITECTURE §5.1; <c>isCollectible</c>
-    /// is fixed to <see langword="false"/> because shared assemblies must
-    /// never unload mid-session.
-    /// </summary>
+    /// <summary>Creates the context of a new session, with nothing in it.</summary>
     public SharedModLoadContext()
-        : base("shared", isCollectible: false)
+        : base("shared", isCollectible: true)
     {
     }
 
@@ -46,7 +39,7 @@ internal sealed class SharedModLoadContext : AssemblyLoadContext
     /// <exception cref="InvalidOperationException">
     /// When an assembly with the same simple name has already been loaded
     /// into the shared ALC, also one of an earlier version or of a mod that
-    /// was refused then: nothing leaves this context.
+    /// was refused then: nothing leaves this context before the session ends.
     /// </exception>
     public Assembly LoadSharedAssembly(ModAssemblyFile file)
     {
@@ -60,6 +53,16 @@ internal sealed class SharedModLoadContext : AssemblyLoadContext
         Assembly asm = file.LoadInto(this);
         _assemblies[asm.GetName().Name!] = asm;
         return asm;
+    }
+
+    /// <summary>
+    /// Gives the context back at the end of the session. The runtime frees it as soon as nothing refers to one of its
+    /// types, and the table would refer to all of them, so it is emptied first.
+    /// </summary>
+    internal void Release()
+    {
+        _assemblies.Clear();
+        Unload();
     }
 
     /// <summary>

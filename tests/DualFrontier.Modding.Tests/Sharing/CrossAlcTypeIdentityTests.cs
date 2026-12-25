@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using DualFrontier.Application.Modding;
 using DualFrontier.Core.Modding;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Bus;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
@@ -32,14 +34,54 @@ public sealed class CrossAlcTypeIdentityTests
         loaded.ModId.Should().Be("tests.shared.events");
         loaded.Manifest.Kind.Should().Be(ModKind.Shared);
         loaded.Context.Should().BeSameAs(sharedAlc);
-        loaded.Context.IsCollectible.Should().BeFalse(
-            "shared ALC must persist for the session per MOD_OS_ARCHITECTURE §1.4");
-
         Type? sharedEventType = loaded.ExportedTypes
             .FirstOrDefault(t => t.FullName == SharedEventTypeFqn);
         sharedEventType.Should().NotBeNull(
             "the shared mod must export the SharedTestEvent record");
     }
+
+    /// <summary>
+    /// What the shared context holds stays as long as the session, although no mod refers to it any more, and
+    /// it is gone once the session has ended (MOD_OS_ARCHITECTURE section 5.2, the shared ALC).
+    /// </summary>
+    [Fact]
+    public void TheSharedContext_LivesAsLongAsTheSession_AndIsGoneAfterIt()
+    {
+        using var engine = new ApplyHarness();
+        (WeakReference shared, WeakReference regular) = LoadBoth(engine);
+        GC.Collect();
+        shared.IsAlive.Should().BeTrue();
+
+        engine.Pipeline.UnloadAll().Should().BeEmpty();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        shared.IsAlive.Should().BeTrue("an unload of all mods does not take the shared ones out");
+        TypesOfTheShared(engine).Should().Contain(SharedEventTypeFqn);
+
+        var warnings = new List<ValidationWarning>();
+        engine.Pipeline.ReleaseShared(warnings);
+
+        warnings.Should().BeEmpty();
+        engine.Pipeline.GetSharedMods().Should().BeEmpty();
+        ModUnloadAssertions.AssertAlcReleasedWithin(regular, context: "the regular mod");
+        ModUnloadAssertions.AssertAlcReleasedWithin(shared, context: "the shared mod");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Shared, WeakReference Regular) LoadBoth(ApplyHarness engine)
+    {
+        PipelineResult result = engine.Apply(TestModPaths.SharedEvents, TestModPaths.SubscriberMod);
+        result.Success.Should().BeTrue(ApplyHarness.Describe(result));
+        LoadedMod regular = engine.Loader.TryGetLoaded(result.LoadedModIds.Single())!;
+
+        // Not the context, which is a field of the pipeline: what counts is that the code goes.
+        return (new WeakReference(engine.Loader.TryGetLoadedShared("tests.shared.events")!.Assembly),
+            new WeakReference(regular.Context));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static List<string?> TypesOfTheShared(ApplyHarness engine)
+        => engine.Loader.TryGetLoadedShared("tests.shared.events")!.ExportedTypes.Select(type => type.FullName).ToList();
 
     [Fact]
     public void RegularMod_DependingOnShared_ResolvesToSameTypeInstance()

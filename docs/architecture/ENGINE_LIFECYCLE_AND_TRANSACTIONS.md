@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.0
+version: 1.4.0
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.2.1 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -80,7 +80,7 @@ Corollaries:
 | Mod fault handling | commit (quarantine), reclaim (at the next `Apply`) | recover | none in the game; the fault is not kept over a restart (§2.3) |
 | Scheduler graph rebuild | prepare, validate, commit | a quiesce of its own (three unfused pause surfaces, §2.4) | none doc-side; enforcement is a flag check |
 | Swapchain recreation | quiesce (`WaitIdle`), prepare, commit, reclaim, resume | recover | none (§2.5) |
-| World shutdown | commit (the session's disposed flag), quiesce (the fence), reclaim | prepare/validate (n/a); recover; a session state value | a throwing teardown step leaves the rest unrun (§2.6; ledger F-98) |
+| World shutdown | commit (the session's closed flag), quiesce (the fence), reclaim | prepare/validate (n/a); recover; a session state value | a throwing teardown step leaves the rest unrun (§2.6; ledger F-98) |
 | Save snapshot | quiesce (К-L16 drain) | everything else | deferred to PERSISTENCE_SNAPSHOT_CONTRACT.md draft (§2.7) |
 | Register/governance transitions | — | — | out of scope (git substrate) |
 
@@ -146,19 +146,21 @@ On an out-of-date acquire or present, `LauncherRenderer` calls `VulkanDevice.Wai
 
 ### 2.6 World shutdown — the transaction
 
-World shutdown is `EngineSession.Dispose` (`src/DualFrontier.Application/Loop/EngineSession.cs`), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
+World shutdown is `EngineSession.Close` (`src/DualFrontier.Application/Loop/EngineSession.cs`; `Dispose` calls it), the invariant К-L20 (KERNEL_ARCHITECTURE Part 0). The order of its steps is RESOURCE_OWNERSHIP_AND_LIFETIME §4.1 (the eight steps).
 
-**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws. A second call is a no-op. In a build with the development bridge a tool can end the main loop too: `Program` leaves it at the next frame once the reply is out.
+**It ends one session.** A process can run sessions one after another, never two at a time, and each is the first one over again: `EngineComposer` clears the native system graph, the wake registry and the pipeline slots before it builds one, and no load context of a session outlives it unless something still refers to it (`ScenesInARowTests`). The Launcher runs one session.
 
-**Stages.** Prepare and validate are vacuous. Commit is the session's disposed flag, set before any other step; the §3.2 state value is not built. Quiesce is the fence: a checked join of the simulation thread, then the К-L18 pipeline-quiescence gate; the two share one deadline (`EngineSession.DefaultFenceDeadline`, 5 s). Reclaim is the teardown; it blocks on each unloading mod's reclamation pump, which is bounded per mod (§2.2). There is no recover stage.
+**What begins it.** `Program.Main` calls `Dispose` when the main loop has ended, by the closing of the window or by an exception (`Program.RunThenRelease`). `EngineComposer.CreateSession` calls it when the boot-time root-mod load throws, and when a chosen mod was refused after its code had the world; then it makes another session without that mod (MOD_OS_ARCHITECTURE §9.7). A second call does nothing and gives the answer of the first. In a build with the development bridge a tool can end the main loop too: `Program` leaves it at the next frame once the reply is out.
+
+**Stages.** Prepare and validate are vacuous. Commit is the session's closed flag, set before any other step; the §3.2 state value is not built. Quiesce is the fence: a checked join of the simulation thread, then the К-L18 pipeline-quiescence gate; the two share one deadline (`EngineSession.DefaultFenceDeadline`, 5 s). Reclaim is the teardown; it blocks on each unloading mod's reclamation pump, which is bounded per mod (§2.2). There is no recover stage.
 
 **What aborts it.** A missed fence, or a checked world destroy that refuses after a passed fence because a span or write batch is still outstanding.
 
-**The development bridge closes first.** `Program` closes it after the last frame and before `Dispose`. It waits for its own threads, about a second and a half at most, and never for the simulation, so a step in progress is ended by the fence like any tick.
+**The development bridge lets go first.** A host that goes on without the scene calls `DevBridgeHost.Detach` before the end; the Launcher closes the bridge after the last frame and before `Dispose`. It waits for its own threads, about a second and a half at most, and never for the simulation, so a step in progress is ended by the fence like any tick.
 
-**What is guaranteed.** No teardown step runs before the fence passes. The transaction destroys the native world only through `NativeWorld.DisposeChecked`, on the thread that passed the fence. The session is disposed before the renderer and the runtime, so the world is gone before the GPU, also when an exception left the main loop. That exception is written to standard error before the transaction and rethrown after it. A completed transaction ends with one line on standard error: the dropped events, the unloaded mods and the warnings; each warning has a line of its own.
+**What is guaranteed.** No teardown step runs before the fence passes. The transaction destroys the native world only through `NativeWorld.DisposeChecked`, on the thread that passed the fence. The session is disposed before the renderer and the runtime, so the world is gone before the GPU, also when an exception left the main loop. That exception is written to standard error before the transaction and rethrown after it. A completed transaction ends with one line on standard error: the dropped events, the unloaded mods and the warnings; each warning has a line of its own. `Close` returns the same as a `SessionEnd`, and in it the mods whose memory did not come back, for whoever starts the next session.
 
-**What is not guaranteed.** A failing step inside a mod's unload chain becomes a warning (§2.2), but a teardown step that throws outside it is not caught: the remaining steps do not run, and a second `Dispose` does not retry. A start that this computer or this folder does not allow (`CannotStartException`) is written to standard error in one line before anything is released, in the filter of the catch in `Program.TryStart`; then `EngineComposer.CreateSession` disposes the session, or `Runtime.Create` what it had built, and `Main` releases the atlas and the runtime; the exit code is 1. Any other exception before the main loop is a defect and the process ends with it. No order is promised for it: the runtime writes the exception first, and may then run the `finally` blocks on the way, so parts may be released, or a release may hang. The exit code does not reflect what was dropped or warned about (ledger F-98). The terminal state `Terminated` is a §3.2 target.
+**What is not guaranteed.** A failing step inside a mod's unload chain becomes a warning (§2.2), and so does a failing release of the shared load context, but a teardown step that throws outside it is not caught: the remaining steps do not run, and a second call does not retry. A start that this computer or this folder does not allow (`CannotStartException`) is written to standard error in one line before anything is released, in the filter of the catch in `Program.TryStart`; then `EngineComposer.CreateSession` disposes the session, or `Runtime.Create` what it had built, and `Main` releases the atlas and the runtime; the exit code is 1. Any other exception before the main loop is a defect and the process ends with it. No order is promised for it: the runtime writes the exception first, and may then run the `finally` blocks on the way, so parts may be released, or a release may hang. The same checks can be asked without a session (`EngineComposer.Probe`), so that a host need not open a window first; the Launcher does not ask yet. The exit code does not reflect what was dropped or warned about, and no host reads the `SessionEnd` (ledger F-98). The terminal state `Terminated` is a §3.2 target.
 
 **Abnormal exit (abort) — owned here (D10).** A missed fence is a class-1 fault (§4): the transaction records structured diagnostics and fails fast via `Environment.FailFast` WITHOUT any native teardown, and the refused world destroy takes the same route. This is deliberate — dismantling native state under a possibly-live simulation thread is worse than leaking on abort, so the world/bus/scheduler are left for process reclamation. The exit is abnormal (WER / the event log), distinct from a clean return from `Main`; the abort diagnostics never route through `Console.WriteLine`. CONCURRENCY_AND_MEMORY_MODEL §6.2 carries the bounded-join-abort rule and cross-references this paragraph.
 
@@ -262,8 +264,8 @@ Coverage today, per transition:
 
 **Today's gaps**, in test-law terms:
 
-- `UnloadAll` runs in production inside the shutdown transaction (`EngineSession.Dispose`).
-- Shutdown is covered by `EngineSessionTransactionTests` (recorded step order, abort on a missed fence, idempotence, abort on a busy checked destroy) and `CheckedDestroyTests` (the native refusal). The order assertions read recorded step names, not the effect of each call, and no test makes a real join time out.
+- `UnloadAll` runs in production inside the shutdown transaction (`EngineSession.Close`).
+- Shutdown is covered by `EngineSessionTransactionTests` (recorded step order, abort on a missed fence, idempotence, abort on a busy checked destroy, what `Close` reports), `CheckedDestroyTests` (the native refusal) and `ScenesInARowTests` (twenty scenes in one process are equal and leave no load context). The order assertions read recorded step names, not the effect of each call, and no test makes a real join time out.
 - The fault path has the per-system catch and its tests (`SchedulerFaultDispatchTests`, `BusFaultIsolationTests`, `FaultRecordTests`, `ModFaultLifetimeTests`).
 - Swapchain recreation's transaction ordering is now covered device-free (`PrepareBeforeReclaimTests`, EQ_A4 — a mid-prepare failure rolls back and leaves the old set intact); real-handle leak-clean under validation layers is verified by the Cascade-D real-GPU run rather than a unit test (§2.5).
 
@@ -298,6 +300,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.0 | 2026-12-24 | **MINOR -- UI_2B1.** §2.6: the transaction ends one session, and a process can run one after another; `Close` says what was dropped; a refused chosen mod can cost a session; the checks of a start without a session. §2 and §5 follow. |
 | 1.3.0 | 2026-12-24 | **MINOR -- UI_2A.** §2, §2.1, §2.2 and §5: a change that brings a mod in is one transaction, and an old version is reclaimed only behind the commit. §2.1 and §6: the unit of a load answers the caveat on the registry and OQ-7. §2.3: a fault belongs to a load. |
 | 1.2.1 | 2026-12-23 | **PATCH -- UI_1.** §2, §2.1, §2.3, §2.4, §3.1 and §4: the mod menu waits for the tick in progress before it changes the mods, and a commit takes out the mods at fault. A reported fault degrades the session. §2, §2.3, §4 and §6: the game shows a fault. §6: where a quarantined mod shows. |
 | 1.2.0 | 2026-12-23 | **MINOR -- DIST_1.** §2.6 and §3.2: a start that cannot succeed has an order, a line and an exit code. |

@@ -222,7 +222,8 @@ only the rules.
   `DF_ERR_INVALID_STATE`, and the rest works. A request that waits when its scene ends gets the same answer and has done
   nothing. The status says whether a scene runs and how many have started. The pause that the bridge holds is the tool's
   and passes to the next scene, ahead of its first tick.
-- **Owners of the pause.** `SCREEN` stands in the contract for a screen over the scene. The engine has no such owner yet.
+- **Owners of the pause.** `SCREEN` is a screen over the scene that is not the mod menu, such as a pause menu
+  (`GameLoop.SetPausedByScreen`). As built no screen takes that hold.
 - **Input.** A key is named by its place in words (`F10`, `A`), a place of the mouse is in pixels of the window. The host puts
   the events into the queue that the window fills and lets the game take them before it replies, so the next frame shows
   them. The reply says how many events there were and how many an open screen took. Each request is one line in the log.

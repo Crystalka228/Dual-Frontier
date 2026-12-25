@@ -25,6 +25,7 @@ public sealed class SimulationPauseAndStepTests
     {
         ((uint)PauseOwners.Bridge).Should().Be(DevBridgeContract.PausedByBridge);
         ((uint)PauseOwners.Engine).Should().Be(DevBridgeContract.PausedByEngine);
+        ((uint)PauseOwners.Screen).Should().Be(DevBridgeContract.PausedByScreen);
     }
 
     [Fact]
@@ -117,6 +118,49 @@ public sealed class SimulationPauseAndStepTests
         h.Ask(() => h.Loop.Step(2)).TicksRun.Should().Be(2, "the window needs nothing to stand still");
         h.Ask(h.Loop.ResumeForBridge).PauseOwners.Should().Be(PauseOwners.Focus);
         h.System.Runs.Should().Be(2);
+    }
+
+    /// <summary>
+    /// The bit of the work that waits must be none of the owners: the last work that is taken clears it, and a pause
+    /// menu would let the scene run on.
+    /// </summary>
+    [Fact]
+    public void HeldByAScreen_WorkIsPostedAndRun_AndItIsStillPaused()
+    {
+        using var h = new LoopHarness();
+        h.Loop.SetPausedByScreen(true);
+        h.Loop.Start();
+
+        h.Ask(h.Loop.ReadState).Should().Be(new SimulationState(0, PauseOwners.Screen));
+        h.Ask(h.Loop.ReadState).PauseOwners.Should().Be(PauseOwners.Screen);
+        Thread.Sleep(100);
+        h.System.Runs.Should().Be(0);
+        h.Ask(h.Loop.PauseForBridge);
+        h.Ask(() => h.Loop.Step(2)).TicksRun.Should().Be(2, "a screen hinders nobody");
+        h.Ask(h.Loop.ResumeForBridge).PauseOwners.Should().Be(PauseOwners.Screen);
+        h.System.Runs.Should().Be(2);
+
+        h.Loop.SetPausedByScreen(false);
+        SpinWait.SpinUntil(() => h.System.Runs > 2, LoopHarness.Patience).Should().BeTrue();
+    }
+
+    /// <summary>The menu of the mods opens from the pause menu, takes the hold of the engine and gives it back.</summary>
+    [Fact]
+    public void TheModMenuClosedUnderAScreenHold_LeavesThePause()
+    {
+        using var h = new LoopHarness();
+        h.Loop.SetPausedByScreen(true);
+        h.Loop.Start();
+        var menu = new LoopHold(h.Loop);
+
+        menu.Take();
+        SpinWait.SpinUntil(() => menu.IsStill, LoopHarness.Patience).Should().BeTrue();
+        h.Loop.PauseOwners.Should().Be(PauseOwners.Engine | PauseOwners.Screen);
+        menu.Release();
+
+        h.Ask(h.Loop.ReadState).PauseOwners.Should().Be(PauseOwners.Screen);
+        Thread.Sleep(100);
+        h.System.Runs.Should().Be(0);
     }
 
     [Fact]
