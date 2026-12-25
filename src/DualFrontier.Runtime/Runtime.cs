@@ -1,6 +1,7 @@
 using System.Numerics;
 using DualFrontier.Core.Interop;
 using DualFrontier.Runtime.Assets;
+using DualFrontier.Runtime.Backdrop;
 using DualFrontier.Runtime.Compute;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Native.Vulkan;
@@ -291,7 +292,7 @@ public sealed class Runtime : IDisposable
 
     /// <summary>
     /// Records a whole frame, render pass included: the sprites as seen by <paramref name="camera"/>, and over
-    /// them the view, when there is one.
+    /// them the view, when there is one. A backdrop lies behind them all.
     /// </summary>
     public unsafe void RecordSpritesFrame(
         VulkanCommandBuffer commandBuffer,
@@ -299,17 +300,18 @@ public sealed class Runtime : IDisposable
         IEnumerable<Sprite.Sprite> sprites,
         Camera2D camera,
         Vector4 clearColor,
-        IUiView? view = null)
+        IUiView? view = null,
+        PlanetBackdrop? backdrop = null)
     {
         ArgumentNullException.ThrowIfNull(camera);
-        RecordSpritesFrame(commandBuffer, imageIndex, sprites, camera.ViewProjectionMatrix, clearColor, view);
+        RecordSpritesFrame(commandBuffer, imageIndex, sprites, camera.ViewProjectionMatrix, clearColor, view, backdrop);
     }
 
     /// <summary>
     /// Records a whole frame, render pass included, under an explicit matrix. Submit the command
     /// buffer, and wait its fence, before recording another frame: an unsubmitted frame on the same
     /// image makes the next one throw, and an unfinished one is not detected
-    /// (<see cref="VertexBufferRing"/>).
+    /// (<see cref="VertexBufferRing"/>). A frame without a view lets go of the one drawn last.
     /// </summary>
     public unsafe void RecordSpritesFrame(
         VulkanCommandBuffer commandBuffer,
@@ -317,7 +319,8 @@ public sealed class Runtime : IDisposable
         IEnumerable<Sprite.Sprite> sprites,
         Matrix4x4 mvp,
         Vector4 clearColor,
-        IUiView? view = null)
+        IUiView? view = null,
+        PlanetBackdrop? backdrop = null)
     {
         ArgumentNullException.ThrowIfNull(commandBuffer);
         ArgumentNullException.ThrowIfNull(sprites);
@@ -327,6 +330,9 @@ public sealed class Runtime : IDisposable
         }
 
         VulkanFramebuffer framebuffer = _framebuffers[imageIndex];
+
+        // Before the pass begins: the backdrop has a pass of its own, and passes do not nest.
+        backdrop?.Prepare(commandBuffer, framebuffer.Width, framebuffer.Height);
 
         VkClearValue clearValue = default;
         clearValue.color.float32[0] = clearColor.X;
@@ -366,6 +372,8 @@ public sealed class Runtime : IDisposable
         };
         VkApi.vkCmdSetScissor(commandBuffer.Handle, 0, 1, &scissor);
 
+        backdrop?.Record(commandBuffer, framebuffer.Width, framebuffer.Height);
+
         SpriteRenderer.BeginFrame((uint)imageIndex);
         foreach (var sprite in sprites)
         {
@@ -378,8 +386,26 @@ public sealed class Runtime : IDisposable
         {
             Ui.Record(commandBuffer, view, framebuffer.Width, framebuffer.Height);
         }
+        else
+        {
+            Ui.Forget();
+        }
 
         VkApi.vkCmdEndRenderPass(commandBuffer.Handle);
+    }
+
+    /// <summary>
+    /// Makes the planet that a frame can have behind its sprites. It is the caller's, who disposes it before this
+    /// runtime and with the device idle. Make one and keep it, also over a recreated swapchain: the allocator gives
+    /// no memory back.
+    /// </summary>
+    /// <exception cref="CannotStartException">A shader is missing or damaged.</exception>
+    public PlanetBackdrop CreatePlanetBackdrop()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return new PlanetBackdrop(
+            VulkanDevice, MemoryAllocator, RenderPass, Swapchain.Format, SpriteDescriptorSetLayout,
+            AssetManager.RootDirectory);
     }
 
     /// <summary>

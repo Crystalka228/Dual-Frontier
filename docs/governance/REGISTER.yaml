@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.7
+  version: 2.0.8
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 2.0.6 -> 2.0.7. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 2.0.7 -> 2.0.8. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1228,17 +1228,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
   supersedes:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -5821,15 +5821,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q2
   title: DualFrontier.Runtime — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: a planet behind the sprites.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier

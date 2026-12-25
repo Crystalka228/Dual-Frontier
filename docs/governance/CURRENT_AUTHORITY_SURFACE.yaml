@@ -130,7 +130,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 2.0.7
+  version: 2.0.8
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
   path: docs/architecture/SCHEDULER_ARCHITECTURE.md
   category: A
@@ -166,7 +166,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.3.0
+  version: 1.4.0
 - register_id: DOC-B-BRIEF_TEMPLATE
   path: docs/methodology/BRIEF_TEMPLATE.md
   category: B

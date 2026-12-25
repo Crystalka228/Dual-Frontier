@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.0.7
+version: 2.0.8
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- PATCH 2.0.6 -> 2.0.7. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_2B1 2026-12-24 -- PATCH 2.0.7 -> 2.0.8. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.'
 ---
@@ -140,6 +140,7 @@ The world is not thread-safe, except for the string pool and the tables of maps,
 | R10 | renderer semaphores, fence, command buffer | `LauncherRenderer`; `Initialize` | main thread | S6, `Shutdown` | a partial `Initialize` releases nothing; no-op | none |
 | R24 | window: Win32 class and `GCHandle`, or XCB connection | `Runtime`; `PlatformWindow.Create` | main thread | S8, last in `Runtime.Dispose` | the constructor rolls back; guarded by zeroed handles | `RuntimeCompositionTests` (needs a display) |
 | R25 | atlas texture | `Program.Main` | main thread | after S6 begins, before `Runtime.Dispose` | the image has no owner if the sampler constructor throws; no-op | none |
+| R28 | `PlanetBackdrop`: the picture of the planet, its pass, two pipelines, a descriptor set | the caller of `Runtime.CreatePlanetBackdrop`; no production caller yet | main thread | `Dispose` with the device idle, before `Runtime.Dispose`; its memory goes with the runtime | the constructor releases what it made; no-op | `PlanetBackdropTests` (needs a display) |
 | R11 | pipeline slots | native process singleton | nobody: `PipelineSlotInterop.Init` has no production caller | never | none; none | `PipelineSlotInteropTests.IsQuiescent_K_L18_Precondition` |
 | R5 | native system graph, wake subscriptions, managed callback | process singletons; the composer registers into the first two | the composer | S5; the graph and the wake registry are cleared again at the next composition | left for the next composition; clearing repeats | `Dispose_RunsTeardownStepsInReverseAcquisitionOrder` (step order only) |
 | R23 | other native singletons: scheduling policies, shared memory, trace, intrinsics, state-change filter, event-type registry, pipeline slots | the process | - | never, neither by managed shutdown nor by a mod unload | none; none | none |
@@ -265,6 +266,7 @@ One conflict stays open: ECS and FIELDS do not state what happens to a world des
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.8 | 2026-12-24 | **PATCH -- UI_2B1.** §2.4: row R28, the planet. |
 | 2.0.7 | 2026-12-24 | **PATCH -- UI_2A.** §2.3, R14, R17 and R19: what a mod registered is held for each load, in one unit. R7, R8, R12, R14, R17, R18, R26, S4 and §4.2: an old version is released behind the commit of its exchange, by load, and its queued events with it. R14: which loads a hidden contract still answers. §5: which mod's memory nobody waits for. |
 | 2.0.6 | 2026-12-23 | **PATCH -- UI_1.** §4.1, S4: a half-done commit of the mod menu is given up before the unload. R10 names what the views are drawn with. Law 2, law 3, R26 and S4: the unload of a mod takes all its handlers off the bus. |
 | 2.0.5 | 2026-12-23 | **PATCH -- GRAPH_B.** §2.2: what of the world may be used from any thread. |

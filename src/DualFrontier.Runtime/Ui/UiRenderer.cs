@@ -115,6 +115,12 @@ public sealed class UiRenderer : IDisposable
         deviceState.Record(commandBuffer, list.Runs, width, height);
     }
 
+    /// <summary>
+    /// Lets go of the view drawn last, which may hold much more than a picture. What was made on the card stays, and
+    /// the next view is drawn anew.
+    /// </summary>
+    internal void Forget() => _drawnView = null;
+
     /// <summary>Releases everything. The device must be idle.</summary>
     public void Dispose()
     {

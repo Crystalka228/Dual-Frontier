@@ -59,12 +59,15 @@ internal sealed unsafe class OffscreenTarget : IDisposable
     /// Runs <paramref name="record"/> inside a render pass over a black image and returns the pixels, row by row,
     /// as opaque 0xAABBGGRR.
     /// </summary>
-    public uint[] Draw(Action<VulkanCommandBuffer> record)
+    /// <param name="record">Records into the pass.</param>
+    /// <param name="before">Records before the pass begins, for what has a pass of its own.</param>
+    public uint[] Draw(Action<VulkanCommandBuffer> record, Action<VulkanCommandBuffer>? before = null)
     {
         using VulkanCommandBuffer commands = _commandPool.AllocateBuffer();
         using var fence = new VulkanFence(Device);
 
         commands.Begin();
+        before?.Invoke(commands);
         BeginRenderPass(commands);
         record(commands);
         VkApi.vkCmdEndRenderPass(commands.Handle);

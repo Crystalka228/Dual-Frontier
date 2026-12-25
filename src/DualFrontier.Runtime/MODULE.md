@@ -7,22 +7,22 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-05-18
-last_modified: '2026-12-23'
+last_modified: '2026-12-24'
 content_language: en
 next_review_due: 2027-Q2
 title: DualFrontier.Runtime — module doc
 review_cadence: phase-led
 reviewer: Crystalka
 provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
+last_review_date: '2026-12-24'
+last_review_event: 'UI_2B1 2026-12-24: a planet behind the sprites.'
 ---
 
 # DualFrontier.Runtime
 
 ## Purpose
-The 2D Vulkan substrate: window, device, swapchain, batched sprites, views over them, asset loading, input events
-and field compute. The Launcher is its production user.
+The 2D Vulkan substrate: window, device, swapchain, batched sprites, views over them, a planet behind them, asset
+loading, input events and field compute. The Launcher is its production user.
 
 ## Boundaries
 - Knows nothing of gameplay. Its one project reference is Core.Interop, for field compute.
@@ -33,8 +33,8 @@ and field compute. The Launcher is its production user.
 ## What the code does not show
 - Who disposes what: `Runtime.Dispose` releases everything `Runtime` exposes, after a device idle
   wait, and `Create` disposes what it built when it fails. The caller disposes what it allocates
-  from those objects (command buffers, semaphores, fences) and its own `SpriteTexture`, which
-  owns the image and the sampler it was given, all before the runtime.
+  from those objects (command buffers, semaphores, fences), its own `SpriteTexture`, which
+  owns the image and the sampler it was given, and the planet of `CreatePlanetBackdrop`, all before the runtime.
 - Window calls belong to the thread that created the window.
 - Validation is on by default in Debug, and startup fails if the layer is not installed.
 - Shaders are compiled by the build where the compiler is found: in the repository on Windows, on the PATH
@@ -45,6 +45,10 @@ and field compute. The Launcher is its production user.
 - `Runtime.Ui` draws an `IUiView` over the sprites, in their pass. Nothing of it is on the card before the first
   view, and what is made then stays. The view is asked to draw when its `Revision` or the window has changed; an
   unchanged one allocates nothing.
+- A frame without a view lets go of the last one, so that a closed screen is not kept for its picture.
+- A frame that gets a `PlanetBackdrop` draws it behind the sprites; without one nothing of the frame changes. The planet
+  lies in a small picture of its own, drawn anew at most twenty times a second of its time, in a pass before that of the
+  sprites. A recording that drew it has to be submitted, because later frames show the picture as it is.
 - All views share one memory for their instances. It is written after the fence of the last frame; a new drawing
   over a recording that is not submitted throws.
 - On a swapchain that is not sRGB the shader of the views encodes the colours itself. The sprites do not.

@@ -189,6 +189,7 @@ public enum VkFormatPublic : int
     B8G8R8A8_UNorm = 44,
     B8G8R8A8_SRgb = 50,
     A8B8G8R8_SRgb_Pack32 = 57,
+    R16G16B16A16_SFloat = 97,
     R32_SFloat = 100,
     R32G32_SFloat = 103,
     R32G32B32A32_SFloat = 109,
