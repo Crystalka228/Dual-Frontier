@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.11.0
+  version: 1.12.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.10.0 -> 1.11.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.11.0 -> 1.12.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -5607,7 +5607,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version; whose mark of a reload goes with which.'
+  last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
