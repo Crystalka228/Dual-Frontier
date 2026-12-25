@@ -323,6 +323,16 @@ public sealed class EngineComposerIntegrationTests
     }
 
     [Fact]
+    public void Probe_RefusesANativeLibraryOfAnotherVersion()
+    {
+        using var d = Distribution.WithModsDirectory();
+
+        Action probe = () => EngineComposer.Probe(Manifest(), d.Root, abiVersion: () => int.MaxValue);
+
+        probe.Should().Throw<BootstrapFailedException>();
+    }
+
+    [Fact]
     public void Probe_FindsNothingAgainstAGameThatStarts()
     {
         using var d = Distribution.WithModsDirectory();

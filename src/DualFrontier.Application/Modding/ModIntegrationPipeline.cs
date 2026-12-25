@@ -105,6 +105,9 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
     private const int Step7PollIntervalMs = 100;
     private const int Step7MaxIterations = Step7TimeoutMs / Step7PollIntervalMs;
 
+    // A context goes only after several collections, with a pause for the finalizers between them.
+    private const int LastLookMaxIterations = 20;
+
     // The first collection lets the finalizers of the runtime release the context, and only the next one can take
     // it. They need no more than a moment.
     private static readonly TimeSpan Step7FirstPause = TimeSpan.FromMilliseconds(5);
@@ -125,6 +128,10 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
 
     // The mods that have left and may still be held by one that runs. The question for the memory of a mod cleans it.
     private readonly List<LeftMod> _left = new();
+
+    // The mods that have left, or were refused behind their load, for the last look at the end of the session. What is
+    // gone from memory is taken off when the next one comes on.
+    private readonly List<(string ModId, WeakReference Context)> _mayBeInMemory = new();
 
     // Replaced as a whole by the commit of an apply, so that nobody sees half of it.
     private List<LoadedMod> _activeMods = new();
@@ -1276,6 +1283,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
         for (int i = batch.Mods.Count - 1; i >= 0; i--)
         {
             LoadedMod mod = batch.Mods[i];
+            NoteThatItMayStayInMemory(mod.ModId, new WeakReference(mod.Context));
             Departure departure = DepartureOf(mod, "a refused version of ", batch.Warnings);
             ReleaseRegistrations(mod, departure);
             UnloadCode(mod, departure);
@@ -1671,6 +1679,48 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
     }
 
     /// <summary>
+    /// Warns of each mod that has left during the session and is still in memory, for the end of it, once
+    /// <see cref="UnloadAll"/> has taken out the rest. An unload that was given up between its steps has not waited,
+    /// and neither has a refusal or the unload of a mod that another one held by right. A mod that
+    /// <paramref name="warnings"/> names already is passed over. All of them together get a moment, and not the
+    /// timeout of step 7 each.
+    /// </summary>
+    internal void NameThoseStillInMemory(List<ValidationWarning> warnings)
+    {
+        if (warnings is null) throw new ArgumentNullException(nameof(warnings));
+
+        foreach (ValidationWarning warning in warnings)
+        {
+            if (warning.Kind == ValidationWarningKind.MemoryNotReleased)
+                _mayBeInMemory.RemoveAll(mod => StringComparer.Ordinal.Equals(mod.ModId, warning.ModId));
+        }
+
+        _mayBeInMemory.RemoveAll(static mod => !mod.Context.IsAlive);
+        for (int i = 0; i < LastLookMaxIterations && _mayBeInMemory.Count > 0; i++)
+        {
+            Thread.Sleep(i == 0 ? TimeSpan.Zero : Step7FirstPause);
+            GC.Collect();
+            _mayBeInMemory.RemoveAll(static mod => !mod.Context.IsAlive);
+        }
+
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        foreach ((string modId, WeakReference _) in _mayBeInMemory)
+        {
+            if (!named.Add(modId))
+                continue;
+            warnings.Add(new ValidationWarning(
+                modId,
+                $"Mod '{modId}' left during the session, and its assembly load context is still in memory at the end " +
+                "(MOD_OS_ARCHITECTURE section 9.4, the unload chain: step 7). Something still refers to it; restart " +
+                "the game to reclaim the memory.")
+            {
+                Kind = ValidationWarningKind.MemoryNotReleased,
+            });
+        }
+        _mayBeInMemory.Clear();
+    }
+
+    /// <summary>
     /// Gives the shared context back, for the end of the session, once <see cref="UnloadAll"/> has taken out the
     /// regular mods. No mod can be loaded afterwards. A failure costs memory and nothing else, so it is a warning.
     /// </summary>
@@ -1803,7 +1853,14 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
     {
         var context = new WeakReference(mod.Context);
         _left.Add(new LeftMod(mod.ModId, NeedsOf(mod.Manifest), context));
+        NoteThatItMayStayInMemory(mod.ModId, context);
         return context;
+    }
+
+    private void NoteThatItMayStayInMemory(string modId, WeakReference context)
+    {
+        _mayBeInMemory.RemoveAll(static mod => !mod.Context.IsAlive);
+        _mayBeInMemory.Add((modId, context));
     }
 
     /// <summary>Test seam: the fault handler, to report a fault without causing one.</summary>

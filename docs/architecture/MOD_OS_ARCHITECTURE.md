@@ -460,7 +460,7 @@ A mod listing a fully-qualified type name in `replaces` declares that **its** re
 
 ### §6.2 Conflict resolution and protection
 
-Phase H (`ContractValidator.cs`) rejects, per §12: two mods replacing the same FQN, both in the batch or one of them already active (`BridgeReplacementConflict` — the user must disable one; there is no automatic priority, because silent precedence is a debugging nightmare); a `replaces` entry naming a system not annotated `[BridgeImplementation(Replaceable = true)]` (`ProtectedSystemReplacement` — the kernel's escape hatch for systems that must remain authoritative); an FQN found in no loaded assembly (`UnknownSystemReplacement`).
+Phase H (`ContractValidator.cs`) rejects, per §12: two mods replacing the same FQN, both in the batch or one of them already active (`BridgeReplacementConflict` — the user must disable one; there is no automatic priority, because silent precedence is a debugging nightmare); a `replaces` entry naming a system not annotated `[BridgeImplementation(Replaceable = true)]` (`ProtectedSystemReplacement` — the kernel's escape hatch for systems that must remain authoritative); an FQN found in no assembly of the engine, of an active mod or of the batch (`UnknownSystemReplacement`).
 
 ### §6.3 Rationale and reversal
 
@@ -693,11 +693,12 @@ A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: `Tog
 
 **What a start loads.** `EngineComposer.CreateSession` loads the root mods in one batch; one that is refused is fatal. Behind them, and before the first tick, it loads the mods that the player has switched on, if it is given any, with what they need, as `StartChoice.Resolve` says (§9.2):
 
-- They come in one batch. A mod that an error names, by its id or its path, is refused, the choice is resolved anew without it, and the rest is applied again. A mod that lacks only a refused one is not refused itself.
+- They come in one batch. A mod that an error names, by its id or its path, is refused, the choice is resolved anew without it, and the rest is applied again. A mod that lacks only a refused one is not refused itself; that holds for an optional dependency too: the mod is tried again without it. A conflict names two mods. It does not count against one whose rival has another fault, nor against one that the rival names among its dependencies, optional or not.
 - An error that names no mod makes the switched-on mods come one by one, each with what it needs, and then costs one of them.
-- A refusal at stage [8] or later (§8.2) has let code of a mod have the world. The session is closed then, what it had queued for the screen is dropped, and a new session is made without that mod. Nothing of a player is in the world yet.
+- A refusal at stage [8] or later (§8.2) has let code of a mod have the world, and one before that can have broken another mod by an event. In both cases the session is closed, what it had queued for the screen is dropped, and a new session is made without that mod. Nothing of a player is in the world yet.
 - A mod that is at fault before the first tick would be unloaded in silence by the next batch (stage [-1]). So a chosen one is refused with its fault as the reason. When a root mod broke after a chosen one had come in, that one is refused; when it broke by itself, no chosen mod is loaded, and each is named.
-- `StartReport.LeftOut` names each mod that was left out, with its kind (not on the disk, off after an error, refused, needs another one), the reason and the version. `StartReport.CameAlong` names what runs only because another mod needs it. A chosen mod never keeps the scene from starting.
+- `StartReport.LeftOut` names each mod that was left out, with its kind (not on the disk, off after an error, refused, needs another one), the reason and the version. `StartReport.CameAlong` names what runs only because another mod needs it. `StartReport.Warnings` also holds what the tries that were given up may have left in the process. A chosen mod never keeps the scene from starting.
+- The folder of the mods is read once for a start. When the folder of a chosen mod holds another mod by the time it is loaded, the chosen one is refused and the session is made anew.
 - The root mods come first. So a root mod that names a chosen mod as an optional dependency starts without it, as if it were absent; no shipped root mod does (ledger F-120).
 
 `EngineComposer.Probe` asks what can be asked without a session: the native library, the folder of the mods, the root mods and the assemblies they need. `StartWithChosenModsTests` and `ScenesInARowTests` hold this.
@@ -805,7 +806,7 @@ The realized suites (`tests/DualFrontier.Modding.Tests/`): capability registry e
 | `ContractTypeInRegularMod` | M4 | Regular mod exports `IModContract`/`IEvent` types (Phase E, D-4). |
 | `BridgeReplacementConflict` | M6 | Two mods replace the same FQN, both in the batch or one of them already active (Phase H, §6.2). |
 | `ProtectedSystemReplacement` | M6 | `replaces` names a system not `Replaceable = true` (§6.2). |
-| `UnknownSystemReplacement` | M6 | `replaces` names an FQN found in no loaded assembly (§6.2). |
+| `UnknownSystemReplacement` | M6 | `replaces` names an FQN found in no assembly of the engine, of an active mod or of the batch (§6.2). |
 | `MissingManagedStorageAttribute` | К8.3+К8.4 | `RegisterManagedComponent<T>` without `[ManagedStorage]` — caught at registration before the store is created (§4.1). |
 | `FastTierContractViolation` | К10.2 | Fast-tier subscriber violates the bounded-execution contract (tier semantics: [EVENT_BUS.md](./EVENT_BUS.md)). |
 | `BusTierMismatch` | К10.2 | Manifest tier-specific capability vs the event type's `[EventTier]` disagree (§3.2). |

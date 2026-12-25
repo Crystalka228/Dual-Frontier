@@ -27,7 +27,7 @@ internal sealed class ChosenMods
     // What this start has refused, by id. It only grows.
     private readonly Dictionary<string, ModLeftOut> _refused = new(StringComparer.Ordinal);
 
-    // From the tries that were given up: what of them may have stayed.
+    // Of what was tried and given up: what may have stayed.
     private readonly List<ValidationWarning> _leftBehind = new();
     private readonly List<ValidationWarning> _warnings = new();
 
@@ -73,6 +73,8 @@ internal sealed class ChosenMods
             PipelineResult result = pipeline.Apply(PathsOf(batch, discovery));
             if (result.Success)
             {
+                if (RefuseThoseOfAnotherId(batch, RunningBesideTheRootMods(pipeline), discovery))
+                    return false;
                 _warnings.AddRange(result.Warnings);
                 before = batch[^1];
                 continue;
@@ -82,7 +84,9 @@ internal sealed class ChosenMods
             RefuseThoseAtFault(result, batch, discovery, isOneGroup: _oneByOne || _choice.Groups.Count == 1);
 
             // Nothing of a player is in the world yet, so a new one is the clean way to be rid of what was written.
-            if (result.WorldMayHaveChanged)
+            // No mod was at fault before the batch, so one that is now broke on it, and would stay broken in this
+            // session.
+            if (result.WorldMayHaveChanged || pipeline.GetModsAtFault().Count > 0)
                 return false;
         }
     }
@@ -114,6 +118,22 @@ internal sealed class ChosenMods
             leftOut[group[^1]] = new ModLeftOut(
                 group[^1], ModLeftOut.NeedsAnother, _sceneAtFault, Find(group[^1], discovery).Manifest.Version);
         return new StartReport(warnings, discovery.Problems) { LeftOut = new List<ModLeftOut>(leftOut.Values) };
+    }
+
+    /// <summary>
+    /// Keeps for the report what a refused batch or a session that was given up may have left in the process, each
+    /// warning once.
+    /// </summary>
+    public void KeepWhatMayHaveStayed(IReadOnlyList<ValidationWarning> warnings)
+    {
+        foreach (ValidationWarning warning in warnings)
+        {
+            if (warning.Kind is ValidationWarningKind.UnloadIncomplete or ValidationWarningKind.MemoryNotReleased
+                && !_leftBehind.Contains(warning))
+            {
+                _leftBehind.Add(warning);
+            }
+        }
     }
 
     private ModOffRecord? OffRecordOf(string modId)
@@ -182,15 +202,34 @@ internal sealed class ChosenMods
         return true;
     }
 
+    /// <summary>
+    /// Refuses each mod of a loaded batch that does not run: the pipeline has read its folder anew, and by then another
+    /// mod lay there. True when there is one. What came in instead is nobody's choice, so the session cannot be used.
+    /// </summary>
+    private bool RefuseThoseOfAnotherId(List<string> batch, HashSet<string> running, ModDiscovery discovery)
+    {
+        bool isAny = false;
+        foreach (string modId in batch)
+        {
+            if (running.Contains(modId))
+                continue;
+            Refuse(
+                modId, $"while the scene started, another mod came to lie in '{Find(modId, discovery).Path}'", discovery);
+            isAny = true;
+        }
+        return isAny;
+    }
+
     private void RefuseThoseAtFault(
         PipelineResult result, List<string> batch, ModDiscovery discovery, bool isOneGroup)
     {
         var reasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var all = new List<string>();
+        HashSet<string> hasAnotherFault = ThoseWithMoreThanAConflict(result, batch, discovery);
         foreach (ValidationError error in result.Errors)
         {
             all.Add(error.Message);
-            if (NamedBy(error, batch, discovery) is not { } modId)
+            if (NamedBy(error, batch, discovery) is not { } modId || IsTheFaultOfTheOther(error, modId))
                 continue;
             if (!reasons.TryGetValue(modId, out List<string>? ofTheMod))
                 reasons[modId] = ofTheMod = new List<string>();
@@ -216,6 +255,31 @@ internal sealed class ChosenMods
             Refuse(batch[^1], string.Join("; ", all), discovery);
         else
             _oneByOne = true;
+
+        // A conflict names both sides alike. It is no reason against a mod whose rival cannot come in anyway, nor
+        // against one that the rival builds on: the rival knew of it, and not the other way round. An active rival
+        // stays, so there it is one.
+        bool IsTheFaultOfTheOther(ValidationError error, string modId)
+        {
+            if (!IsConflict(error) || error.ConflictingModId is not { } rival || !batch.Contains(rival))
+                return false;
+            return hasAnotherFault.Contains(rival) || NeedsOneOf([modId], rival, discovery);
+        }
+    }
+
+    private static bool IsConflict(ValidationError error)
+        => error.Kind is ValidationErrorKind.WriteWriteConflict or ValidationErrorKind.BridgeReplacementConflict;
+
+    private static HashSet<string> ThoseWithMoreThanAConflict(
+        PipelineResult result, List<string> batch, ModDiscovery discovery)
+    {
+        var modIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (ValidationError error in result.Errors)
+        {
+            if (!IsConflict(error) && NamedBy(error, batch, discovery) is { } modId)
+                modIds.Add(modId);
+        }
+        return modIds;
     }
 
     // A mod that could not be read or loaded is named by its path.
@@ -232,6 +296,7 @@ internal sealed class ChosenMods
         return null;
     }
 
+    // Directly or through others. An optional one counts: types can be built on it, and then its fault shows as theirs.
     private static bool NeedsOneOf(IReadOnlyCollection<string> others, string modId, ModDiscovery discovery)
     {
         // A mod that is seen is not asked again, so the walk ends whatever the manifests say.
@@ -242,7 +307,7 @@ internal sealed class ChosenMods
         {
             foreach (ModDependency needed in Find(next, discovery).Manifest.Dependencies)
             {
-                if (needed.IsOptional || !seen.Add(needed.ModId))
+                if (!seen.Add(needed.ModId))
                     continue;
                 foreach (string other in others)
                 {
@@ -259,15 +324,6 @@ internal sealed class ChosenMods
     private void Refuse(string modId, string reason, ModDiscovery discovery)
         => _refused[modId] = new ModLeftOut(
             modId, ModLeftOut.Refused, reason, Find(modId, discovery).Manifest.Version);
-
-    private void KeepWhatMayHaveStayed(IReadOnlyList<ValidationWarning> warnings)
-    {
-        foreach (ValidationWarning warning in warnings)
-        {
-            if (warning.Kind is ValidationWarningKind.UnloadIncomplete or ValidationWarningKind.MemoryNotReleased)
-                _leftBehind.Add(warning);
-        }
-    }
 
     private static HashSet<string> IdsOf(IReadOnlyList<IReadOnlyList<string>> groups)
     {

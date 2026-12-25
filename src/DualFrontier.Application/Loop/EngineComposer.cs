@@ -10,8 +10,10 @@ using DualFrontier.Contracts.Modding;
 using DualFrontier.Contracts.Sdk;
 using DualFrontier.Contracts.Services;
 using DualFrontier.Core.Bus;
+using DualFrontier.Core.Diagnostics;
 using DualFrontier.Core.ECS;
 using DualFrontier.Core.Interop;
+using DualFrontier.Core.Modding;
 using DualFrontier.Core.Scheduling;
 
 namespace DualFrontier.Application.Loop;
@@ -78,29 +80,47 @@ internal static class EngineComposer
         {
             EngineSession session = Compose(
                 bridge, manifest, distributionRoot, shutdownHooks, out ModIntegrationPipeline pipeline);
-            bool composed = false;
+            bool hasThrown = true;
             try
             {
                 // Read once: what the disk does meanwhile cannot make the tries go on.
                 found ??= FindMods(manifest, distributionRoot, chosen.AreNone);
                 IReadOnlyList<ValidationWarning> warnings = LoadRootMods(pipeline, found);
-                if (chosen.TryLoad(pipeline, found.Discovery))
-                {
+                bool canBeUsed = chosen.TryLoad(pipeline, found.Discovery);
+                if (canBeUsed)
                     session.NoteStart(chosen.Report(warnings, found.Discovery));
-                    composed = true;
+                hasThrown = false;
+                if (canBeUsed)
                     return session;
-                }
             }
             finally
             {
                 // The caller gets no session to dispose, and the session owns the native world. Not a catch: a
                 // caller says why in the filter of its own catch, which runs before this and not after it, and a
                 // shutdown that misses its fence ends the process here.
-                if (!composed) session.Dispose();
+                if (hasThrown) CloseBehindAnException(session, shutdownHooks?.Log ?? EngineLog.Shared);
             }
+
+            chosen.KeepWhatMayHaveStayed(session.Close().Warnings);
 
             // What the closed session has queued would be drawn into the next one.
             bridge.DrainCommands(static _ => { });
+        }
+    }
+
+    // The exception on its way says why the scene does not start. One of the shutdown would take its place.
+    private static void CloseBehindAnException(EngineSession session, EngineLog log)
+    {
+        try
+        {
+            session.Close();
+        }
+        catch (Exception ex)
+        {
+            log.Write(
+                EngineLogLevel.Error, "shutdown",
+                $"The session of a start that failed was not closed to its end: {ExceptionText.Describe(ex)}",
+                mark: "[SHUTDOWN][ERROR]");
         }
     }
 
@@ -109,13 +129,16 @@ internal static class EngineComposer
     /// assemblies they need. A host asks before it opens a window. <see cref="CreateSession"/> asks all of it again,
     /// because the folder can change in between.
     /// </summary>
+    /// <param name="manifest">The distribution definition.</param>
+    /// <param name="distributionRoot">The directory the manifest was found in.</param>
+    /// <param name="abiVersion">Test seam: replaces the question to the native library for its version.</param>
     /// <exception cref="CannotStartException">The folder of the game does not allow a start.</exception>
-    internal static void Probe(DistributionManifest manifest, string distributionRoot)
+    internal static void Probe(DistributionManifest manifest, string distributionRoot, Func<int>? abiVersion = null)
     {
         if (manifest is null) throw new ArgumentNullException(nameof(manifest));
         if (distributionRoot is null) throw new ArgumentNullException(nameof(distributionRoot));
 
-        DualFrontier.Core.Interop.Bootstrap.RequireCompatibleAbi(NativeMethods.df_abi_version);
+        DualFrontier.Core.Interop.Bootstrap.RequireCompatibleAbi(abiVersion ?? NativeMethods.df_abi_version);
         FindMods(manifest, distributionRoot, noneChosen: true);
     }
 
@@ -146,13 +169,14 @@ internal static class EngineComposer
             graph.AddSystem(s);
         graph.Build();
 
-        // The native graph, the wake registry and the compute slots are process-wide, so a second session in one
-        // process would inherit the first one's. The graph covers the core systems only; mod systems are
-        // not mirrored into it, and the managed scheduler runs every tick. The slots are reset here and not at the
+        // The native graph, the wake registry, the compute slots and the list of dispatches are process-wide, so a
+        // second session in one process would inherit the first one's. The graph covers the core systems only; mod
+        // systems are not mirrored into it, and the managed scheduler runs every tick. The slots are reset here and not at the
         // end of a session, whose fence asks whether one is in flight and ends the process then.
         SystemGraphInterop.Clear();
         WakeRegistryInterop.Clear();
         PipelineSlotInterop.Reset();
+        PhaseComputeInterop.Reset();
         for (uint i = 0; i < coreSystems.Count; i++)
         {
             SystemBase s = coreSystems[(int)i];

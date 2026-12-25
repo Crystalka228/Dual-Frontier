@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Distribution;
 using DualFrontier.Application.Loop;
@@ -38,6 +39,8 @@ namespace DualFrontier.Modding.Tests.Loop;
 [Collection("GameLoopSerial")]
 public sealed class EngineSessionTransactionTests
 {
+    private const string HotReload = "\"hotReload\": true";
+
     /// <summary>
     /// Composes a session over an EMPTY root-mod set. The shutdown transaction is an engine
     /// concern -- the fence, the teardown order, the abort path -- and none of it depends on
@@ -175,6 +178,101 @@ public sealed class EngineSessionTransactionTests
         GC.KeepAlive(held);
     }
 
+    /// <summary>What has not ended must not look as if it had, whoever asks for the second time.</summary>
+    [Fact]
+    public void Close_AfterAStepThatThrew_ThrowsTheSameAgain()
+    {
+        var steps = new List<ShutdownStep>();
+        EngineSession session = NewSession(new ShutdownTransactionHooks
+        {
+            OnStep = step =>
+            {
+                steps.Add(step);
+                if (step == ShutdownStep.WorldDisposed)
+                    throw new InvalidOperationException("the end went wrong");
+            },
+        });
+        Action close = () => session.Close();
+
+        InvalidOperationException first = close.Should().Throw<InvalidOperationException>().Which;
+        int afterFirst = steps.Count;
+
+        close.Should().Throw<InvalidOperationException>().Which.Should().BeSameAs(first);
+        steps.Should().HaveCount(afterFirst, "no step runs twice");
+    }
+
+    /// <summary>
+    /// The window closes while the menu waits for the memory of a mod that has left. Nobody waits for it any more, but
+    /// one that keeps its memory is named all the same, and only that one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Close_WhileTheMenuWaitsForMemory_NamesTheModThatKeepsIt(bool isKept)
+    {
+        using var game = new ScenesOnDisk();
+        game.Write(
+            ScenesOnDisk.GoodOne, typeof(ScenesOnDisk.QuietEntry), [typeof(ScenesOnDisk.BusySystem)], needs: null,
+            more: HotReload);
+        EngineSession session = game.Start(new PresentationBridge(), [ScenesOnDisk.GoodOne]);
+        IMod? held = isKept ? ScenesOnDisk.InstanceOf(session, ScenesOnDisk.GoodOne) : null;
+        CommitUntil(session, ModChangeStage.WaitingForMemory, ScenesOnDisk.GoodOne);
+
+        SessionEnd end = session.Close();
+
+        end.UnloadedMods.Should().Be(0);
+        end.ModsThatKeptTheirMemory.Should().Equal(isKept ? [ScenesOnDisk.GoodOne] : []);
+        GC.KeepAlive(held);
+    }
+
+    /// <summary>
+    /// The commit has exchanged the mods and not released the old one yet. The native part of that asks whether the
+    /// simulation is paused, and other code may have said that it is not.
+    /// </summary>
+    [Fact]
+    public void Close_InTheMiddleOfAnExchange_ReleasesTheOldModWithThePauseSet()
+    {
+        using var game = new ScenesOnDisk();
+        foreach (string modId in new[] { ScenesOnDisk.GoodOne, ScenesOnDisk.GoodTwo })
+        {
+            game.Write(
+                modId, typeof(ScenesOnDisk.QuietEntry), [typeof(ScenesOnDisk.BusySystem)], needs: null, more: HotReload);
+        }
+        bool before = ModUnloadInterop.IsSimPaused();
+        try
+        {
+            EngineSession session = game.Start(new PresentationBridge(), [ScenesOnDisk.GoodOne]);
+            CommitUntil(session, ModChangeStage.Unloading, ScenesOnDisk.GoodOne, ScenesOnDisk.GoodTwo);
+            ScenesOnDisk.RunningIn(session).Should().Equal(ScenesOnDisk.GoodTwo);
+            ModUnloadInterop.SetSimPaused(false);
+
+            SessionEnd end = session.Close();
+
+            end.Warnings.Should().BeEmpty();
+        }
+        finally
+        {
+            ModUnloadInterop.SetSimPaused(before);
+        }
+    }
+
+    /// <summary>The last code of a mod can be the first that needs a type of its library.</summary>
+    [Fact]
+    public void Close_LetsAModFindItsLibraryInItsLastCode()
+    {
+        using var game = new ScenesOnDisk();
+        game.CopyTheWeather();
+        game.Write(
+            ScenesOnDisk.GoodOne, typeof(NeedsItsLibraryAtTheEnd), [], needs: WeatherOnDisk.Contracts);
+        EngineSession session = game.Start(new PresentationBridge(), [ScenesOnDisk.GoodOne]);
+        NeedsItsLibraryAtTheEnd.Found = 0;
+
+        SessionEnd end = session.Close();
+
+        end.Warnings.Should().BeEmpty();
+        NeedsItsLibraryAtTheEnd.Found.Should().Be(1);
+    }
+
     /// <summary>A mod can put a handler on the shared context, and what that throws costs memory and not the end.</summary>
     [Fact]
     public void Close_WhenTheSharedContextIsNotReleasedCleanly_WarnsAndGoesOn()
@@ -248,6 +346,32 @@ public sealed class EngineSessionTransactionTests
     /// <summary>Queued, and never delivered, because no phase follows.</summary>
     [Deferred]
     private sealed record Forgotten : IEvent;
+
+    // Switches the mods and steps the commit until the given step is the next one.
+    private static void CommitUntil(EngineSession session, ModChangeStage stage, params string[] toggled)
+    {
+        session.Controller.BeginEditing();
+        foreach (string modId in toggled)
+            session.Controller.Toggle(modId).Should().Be(ToggleResult.Toggled);
+        session.Controller.BeginCommit().Should().BeTrue();
+        for (int i = 0; i < 1000 && session.Controller.Progress?.Step.Stage != stage; i++)
+        {
+            Thread.Sleep(1);
+            session.Controller.Update();
+        }
+        session.Controller.Progress!.Value.Step.Stage.Should().Be(stage);
+    }
+
+    public abstract class NeedsItsLibraryAtTheEnd : ScenesOnDisk.QuietEntry
+    {
+        internal static int Found { get; set; }
+
+        public override void Unload()
+        {
+            StartWithChosenModsTests.EventOf(this);
+            Found++;
+        }
+    }
 }
 
 /// <summary>

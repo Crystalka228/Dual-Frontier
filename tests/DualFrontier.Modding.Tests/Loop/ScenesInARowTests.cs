@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
 using AwesomeAssertions;
@@ -80,6 +81,30 @@ public sealed class ScenesInARowTests
         finally
         {
             PipelineSlotInterop.Reset();
+        }
+    }
+
+    /// <summary>
+    /// The list has no owner in the engine yet. A scene would find in it what an earlier one had asked for.
+    /// </summary>
+    [Fact]
+    public void ASceneThatLeftAComputeDispatch_DoesNotGiveItToTheNext()
+    {
+        // The list only compares the address.
+        const nint Slot = 64;
+        using var game = new ScenesOnDisk();
+        try
+        {
+            df_scheduler_register_compute_dispatch(Slot, 0, 0, 1, 1, 1).Should().Be(1);
+            df_scheduler_compute_dispatch_count(Slot).Should().Be(1);
+
+            using EngineSession next = game.Start(new PresentationBridge());
+
+            df_scheduler_compute_dispatch_count(Slot).Should().Be(0);
+        }
+        finally
+        {
+            PhaseComputeInterop.Reset();
         }
     }
 
@@ -171,6 +196,13 @@ public sealed class ScenesInARowTests
         hasRefused.Should().Contain(wrong.Keys);
         stateOf.Count.Should().BeGreaterThan(3);
     }
+
+    [DllImport("DualFrontier.Core.Native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int df_scheduler_register_compute_dispatch(
+        nint slot, nint pipeline, nint descriptorSet, int x, int y, int z);
+
+    [DllImport("DualFrontier.Core.Native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int df_scheduler_compute_dispatch_count(nint slot);
 }
 
 /// <summary>What one scene was, in words, so that two of them can be compared.</summary>
@@ -486,7 +518,7 @@ public sealed class ScenesOnDisk : IDisposable
             }
         }
 
-        public void Unload() { }
+        public virtual void Unload() { }
     }
 
     public abstract class EntryThatCannotBeMade : QuietEntry
@@ -507,7 +539,10 @@ public sealed class ScenesOnDisk : IDisposable
         }
     }
 
-    /// <summary>Makes an entity at its start and one in every fifth tick, and shows each.</summary>
+    /// <summary>
+    /// Makes an entity at its start and one in every fifth tick, and shows each. Not in the first tick: the Weather makes
+    /// one there, the systems of a phase run at the same time, and the ids go to whoever comes first.
+    /// </summary>
     [SystemAccess(reads: new Type[0], writes: new Type[0])]
     public abstract class BusySystem : ISimulationSystem
     {
@@ -516,7 +551,7 @@ public sealed class ScenesOnDisk : IDisposable
 
         public void Tick(ISystemContext context)
         {
-            if (context.CurrentTick % 5 == 0)
+            if (context.CurrentTick % 5 == 1)
                 context.ShowEntitySprite(context.CreateEntity(), 2f, 2f);
         }
 

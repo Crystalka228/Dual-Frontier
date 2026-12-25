@@ -321,7 +321,7 @@ public sealed class StartWithChosenModsTests : IDisposable
     private void WriteASender(string modId)
         => _game.Write(modId, typeof(SenderAtItsStart), [], needs: WeatherOnDisk.Contracts, more: Capability("publish"));
 
-    private static string Capability(string verb)
+    internal static string Capability(string verb)
         => $"\"capabilities\": {{ \"required\": [\"mod.{WeatherOnDisk.Contracts}.{verb}:{WeatherEvent}\"] }}";
 
     /// <summary>Its handler throws, and the bus holds that against the mod.</summary>
@@ -359,7 +359,7 @@ public sealed class StartWithChosenModsTests : IDisposable
         public void OnDispose() { }
     }
 
-    private static Type EventOf(IMod mod)
+    internal static Type EventOf(IMod mod)
         => AssemblyLoadContext.GetLoadContext(mod.GetType().Assembly)!
             .LoadFromAssemblyName(new AssemblyName(WeatherOnDisk.Contracts)).GetType(WeatherEvent, throwOnError: true)!;
 }

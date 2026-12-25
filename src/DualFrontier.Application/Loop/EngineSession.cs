@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using DualFrontier.Application.Bus;
 using DualFrontier.Application.Modding;
@@ -129,6 +130,7 @@ internal sealed class EngineSession : IDisposable
     private EngineProbe? _probe;
     private bool _isClosed;
     private SessionEnd _end = SessionEnd.Nothing;
+    private ExceptionDispatchInfo? _whyItDidNotEnd;
 
     public EngineSession(
         NativeWorld world,
@@ -292,14 +294,31 @@ internal sealed class EngineSession : IDisposable
     /// <summary>
     /// Runs the shutdown transaction and says what it dropped and what warned. The same goes to the log, with
     /// one closing line that is written only when every step has run. A second call does nothing and gives the
-    /// answer of the first. The thread that owns the session calls it, and that need not be the one that made it.
+    /// answer of the first; when a step threw, the later ones have not run, and it throws the same again. The thread
+    /// that owns the session calls it, and that need not be the one that made it.
     /// </summary>
     public SessionEnd Close()
     {
         if (_isClosed)
+        {
+            _whyItDidNotEnd?.Throw();
             return _end;
+        }
         _isClosed = true;
 
+        try
+        {
+            return RunTheShutdown();
+        }
+        catch (Exception ex)
+        {
+            _whyItDidNotEnd = ExceptionDispatchInfo.Capture(ex);
+            throw;
+        }
+    }
+
+    private SessionEnd RunTheShutdown()
+    {
         // S1 and S2: stop the intake, then the fence. Its two waits share one deadline, so the
         // second gets what the first left.
         TimeSpan deadline = _hooks?.FenceDeadline ?? DefaultFenceDeadline;
@@ -333,6 +352,9 @@ internal sealed class EngineSession : IDisposable
         _pipeline.Pause();
         int unloadedMods = _pipeline.GetActiveMods().Count;
         warnings.AddRange(_pipeline.UnloadAll());
+
+        // Nothing runs any more that could hold the memory of a mod by right.
+        _pipeline.NameThoseStillInMemory(warnings);
         Step(ShutdownStep.ModsUnloaded);
 
         // Behind the regular mods, whose types are built on those of the shared ones.

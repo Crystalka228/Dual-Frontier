@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2B1 2026-12-24: F-43 and F-98 have a dated line; F-120 is new.'
+  last_review_event: 'UI_2B1 2026-12-24: F-120 and F-121 received; F-43 and F-98 have a dated line.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
