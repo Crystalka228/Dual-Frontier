@@ -94,7 +94,7 @@ public sealed record PipelineResult(
 /// the thread that draws can do the work. No other change can begin before such a one has ended.
 /// </para>
 /// </summary>
-internal sealed class ModIntegrationPipeline
+internal sealed class ModIntegrationPipeline : ILoadedMods
 {
     // Stands for the mod in an error that belongs to the batch as a whole.
     private const string GraphPseudoId = "<graph>";
@@ -229,7 +229,7 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>The ids of the active mods at fault, which the next <see cref="Apply"/> unloads.</summary>
-    internal IReadOnlyList<string> GetModsAtFault()
+    public IReadOnlyList<string> GetModsAtFault()
     {
         var active = new List<string>();
         foreach (string modId in _faultHandler.GetFaultedMods())
@@ -246,7 +246,7 @@ internal sealed class ModIntegrationPipeline
     /// Not inlined, so that no frame keeps a mod reachable while its memory is waited for.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal IReadOnlyList<string> InOrderOfLeaving(IReadOnlyCollection<string> modIds)
+    public IReadOnlyList<string> InOrderOfLeaving(IReadOnlyCollection<string> modIds)
     {
         var wanted = new HashSet<string>(modIds, StringComparer.Ordinal);
         var asked = new HashSet<string>(StringComparer.Ordinal);
@@ -297,7 +297,7 @@ internal sealed class ModIntegrationPipeline
     /// <summary>The same for manifests that the caller holds, by the ids of their mods.</summary>
     /// <param name="arriving">The mods that come in, with the manifests of <see cref="ManifestAtLoad"/>.</param>
     /// <param name="staying">The other mods that will be active, regular and shared.</param>
-    internal IReadOnlyList<ValidationError> JudgeManifests(
+    public IReadOnlyList<ValidationError> JudgeManifests(
         IReadOnlyDictionary<string, ModManifest> arriving, IReadOnlyDictionary<string, ModManifest> staying)
         => ManifestRules.Judge(arriving, staying, _kernelCapabilities);
 
@@ -306,7 +306,7 @@ internal sealed class ModIntegrationPipeline
     /// that was loaded once stays loaded, also after a refused batch. Null when the id of the mod belongs to
     /// such a one from another place, so that only a restart frees it.
     /// </summary>
-    internal ModManifest? ManifestAtLoad(DiscoveredModInfo mod)
+    public ModManifest? ManifestAtLoad(DiscoveredModInfo mod)
     {
         if (_loader.TryGetLoadedShared(mod.Manifest.Id) is not { } resident)
             return mod.Manifest;
@@ -327,7 +327,7 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>The fault of a mod, or that with which it was unloaded; null when it has none.</summary>
-    internal ModFault? GetLastFault(string modId) => _faultHandler.GetLastFault(modId);
+    public ModFault? GetLastFault(string modId) => _faultHandler.GetLastFault(modId);
 
     /// <summary>Allows changes to the mod set. A second call does nothing.</summary>
     public void Pause() => _isRunning = false;

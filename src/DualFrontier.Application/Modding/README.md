@@ -25,6 +25,7 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
   (`BeginApply`, `UnloadInSteps`, `BeginCommit` with an `Update` in each frame), so that the thread that draws
   can do it. While one in steps runs, every other is refused. A step is not bounded: the code of a mod in it
   runs whole.
+- `ILoadedMods` is what a choice asks about the mods that are loaded; the pipeline answers it for a scene.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,
   `ManifestRules`). While one change is tried, it remembers the mods that cannot come in: asked for on every way that
   leads to them, they would double the work with each mod. For a switch an optional dependency counts as needed when it is the one that gives a
