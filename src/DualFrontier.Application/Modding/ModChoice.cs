@@ -64,6 +64,9 @@ internal sealed class ModChoice : IStartRules
     private ModDiscovery _discovery;
     private ModWish _wish = new();
 
+    // Made anew with each look at the disk. Null until a start is asked for.
+    private StartCalculation? _calculation;
+
     // What besides the wish belongs to a choice for the next start; empty in one over what runs.
     private StartState _start = new();
 
@@ -486,17 +489,6 @@ internal sealed class ModChoice : IStartRules
 
     bool IStartRules.IsInACircle(string modId, ModWish wish) => IsInACircle(modId, wish);
 
-    bool IStartRules.IsNeededFromOutside(string modId, ModWish wish)
-    {
-        // Barred, it is asked for a capability last.
-        foreach (string dependent in DependentsOf(modId, wish.CopyWithout(modId)))
-        {
-            if (!wish.CameAlong.Contains(dependent) && !LeadsTo(modId, dependent, wish, ofOneKind: true))
-                return true;
-        }
-        return false;
-    }
-
     private bool IsForTheNextStart => _switchedOnBefore is not null;
 
     // Whether the choice holds the mod, also when a start has to go without it as things are. One that is off after an
@@ -528,6 +520,7 @@ internal sealed class ModChoice : IStartRules
 
     private void ReadDisk()
     {
+        _calculation = null;
         _onDisk.Clear();
         _held.Clear();
         foreach (DiscoveredModInfo mod in _discovery.Mods)
@@ -1380,7 +1373,7 @@ internal sealed class ModChoice : IStartRules
     // A record counts again as soon as nothing asks for its mod any more: it is not among those that are switched on
     // again, so it is not dropped with the commit, and the start will ask for it.
     private StartState StartWith(IReadOnlyCollection<string> switchedOn, HashSet<string> again)
-        => new StartCalculation(this, _discovery, _onDisk, _rootMods, _offRecordOf).WorkOut(switchedOn, again);
+        => (_calculation ??= new StartCalculation(this, _discovery, _onDisk, _rootMods, _offRecordOf)).WorkOut(switchedOn, again);
 
     private Plan PlanToTakeOutAWaitingOne(string modId)
     {

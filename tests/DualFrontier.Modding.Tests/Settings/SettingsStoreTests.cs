@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Versioning;
+using System.Text;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using DualFrontier.Application.Settings;
@@ -206,11 +207,13 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     /// <summary>A byte that is no text would come back as another character, under a key that nobody has changed.</summary>
-    [Fact]
-    public void AFileThatIsNoText_IsMovedAside_ByteForByte()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileThatIsNoText_IsMovedAside_ByteForByte(bool hasAByteOrderMark)
     {
         Directory.CreateDirectory(Folder);
-        byte[] broken = [.. "{ \"liveBackground\": false, \"note\": \"caf"u8, 0xE9, .. "\" }"u8];
+        byte[] broken = [.. hasAByteOrderMark ? Encoding.UTF8.GetPreamble() : [], .. "{ \"liveBackground\": false, \"note\": \"caf"u8, 0xE9, .. "\" }"u8];
         File.WriteAllBytes(FilePath, broken);
 
         SettingsStore store = Open();
@@ -220,6 +223,18 @@ public sealed class SettingsStoreTests : IDisposable
 
         File.ReadAllBytes(BrokenPath).Should().Equal(broken);
         Document().AsObject().ContainsKey("note").Should().BeFalse();
+    }
+
+    [Fact]
+    public void AFileWithAByteOrderMark_IsRead()
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(FilePath, """{ "language": "ru", "note": "caf\u00E9" }""", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        SettingsStore store = Open();
+
+        store.ReadProblems.Should().BeEmpty();
+        store.Current.Language.Should().Be("ru");
     }
 
     [Fact]
@@ -371,6 +386,12 @@ public sealed class SettingsStoreTests : IDisposable
         File.ReadAllText(BrokenPath).Should().Be("{ broken");
         new FileInfo(BrokenPath).LinkTarget.Should().BeNull();
     }
+
+    [UnixFact]
+    public void ALinkInAFolderThatIsALink_IsFollowedFromWhereTheFolderIs() => TheFileThatIsReadIsWritten(isTheFolderOnTheWay: false);
+
+    [UnixFact]
+    public void ALinkThatPassesAFolderThatIsALink_IsFollowedFromWhereTheFolderIs() => TheFileThatIsReadIsWritten(isTheFolderOnTheWay: true);
 
     [UnixFact]
     public void ALinkThatLeadsToItself_IsAWarning_AndStays()
@@ -592,6 +613,36 @@ public sealed class SettingsStoreTests : IDisposable
         JsonNode written = JsonNode.Parse(File.ReadAllText(target))!;
         written["transitions"]!.GetValue<bool>().Should().BeFalse();
         (written["language"]?.GetValue<string>()).Should().Be(language);
+    }
+
+    // A target that goes up starts where the folder really is, and not where the link to the folder is.
+    private void TheFileThatIsReadIsWritten(bool isTheFolderOnTheWay)
+    {
+        string dots = _temp.File("data/cfg/dots"), real = _temp.File("data/cfg/real");
+        Directory.CreateDirectory(dots);
+        Directory.CreateDirectory(real);
+        string target = Path.Combine(dots, "s.json");
+        File.WriteAllText(target, """{ "language": "ru" }""");
+        File.CreateSymbolicLink(Path.Combine(real, isTheFolderOnTheWay ? "next.json" : "settings.json"), "../dots/s.json");
+        if (isTheFolderOnTheWay)
+        {
+            Directory.CreateDirectory(Folder);
+            Directory.CreateSymbolicLink(Path.Combine(Folder, "way"), "../data/cfg/real");
+            File.CreateSymbolicLink(FilePath, "./way/next.json");
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(Folder, real);
+        }
+
+        SettingsStore store = Open();
+        store.TrySave(store.Current with { Transitions = false }, out string? failure).Should().BeTrue(failure);
+
+        SettingsStore next = Open();
+        next.Current.Language.Should().Be("ru");
+        next.Current.Transitions.Should().BeFalse("the file that is written is the one that is read");
+        Directory.GetFiles(dots).Should().Equal(target);
+        new FileInfo(FilePath).LinkTarget.Should().NotBeNull();
     }
 
     private SettingsStore Open() => new(Folder, _log);

@@ -32,10 +32,4 @@ internal interface IStartRules
 
     /// <summary>Whether the mod is a part of a circle of dependencies, and does not only lead into one.</summary>
     bool IsInACircle(string modId, ModWish wish);
-
-    /// <summary>
-    /// Whether a mod that is not only brought along needs this one and is not in a circle with it. A capability that this
-    /// one gives counts as well when no other mod can give it.
-    /// </summary>
-    bool IsNeededFromOutside(string modId, ModWish wish);
 }

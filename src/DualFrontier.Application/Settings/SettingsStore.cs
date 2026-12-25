@@ -45,8 +45,10 @@ internal sealed class SettingsStore
         AllowDuplicateProperties = false,
     };
 
-    // Without it a byte that is no text would be read as a replacement character and written back as one.
-    private static readonly UTF8Encoding s_strictText = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    // Without it a byte that is no text would be read as a replacement character and written back as one. A reader takes the
+    // byte order mark only from an encoding that writes one, and at any other it goes on with an encoding of its own that
+    // is not strict. Nothing is written with this one.
+    private static readonly UTF8Encoding s_strictText = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
 
     // The file is read by people, so a text in another alphabet stays readable.
     private static readonly JsonWriterOptions s_writerOptions = new()
@@ -423,9 +425,52 @@ internal sealed class SettingsStore
     // The file that holds the text: the player may keep it elsewhere, with a link here. A link that leads nowhere yet names
     // it too.
     private static string FileBehind(string path)
-        => new FileInfo(path).LinkTarget is null
-            ? path
-            : File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+    {
+        if (new FileInfo(path).LinkTarget is null)
+            return path;
+
+        // Step by step: a target may go up out of a folder that is a link itself. The system then starts where that link
+        // leads, and .NET would start at its name.
+        const int MostLinks = 40;
+        string full = Path.GetFullPath(path);
+        string found = Path.GetPathRoot(full)!;
+        var ahead = new Stack<string>();
+        Push(full[found.Length..]);
+        for (int links = 0; ahead.TryPop(out string? step);)
+        {
+            if (step == "..")
+            {
+                found = Path.GetDirectoryName(found) ?? found;
+                continue;
+            }
+            string next = Path.Combine(found, step);
+            if (new FileInfo(next).LinkTarget is not { } target)
+            {
+                found = next;
+                continue;
+            }
+            if (++links > MostLinks)
+                throw new IOException($"The links of '{path}' lead in a circle.");
+            if (Path.IsPathRooted(target))
+            {
+                found = Path.GetPathRoot(target)!;
+                target = target[found.Length..];
+            }
+            Push(target);
+        }
+        return found;
+
+        void Push(string steps)
+        {
+            string[] each = steps.Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            for (int i = each.Length - 1; i >= 0; i--)
+            {
+                if (each[i] != ".")
+                    ahead.Push(each[i]);
+            }
+        }
+    }
 
     // The new text goes into a file of this process first and is renamed over the old one when it is on the disk. It lies
     // beside the old one, because a rename does not reach into another file system.

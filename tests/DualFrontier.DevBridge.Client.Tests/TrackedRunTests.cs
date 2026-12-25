@@ -341,6 +341,30 @@ public sealed class TrackedRunTests : IDisposable
         state.Should().BeEquivalentTo(new { Scene = scene, Tick = tick });
     }
 
+    /// <summary>Nobody has asked for the number yet, and the one who does is the slower of the two.</summary>
+    [Fact]
+    public void AStatusThatIsKeptLate_DoesNotTakeTheTickOfAStepBack()
+    {
+        KeptRun step = Run().State, status = Run().State;
+        step.NoteTick(100);
+        status.NoteTick(50, scene: 1);
+
+        status.TakeOver(step);
+
+        status.Should().BeEquivalentTo(new { Tick = 100L, Scene = 1 });
+    }
+
+    [Fact]
+    public void ALowerTick_IsOfTheSecondScene_WhenNobodyHasAskedForTheNumber()
+    {
+        KeptRun state = Run().State;
+        state.NoteTick(1000);
+
+        state.NoteTick(5);
+
+        state.Should().BeEquivalentTo(new { Tick = 5L, Scene = 2 });
+    }
+
     [Fact]
     public void ARecordWithoutTheNumberOfTheScene_IsOlderThanEveryScene()
     {

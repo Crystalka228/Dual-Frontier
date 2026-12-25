@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Verdicts;
@@ -27,8 +28,9 @@ public sealed record KeptRun
     public long? Tick { get; set; }
 
     /// <summary>
-    /// The scene of <see cref="Tick"/>, as the engine counts them. It can be lower than that count, never higher,
-    /// because only a status tells the number; 0 when nobody knows it, as in a record without one.
+    /// The scene of <see cref="Tick"/>, as the engine counts them. It can be lower than that count, because only a
+    /// status tells the number. Once a tick is noted it is 1 at least, also before the first scene; 0 in a record
+    /// without a tick or without the number.
     /// </summary>
     public int Scene { get; set; }
 
@@ -67,8 +69,9 @@ public sealed record KeptRun
     /// </summary>
     public void NoteTick(long tick, int? scene = null)
     {
-        // The ticks of one scene only rise, so a lower one is of a later scene.
-        Scene = scene ?? (tick < Tick ? Scene + 1 : Scene);
+        // The ticks of one scene only rise, so a lower one is of a later scene. Whoever names a tick has seen a scene: with
+        // 0 another command that knows the number would win with an earlier tick of the same scene.
+        Scene = scene ?? Math.Max(1, tick < Tick ? Scene + 1 : Scene);
         Tick = tick;
     }
 

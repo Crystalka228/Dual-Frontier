@@ -52,10 +52,7 @@ public sealed class WhoIsLeftOutTests
         start.LeftOut.Should().BeEmpty();
     }
 
-    /// <summary>
-    /// The one that is taken out was off, so whoever needs it waits again. Were it still on again in the menu, the menu would
-    /// want to take out the one that waits, which the start does not know of.
-    /// </summary>
+    /// <summary>The one that is taken out was off, so that is again the reason for whoever needs it.</summary>
     [Fact]
     public void ARecordCountsAgain_ForThoseThatNeedItsMod_WhenItIsTakenOutWhileItWaits()
     {
@@ -66,7 +63,7 @@ public sealed class WhoIsLeftOutTests
         ModChoice choice = game.Open();
         choice.Switch(A);
         choice.LeftOut().Should().BeEmpty();
-        game.Put(Manifest(A, needs: ModDependency.Optional(B)));
+        game.Put(Manifest(A, needs: ModDependency.Required(Gone)));
         choice.Refresh(game.Discover(), afterRefusal: false);
         choice.LeftOut().Should().HaveCount(3);
 
@@ -75,6 +72,7 @@ public sealed class WhoIsLeftOutTests
 
         choice.SwitchedOnByThePlayer().Should().Equal(B, C);
         choice.SwitchedOnAgain().Should().BeEmpty();
+        choice.LeftOut().Should().HaveCount(2).And.OnlyContain(mod => mod.Reason.Contains(Broke.Reason));
         choice.CameAlong().Should().BeEmpty();
     }
 
@@ -173,6 +171,94 @@ public sealed class WhoIsLeftOutTests
             Manifest(C));
 
         LeftOut(game).Should().Equal((A, ModLeftOut.Refused));
+    }
+
+    /// <summary>The add-on goes for the circle, and nobody is left who stands in the way of the mod itself.</summary>
+    [Fact]
+    public void AMod_IsNotLeftOut_ForACircleThatItsAddOnCloses()
+    {
+        var game = new StartGame(switchedOn: [A, B]);
+        game.Put(
+            Manifest(Root),
+            Manifest(A, needs: ModDependency.Optional(C)),
+            Manifest(B, needs: ModDependency.Required(C)),
+            Manifest(C, needs: ModDependency.Required(A)));
+
+        LeftOut(game).Should().Equal((B, ModLeftOut.NeedsAnother));
+
+        game = Reopened(game, switchedOn: B);
+        game.Menu.Toggle(A, withOthers: true).Should().Be(ToggleResult.Toggled);
+        game.Row(A).LoadObstacles.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AMod_IsNotLeftOut_ForTheVersionOfOneThatComesOnlyWithAModThatCannotStart()
+    {
+        var game = new StartGame(switchedOn: [B, C]);
+        game.Put(
+            Manifest(Root),
+            Manifest(C, needs: ModDependency.Optional(D, Version("^2.0.0"))),
+            Manifest(B, needs: [ModDependency.Required(C), ModDependency.Required(D)]),
+            Manifest(D));
+
+        LeftOut(game).Should().Equal((B, ModLeftOut.NeedsAnother));
+
+        game = new StartGame(switchedOn: [B, C]);
+        game.Put(
+            Manifest(Root),
+            Manifest(A),
+            Manifest(B, needs: ModDependency.Optional(A, Version("^2.0.0"))),
+            Manifest(C, needs: ModDependency.Required(A, Version("^2.0.0"))));
+
+        LeftOut(game).Should().Equal((C, ModLeftOut.Refused));
+    }
+
+    /// <summary>The rival needs two that need each other, so it starts with nobody.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMod_IsNotLeftOut_ForOneThatNeverStarts(bool isItARival)
+    {
+        const string InTheWay = "tests.start.x";
+        var game = new StartGame(switchedOn: [InTheWay, B]);
+        game.Put(
+            Manifest(Root),
+            Manifest(C, needs: ModDependency.Required(D)),
+            Manifest(D, needs: ModDependency.Required(C)),
+            Manifest(InTheWay, replaces: true, needs: ModDependency.Required(C)),
+            Manifest(B, replaces: isItARival, needs: isItARival ? [] : [ModDependency.Optional(InTheWay, Version("^2.0.0"))]));
+
+        LeftOut(game).Should().Equal((InTheWay, ModLeftOut.NeedsAnother));
+
+        game = Reopened(game, switchedOn: InTheWay);
+        game.Menu.Toggle(B, withOthers: true).Should().Be(ToggleResult.Toggled);
+        game.Row(B).LoadObstacles.Should().BeEmpty();
+    }
+
+    /// <summary>One of the two rivals needs the other, so there is nothing for the player to say.</summary>
+    [Fact]
+    public void AMod_IsNotLeftOut_ForARivalThatNeedsIt()
+    {
+        var game = new StartGame(switchedOn: [A, B]);
+        game.Put(Manifest(Root), Manifest(A, replaces: true), Manifest(B, replaces: true, needs: ModDependency.Required(A)));
+
+        LeftOut(game).Should().Equal((B, ModLeftOut.Refused));
+    }
+
+    /// <summary>A mod that needs one of them does not decide for the player.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ModsThatExcludeEachOther_AllStayOut(bool isItByACircle)
+    {
+        var game = new StartGame(switchedOn: [A, B, C]);
+        game.Put(
+            Manifest(Root),
+            Manifest(A, replaces: !isItByACircle, needs: isItByACircle ? [ModDependency.Optional(B)] : []),
+            Manifest(B, replaces: !isItByACircle, needs: isItByACircle ? [ModDependency.Optional(A)] : []),
+            Manifest(C, needs: ModDependency.Required(A)));
+
+        LeftOut(game).Should().Equal((A, ModLeftOut.Refused), (B, ModLeftOut.Refused), (C, ModLeftOut.NeedsAnother));
     }
 
     [Fact]
@@ -347,8 +433,8 @@ public sealed class WhoIsLeftOutTests
     }
 
     /// <summary>
-    /// Two in a circle wait, and so does one that needs the first of them. Without the first it is the second alone that is to
-    /// blame, so the third could start and would bring the first in again.
+    /// One waits for the version of a mod that needs what it needs itself. Without that need the mod goes along, and then the
+    /// one that waited could start and would bring in again what was taken out.
     /// </summary>
     [Fact]
     public void AModThatIsTakenOut_DoesNotComeAlongAgain_ForOneThatWaited()
@@ -356,19 +442,18 @@ public sealed class WhoIsLeftOutTests
         var game = new StartGame(switchedOn: [A, B, C]);
         game.Put(
             Manifest(Root),
-            Manifest(A, needs: ModDependency.Optional(B)),
-            Manifest(B, needs: ModDependency.Required(A)),
+            Manifest(A),
+            Manifest(B, needs: [ModDependency.Required(A), ModDependency.Optional(C, Version("^2.0.0"))]),
             Manifest(C, needs: ModDependency.Required(A)));
         game.Menu.BeginEditing();
-        game.Menu.GetEditableState().Where(row => row.LoadObstacles.Count > 0).Should().HaveCount(3);
+        game.Row(B).LoadObstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsOtherVersion, C, "^2.0.0"));
 
-        game.Row(A).Switch.Others.Should().Equal(C);
+        game.Row(A).Switch.Others.Should().Equal(C, B);
         game.Menu.Toggle(A, withOthers: true).Should().Be(ToggleResult.Toggled);
 
         game.Row(A).IsPendingActive.Should().BeFalse("the player has taken it out");
-        game.Row(B).LoadObstacles.Should().Equal(new SwitchObstacle(SwitchObstacleKind.NeedsMod, A));
         game.Apply();
-        game.SwitchedOn.Should().Equal(B);
+        game.SwitchedOn.Should().BeEmpty();
     }
 
     [Fact]

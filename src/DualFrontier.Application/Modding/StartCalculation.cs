@@ -10,6 +10,12 @@ namespace DualFrontier.Application.Modding;
 /// without. The answer depends on what is switched on and on the disk alone, and not on the order in which the player has
 /// made his choice. What a mod needs and what stands in its way say the rules of the choice (<see cref="IStartRules"/>);
 /// here it is decided which mod goes.
+///
+/// <para>
+/// A switched-on mod is left out only when it cannot start beside those that start. Which one is to blame for an error is
+/// a first guess, kept simple, and what it leaves out is tried once more. Exempt are the mods of which only the player can
+/// say which one goes (<see cref="StartState.Undecided"/>): all of them stay out.
+/// </para>
 /// </summary>
 internal sealed class StartCalculation
 {
@@ -21,8 +27,18 @@ internal sealed class StartCalculation
     private readonly IReadOnlySet<string> _rootMods;
     private readonly Func<string, ModOffRecord?>? _offRecordOf;
 
+    // The mods that a guess does not leave out: the root mods, and those that a start was found for.
+    private IReadOnlySet<string> _staying;
+
     // The mods that the required dependencies bring in whatever gives a capability.
     private readonly HashSet<string> _foreseen = new(StringComparer.Ordinal);
+
+    // What becomes of each switched-on mod beside the root mods alone.
+    private readonly Dictionary<string, StartState> _alone = new(StringComparer.Ordinal);
+
+    // The same for all that were asked for, by the id and the mods whose records do not count. Each row of the menu asks for
+    // all that are switched on. The disk stays the same meanwhile.
+    private readonly Dictionary<string, StartState> _aloneBefore = new(StringComparer.Ordinal);
 
     private StartState _start = new();
 
@@ -42,14 +58,60 @@ internal sealed class StartCalculation
         _discovery = discovery;
         _onDisk = onDisk;
         _rootMods = rootMods;
+        _staying = rootMods;
         _offRecordOf = offRecordOf;
     }
 
-    /// <summary>The start for what is switched on. Each turn bars at least one more mod, so it ends.</summary>
+    /// <summary>The start for what is switched on.</summary>
     /// <param name="switchedOn">What the player has switched on.</param>
     /// <param name="again">The mods whose record of an error counts no more.</param>
-    public StartState WorkOut(IEnumerable<string> switchedOn, HashSet<string> again)
+    public StartState WorkOut(IReadOnlyCollection<string> switchedOn, HashSet<string> again)
     {
+        _alone.Clear();
+        foreach (string modId in switchedOn)
+        {
+            string key = $"{modId} {string.Join(' ', again)}";
+            if (!_aloneBefore.TryGetValue(key, out StartState? alone))
+                _aloneBefore[key] = alone = Guess([modId], again, _rootMods, isAllOrNothing: true);
+            _alone[modId] = alone;
+        }
+
+        // Each round brings in one more of the switched-on mods at least. The last guess gives the reasons: they name what
+        // starts, and not what was in the way before.
+        StartState start = Guess(switchedOn, again, _rootMods);
+        for (int round = 0; round < switchedOn.Count && StartWithMore(start) is { } larger; round++)
+            start = Guess(switchedOn, again, larger.Wish.Chosen);
+        return start;
+    }
+
+    // A start of the switched-on mods that start and of one or more that were left out; null when there is none. A mod that
+    // only the player can decide about does not come in, and not as what another one needs either.
+    private StartState? StartWithMore(StartState start)
+    {
+        StartState? larger = null;
+        var starting = new HashSet<string>(start.Wish.Chosen, StringComparer.Ordinal);
+        starting.ExceptWith(start.Wish.CameAlong);
+        foreach (string modId in new SortedSet<string>(start.LeftOut.Keys, StringComparer.Ordinal))
+        {
+            // What the disk lacks when a mod is alone it lacks in company too. An error can be another one there.
+            if (_alone[modId] is { LeftOut.Count: > 0, HadAnError: false })
+                continue;
+            starting.Add(modId);
+            StartState tried = Guess(starting, start.Again, _rootMods, isAllOrNothing: true);
+            if (tried.LeftOut.Count == 0 && !tried.Wish.Chosen.Overlaps(start.Undecided))
+                larger = tried;
+            else
+                starting.Remove(modId);
+        }
+        return larger;
+    }
+
+    // Each turn bars at least one more mod, so it ends. When only a start with all of them is wanted, it ends with the first
+    // that is left out.
+    private StartState Guess(
+        IEnumerable<string> switchedOn, HashSet<string> again, IReadOnlySet<string> staying, bool isAllOrNothing = false)
+    {
+        _staying = staying;
         _start = new StartState { Again = again };
         var wanted = new SortedSet<string>(switchedOn, StringComparer.Ordinal);
         wanted.ExceptWith(_rootMods);
@@ -73,7 +135,8 @@ internal sealed class StartCalculation
             _start.Wish.Chosen.UnionWith(wanted);
             Foresee(wanted);
         }
-        while (LeaveOutThoseInNeed(wanted, _start.Wish) || BarTheRefused(wanted, _start.Wish));
+        while ((LeaveOutThoseInNeed(wanted, _start.Wish) || BarTheRefused(wanted, _start.Wish))
+            && !(isAllOrNothing && _start.LeftOut.Count > 0));
 
         // The choice that comes out of it is asked for further switches, and then nothing is foreseen any more.
         _foreseen.Clear();
@@ -143,18 +206,15 @@ internal sealed class StartCalculation
             if (ToBlameFor(error, wish) is not { } modId)
                 continue;
             Blame order = OrderOf(error, modId, wish);
+            if (order > first)
+                continue;
             if (order < first)
-            {
-                first = order;
                 refused.Clear();
-            }
-            if (order == first)
-                refused.Add((modId, error));
+            first = order;
+            refused.Add((modId, error));
         }
-        refused = ThoseThatHangOnNoOther(refused);
 
         // One mod can have several errors, and the first is enough.
-        int barredBefore = _start.Barred.Count;
         foreach ((string modId, ValidationError error) in refused)
         {
             if (_start.Barred.ContainsKey(modId))
@@ -164,27 +224,11 @@ internal sealed class StartCalculation
                 LeaveOut(modId, kind, error.Message, _rules.ObstacleOf(error, modId, wish));
             else
                 _start.Barred.Add(modId, error.Message);
+            if (first == Blame.OnlyThePlayerCanSay)
+                _start.Undecided.Add(modId);
         }
-        return _start.Barred.Count > barredBefore;
-    }
-
-    // Those first where the other mod of the error is not to blame for one itself: when that one is gone, nothing may be
-    // left to say against this one. All of them when each hangs on another.
-    private static List<(string ModId, ValidationError Error)> ThoseThatHangOnNoOther(
-        List<(string ModId, ValidationError Error)> refused)
-    {
-        var blamed = new HashSet<string>(StringComparer.Ordinal);
-        foreach ((string modId, ValidationError _) in refused)
-            blamed.Add(modId);
-
-        var first = new List<(string ModId, ValidationError Error)>();
-        foreach ((string modId, ValidationError error) in refused)
-        {
-            string? other = error.ModId == modId ? error.ConflictingModId : error.ModId;
-            if (other is null || other == modId || !blamed.Contains(other))
-                first.Add((modId, error));
-        }
-        return first.Count > 0 ? first : refused;
+        _start.HadAnError |= refused.Count > 0;
+        return refused.Count > 0;
     }
 
     // Whether another mod can take the error away. What a mod would give that is named and is not in the start is not known,
@@ -203,11 +247,10 @@ internal sealed class StartCalculation
         return false;
     }
 
-    // The mod that goes for an error. A root mod does not go, so there it is the other one; null when both are root mods.
+    // The mod that goes for an error. One that stays does not go, so there it is the other one; null when both stay.
     // Of two that replace the same system one that the player has switched on stays when the other only came along, and
     // one stays when both did. One that came along only to give a capability goes when it is of the wrong version, because
-    // another mod can give it too. Else the mod that asks for the version goes, also when the other one needs it in turn
-    // and goes with it, although it could start alone: which of the two he wants only the player can say.
+    // another mod can give it too. Else the mod that asks for the version goes.
     private string? ToBlameFor(ValidationError error, ModWish wish)
     {
         string? partner = error.ConflictingModId;
@@ -216,7 +259,7 @@ internal sealed class StartCalculation
         if (partner is null || partner == error.ModId || !CanGo(partner))
             return error.ModId;
         if (error.Kind == ValidationErrorKind.IncompatibleVersion
-            && wish.CameAlong.Contains(partner) && !_foreseen.Contains(partner) && IsOptionalFor(error.ModId, partner))
+            && wish.CameAlong.Contains(partner) && !_foreseen.Contains(partner))
             return partner;
         if (error.Kind != ValidationErrorKind.BridgeReplacementConflict)
             return error.ModId;
@@ -228,49 +271,24 @@ internal sealed class StartCalculation
             : cameAlong;
         return goes ? error.ModId : null;
 
-        bool IsOptionalFor(string modId, string provider)
-        {
-            foreach (ModDependency needed in _onDisk[modId].Manifest.Dependencies)
-            {
-                if (needed.ModId == provider)
-                    return needed.IsOptional;
-            }
-            return false;
-        }
-
-        bool CanGo(string modId) => wish.Chosen.Contains(modId) && !_rootMods.Contains(modId);
+        bool CanGo(string modId) => wish.Chosen.Contains(modId) && !_staying.Contains(modId);
     }
 
-    private Blame OrderOf(ValidationError error, string modId, ModWish wish) => error.Kind switch
+    private Blame OrderOf(ValidationError error, string modId, ModWish wish)
     {
-        _ when IsAgainstItAlone(error.Kind, modId) => Blame.LiesInTheMod,
-        ValidationErrorKind.CyclicDependency => OrderOfACircle(modId, wish),
-        ValidationErrorKind.BridgeReplacementConflict => Blame.OnlyThePlayerCanSay,
-        ValidationErrorKind.IncompatibleVersion => Blame.WrongVersion,
-        _ => Blame.LiesInTheMod,
-    };
-
-    // Whether the root mods are enough for such an error. They never go, so it stays whichever other mod goes.
-    private bool IsAgainstItAlone(ValidationErrorKind kind, string modId)
-    {
-        var alone = new ModWish();
-        alone.Chosen.UnionWith(_rootMods);
-        alone.Chosen.Add(modId);
-        foreach (ValidationError error in _rules.Judge(alone))
+        string? other = error.ModId == modId ? error.ConflictingModId : error.ModId;
+        bool canOtherGo = other is not null && other != modId && !_staying.Contains(other);
+        return error.Kind switch
         {
-            if (error.Kind == kind && (error.ModId == modId || error.ConflictingModId == modId))
-                return true;
-        }
-        return false;
-    }
-
-    private Blame OrderOfACircle(string modId, ModWish wish)
-    {
-        if (!_rules.IsInACircle(modId, wish))
-            return Blame.LeadsIntoACircle;
-        if (!wish.CameAlong.Contains(modId))
-            return Blame.OnlyThePlayerCanSay;
-        return _rules.IsNeededFromOutside(modId, wish) ? Blame.ClosesACircleAndIsNeeded : Blame.ClosesACircle;
+            ValidationErrorKind.CyclicDependency when !_rules.IsInACircle(modId, wish) => Blame.LeadsIntoACircle,
+            ValidationErrorKind.IncompatibleVersion when error.ConflictingModId is not null => Blame.LiesInTwo,
+            ValidationErrorKind.BridgeReplacementConflict when !canOtherGo => Blame.LiesInTheMod,
+            ValidationErrorKind.CyclicDependency or ValidationErrorKind.BridgeReplacementConflict when !wish.CameAlong.Contains(modId)
+                => _alone.TryGetValue(modId, out StartState? alone) && alone.LeftOut.Count > 0
+                    ? Blame.LiesInTwo
+                    : Blame.OnlyThePlayerCanSay,
+            _ => Blame.LiesInTheMod,
+        };
     }
 
     private void LeaveOut(string modId, string kind, string reason, params SwitchObstacle[] obstacles)
@@ -298,23 +316,19 @@ internal sealed class StartCalculation
     /// </summary>
     private enum Blame
     {
-        /// <summary>No other mod has a part in it but a root mod, and that never goes.</summary>
+        /// <summary>
+        /// No other mod can take the error away by going, or this one only came along and closes a circle or is a rival.
+        /// </summary>
         LiesInTheMod,
 
-        /// <summary>It only came along, and nobody outside the circle needs it, so a circle is opened there.</summary>
-        ClosesACircle,
-
-        /// <summary>One of two mods has not the version that the other asks for.</summary>
-        WrongVersion,
+        /// <summary>Another mod has a part in it. That this one goes is a guess.</summary>
+        LiesInTwo,
 
         /// <summary>
-        /// It replaces the same system as another one, or it is a switched-on mod in a circle. All of them go, also one that
-        /// could start without the others.
+        /// It replaces the same system as another switched-on mod, or it is one of the switched-on mods in a circle, and it
+        /// could start alone. One that could not goes before, so the others lose a rival with it. All that are left go.
         /// </summary>
         OnlyThePlayerCanSay,
-
-        /// <summary>It closes a circle too, but a mod outside needs it, so the others in the circle go before.</summary>
-        ClosesACircleAndIsNeeded,
 
         /// <summary>It has an error for a circle that it is not in, so it is not to blame.</summary>
         LeadsIntoACircle,
