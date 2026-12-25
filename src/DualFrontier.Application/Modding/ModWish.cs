@@ -53,6 +53,14 @@ internal sealed class ModWish
         return copy;
     }
 
+    /// <summary>A copy that bars the mod, but still names it, so that it can be asked who holds to it even so.</summary>
+    public ModWish CopyWithout(string modId)
+    {
+        ModWish copy = Copy();
+        copy.Barred = new Dictionary<string, string>(Barred, StringComparer.Ordinal) { [modId] = string.Empty };
+        return copy;
+    }
+
     public void Become(ModWish other)
     {
         Chosen = new HashSet<string>(other.Chosen, StringComparer.Ordinal);

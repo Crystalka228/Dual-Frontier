@@ -183,6 +183,7 @@ public sealed class SettingsStoreTests : IDisposable
     [InlineData("[1]")]
     [InlineData("""{ "transitions": true, "transitions": false }""")]
     [InlineData("""{ "liveBackground": false, "language": "\ud800" }""")]
+    [InlineData("""{ "liveBackground": false, "theme": { "name": 1, "name": 2 } }""")]
     // Half a character under a key the program does not know: it cannot be written back.
     [InlineData("""{ "liveBackground": false, "theme": ["\udc00"] }""")]
     public void ABrokenFile_IsMovedAside_NotLost(string broken)
@@ -202,6 +203,23 @@ public sealed class SettingsStoreTests : IDisposable
 
         File.ReadAllText(BrokenPath).Should().Be(broken);
         Document()["transitions"]!.GetValue<bool>().Should().BeFalse();
+    }
+
+    /// <summary>A byte that is no text would come back as another character, under a key that nobody has changed.</summary>
+    [Fact]
+    public void AFileThatIsNoText_IsMovedAside_ByteForByte()
+    {
+        Directory.CreateDirectory(Folder);
+        byte[] broken = [.. "{ \"liveBackground\": false, \"note\": \"caf"u8, 0xE9, .. "\" }"u8];
+        File.WriteAllBytes(FilePath, broken);
+
+        SettingsStore store = Open();
+        Same(store.Current, new PlayerSettings());
+        store.ReadProblems.Should().ContainSingle();
+        store.TrySave(store.Current with { Transitions = false }, out _).Should().BeTrue();
+
+        File.ReadAllBytes(BrokenPath).Should().Equal(broken);
+        Document().AsObject().ContainsKey("note").Should().BeFalse();
     }
 
     [Fact]
@@ -315,6 +333,58 @@ public sealed class SettingsStoreTests : IDisposable
         File.ReadAllText(FilePath).Should().Be("""{ "language": "ru" }""");
     }
 
+    /// <summary>What could not be read was not shown, so it is no change of the player that it is not in the list.</summary>
+    [UnprivilegedUnixFact]
+    [UnsupportedOSPlatform("windows")]
+    public void AFileThatCanBeReadAgain_KeepsTheModsThatWereNotSeen()
+    {
+        Write("""{ "language": "ru", "mods": { "chosen": ["a.a"] } }""");
+        File.SetUnixFileMode(FilePath, UnixFileMode.None);
+        SettingsStore store = Open();
+        store.Current.ChosenMods.Should().BeEmpty();
+        File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        store.TrySave(store.Current with { ChosenMods = ["b.b"] }, out _).Should().BeTrue();
+
+        store.Current.ChosenMods.Should().Equal("a.a", "b.b");
+        store.Current.Language.Should().Be("ru");
+        Same(Open().Current, store.Current);
+    }
+
+    /// <summary>The player keeps the file elsewhere, and the link to it is his.</summary>
+    [UnixFact]
+    public void AFileThatIsALink_StaysOne_AndItsTargetIsWritten()
+        => TheTargetIsWritten("""{ "language": "ru", "transitions": true }""", language: "ru", isAbsolute: true);
+
+    [UnixFact]
+    public void ALinkFromItsOwnFolder_IsFollowedFromThere()
+        => TheTargetIsWritten("""{ "language": "ru" }""", language: "ru", isAbsolute: false);
+
+    [UnixFact]
+    public void ALinkThatLeadsNowhere_GetsItsTarget() => TheTargetIsWritten(held: null, language: null, isAbsolute: true);
+
+    [UnixFact]
+    public void ALinkToABrokenFile_StaysOne_AndTheTextIsMovedAside()
+    {
+        TheTargetIsWritten(held: "{ broken", language: null, isAbsolute: true);
+
+        File.ReadAllText(BrokenPath).Should().Be("{ broken");
+        new FileInfo(BrokenPath).LinkTarget.Should().BeNull();
+    }
+
+    [UnixFact]
+    public void ALinkThatLeadsToItself_IsAWarning_AndStays()
+    {
+        Directory.CreateDirectory(Folder);
+        File.CreateSymbolicLink(FilePath, "settings.json");
+        SettingsStore store = Open();
+
+        store.TrySave(store.Current with { Transitions = false }, out string? failure).Should().BeFalse();
+
+        failure.Should().NotBeNullOrEmpty();
+        new FileInfo(FilePath).LinkTarget.Should().Be("settings.json");
+    }
+
     [Fact]
     public void AFolderThatIsAFile_IsAWarning()
     {
@@ -365,6 +435,20 @@ public sealed class SettingsStoreTests : IDisposable
 
         first.Current.ModsOff.Keys.Should().Equal("b.b");
         Same(Open().Current, first.Current);
+    }
+
+    [Fact]
+    public void TheChosenMods_AreChangedOneByOne()
+    {
+        Write("""{ "mods": { "chosen": ["a.a", "b.b"] } }""");
+        SettingsStore store = Open();
+        Write("""{ "mods": { "chosen": ["c.c", "b.b", 7, "a.a", "d.d", "b.b"] } }""");
+
+        store.TrySave(store.Current with { ChosenMods = ["a.a", "d.d", "e.e"] }, out _).Should().BeTrue();
+
+        store.Current.ChosenMods.Should().Equal("c.c", "a.a", "d.d", "e.e");
+        Document()["mods"]!["chosen"]!.AsArray().Select(element => element!.ToJsonString())
+            .Should().Equal("\"c.c\"", "7", "\"a.a\"", "\"d.d\"", "\"e.e\"");
     }
 
     [Fact]
@@ -437,7 +521,8 @@ public sealed class SettingsStoreTests : IDisposable
             case 2:
                 return start with { LiveBackground = !start.LiveBackground };
             case 3:
-                return start with { ChosenMods = start.ChosenMods.Contains(id) ? [] : [.. start.ChosenMods, id] };
+                return start with { ChosenMods = start.ChosenMods.Contains(id)
+                    ? start.ChosenMods.Where(other => other != id).ToArray() : [.. start.ChosenMods, id] };
             case 4:
                 off[id] = new ModOffRecord("fault", "r", "1", random.Next(3), "t");
                 return start with { ModsOff = off };
@@ -465,7 +550,8 @@ public sealed class SettingsStoreTests : IDisposable
             Language = next.Language != before.Language ? next.Language : file.Language,
             Transitions = next.Transitions != before.Transitions ? next.Transitions : file.Transitions,
             LiveBackground = next.LiveBackground != before.LiveBackground ? next.LiveBackground : file.LiveBackground,
-            ChosenMods = next.ChosenMods.SequenceEqual(before.ChosenMods) ? file.ChosenMods : next.ChosenMods,
+            ChosenMods = file.ChosenMods.Where(id => next.ChosenMods.Contains(id) || !before.ChosenMods.Contains(id))
+                .Union(next.ChosenMods.Except(before.ChosenMods)).ToArray(),
             ModsOff = off,
         };
     }
@@ -481,6 +567,32 @@ public sealed class SettingsStoreTests : IDisposable
 
     private static Dictionary<string, ModOffRecord> Off(string id)
         => new() { [id] = new ModOffRecord("fault", "r", "1", 1, "t") };
+
+    // Over a link to a link, in a folder that is not there when nothing is held.
+    private void TheTargetIsWritten(string? held, string? language, bool isAbsolute)
+    {
+        string elsewhere = _temp.File("elsewhere"), between = _temp.File("between");
+        string target = Path.Combine(elsewhere, "dot.json");
+        Directory.CreateDirectory(Folder);
+        File.CreateSymbolicLink(between, target);
+        File.CreateSymbolicLink(FilePath, isAbsolute ? between : Path.Combine("..", "between"));
+        if (held is not null)
+        {
+            Directory.CreateDirectory(elsewhere);
+            File.WriteAllText(target, held);
+        }
+
+        SettingsStore store = Open();
+        store.TrySave(store.Current with { Transitions = false }, out string? failure).Should().BeTrue(failure);
+
+        new FileInfo(FilePath).LinkTarget.Should().NotBeNull();
+        new FileInfo(between).LinkTarget.Should().Be(target);
+        Directory.GetFiles(elsewhere).Should().Equal([target], "nothing is left beside it");
+        new FileInfo(target).LinkTarget.Should().BeNull();
+        JsonNode written = JsonNode.Parse(File.ReadAllText(target))!;
+        written["transitions"]!.GetValue<bool>().Should().BeFalse();
+        (written["language"]?.GetValue<string>()).Should().Be(language);
+    }
 
     private SettingsStore Open() => new(Folder, _log);
 

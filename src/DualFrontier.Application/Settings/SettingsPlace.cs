@@ -42,7 +42,8 @@ internal static class SettingsPlace
     }
 
     private static bool IsOneFolderName(string name)
-        => name.Length > 0 && name != "." && name != ".." && name.IndexOf('/') < 0 && name.IndexOf('\\') < 0;
+        => name.Length > 0 && name != "." && name != ".."
+            && name.IndexOf('/') < 0 && name.IndexOf('\\') < 0 && name.IndexOf('\0') < 0;
 
     // By the rules of the system that is asked about, not of the one that runs.
     private static bool IsAbsolute(string? path, bool isWindows)

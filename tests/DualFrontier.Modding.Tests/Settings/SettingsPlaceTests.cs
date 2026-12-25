@@ -26,6 +26,7 @@ public sealed class SettingsPlaceTests
     [InlineData(true, "/x/config", "/h", null, null, null)]
     [InlineData(true, null, null, @"AppData\Roaming", null, null)]
     [InlineData(true, null, null, "C:", null, null)]
+    [InlineData(true, null, null, "C:roaming", null, null)]
     [InlineData(true, null, null, "", null, null)]
     public void TheFolder_IsThatOfTheEnvironment(
         bool isWindows, string? configHome, string? home, string? appData, string? root, string? below)
@@ -53,6 +54,7 @@ public sealed class SettingsPlaceTests
     [InlineData("a/b")]
     [InlineData(@"a\b")]
     [InlineData("/etc")]
+    [InlineData("a\0b")]
     public void ANamespaceThatIsNoFolderName_HasNoPlace(string saveNamespace)
         => SettingsPlace.DirectoryFor(saveNamespace, _ => "/h", isWindows: false).Should().BeNull();
 }

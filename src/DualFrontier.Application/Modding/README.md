@@ -30,8 +30,9 @@ Loads, validates, registers and unloads mods. `ModIntegrationPipeline` is the pr
 - The screen of the mods asks `IModMenu`. Over a scene that is `ModMenuController`; where none runs it is
   `StartChoiceController`, whose commit changes no mod and hands over what the player has switched on, for the next
   start. No host makes one yet. It reads the mods folder at its opening only and shows no mark of a newer version.
-- `StartChoice.Resolve` says which mods a start makes of that. It is the same `ModChoice` as in the menu without a scene, so
-  the two agree. There a choice holds what the player switched on, and what comes along is found anew after each
+- `StartChoice.Resolve` says which mods a start makes of that. It asks the same `ModChoice` as the menu without a scene, and
+  `StartCalculation` works out the start for both, so the two agree. `StartCalculation` decides which mod goes; what a
+  mod needs and what stands in its way it asks `ModChoice` through `IStartRules`. There a choice holds what the player switched on, and what comes along is found anew after each
   switch. A mod that cannot start stays chosen; the choice names it with the reason (`ModLeftOut`). A root mod is always
   in, and an error with one is put down to the other mod. Groups overlap on purpose: each can start without the others.
 - The menu tries a change on a copy of the choice and has the manifests of the whole judged (`ModChoice`,

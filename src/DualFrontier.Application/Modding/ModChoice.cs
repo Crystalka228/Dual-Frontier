@@ -51,8 +51,8 @@ internal sealed class ModChoice : IStartRules
     private readonly HashSet<string> _atFault = new(StringComparer.Ordinal);
 
     // The mods that cannot come in with the change that is tried now. Without it a mod that is missing would be asked
-    // for on every way that leads to it, and the ways double with each mod.
-    private readonly HashSet<string> _cannotCome = new(StringComparer.Ordinal);
+    // for on every way that leads to it, and the ways double with each mod. A mod stands behind those that keep it out.
+    private readonly List<string> _cannotCome = new();
 
     // What the player had switched on when the choice for the next start began; null for a choice over what runs.
     private readonly IReadOnlyCollection<string>? _switchedOnBefore;
@@ -152,7 +152,7 @@ internal sealed class ModChoice : IStartRules
         if (IsForTheNextStart)
         {
             StartWithWhatWasBefore();
-            TakeOver(StartWith(SwitchedOnByThePlayer(), _start.Again));
+            TakeOver(StartWith(SwitchedOnByThePlayer(), again: [.. SwitchedOnAgain()]));
             return;
         }
         HashSet<string> refusedByTheDisk = RefusedIn(_wish);
@@ -468,12 +468,13 @@ internal sealed class ModChoice : IStartRules
     /// <summary>Whether the manifest of the active mod lets it come back in this run of the game.</summary>
     public bool CanComeBack(string modId) => !_active.TryGetValue(modId, out ModManifest? manifest) || manifest.HotReload;
 
-    IReadOnlyList<SwitchObstacle> IStartRules.BringWhatItNeeds(string modId, ModWish wish)
+    IReadOnlyList<SwitchObstacle> IStartRules.BringWhatItNeeds(string modId, ModWish wish, out string? lost)
     {
         _cannotCome.Clear();
-        _cannotCome.UnionWith(wish.Barred.Keys);
+        _cannotCome.AddRange(wish.Barred.Keys);
         var obstacles = new List<SwitchObstacle>();
         BringWhatItNeeds(modId, wish, obstacles, others: new List<string>());
+        lost = _cannotCome.Find(other => _onDisk.ContainsKey(other) && !wish.Barred.ContainsKey(other));
         return obstacles;
     }
 
@@ -484,6 +485,17 @@ internal sealed class ModChoice : IStartRules
         => ObstacleIn(error, modId, wish, others: new List<string>())!;
 
     bool IStartRules.IsInACircle(string modId, ModWish wish) => IsInACircle(modId, wish);
+
+    bool IStartRules.IsNeededFromOutside(string modId, ModWish wish)
+    {
+        // Barred, it is asked for a capability last.
+        foreach (string dependent in DependentsOf(modId, wish.CopyWithout(modId)))
+        {
+            if (!wish.CameAlong.Contains(dependent) && !LeadsTo(modId, dependent, wish, ofOneKind: true))
+                return true;
+        }
+        return false;
+    }
 
     private bool IsForTheNextStart => _switchedOnBefore is not null;
 
@@ -1365,14 +1377,18 @@ internal sealed class ModChoice : IStartRules
         _wish = start.Wish;
     }
 
-    private StartState StartWith(IEnumerable<string> switchedOn, HashSet<string> again)
+    // A record counts again as soon as nothing asks for its mod any more: it is not among those that are switched on
+    // again, so it is not dropped with the commit, and the start will ask for it.
+    private StartState StartWith(IReadOnlyCollection<string> switchedOn, HashSet<string> again)
         => new StartCalculation(this, _discovery, _onDisk, _rootMods, _offRecordOf).WorkOut(switchedOn, again);
 
     private Plan PlanToTakeOutAWaitingOne(string modId)
     {
-        var switchedOn = new List<string>(SwitchedOnByThePlayer());
+        var switchedOn = new HashSet<string>(SwitchedOnByThePlayer(), StringComparer.Ordinal);
         switchedOn.Remove(modId);
-        return PlanOfAStart(modId, named: Array.Empty<string>(), StartWith(switchedOn, _start.Again));
+        var again = new HashSet<string>(SwitchedOnAgain(), StringComparer.Ordinal);
+        again.Remove(modId);
+        return PlanOfAStart(modId, named: Array.Empty<string>(), switchedOn, again);
     }
 
     private Plan AsAStartDoesIt(string modId, Plan plan)
@@ -1387,7 +1403,7 @@ internal sealed class ModChoice : IStartRules
             if (_offRecordOf?.Invoke(chosen) is not null)
                 again.Add(chosen);
         }
-        return PlanOfAStart(modId, plan.Switch.Others, StartWith(switchedOn, again));
+        return PlanOfAStart(modId, plan.Switch.Others, switchedOn, again);
     }
 
     /// <summary>
@@ -1397,9 +1413,21 @@ internal sealed class ModChoice : IStartRules
     /// </summary>
     /// <param name="modId">The mod that is switched.</param>
     /// <param name="named">The others that the change names. They come first, in this order.</param>
-    /// <param name="start">What a start does after it.</param>
-    private Plan PlanOfAStart(string modId, IReadOnlyList<string> named, StartState start)
+    /// <param name="switchedOn">What is switched on after it.</param>
+    /// <param name="again">The mods whose record of an error counts no more after it.</param>
+    private Plan PlanOfAStart(
+        string modId, IReadOnlyList<string> named, HashSet<string> switchedOn, HashSet<string> again)
     {
+        StartState start = StartWith(switchedOn, again);
+        var leaving = new List<string>();
+
+        // A mod that waited can start when this one is out, and need it. Then it goes along, like each one that needs it.
+        while (!switchedOn.Contains(modId) && start.Wish.Chosen.Contains(modId)
+            && TakeOutThoseThatNeed(modId, start.Wish, switchedOn, leaving))
+        {
+            again.ExceptWith(leaving);
+            start = StartWith(switchedOn, again);
+        }
         if (start.LeftOut.TryGetValue(modId, out LeftOutMod? refused))
             return new Plan(new ModSwitch(refused.Obstacles, Array.Empty<string>()), start.Wish, start);
 
@@ -1415,6 +1443,8 @@ internal sealed class ModChoice : IStartRules
                 && (IsSwitchedOnIn(_wish, other) || Contains(named, other)))
                 changed.Add(other);
         }
+        foreach (string other in leaving)
+            AddOnce(other, changed);
         changed.Sort(StringComparer.Ordinal);
 
         var others = new List<string>();
@@ -1425,6 +1455,19 @@ internal sealed class ModChoice : IStartRules
         }
         others.AddRange(changed);
         return new Plan(new ModSwitch(Array.Empty<SwitchObstacle>(), others), start.Wish, start);
+    }
+
+    private bool TakeOutThoseThatNeed(string modId, ModWish wish, HashSet<string> switchedOn, List<string> leaving)
+    {
+        bool any = false;
+        foreach (string dependent in DependentsOf(modId, wish))
+        {
+            if (!switchedOn.Remove(dependent))
+                continue;
+            leaving.Add(dependent);
+            any = true;
+        }
+        return any;
     }
 
     private static bool Contains(IReadOnlyList<string> modIds, string modId)

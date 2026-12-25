@@ -37,6 +37,8 @@ one-way bridge to presentation. The Launcher is its host. The game reaches it on
   `SettingsPlace` names the folders of a user; the store gets its folder handed in, and without one it reads and
   writes nothing. No setting refuses a start: what cannot be used takes its default with a warning. A write puts
   only what changed into the file as it is then, so keys of a newer version and changes of another program stay.
+  The chosen mods and the records are merged mod by mod. A `settings.json` that is a link stays one, and the file behind
+  it is written.
   No host makes a store yet.
 
 ## Tests

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -40,9 +41,12 @@ internal sealed class SettingsStore
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
-        // Of a key that stands twice, a write could keep one value only.
+        // Nobody can say which value of a key that stands twice counts, wherever it stands.
         AllowDuplicateProperties = false,
     };
+
+    // Without it a byte that is no text would be read as a replacement character and written back as one.
+    private static readonly UTF8Encoding s_strictText = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     // The file is read by people, so a text in another alphabet stays readable.
     private static readonly JsonWriterOptions s_writerOptions = new()
@@ -120,7 +124,7 @@ internal sealed class SettingsStore
         string text;
         try
         {
-            text = File.ReadAllText(path);
+            text = File.ReadAllText(path, s_strictText);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -130,6 +134,11 @@ internal sealed class SettingsStore
         {
             reason = ex.Message;
             return FileState.Unreadable;
+        }
+        catch (DecoderFallbackException ex)
+        {
+            reason = ex.Message;
+            return FileState.Broken;
         }
 
         try
@@ -233,7 +242,7 @@ internal sealed class SettingsStore
 
         foreach (JsonNode? element in array)
         {
-            string? id = element?.GetValueKind() == JsonValueKind.String ? element.GetValue<string>() : null;
+            string? id = TextOf(element);
             if (!ModIdRule.IsLegal(id))
                 problems.Add(NoModId($"{ModsKey}.{ChosenKey}", element?.ToJsonString() ?? "null"));
             else if (!chosen.Contains(id!))
@@ -324,19 +333,51 @@ internal sealed class SettingsStore
         if (next.LiveBackground != before.LiveBackground)
             document[LiveBackgroundKey] = next.LiveBackground;
 
-        if (!Same(before.ChosenMods, next.ChosenMods))
-        {
-            var chosen = new JsonArray();
-            foreach (string id in next.ChosenMods)
-            {
-                JsonNode element = id;
-                chosen.Add(element);
-            }
-            ObjectIn(document, ModsKey)[ChosenKey] = chosen;
-        }
-
+        ChangeChosen(document, before.ChosenMods, next.ChosenMods);
         ChangeOff(document, before.ModsOff, next.ModsOff);
     }
+
+    // Mod by mod: one that another program added, or that this one never saw because it could not read the file, is none of
+    // its changes and keeps its place. The order says nothing, so another order alone is no change either.
+    private static void ChangeChosen(JsonObject document, IReadOnlyList<string> before, IReadOnlyList<string> next)
+    {
+        List<string> added = Without(next, before);
+        List<string> removed = Without(before, next);
+        if (added.Count == 0 && removed.Count == 0)
+            return;
+
+        JsonObject mods = ObjectIn(document, ModsKey);
+        if (mods[ChosenKey] is not JsonArray chosen)
+        {
+            chosen = new JsonArray();
+            mods[ChosenKey] = chosen;
+        }
+        for (int i = chosen.Count - 1; i >= 0; i--)
+        {
+            if (TextOf(chosen[i]) is not { } id)
+                continue;
+            if (removed.Contains(id))
+                chosen.RemoveAt(i);
+            else
+                added.Remove(id);
+        }
+        foreach (string id in added)
+        {
+            JsonNode element = id;
+            chosen.Add(element);
+        }
+    }
+
+    private static List<string> Without(IReadOnlyList<string> ids, IReadOnlyList<string> others)
+    {
+        var rest = new List<string>(ids);
+        foreach (string other in others)
+            rest.RemoveAll(id => string.Equals(id, other, StringComparison.Ordinal));
+        return rest;
+    }
+
+    private static string? TextOf(JsonNode? node)
+        => node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
 
     // Entry by entry: an entry that another program added is none of this one's changes.
     private static void ChangeOff(
@@ -379,11 +420,19 @@ internal sealed class SettingsStore
         return buffer.ToArray();
     }
 
-    // The new text goes into a file of this process first and is renamed over the old one when it is on the disk.
-    private static void Replace(string directory, string path, byte[] content)
+    // The file that holds the text: the player may keep it elsewhere, with a link here. A link that leads nowhere yet names
+    // it too.
+    private static string FileBehind(string path)
+        => new FileInfo(path).LinkTarget is null
+            ? path
+            : File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+
+    // The new text goes into a file of this process first and is renamed over the old one when it is on the disk. It lies
+    // beside the old one, because a rename does not reach into another file system.
+    private static void Replace(string path, byte[] content)
     {
-        Directory.CreateDirectory(directory);
-        string temporary = Path.Combine(directory, $"{FileName}.{Environment.ProcessId}.tmp");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = $"{path}.{Environment.ProcessId}.tmp";
         bool renamed = false;
         try
         {
@@ -430,7 +479,7 @@ internal sealed class SettingsStore
     // Returns what the file holds now.
     private PlayerSettings Write(string directory, PlayerSettings next)
     {
-        string path = Path.Combine(directory, FileName);
+        string path = FileBehind(Path.Combine(directory, FileName));
         FileState state = Load(path, out JsonObject? document, out _, new List<string>(), out string reason);
         if (state == FileState.Unreadable)
             throw new IOException($"'{path}' is there and cannot be read, so it is not replaced: {reason}");
@@ -449,7 +498,7 @@ internal sealed class SettingsStore
         Change(document, before, next);
 
         byte[] content = Serialize(document);
-        Replace(directory, path, content);
+        Replace(path, content);
         using JsonDocument written = JsonDocument.Parse(content, s_documentOptions);
         return Values(JsonObject.Create(written.RootElement.Clone())!, new List<string>());
     }

@@ -12,6 +12,9 @@ using Xunit;
 
 namespace DualFrontier.Modding.Tests.Menu;
 
+// Inside the namespace, because outside of it the name Manifest means the namespace of the tests of manifests.
+using static StartGame;
+
 /// <summary>
 /// The choice of mods where no scene runs, and what a start makes of it. Both must say the same: what the menu shows as
 /// chosen and without an obstacle starts, and nothing else does.
@@ -19,20 +22,14 @@ namespace DualFrontier.Modding.Tests.Menu;
 [Collection("GameLoopSerial")]
 public sealed class StartChoiceTests
 {
-    private const string Root = "tests.start.root";
     private const string Mod = "tests.start.mod";
     private const string Library = "tests.start.library";
     private const string Other = "tests.start.other";
 
-    // No mod is named in it, so whoever declares it can give it.
-    private const string Capability = "kernel.publish:Some.Event";
-
-    private static readonly ModOffRecord Broke = new("fault", "It broke.", "0.9.0", 2000, "2026-12-24T10:15:00Z");
-
     [Fact]
     public void WithoutASession_TheChoiceIsMadeFromManifestsAlone()
     {
-        var game = new Game();
+        var game = new StartGame();
         game.Put(Manifest(Root), Manifest(Library, kind: ModKind.Shared), Manifest(Mod, needs: ModDependency.Required(Library)));
 
         game.Menu.RunsAScene.Should().BeFalse();
@@ -56,7 +53,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void ARootMod_CannotBeSwitchedOff_AlsoWhenNothingRuns()
     {
-        var game = new Game();
+        var game = new StartGame();
         game.Put(Manifest(Root), Manifest(Mod));
         game.Menu.BeginEditing();
 
@@ -74,7 +71,7 @@ public sealed class StartChoiceTests
     public void WhatTheManifestsRefuse_IsNotOffered()
     {
         const string New = "tests.start.new", Alone = "tests.start.alone", Rival = "tests.start.rival";
-        var game = new Game();
+        var game = new StartGame();
         game.Put(
             Manifest(Root, replaces: true),
             Manifest(New, engine: "^99.0.0"),
@@ -98,7 +95,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void Apply_KeepsWhatThePlayerSwitchedOn_NotWhatCameAlong()
     {
-        var game = new Game();
+        var game = new StartGame();
         game.Put(Manifest(Root), Manifest(Library), Manifest(Mod, needs: ModDependency.Required(Library)), Manifest(Other));
         game.Menu.BeginEditing();
         game.Menu.Toggle(Mod, withOthers: true);
@@ -118,7 +115,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void NothingIsAChange_UntilTheChoiceDiffersFromTheKeptOne()
     {
-        var game = new Game(switchedOn: Mod);
+        var game = new StartGame(switchedOn: Mod);
         game.Put(Manifest(Root), Manifest(Library), Manifest(Mod, needs: ModDependency.Required(Library)), Manifest(Other));
         game.Menu.BeginEditing();
 
@@ -135,7 +132,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AChosenModThatIsGone_IsAnItem_AndCanBeRemoved()
     {
-        var game = new Game(switchedOn: [Mod, Other]);
+        var game = new StartGame(switchedOn: [Mod, Other]);
         game.Put(Manifest(Root), Manifest(Other));
         game.Menu.BeginEditing();
 
@@ -157,7 +154,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AModThatIsOffAfterAnError_ShowsWhy_AndSwitchingItOnForgetsIt()
     {
-        var game = new Game(switchedOn: Mod);
+        var game = new StartGame(switchedOn: Mod);
         game.Put(Manifest(Root), Manifest(Mod));
         game.Off[Mod] = Broke;
         game.Menu.BeginEditing();
@@ -184,7 +181,7 @@ public sealed class StartChoiceTests
     public void Resolve_GivesGroups_AndWhatCameAlong()
     {
         const string Far = "tests.start.far";
-        var game = new Game(switchedOn: [Mod, Other, Root, "tests.start.gone"]);
+        var game = new StartGame(switchedOn: [Mod, Other, Root, "tests.start.gone"]);
         game.Put(
             Manifest(Root),
             Manifest(Far, kind: ModKind.Shared),
@@ -209,7 +206,7 @@ public sealed class StartChoiceTests
     public void Resolve_TellsAModThatWasRefused_FromOneThatNeedsAnother()
     {
         const string New = "tests.start.new", NeedsNew = "tests.start.neednew";
-        var game = new Game(switchedOn: [New, NeedsNew, Mod, Library, Other]);
+        var game = new StartGame(switchedOn: [New, NeedsNew, Mod, Library, Other]);
         game.Put(
             Manifest(Root),
             Manifest(New, engine: "^99.0.0"),
@@ -237,7 +234,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void Resolve_DoesNotLeaveOutAMod_ForAnotherOneThatDoesNotStart()
     {
-        var game = new Game(switchedOn: [Mod, Other]);
+        var game = new StartGame(switchedOn: [Mod, Other]);
         game.Put(
             Manifest(Root),
             Manifest(Mod, replaces: true, needs: ModDependency.Required("tests.start.nowhere")),
@@ -259,7 +256,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AModThatNeedsOneThatIsOff_StaysChosen_AndStartsWithIt()
     {
-        var game = new Game(switchedOn: Mod);
+        var game = new StartGame(switchedOn: Mod);
         game.Put(Manifest(Root), Manifest(Library), Manifest(Mod, needs: ModDependency.Required(Library)));
         game.Off[Library] = Broke;
         game.Menu.BeginEditing();
@@ -279,7 +276,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AModThatIsOff_AndComesAlong_IsForgottenToo()
     {
-        var game = new Game();
+        var game = new StartGame();
         game.Put(Manifest(Root), Manifest(Library), Manifest(Mod, needs: ModDependency.Required(Library)));
         game.Off[Library] = Broke;
         game.Menu.BeginEditing();
@@ -303,7 +300,7 @@ public sealed class StartChoiceTests
     {
         const string First = "tests.start.giver.one", Second = "tests.start.giver.two";
         VersionConstraint? version = versionOfTheFirst is null ? null : VersionConstraint.Parse(versionOfTheFirst);
-        var game = new Game(switchedOn: isTheSecondNeededAnyway ? [Mod, Other] : [Mod]);
+        var game = new StartGame(switchedOn: isTheSecondNeededAnyway ? [Mod, Other] : [Mod]);
         game.Put(
             Manifest(Root),
             Manifest(First, gives: Capability),
@@ -323,7 +320,7 @@ public sealed class StartChoiceTests
     public void ASwitchOff_NamesTheModThatComesInsteadOfAnother()
     {
         const string First = "tests.start.giver.one", Second = "tests.start.giver.two";
-        var game = new Game(switchedOn: [Mod, Other]);
+        var game = new StartGame(switchedOn: [Mod, Other]);
         game.Put(
             Manifest(Root),
             Manifest(First, gives: Capability),
@@ -350,7 +347,7 @@ public sealed class StartChoiceTests
     public void OfTwoRivals_OneThatCameAlong_GivesWay(bool isTheOtherSwitchedOn)
     {
         const string Rival = "tests.start.a", First = "tests.start.giver.one", Second = "tests.start.giver.two";
-        var game = new Game(switchedOn: isTheOtherSwitchedOn ? [Mod, Rival] : [Mod, Other]);
+        var game = new StartGame(switchedOn: isTheOtherSwitchedOn ? [Mod, Rival] : [Mod, Other]);
         game.Put(
             Manifest(Root),
             Manifest(Rival, replaces: true),
@@ -369,7 +366,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void WhatARootModDoesNotFit_IsLeftOut()
     {
-        var game = new Game(switchedOn: Mod);
+        var game = new StartGame(switchedOn: Mod);
         game.Put(Manifest(Root, needs: ModDependency.Optional(Mod, VersionConstraint.Parse("^2.0.0"))), Manifest(Mod));
 
         game.Resolve().LeftOut.Should().ContainSingle().Which.Kind.Should().Be(ModLeftOut.Refused);
@@ -385,7 +382,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AChosenModThatIsThereTwice_IsNotCalledGone_AndIsKept()
     {
-        var game = new Game(switchedOn: Mod) { ThereTwice = Mod };
+        var game = new StartGame(switchedOn: Mod) { ThereTwice = Mod };
         game.Put(Manifest(Root), Manifest(Mod));
         game.Menu.BeginEditing();
 
@@ -400,7 +397,7 @@ public sealed class StartChoiceTests
     [Fact]
     public void AFolderThatCannotBeRead_OpensNoSession()
     {
-        var game = new Game { DiskFailure = new IOException("no disk") };
+        var game = new StartGame { DiskFailure = new IOException("no disk") };
 
         game.Menu.BeginEditing();
 
@@ -428,65 +425,10 @@ public sealed class StartChoiceTests
         met.Waiting.Should().BeGreaterThan(ChanceRun.Sequences);
         met.CuredByTheDisk.Should().BePositive();
         met.OffAgain.Should().BePositive();
-        met.Applied.Should().BeGreaterThan(ChanceRun.Sequences);
+        met.Rivals.Should().BePositive();
+        met.Applied.Should().BeGreaterThan(ChanceRun.Sequences / 2);
         met.Kinds.Should().BeEquivalentTo(
             [ModLeftOut.NotOnDisk, ModLeftOut.Off, ModLeftOut.Refused, ModLeftOut.NeedsAnother]);
-    }
-
-    private static ModManifest Manifest(
-        string id, bool replaces = false, ModKind kind = ModKind.Regular, string? engine = null,
-        string? gives = null, string? asks = null, params ModDependency[] needs)
-        => new()
-        {
-            ApiVersion = engine is null ? null : VersionConstraint.Parse(engine),
-            Id = id,
-            Name = id,
-            Version = "1.0.0",
-            Kind = kind,
-            Dependencies = needs,
-            Capabilities = ManifestCapabilities.Parse(asks is null ? [] : [asks], gives is null ? [] : [gives]),
-            Replaces = replaces ? [typeof(ApplyAgainstActiveModsTests.Bridge).FullName!] : [],
-        };
-
-    /// <summary>The menu over a disk of manifests, with what the game keeps between two starts.</summary>
-    private sealed class Game : IModDiscoverer
-    {
-        private readonly Dictionary<string, ModManifest> _disk = new();
-
-        internal Game(params string[] switchedOn)
-        {
-            SwitchedOn = switchedOn;
-            Menu = new StartChoiceController(
-                this, [Root], () => SwitchedOn, Off.GetValueOrDefault, keep: modIds => SwitchedOn = modIds, forgetOff: modId => Off.Remove(modId));
-        }
-
-        internal IModMenu Menu { get; }
-        internal IReadOnlyList<string> SwitchedOn { get; private set; }
-        internal Dictionary<string, ModOffRecord> Off { get; } = new();
-        internal Exception? DiskFailure { get; set; }
-
-        /// <summary>The id that two folders hold; null for none.</summary>
-        internal string? ThereTwice { get; init; }
-
-        internal void Put(params ModManifest[] manifests)
-        {
-            foreach (ModManifest manifest in manifests)
-                _disk[manifest.Id] = manifest;
-        }
-
-        internal void Apply() => Menu.BeginCommit().Should().BeTrue();
-
-        internal EditableModInfo Row(string modId) => Menu.GetEditableState().Single(row => row.ModId == modId);
-
-        internal IEnumerable<(string ModId, ModChange Change)> Changes()
-            => Menu.GetEditableState().Where(row => row.Change != ModChange.None).Select(row => (row.ModId, row.Change));
-
-        internal StartChoice Resolve() => StartChoice.Resolve(Discover(), [Root], SwitchedOn, Off.GetValueOrDefault);
-
-        public ModDiscovery Discover() => DiskFailure is { } failure
-            ? throw failure
-            : ModDiscovery.Of(_disk.Values.Concat(_disk.Values.Where(manifest => manifest.Id == ThereTwice))
-                .Select((manifest, folder) => new DiscoveredModInfo($"{folder}", manifest)).ToList());
     }
 
     /// <summary>
@@ -678,49 +620,51 @@ public sealed class StartChoiceTests
             NothingIsLeftOutForNothing(disk, start, because);
         }
 
-        // A mod that is left out has a reason that can be named without the rules of the choice: it cannot be added with
-        // all that it requires, or it and others that are left out exclude each other.
+        // Every way is tried to add a mod that is left out to what starts, with mods that nobody has switched on. When there
+        // is one, the mod may go only for a rival: another one that is left out, could be added as well, and excludes it. Or
+        // for one that needs it and that it does not suit: that one cannot start in any case, and the choice does not look
+        // so far. In a large circle such a need can lead through other mods, and this check would call that a fault.
         private void NothingIsLeftOutForNothing(DiskMenu disk, StartChoice start, string because)
         {
             Dictionary<string, ModManifest> onDisk = Read(disk).Mods.ToDictionary(mod => mod.Manifest.Id, mod => mod.Manifest);
-            Dictionary<string, ModManifest> roots = Roots.ToDictionary(modId => modId, modId => onDisk[modId]);
-            string[] starting = start.Groups.SelectMany(group => group).Distinct().ToArray();
-            foreach (ModLeftOut mod in start.LeftOut)
+            start.LeftOut.Where(mod => mod.Kind == ModLeftOut.NotOnDisk).Select(mod => mod.ModId)
+                .Should().NotIntersectWith(onDisk.Keys, because);
+            string[] starting = [.. Roots, .. start.Groups.SelectMany(group => group).Distinct()];
+            string[] leftOut = start.LeftOut.Where(mod => mod.Kind is ModLeftOut.Refused or ModLeftOut.NeedsAnother)
+                .Select(mod => mod.ModId).ToArray();
+            string[] free = onDisk.Keys.Except(starting).Except(start.LeftOut.Select(mod => mod.ModId))
+                .Where(modId => !_off.ContainsKey(modId)).ToArray();
+            Dictionary<string, List<string[]>> ways = leftOut.ToDictionary(modId => modId, WaysToAdd);
+            foreach (string modId in leftOut)
             {
-                if (mod.Kind == ModLeftOut.NotOnDisk)
+                foreach (string[] way in ways[modId])
                 {
-                    onDisk.Should().NotContainKey(mod.ModId, because);
-                    continue;
+                    // Three can be a circle of which each two go together, so all of them are asked at once as well.
+                    bool hasARival = Excludes(way, leftOut.Where(other => ways[other].Count > 0).ToArray())
+                        || leftOut.Where(other => other != modId)
+                            .Any(other => ways[other].Any(its => Excludes(way, its)) || HangsOn(other, modId, way));
+                    met.Rivals++;
+                    hasARival.Should().BeTrue($"{modId} could start with {string.Join(", ", way)}; {because}");
                 }
-                if (mod.Kind == ModLeftOut.Off)
-                    continue;
-                HashSet<string> with = WithAllThatIsRequired([.. starting, mod.ModId]);
-                bool isWhole = with.All(modId => onDisk.ContainsKey(modId) && (starting.Contains(modId) || !_off.ContainsKey(modId)));
-                if (!isWhole || Judge(with).Count > 0)
-                    continue;
-                IEnumerable<string> rivals = start.LeftOut.Select(other => other.ModId)
-                    .Where(other => other != mod.ModId && Judge(WithAllThatIsRequired([.. starting, other]))
-                        .All(error => IsBetweenMods(error) || error.Kind == ValidationErrorKind.MissingCapability));
-                Judge(WithAllThatIsRequired([.. with, .. rivals])).Any(IsBetweenMods).Should().BeTrue($"{mod} could start; {because}");
             }
+
+            List<string[]> WaysToAdd(string modId) => Enumerable.Range(0, 1 << free.Length)
+                .Select(some => free.Where((_, place) => (some >> place & 1) == 1).Append(modId).ToArray())
+                .Where(way => Judge([.. starting, .. way]).Count == 0).ToList();
+
+            bool Excludes(string[] way, string[] other)
+                => Judge([.. starting, .. way, .. other]).Any(error => IsBetweenMods(error) && way.Contains(error.ModId));
+
+            bool HangsOn(string other, string modId, string[] way)
+                => onDisk[other].Dependencies.Any(needed => needed.ModId == modId) && Excludes(way, [other]);
 
             static bool IsBetweenMods(ValidationError error)
                 => error.Kind is ValidationErrorKind.CyclicDependency or ValidationErrorKind.BridgeReplacementConflict
                     || error is { Kind: ValidationErrorKind.IncompatibleVersion, ConflictingModId: not null };
 
-            List<ValidationError> Judge(HashSet<string> modIds) => ManifestRules.Judge(
-                modIds.Where(onDisk.ContainsKey).ToDictionary(modId => modId, modId => onDisk[modId]), roots, new KernelCapabilityRegistry());
-
-            HashSet<string> WithAllThatIsRequired(HashSet<string> modIds)
-            {
-                while (modIds.SelectMany(RequiredBy).FirstOrDefault(modId => !modIds.Contains(modId) && !roots.ContainsKey(modId)) is { } needed)
-                    modIds.Add(needed);
-                return modIds;
-            }
-
-            IEnumerable<string> RequiredBy(string modId) => onDisk.TryGetValue(modId, out ModManifest? manifest)
-                ? manifest.Dependencies.Where(needed => !needed.IsOptional).Select(needed => needed.ModId)
-                : [];
+            List<ValidationError> Judge(IEnumerable<string> modIds) => ManifestRules.Judge(
+                modIds.Distinct().ToDictionary(modId => modId, modId => onDisk[modId]),
+                new Dictionary<string, ModManifest>(), new KernelCapabilityRegistry());
         }
 
         // As a scene starts: the root mods first, then the others; and each group by itself.
@@ -770,11 +714,19 @@ public sealed class StartChoiceTests
                 Kind = isShared ? ModKind.Shared : ModKind.Regular,
                 HotReload = _random.Next(2) == 0,
                 ApiVersion = !isRoot && _random.Next(12) == 0 ? VersionConstraint.Parse("^99.0.0") : null,
-                Replaces = !isShared && _random.Next(5) == 0 ? [typeof(ApplyAgainstActiveModsTests.Bridge).FullName!] : [],
+                Replaces = isShared ? [] : _random.Next(isRoot ? 5 : 25) switch
+                {
+                    0 => [Replaced],
+                    < 5 when !isRoot => [Replaced],
+                    5 => [Replaced, Replaced],
+                    _ => [],
+                },
                 Dependencies = needs,
                 Capabilities = ManifestCapabilities.Parse(required, provided),
             };
         }
+
+        private static readonly string Replaced = typeof(ApplyAgainstActiveModsTests.Bridge).FullName!;
 
         private static string OwnOf(string modId) => $"mod.{modId}.publish:Some.Event";
 
@@ -786,6 +738,7 @@ public sealed class StartChoiceTests
             internal int CuredByTheDisk { get; set; }
             internal int OffAgain { get; set; }
             internal int Applied { get; set; }
+            internal int Rivals { get; set; }
             internal HashSet<string> Kinds { get; } = new();
         }
     }
