@@ -45,10 +45,17 @@ internal sealed class SettingsStore
         AllowDuplicateProperties = false,
     };
 
-    // Without it a byte that is no text would be read as a replacement character and written back as one. A reader takes the
-    // byte order mark only from an encoding that writes one, and at any other it goes on with an encoding of its own that
-    // is not strict. Nothing is written with this one.
-    private static readonly UTF8Encoding s_strictText = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+    // Without a strict one a byte that is no text would be read as a replacement character and written back as one. A reader
+    // that finds a byte order mark goes on with an encoding of its own that is not strict, so the mark is looked up here. The
+    // first one is that of a file without a mark. UTF-32 stands before UTF-16, because its mark begins with that of UTF-16.
+    private static readonly Encoding[] s_strictTexts =
+    [
+        new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true),
+        new UTF32Encoding(bigEndian: false, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UTF32Encoding(bigEndian: true, byteOrderMark: true, throwOnInvalidCharacters: true),
+        new UnicodeEncoding(bigEndian: false, byteOrderMark: true, throwOnInvalidBytes: true),
+        new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true),
+    ];
 
     // The file is read by people, so a text in another alphabet stays readable.
     private static readonly JsonWriterOptions s_writerOptions = new()
@@ -126,7 +133,7 @@ internal sealed class SettingsStore
         string text;
         try
         {
-            text = File.ReadAllText(path, s_strictText);
+            text = TextIn(File.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -166,6 +173,16 @@ internal sealed class SettingsStore
             reason = ex.Message;
             return FileState.Broken;
         }
+    }
+
+    private static string TextIn(ReadOnlySpan<byte> content)
+    {
+        foreach (Encoding encoding in s_strictTexts)
+        {
+            if (content.StartsWith(encoding.Preamble))
+                return encoding.GetString(content[encoding.Preamble.Length..]);
+        }
+        return s_strictTexts[0].GetString(content);
     }
 
     private static PlayerSettings Values(JsonObject document, List<string> problems)
@@ -438,9 +455,13 @@ internal sealed class SettingsStore
         Push(full[found.Length..]);
         for (int links = 0; ahead.TryPop(out string? step);)
         {
-            if (step == "..")
+            if (step is "." or "..")
             {
-                found = Path.GetDirectoryName(found) ?? found;
+                // The system goes up only out of a folder that is there, and what ends in a dot is a folder and no file. It
+                // follows no other link, so the next start would not find what is written.
+                if (step == "." ? ahead.Count == 0 : !Directory.Exists(found))
+                    throw new IOException($"The link '{path}' leads through '{found}' and to no file.");
+                found = step == "." ? found : Path.GetDirectoryName(found) ?? found;
                 continue;
             }
             string next = Path.Combine(found, step);
@@ -464,11 +485,10 @@ internal sealed class SettingsStore
         {
             string[] each = steps.Split(
                 [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            if (Path.EndsInDirectorySeparator(steps))
+                ahead.Push(".");
             for (int i = each.Length - 1; i >= 0; i--)
-            {
-                if (each[i] != ".")
-                    ahead.Push(each[i]);
-            }
+                ahead.Push(each[i]);
         }
     }
 

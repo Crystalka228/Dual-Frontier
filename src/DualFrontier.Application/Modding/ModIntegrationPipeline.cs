@@ -2005,18 +2005,21 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
                 }
                 else
                 {
-                    errors.Add(new ValidationError(
-                        manifest.Id,
-                        ValidationErrorKind.MissingDependency,
-                        $"Mod '{manifest.Id}' requires dependency '{dep.ModId}' " +
-                        "which is neither active nor in the load batch.",
-                        ConflictingModId: dep.ModId) { FileAtFault = true });
+                    errors.Add(MissingDependency(manifest.Id, dep.ModId));
                 }
             }
         }
 
         return (errors, warnings);
     }
+
+    /// <summary>The error of a required dependency that is absent, whoever finds it.</summary>
+    internal static ValidationError MissingDependency(string modId, string absentModId) => new(
+        modId,
+        ValidationErrorKind.MissingDependency,
+        $"Mod '{modId}' requires dependency '{absentModId}' " +
+        "which is neither active nor in the load batch.",
+        ConflictingModId: absentModId) { FileAtFault = true };
 
     /// <summary>
     /// Orders manifests so that a dependency comes before its dependents (Kahn's algorithm). A
@@ -2103,16 +2106,18 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             if (!sortedSet.Contains(m.Id)) unprocessed.Add(m.Id);
         }
 
+        // Each error names all the others, so what stands before and behind a member is cut out of one list.
+        const string Between = ", ";
+        string all = string.Join(Between, unprocessed);
+        int begin = 0;
         var errors = new List<ValidationError>(unprocessed.Count);
         foreach (string memberId in unprocessed)
         {
-            var others = new List<string>(unprocessed.Count - 1);
-            foreach (string otherId in unprocessed)
-            {
-                if (!StringComparer.Ordinal.Equals(otherId, memberId))
-                    others.Add(otherId);
-            }
-            string otherList = others.Count == 0 ? "<none>" : string.Join(", ", others);
+            int next = begin + memberId.Length + Between.Length;
+            string otherList = unprocessed.Count == 1 ? "<none>"
+                : next > all.Length ? all[..(begin - Between.Length)]
+                : string.Concat(all.AsSpan(0, begin), all.AsSpan(next));
+            begin = next;
             errors.Add(new ValidationError(
                 memberId,
                 ValidationErrorKind.CyclicDependency,

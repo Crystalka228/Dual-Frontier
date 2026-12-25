@@ -16,6 +16,7 @@
     <Compile Include="..\Shared\Repository.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\TempDirectory.cs" LinkBase="Shared" />
     <Compile Include="..\Shared\UnixFactAttribute.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\UnixTheoryAttribute.cs" LinkBase="Shared" />
     <Using Include="DualFrontier.Tests.Shared" />
   </ItemGroup>
   <ItemGroup>

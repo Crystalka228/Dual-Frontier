@@ -13,8 +13,8 @@ internal sealed class StartState
     public Dictionary<string, LeftOutMod> LeftOut { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Those of them that replace the same system or close a circle among themselves, though each could start alone: only
-    /// the player can say which one goes.
+    /// Those of them that replace the same system or close a circle among themselves, though each could start beside the
+    /// mods that start: only the player can say which one goes.
     /// </summary>
     public HashSet<string> Undecided { get; } = new(StringComparer.Ordinal);
 

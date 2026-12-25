@@ -473,6 +473,11 @@ internal sealed class ModChoice : IStartRules
 
     IReadOnlyList<SwitchObstacle> IStartRules.BringWhatItNeeds(string modId, ModWish wish, out string? lost)
     {
+        // Mostly all of it is in already, and a start asks this for each mod in each turn.
+        lost = null;
+        if (HasAllItNeeds(_onDisk[modId].Manifest, wish))
+            return Array.Empty<SwitchObstacle>();
+
         _cannotCome.Clear();
         _cannotCome.AddRange(wish.Barred.Keys);
         var obstacles = new List<SwitchObstacle>();
@@ -1133,12 +1138,28 @@ internal sealed class ModChoice : IStartRules
     // A chosen mod that is gone from the disk has no manifest that could close one.
     private bool IsInACircle(string modId, ModWish wish)
     {
-        if (ManifestOf(modId, wish) is not { } manifest)
+        if (!IsIn(modId, wish) || ManifestOf(modId, wish) is not { } manifest)
             return false;
-        foreach (ModDependency needed in manifest.Dependencies)
+
+        // One walk and not one for each dependency, because they mostly lead to the same mods.
+        var asked = new HashSet<string>(StringComparer.Ordinal);
+        var ask = new Queue<ModManifest>();
+        ask.Enqueue(manifest);
+        while (ask.TryDequeue(out ModManifest? asker))
         {
-            if (needed.ModId != modId && LeadsTo(needed.ModId, modId, wish, ofOneKind: true))
-                return true;
+            foreach (ModDependency needed in asker.Dependencies)
+            {
+                string id = needed.ModId;
+                if (id == modId)
+                {
+                    if (asker != manifest)
+                        return true;
+                }
+                else if (IsIn(id, wish) && ManifestOf(id, wish) is { } other && other.Kind == manifest.Kind && asked.Add(id))
+                {
+                    ask.Enqueue(other);
+                }
+            }
         }
         return false;
     }
@@ -1292,6 +1313,16 @@ internal sealed class ModChoice : IStartRules
                 return true;
         }
         return false;
+    }
+
+    private bool HasAllItNeeds(ModManifest manifest, ModWish wish)
+    {
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (!IsIn(needed.ModId, wish) && IsNeeded(manifest, needed, wish))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>

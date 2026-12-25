@@ -237,6 +237,37 @@ public sealed class SettingsStoreTests : IDisposable
         store.Current.Language.Should().Be("ru");
     }
 
+    /// <summary>Some editors write such files, each with its mark in front.</summary>
+    [Theory]
+    [InlineData("utf-16")]
+    [InlineData("utf-16BE")]
+    [InlineData("utf-32")]
+    [InlineData("utf-32BE")]
+    public void AFileInAnotherEncoding_IsRead_AndMovedAsideWhenItIsNoText(string encodingName)
+    {
+        var encoding = Encoding.GetEncoding(encodingName);
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(FilePath, """{ "language": "ru", "note": "é" }""", encoding);
+        SettingsStore sound = Open();
+        sound.ReadProblems.Should().BeEmpty();
+        sound.Current.Language.Should().Be("ru");
+
+        // Half of a surrogate pair, made from a character that differs from it in one byte.
+        byte[] half = encoding.GetBytes("\uE000").Select(part => part == 0xE0 ? (byte)0xD8 : part).ToArray();
+        byte[] broken =
+        [
+            .. encoding.GetPreamble(), .. encoding.GetBytes("""{ "language": "ru", "note": "caf"""), .. half, .. encoding.GetBytes("\" }"),
+        ];
+        File.WriteAllBytes(FilePath, broken);
+
+        SettingsStore store = Open();
+        store.TrySave(store.Current with { Transitions = false }, out _).Should().BeTrue();
+
+        store.ReadProblems.Should().ContainSingle();
+        File.ReadAllBytes(BrokenPath).Should().Equal(broken);
+        Document().AsObject().ContainsKey("note").Should().BeFalse();
+    }
+
     [Fact]
     public void ANewerVersion_KeepsItsNumber()
     {
@@ -392,6 +423,33 @@ public sealed class SettingsStoreTests : IDisposable
 
     [UnixFact]
     public void ALinkThatPassesAFolderThatIsALink_IsFollowedFromWhereTheFolderIs() => TheFileThatIsReadIsWritten(isTheFolderOnTheWay: true);
+
+    /// <summary>The system does not open such a link, so the next start would not find what a write has put elsewhere.</summary>
+    [UnixTheory]
+    [InlineData("../gone/../real/s.json")]
+    [InlineData("../real/s.json/.")]
+    [InlineData("../real/s.json/")]
+    public void ALinkThatTheSystemCannotFollow_IsAWarning_AndNothingIsWrittenElsewhere(string link)
+    {
+        const string Held = """{ "language": "ru" }""";
+        string real = Path.GetFullPath(Path.Combine(Folder, "../real"));
+        Directory.CreateDirectory(real);
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(Path.Combine(real, "s.json"), Held);
+        File.CreateSymbolicLink(FilePath, link);
+        SettingsStore store = Open();
+        int before = Warnings();
+
+        store.TrySave(store.Current with { Transitions = false }, out string? failure).Should().BeFalse();
+
+        failure.Should().NotBeNullOrEmpty();
+        Warnings().Should().Be(before + 1);
+        store.Current.Transitions.Should().BeFalse("the value stays in memory");
+        File.ReadAllText(Path.Combine(real, "s.json")).Should().Be(Held);
+        Directory.GetFiles(real).Should().ContainSingle();
+        Directory.GetFiles(Folder).Should().Equal(FilePath);
+        new FileInfo(FilePath).LinkTarget.Should().Be(link);
+    }
 
     [UnixFact]
     public void ALinkThatLeadsToItself_IsAWarning_AndStays()

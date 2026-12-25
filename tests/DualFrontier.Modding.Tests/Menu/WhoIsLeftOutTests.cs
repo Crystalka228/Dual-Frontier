@@ -245,6 +245,71 @@ public sealed class WhoIsLeftOutTests
         LeftOut(game).Should().Equal((B, ModLeftOut.Refused));
     }
 
+    /// <summary>
+    /// The rival could start alone, but not beside the mod that starts: it closes a circle with that one and the library it
+    /// needs. So there is nothing for the player to say.
+    /// </summary>
+    [Fact]
+    public void AMod_IsNotLeftOut_ForARivalInACircleWithOneThatStarts()
+    {
+        var game = new StartGame(switchedOn: [A, B, D]);
+        game.Put(
+            Manifest(Root),
+            Manifest(A, asks: Capability, needs: ModDependency.Optional(C)),
+            Manifest(B, replaces: true),
+            Manifest(C, gives: Capability, needs: ModDependency.Optional(D)),
+            Manifest(D, replaces: true, needs: ModDependency.Optional(A)));
+
+        LeftOut(game).Should().Equal((D, ModLeftOut.Refused));
+        game.Resolve().CameAlong.Should().Equal(C);
+    }
+
+    /// <summary>
+    /// The one gets what it asks for from its rival, or from a library that does not suit the mod that starts. The rival does
+    /// not need it.
+    /// </summary>
+    [Fact]
+    public void AMod_IsNotLeftOut_ForARivalThatStartsWithNobodyElse()
+    {
+        var game = new StartGame(switchedOn: [A, B, D]);
+        game.Put(
+            Manifest(Root),
+            Manifest(A, version: "2.0.0"),
+            Manifest(B, replaces: true, asks: Capability, needs: [ModDependency.Optional(D), ModDependency.Optional(C)]),
+            Manifest(C, gives: Capability, needs: ModDependency.Optional(A, Version("^1.0.0"))),
+            Manifest(D, replaces: true, gives: Capability));
+
+        LeftOut(game).Should().Equal((B, ModLeftOut.Refused));
+        LeftOut(Reopened(game, switchedOn: [B, D])).Should().Equal(
+            [(B, ModLeftOut.Refused), (D, ModLeftOut.Refused)], "without the mod in the way only the player can say");
+    }
+
+    /// <summary>
+    /// Each row is a start of its own. One that tried each mod again that is of no use beside those that start would take as
+    /// many times longer as there are such mods, and the player would see the menu stand still.
+    /// </summary>
+    [Fact]
+    public void TheRows_AreFoundOut_WithoutATryForEachModThatNeverSuits()
+    {
+        const int Pairs = 20, MostForARow = 12;
+        ModManifest[] libraries = Enumerable.Range(10, Pairs).Select(number => Manifest($"tests.start.l{number}")).ToArray();
+        ModManifest[] disk =
+        [
+            Manifest(Root), .. libraries,
+            .. libraries.Select(library => Manifest(library.Id + ".fan", needs: ModDependency.Optional(library.Id, Version("^2.0.0")))),
+        ];
+        var asked = new CountedJudgements();
+        var choice = new ModChoice(
+            asked, ModDiscovery.Of(disk.Select((manifest, folder) => new DiscoveredModInfo($"{folder}", manifest)).ToList()),
+            new HashSet<string> { Root }, new HashSet<string>(), disk.Skip(1).Select(manifest => manifest.Id).ToArray());
+        choice.LeftOut().Should().HaveCount(Pairs);
+        asked.Count = 0;
+
+        choice.Rows(faultOf: _ => null, hasNewVersion: _ => false).Should().HaveCount(disk.Length);
+
+        asked.Count.Should().BeLessThan(disk.Length * MostForARow);
+    }
+
     /// <summary>A mod that needs one of them does not decide for the player.</summary>
     [Theory]
     [InlineData(true)]
@@ -529,6 +594,32 @@ public sealed class WhoIsLeftOutTests
         menu.LastCommit.Should().NotBeNull();
         menu.BeginEditing();
         menu.LastCommit.Should().BeNull("it speaks of the session before");
+    }
+
+    private sealed class CountedJudgements : ILoadedMods
+    {
+        private readonly NothingLoaded _nothing = new();
+
+        public int Count { get; set; }
+
+        public IReadOnlyList<ActiveModInfo> GetActiveMods() => _nothing.GetActiveMods();
+
+        public IReadOnlyList<ActiveModInfo> GetSharedMods() => _nothing.GetSharedMods();
+
+        public IReadOnlyList<string> GetModsAtFault() => _nothing.GetModsAtFault();
+
+        public ModFault? GetLastFault(string modId) => _nothing.GetLastFault(modId);
+
+        public ModManifest? ManifestAtLoad(DiscoveredModInfo mod) => _nothing.ManifestAtLoad(mod);
+
+        public IReadOnlyList<ValidationError> JudgeManifests(
+            IReadOnlyDictionary<string, ModManifest> arriving, IReadOnlyDictionary<string, ModManifest> staying)
+        {
+            Count++;
+            return _nothing.JudgeManifests(arriving, staying);
+        }
+
+        public IReadOnlyList<string> InOrderOfLeaving(IReadOnlyCollection<string> modIds) => _nothing.InOrderOfLeaving(modIds);
     }
 
     private static VersionConstraint Version(string text) => VersionConstraint.Parse(text);
