@@ -226,7 +226,7 @@ documents:
   category: B
   tier: 1
   lifecycle: LOCKED
-  version: 2.4.7
+  version: 2.4.8
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
   category: C

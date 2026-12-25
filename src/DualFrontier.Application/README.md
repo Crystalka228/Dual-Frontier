@@ -33,11 +33,16 @@ one-way bridge to presentation. The Launcher is its host. The game reaches it on
 - The distribution manifest loader refuses an unknown key and a missing field, as a start the folder
   does not allow (`CannotStartException`). The manifest is looked for from the directory of the program
   upwards; a failure names every place.
+- `Settings` keeps the values of the player in one file outside the folder of the game (`SettingsStore`). Only
+  `SettingsPlace` names the folders of a user; the store gets its folder handed in, and without one it reads and
+  writes nothing. No setting refuses a start: what cannot be used takes its default with a warning. A write puts
+  only what changed into the file as it is then, so keys of a newer version and changes of another program stay.
+  No host makes a store yet.
 
 ## Tests
 
 `tests/DualFrontier.Application.Tests` (bridge, display, simulation state) and
-`tests/DualFrontier.Modding.Tests` (session, pipeline, manifest).
+`tests/DualFrontier.Modding.Tests` (session, pipeline, manifest, settings).
 
 ---
 register_id: DOC-F-SRC-APPLICATION
@@ -48,12 +53,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: null
 title: DualFrontier.Application module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the unused seam for input is gone.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2B1 2026-12-24: the settings of the player.'
 ---
