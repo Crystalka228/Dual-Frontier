@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DualFrontier.Core.Interop.DevBridge;
 
 namespace DualFrontier.DevBridge.Client.Replies;
@@ -17,14 +18,30 @@ public sealed record SimState(long Tick, uint PauseOwners, uint TicksRun)
     {
         get
         {
-            bool byEngine = (PauseOwners & DevBridgeContract.PausedByEngine) != 0;
-            return (PausedByBridge, byEngine) switch
+            const uint Known =
+                DevBridgeContract.PausedByBridge | DevBridgeContract.PausedByEngine | DevBridgeContract.PausedByScreen;
+            List<string> owners = new();
+            if (PausedByBridge)
             {
-                (true, true) => "paused by the bridge and the engine itself",
-                (true, false) => "paused by the bridge",
-                (false, true) => "paused by the engine itself",
-                _ => Paused ? $"paused by an unknown owner ({PauseOwners})" : "running",
-            };
+                owners.Add("the bridge");
+            }
+
+            if ((PauseOwners & DevBridgeContract.PausedByEngine) != 0)
+            {
+                owners.Add("the engine itself");
+            }
+
+            if ((PauseOwners & DevBridgeContract.PausedByScreen) != 0)
+            {
+                owners.Add("a screen over the scene");
+            }
+
+            if ((PauseOwners & ~Known) != 0)
+            {
+                owners.Add($"an unknown owner ({PauseOwners & ~Known})");
+            }
+
+            return owners.Count == 0 ? "running" : "paused by " + string.Join(" and ", owners);
         }
     }
 }

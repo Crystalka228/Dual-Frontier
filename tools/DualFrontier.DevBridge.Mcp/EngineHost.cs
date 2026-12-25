@@ -149,6 +149,7 @@ internal sealed partial class EngineHost
     private async Task<CallToolResult> StartAsync(ToolArguments args, CancellationToken cancellation)
     {
         bool paused = args.Flag("paused") ?? true;
+        bool inMenu = args.Flag("menu") ?? false;
         bool gpu = args.Flag("gpu") ?? false;
         string? announced = args.Text("expect_failure");
         FailureExpectation? expected = FailureExpectation.Parse(announced);
@@ -192,6 +193,7 @@ internal sealed partial class EngineHost
             RunDirectory = _store.NewRun(),
             Launcher = launcher,
             Paused = paused,
+            StartInMenu = inMenu,
             UseGpu = gpu,
             Client = _settings.Client,
         };
@@ -228,7 +230,7 @@ internal sealed partial class EngineHost
         _running = new Running(Path.GetFileName(run.Directory), tracked) { Client = start.Client };
 
         SimState? sim = null;
-        if (paused)
+        if (paused && !inMenu)
         {
             BridgeResult<SimState> read = await start.Client!.SimStateAsync(cancellation).ConfigureAwait(false);
             if (tracked.CheckStartedPaused(read) is RunFailure failure)
@@ -241,7 +243,7 @@ internal sealed partial class EngineHost
         }
 
         return ToolAnswer.Of(
-            tracked.Started(sim),
+            inMenu ? tracked.StartedInTheMenu(paused) : tracked.Started(sim),
             $"session: {_running.Id}\n{ReplyText.Of(start.Client!.Engine, run, gpu)}{LauncherLine(launcher)}");
     }
 

@@ -22,7 +22,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.4.1
+  version: 1.4.2
 - register_id: DOC-A-CONTRACTS_V2
   path: docs/architecture/CONTRACTS.md
   category: A
@@ -82,7 +82,7 @@ documents:
   category: A
   tier: 1
   lifecycle: LOCKED
-  version: 1.5.1
+  version: 1.6.0
 - register_id: DOC-A-KERNEL_ARCHITECTURE
   path: docs/architecture/KERNEL_ARCHITECTURE.md
   category: A

@@ -13,7 +13,7 @@ next_review_due: null
 title: DevBridge client, command line and server module
 review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24: a start can name the build, and says which Launcher it took.'
+last_review_event: 'UI_2B1 2026-12-24: a start into the main menu, scenes in the status, settings apart from those of the user.'
 reviewer: Crystalka
 ---
 
@@ -67,6 +67,13 @@ the game running between calls.
   `[CANNOT START]`. The first line of the verdict carries that sentence: `BREAKAGE: the engine cannot
   start: ...`. Only a line that begins with the marker counts, and only exit code 1 belongs to it; with
   another code the verdict says both. `start-failed:TEXT` matches the sentence.
+- **A scene comes and goes.** The engine can start in its main menu (`--menu`, `menu`) and run one scene after
+  another over the same connection. While none runs, pictures, keys, the mouse, the status and the log work, and
+  what asks the simulation is refused, which is wrong use and no failure. After a paused start into the menu the
+  tools do not look at the pause and say so; the pause holds the first scene at tick 0. A pause that the tool
+  holds when a scene ends holds the next one too.
+- **The settings of the user stay untouched.** Every run gets an `XDG_CONFIG_HOME` of its own, `config/` in the
+  directory of the run, unless the caller of the library names another folder (`ConfigHome`).
 - **At tick 0** the window shows an empty map, because colonists are drawn from the first tick on.
 - **One client at a time.** The engine closes a second connection at once. The client tries again
   for a few seconds before it reports that, because a tool that follows another can arrive before
@@ -109,7 +116,8 @@ and `--wait` (seconds to wait for the engine).
 
 `start` looks for the Launcher in the repository around the current directory, the Release build first.
 `--build debug|release` takes that build and no other, and the answer of a start names the Launcher it took.
-A build beside a Launcher that is named (`--launcher`, `DF_LAUNCHER`) is wrong use. A Release build writes
+A build beside a Launcher that is named (`--launcher`, `DF_LAUNCHER`) is wrong use. `--menu` starts in the main
+menu; a Launcher without one ends with exit code 2 and a sentence. A Release build writes
 `hotReload: false` into the manifests of the scene's mods, so they can be restarted in a Debug build only.
 
 ## Exit codes
@@ -128,7 +136,7 @@ A build beside a Launcher that is named (`--launcher`, `DF_LAUNCHER`) is wrong u
 | `DF_LAUNCHER` | the Launcher's directory or DLL, when it is not the one of the surrounding repository; not together with a build |
 | `DF_DEVBRIDGE_STATE` | the state directory; default `$XDG_RUNTIME_DIR/df-devbridge`, else `~/.cache/df-devbridge` |
 | `engine.json` in the state directory | the run that goes on |
-| `runs/<id>/` in the state directory | socket, logs, record, pictures and verdict of one run; the last ten are kept, and every one whose engine or display lives |
+| `runs/<id>/` in the state directory | socket, the player's files (`config/`), logs, record, pictures and verdict of one run; the last ten are kept, and every one whose engine or display lives |
 
 There is no configuration file.
 
@@ -141,7 +149,7 @@ and holds one engine at a time, from `game_start` to `game_stop`; every other to
 
 | Tool | Parameters besides `session` |
 | ---- | ---------------------------- |
-| `game_start` (no session) | `paused` (default true), `gpu`, `build`, `expect_failure` |
+| `game_start` (no session) | `paused` (default true), `menu`, `gpu`, `build`, `expect_failure` |
 | `game_stop` | none |
 | `screenshot` | `max_width` |
 | `sim_pause` | `paused` |

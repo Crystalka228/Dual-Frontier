@@ -43,6 +43,9 @@ internal sealed class FakeEngine : IDisposable
 
     public int Paused { get; set; }
 
+    /// <summary>No scene runs: the state says so, and what asks the simulation is refused.</summary>
+    public bool InMenu { get; set; }
+
     /// <summary>
     /// How many connections to close at once before one is served, as an engine does that has not yet
     /// noticed that its last client left.
@@ -155,6 +158,13 @@ internal sealed class FakeEngine : IDisposable
 
     public void Healthy(FakeRequest request, FakeConnection connection)
     {
+        if (InMenu
+            && DevBridgeContract.GroupOf(request.Op) is DevBridgeContract.GroupSim or DevBridgeContract.GroupNativeSim)
+        {
+            connection.Refuse(request, DevBridgeStatus.ErrInvalidState, "No scene runs.");
+            return;
+        }
+
         switch (request.Op)
         {
             case DevBridgeOp.Hello:
@@ -167,7 +177,7 @@ internal sealed class FakeEngine : IDisposable
                 }));
                 break;
             case DevBridgeOp.Status:
-                connection.Reply(request, Utf8(StatusJson(Tick, Paused != 0)));
+                connection.Reply(request, Utf8(StatusJson(Tick, Paused != 0, scene: InMenu ? NoScene : FirstScene)));
                 break;
             case DevBridgeOp.LogTail:
                 connection.Reply(request, Utf8("[Mod:a] loaded\n[Mod:b] loaded\n"));
@@ -245,8 +255,14 @@ internal sealed class FakeEngine : IDisposable
         }
     }
 
-    public static string StatusJson(long tick, bool paused, string health = "normal", string reasons = "[]")
-        => $"{{\"tick\":{tick},\"paused\":{(paused ? "true" : "false")},\"health\":\"{health}\",\"reasons\":{reasons}," +
+    public const string FirstScene = "\"scene\":{\"running\":true,\"started\":1},";
+
+    public const string NoScene = "\"scene\":{\"running\":false,\"started\":0},";
+
+    /// <summary>The scene is empty for an engine that does not know the key.</summary>
+    public static string StatusJson(
+        long tick, bool paused, string health = "normal", string reasons = "[]", string scene = FirstScene)
+        => $"{{{scene}\"tick\":{tick},\"paused\":{(paused ? "true" : "false")},\"health\":\"{health}\",\"reasons\":{reasons}," +
            "\"mods\":[{\"id\":\"mod.core\",\"version\":\"1.0.0\",\"state\":\"active\",\"fault\":null}]," +
            "\"systems\":[{\"name\":\"Needs\",\"phase\":0,\"owner\":\"mod.core\"}]}";
 

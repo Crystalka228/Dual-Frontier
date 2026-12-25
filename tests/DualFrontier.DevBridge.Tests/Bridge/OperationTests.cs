@@ -27,7 +27,7 @@ public sealed class OperationTests
 
         var hello = tool.Ask(DevBridgeOp.Hello).As<DevBridgeHello>();
 
-        hello.ContractVersion.Should().Be((1u << 16) | 1u);
+        hello.ContractVersion.Should().Be((1u << 16) | 2u);
         hello.ProcessId.Should().Be((uint)Environment.ProcessId);
         hello.HasNativeProvider.Should().Be(1);
         hello.AbiVersion.Should().Be(AbiVersionOfTheLoadedLibrary());
@@ -85,7 +85,7 @@ public sealed class OperationTests
         JsonElement degraded = tool.Ask(DevBridgeOp.Status).Json;
 
         healthy.GetRawText().Should().Be(
-            """{"tick":0,"paused":true,"health":"normal","reasons":[],"mods":[],"systems":[]}""");
+            """{"scene":{"running":true,"started":1},"tick":0,"paused":true,"health":"normal","reasons":[],"mods":[],"systems":[]}""");
         degraded.GetProperty("tick").GetInt64().Should().Be(3);
         degraded.GetProperty("health").GetString().Should().Be("degraded");
         degraded.GetProperty("reasons").GetRawText().Should().Be(

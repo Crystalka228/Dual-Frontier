@@ -14,7 +14,7 @@ internal sealed partial class CliApp
 {
     private async Task<Outcome> StartAsync()
     {
-        _args.Allow(0, 0, "paused", "gpu", "launcher", "build", "expect-failure", "start-timeout");
+        _args.Allow(0, 0, "paused", "menu", "gpu", "launcher", "build", "expect-failure", "start-timeout");
         FailureExpectation? expected = FailureExpectation.Parse(_args.Value("expect-failure"));
         int? startTimeout = _args.Int("start-timeout", Limits.Seconds);
         string? build = LauncherLocator.Configuration(_args.Value("build"));
@@ -46,6 +46,7 @@ internal sealed partial class CliApp
             RunDirectory = store.NewRun(),
             Launcher = launcher,
             Paused = _args.Has("paused"),
+            StartInMenu = _args.Has("menu"),
             UseGpu = _args.Has("gpu"),
             Client = clientOptions,
         };
@@ -72,7 +73,7 @@ internal sealed partial class CliApp
         {
             TrackedRun tracked = TrackedRun.Begin(run, client, expected, store, _notes);
             SimState? sim = null;
-            if (options.Paused)
+            if (options.Paused && !options.StartInMenu)
             {
                 BridgeResult<SimState> read = await client.SimStateAsync().ConfigureAwait(false);
                 if (tracked.CheckStartedPaused(read) is RunFailure failure)
@@ -97,7 +98,7 @@ internal sealed partial class CliApp
             EngineHello engine = client.Engine;
             return new Outcome
             {
-                Verdict = tracked.Started(sim),
+                Verdict = options.StartInMenu ? tracked.StartedInTheMenu(options.Paused) : tracked.Started(sim),
                 Text = ReplyText.Of(engine, run, options.UseGpu) + (launcher is null ? "" : $"\nlauncher: {launcher}"),
                 Result = new JsonObject
                 {

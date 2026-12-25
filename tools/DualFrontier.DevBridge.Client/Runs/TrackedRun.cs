@@ -292,6 +292,16 @@ public sealed class TrackedRun
             "after the start");
 
     /// <summary>
+    /// The verdict of a start into the main menu. A pause that was asked for is not looked at, because without a
+    /// scene there is nothing that could be paused, and the engine refuses the question; the verdict says so.
+    /// </summary>
+    public RunVerdict StartedInTheMenu(bool pauseAsked)
+        => AsIntended(
+            "the engine runs on a virtual display, in its main menu" +
+            (pauseAsked ? "; no scene runs, so its pause was not checked: it holds the first scene at tick 0" : ""),
+            "after the start");
+
+    /// <summary>
     /// The verdict of a start that did not lead to a run. The processes have ended; nothing is left to stop.
     /// </summary>
     public RunVerdict NeverStarted(RunFailure failure)

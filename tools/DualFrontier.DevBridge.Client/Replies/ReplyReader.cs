@@ -141,13 +141,12 @@ internal static class ReplyReader
             systems.Add(new SystemState(Str(item, "name"), (int)Long(item, "phase"), Str(item, "owner")));
         }
 
-        bool paused = Property(root, "paused").ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => throw new InvalidDataException("\"paused\" is not true or false"),
-        };
-        return new EngineStatus(Long(root, "tick"), paused, Str(root, "health"), reasons, mods, systems);
+        // An engine whose contract does not know the key yet runs one scene from its start to its end.
+        SceneState scene = root.TryGetProperty("scene", out JsonElement running)
+            ? new SceneState(Bool(running, "running"), (int)Long(running, "started"))
+            : new SceneState(true, 1);
+        return new EngineStatus(
+            Long(root, "tick"), Bool(root, "paused"), Str(root, "health"), reasons, mods, systems, scene);
     }
 
     public static ComponentValue Component(byte[] payload)
@@ -255,6 +254,14 @@ internal static class ReplyReader
             yield return item;
         }
     }
+
+    private static bool Bool(JsonElement element, string name)
+        => Property(element, name).ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => throw new InvalidDataException($"\"{name}\" is not true or false"),
+        };
 
     private static string Str(JsonElement element, string name)
         => OptionalStr(element, name) ?? throw new InvalidDataException($"\"{name}\" is not a string");

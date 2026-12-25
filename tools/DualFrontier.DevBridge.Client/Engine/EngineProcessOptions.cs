@@ -18,8 +18,17 @@ public sealed record EngineProcessOptions
     public IReadOnlyList<string> DisplayCommand { get; init; } =
         ["Xvfb", "-screen", "0", "1280x720x24", "-nolisten", "tcp"];
 
-    /// <summary>Start paused at tick 0.</summary>
+    /// <summary>Start paused at tick 0. With <see cref="StartInMenu"/> that counts for the first scene.</summary>
     public bool Paused { get; init; }
+
+    /// <summary>Start in the main menu, where no scene runs yet.</summary>
+    public bool StartInMenu { get; init; }
+
+    /// <summary>
+    /// Where the engine keeps the files of a player, its settings among them. Default: <c>config</c> in the run
+    /// directory, so that a run neither reads nor changes the settings of whoever sits at the computer.
+    /// </summary>
+    public string? ConfigHome { get; init; }
 
     /// <summary>Draw on the real card in place of the software driver.</summary>
     public bool UseGpu { get; init; }

@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.5.1
+version: 1.6.0
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.5.0 -> 1.5.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_2B1 2026-12-24 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -199,7 +199,7 @@ The declaration lands as a tag line in each `df_capi.h` block comment and a mirr
 
 ### 3.7 The development bridge (shipped, off by default)
 
-`df_devbridge.h` is a second contract beside the ABI, with a version of its own (1.1). It describes how a development
+`df_devbridge.h` is a second contract beside the ABI, with a version of its own (1.2). It describes how a development
 tool asks a running engine for its state, steps it, takes a picture and sends it keys and the mouse. The header is the authority for the
 operations, their numbers, structs, status codes, threads and the messages on the socket; this section states
 only the rules.
@@ -217,6 +217,12 @@ only the rules.
 - **Threads.** The group in an operation's number names its thread. The caller is on it already; the provider does not
   check. The host (`src/DualFrontier.DevBridge`) brings each request there: simulation groups as work posted to
   `GameLoop`, the main group once before every frame.
+- **Scenes.** An engine runs one scene at a time or none, and the connection outlives them. `DevBridgeHost.Attach` and
+  `Detach` bring a scene and let go of it. Without one the host answers the two groups of the simulation thread with
+  `DF_ERR_INVALID_STATE`, and the rest works. A request that waits when its scene ends gets the same answer and has done
+  nothing. The status says whether a scene runs and how many have started. The pause that the bridge holds is the tool's
+  and passes to the next scene, ahead of its first tick.
+- **Owners of the pause.** `SCREEN` stands in the contract for a screen over the scene. The engine has no such owner yet.
 - **Input.** A key is named by its place in words (`F10`, `A`), a place of the mouse is in pixels of the window. The host puts
   the events into the queue that the window fills and lets the game take them before it replies, so the next frame shows
   them. The reply says how many events there were and how many an open screen took. Each request is one line in the log.
@@ -353,6 +359,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.6.0** | 2026-12-24 | **MINOR -- UI_2B1.** §3.7: contract 1.2, the bridge without a scene and with one scene after the other; an owner of the pause for a screen. |
 | **1.5.1** | 2026-12-24 | **PATCH -- UI_2A.** §1 row 13: the number of a load of a mod. |
 | **1.5.0** | 2026-12-23 | **MINOR -- UI_1.** §3.7: contract 1.1, the bridge sends keys and the mouse. |
 | **1.4.3** | 2026-12-23 | **PATCH -- GRAPH_B.** §3.6: the rows for the string pool and for maps, sets and composites; the basis of the first row. |

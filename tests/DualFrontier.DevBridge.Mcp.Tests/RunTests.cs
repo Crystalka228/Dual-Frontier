@@ -171,7 +171,7 @@ public sealed class RunTests
         (string session, ToolReply reply) = await mcp.StartGameAsync();
         reply.IsError.Should().BeFalse(reply.Text);
         reply.First.Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
-        reply.Text.Should().Contain("display: :7, the software driver").And.Contain("contract 1.1");
+        reply.Text.Should().Contain("display: :7, the software driver").And.Contain("contract 1.2");
         mcp.Engine.Requests.Should().Contain(r => r.Op == DevBridgeOp.SimState);
         File.ReadAllText(mcp.At("args")).Should().Contain("--dev-bridge-paused");
         ProcessIdentity?[] processes = mcp.Processes(session);
@@ -179,7 +179,7 @@ public sealed class RunTests
 
         reply = await mcp.CallAsync("status", new { session });
         reply.First.Should().StartWith("AS INTENDED: ");
-        reply.Text.Should().Contain("health normal").And.Contain("mod.core 1.0.0 active").And.Contain("phase 0  Needs");
+        reply.Text.Should().Contain("scene 1 runs: tick 7, paused, health normal\n").And.Contain("mod.core 1.0.0 active").And.Contain("phase 0  Needs");
 
         reply = await mcp.CallAsync("sim_step", new { session, ticks = 30 });
         reply.First.Should().Be("AS INTENDED: stepped: ran 30 ticks, tick 37, paused by the bridge");
@@ -253,6 +253,25 @@ public sealed class RunTests
 
         (await mcp.CallAsync("status", new { session })).Text.Should().Contain("no engine is running");
         (await mcp.CloseAsync()).Should().Be(0);
+    }
+
+    /// <summary>The server starts paused when it is not told otherwise, also into the menu.</summary>
+    [UnixFact]
+    public async Task AStartIntoTheMenu_IsNotAskedForItsPause_AndSaysSo()
+    {
+        using McpHarness mcp = new();
+        await mcp.StartServerAsync();
+
+        (string session, ToolReply reply) = await mcp.StartGameAsync(new { menu = true });
+
+        reply.IsError.Should().BeFalse(reply.Text);
+        reply.First.Should().StartWith("AS INTENDED: ").And.Contain("in its main menu").And.Contain("its pause was not checked");
+        File.ReadAllText(mcp.At("args")).Should().Contain("--dev-bridge-paused\n--dev-bridge-menu\n");
+        mcp.Engine.Requests.Should().NotContain(r => r.Op == DevBridgeOp.SimState);
+        (await mcp.CallAsync("status", new { session })).Text.Should().Contain("no scene runs, 0 started so far");
+        reply = await mcp.CallAsync("sim_step", new { session, ticks = 1 });
+        reply.First.Should().StartWith("WRONG USE: ").And.Contain("No scene runs");
+        (await mcp.CallAsync("game_stop", new { session })).First.Should().StartWith("AS INTENDED: ");
     }
 
     [UnixFact]

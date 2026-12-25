@@ -15,7 +15,7 @@ namespace DualFrontier.DevBridge.Tests.Bridge;
 /// The way of the requests through the threads, the life of a connection and the end of the bridge.
 /// No test measures time: each one holds a thread still and looks at what the others do meanwhile.
 /// </summary>
-public sealed class HostTests
+public sealed partial class HostTests
 {
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(100);
 

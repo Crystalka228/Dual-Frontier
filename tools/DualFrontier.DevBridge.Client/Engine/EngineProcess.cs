@@ -227,6 +227,14 @@ public static class EngineProcess
             start.ArgumentList.Add("--dev-bridge-paused");
         }
 
+        if (options.StartInMenu)
+        {
+            start.ArgumentList.Add("--dev-bridge-menu");
+        }
+
+        // A path that is not absolute does not count there, and the home of the user would take its place.
+        start.Environment["XDG_CONFIG_HOME"] = Path.GetFullPath(options.ConfigHome ?? Path.Combine(directory, "config"));
+
         // A Wayland session would take the window away from the virtual display. The software driver
         // gives equal pictures on one machine; the real card needs the software presentation path there.
         start.Environment.Remove("WAYLAND_DISPLAY");

@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.1
+  version: 1.4.2
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.5.1
+  version: 1.6.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 1.5.0 -> 1.5.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2A 2026-12-24: F-118 and F-119 received, each with a dated line of the repairs; F-58 and F-100 have a dated line; F-115 closed and moved to the archive.'
+  last_review_event: 'UI_2B1 2026-12-24: F-43 has a dated line.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -5702,14 +5702,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-23
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: DualFrontier.DevBridge module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, and scene after scene.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5932,7 +5932,7 @@ documents:
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a start can name the build, and says which Launcher it took.'
+  last_review_event: 'UI_2B1 2026-12-24: a start into the main menu, scenes in the status, settings apart from those of the user.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-FONT_ATLAS
   path: tools/font-atlas/MODULE.md

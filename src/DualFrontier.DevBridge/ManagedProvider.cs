@@ -16,16 +16,17 @@ namespace DualFrontier.DevBridge;
 /// <summary>
 /// The provider of everything that has a name, a time or a picture: the groups 0x02xx to 0x04xx of
 /// <c>df_devbridge.h</c>, which says what each operation takes, answers and may return. It is reached
-/// through <see cref="Table"/>, like the native one, and like it does not check the thread.
+/// through <see cref="Table"/>, like the native one, and like it does not check the thread. It lives as long as
+/// the bridge; the scenes come and go in <see cref="Scene"/>.
 /// </summary>
 internal sealed unsafe class ManagedProvider : IDisposable
 {
+    internal const string NoSceneRuns = "No scene runs, so there is no simulation to ask.";
+
     // Why the last call on this thread was refused. The table has no place for a text.
     [ThreadStatic]
     private static string? s_explanation;
 
-    private readonly GameLoop _loop;
-    private readonly EngineProbe _probe;
     private readonly IBridgeScreen _screen;
     private readonly LogLines _log;
     private readonly GCHandle _self;
@@ -34,15 +35,17 @@ internal sealed unsafe class ManagedProvider : IDisposable
     private static readonly int s_maxPicturePixels =
         ((int)DevBridgeContract.MaxPayloadBytes - sizeof(DevBridgeFrame)) / 4;
 
+    // The main thread writes them, any thread reads them.
+    private volatile BridgeScene? _scene;
+    private volatile int _scenesStarted;
+
     // The picture belongs to the main thread. It outlives a call whose buffer was too small.
     private bool _pictureRequested;
     private long _pictureTick;
     private ScreenPicture? _picture;
 
-    public ManagedProvider(GameLoop loop, EngineProbe probe, IBridgeScreen screen, LogLines log)
+    public ManagedProvider(IBridgeScreen screen, LogLines log)
     {
-        _loop = loop;
-        _probe = probe;
         _screen = screen;
         _log = log;
         _self = GCHandle.Alloc(this);
@@ -59,7 +62,22 @@ internal sealed unsafe class ManagedProvider : IDisposable
     public DevBridgeTable Table { get; }
 
     /// <summary>What the hello reply says about the native provider. Any thread may read it.</summary>
-    public bool HasNativeProvider { get; set; }
+    public bool HasNativeProvider { get; init; }
+
+    /// <summary>
+    /// The scene that runs, or null. A call looks once and works on what it found, so the host has to know
+    /// that no such call is left before the scene may go.
+    /// </summary>
+    public BridgeScene? Scene
+    {
+        get => _scene;
+        set
+        {
+            if (value is not null)
+                _scenesStarted++;
+            _scene = value;
+        }
+    }
 
     /// <summary>Why the last call on this thread did not succeed, for a person; null when nobody said.</summary>
     public static string? LastExplanation => s_explanation;
@@ -109,18 +127,34 @@ internal sealed unsafe class ManagedProvider : IDisposable
         }
     }
 
-    private DevBridgeStatus Answer(DevBridgeOp op, ReadOnlySpan<byte> request, ref ReplyBuffer reply) => op switch
+    private DevBridgeStatus Answer(DevBridgeOp op, ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    {
+        if (DevBridgeContract.GroupOf(op) != DevBridgeContract.GroupSim)
+            return AnswerWithoutTheSimulation(op, request, ref reply);
+        return _scene is { } scene
+            ? AnswerOfTheSimulation(scene, op, request, ref reply)
+            : Refuse(DevBridgeStatus.ErrInvalidState, NoSceneRuns);
+    }
+
+    private static DevBridgeStatus AnswerOfTheSimulation(
+        BridgeScene scene, DevBridgeOp op, ReadOnlySpan<byte> request, ref ReplyBuffer reply) => op switch
+    {
+        DevBridgeOp.SimState => SimState(request, ref reply, scene.Loop.ReadState),
+        DevBridgeOp.SimPause => SimState(request, ref reply, scene.Loop.PauseForBridge),
+        DevBridgeOp.SimResume => SimState(request, ref reply, scene.Loop.ResumeForBridge),
+        DevBridgeOp.SimStep => SimStep(scene.Loop, request, ref reply),
+        DevBridgeOp.ComponentRead => ComponentRead(scene.Probe, request, ref reply),
+        DevBridgeOp.EntityQuery => EntityQuery(scene.Probe, request, ref reply),
+        DevBridgeOp.ComponentList => ComponentList(scene.Probe, request, ref reply),
+        _ => DevBridgeStatus.ErrUnsupported,
+    };
+
+    private DevBridgeStatus AnswerWithoutTheSimulation(
+        DevBridgeOp op, ReadOnlySpan<byte> request, ref ReplyBuffer reply) => op switch
     {
         DevBridgeOp.Hello => Hello(request, ref reply),
         DevBridgeOp.Status => Status(request, ref reply),
         DevBridgeOp.LogTail => LogTail(request, ref reply),
-        DevBridgeOp.SimState => SimState(request, ref reply, _loop.ReadState),
-        DevBridgeOp.SimPause => SimState(request, ref reply, _loop.PauseForBridge),
-        DevBridgeOp.SimResume => SimState(request, ref reply, _loop.ResumeForBridge),
-        DevBridgeOp.SimStep => SimStep(request, ref reply),
-        DevBridgeOp.ComponentRead => ComponentRead(request, ref reply),
-        DevBridgeOp.EntityQuery => EntityQuery(request, ref reply),
-        DevBridgeOp.ComponentList => ComponentList(request, ref reply),
         DevBridgeOp.FrameCapture => FrameCapture(request, ref reply),
         DevBridgeOp.CameraGet => CameraGet(request, ref reply),
         DevBridgeOp.CameraSet => CameraSet(request, ref reply),
@@ -142,7 +176,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
             });
 
     private DevBridgeStatus Status(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
-        => request.IsEmpty ? reply.Write(StatusJson.Write(_probe)) : DevBridgeStatus.ErrSizeMismatch;
+        => request.IsEmpty ? reply.Write(StatusJson.Write(_scene, _scenesStarted)) : DevBridgeStatus.ErrSizeMismatch;
 
     private DevBridgeStatus LogTail(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
         => TryReadHead(request, out DevBridgeLogTailRequest ask, out ReadOnlySpan<byte> text)
@@ -161,7 +195,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         return status;
     }
 
-    private DevBridgeStatus SimStep(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    private static DevBridgeStatus SimStep(GameLoop loop, ReadOnlySpan<byte> request, ref ReplyBuffer reply)
     {
         if (!TryReadHead(request, out DevBridgeSimStepRequest ask, out ReadOnlySpan<byte> rest) || !rest.IsEmpty)
             return DevBridgeStatus.ErrSizeMismatch;
@@ -174,7 +208,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         if (status != DevBridgeStatus.Ok)
             return status;
 
-        StepResult step = _loop.Step((int)ask.Ticks);
+        StepResult step = loop.Step((int)ask.Ticks);
         switch (step.Status)
         {
             case StepStatus.Stepped:
@@ -188,7 +222,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         }
     }
 
-    private DevBridgeStatus ComponentRead(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    private static DevBridgeStatus ComponentRead(EngineProbe probe, ReadOnlySpan<byte> request, ref ReplyBuffer reply)
     {
         if (!TryReadHead(request, out DevBridgeComponentReadRequest ask, out ReadOnlySpan<byte> text)
             || text.Length != ask.NameLength)
@@ -197,7 +231,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         }
         if (ask.Reserved != 0)
             return DevBridgeStatus.ErrInvalidArgument;
-        DevBridgeStatus status = Borrow(text, out NativeWorld? world, out NamedComponent component);
+        DevBridgeStatus status = Borrow(probe, text, out NativeWorld? world, out NamedComponent component);
         if (status != DevBridgeStatus.Ok)
             return status;
 
@@ -212,7 +246,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
             : reply.Write(ComponentJson.WriteComponent(world, entity, component, value));
     }
 
-    private DevBridgeStatus EntityQuery(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    private static DevBridgeStatus EntityQuery(EngineProbe probe, ReadOnlySpan<byte> request, ref ReplyBuffer reply)
     {
         if (!TryReadHead(request, out DevBridgeEntityQueryRequest ask, out ReadOnlySpan<byte> text)
             || text.Length != ask.NameLength)
@@ -221,7 +255,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
         }
         if (ask.Reserved != 0)
             return DevBridgeStatus.ErrInvalidArgument;
-        DevBridgeStatus status = Borrow(text, out NativeWorld? world, out NamedComponent component);
+        DevBridgeStatus status = Borrow(probe, text, out NativeWorld? world, out NamedComponent component);
         if (status != DevBridgeStatus.Ok)
             return status;
         if (!ComponentTypes.TryFindLoaded(world!.Registry!, component, out Type? type))
@@ -238,11 +272,11 @@ internal sealed unsafe class ManagedProvider : IDisposable
         return DevBridgeStatus.Ok;
     }
 
-    private DevBridgeStatus ComponentList(ReadOnlySpan<byte> request, ref ReplyBuffer reply)
+    private static DevBridgeStatus ComponentList(EngineProbe probe, ReadOnlySpan<byte> request, ref ReplyBuffer reply)
     {
         if (!request.IsEmpty)
             return DevBridgeStatus.ErrSizeMismatch;
-        return _probe.TryGetWorld(out NativeWorld? world)
+        return probe.TryGetWorld(out NativeWorld? world)
             ? reply.Write(ComponentJson.WriteList(world))
             : DevBridgeStatus.CondBusy;
     }
@@ -279,7 +313,7 @@ internal sealed unsafe class ManagedProvider : IDisposable
             {
                 // The frame that follows this call may be the one of the picture, and it shows at least
                 // the ticks finished by now.
-                _pictureTick = _loop.Tick;
+                _pictureTick = _scene?.Loop.Tick ?? 0;
                 return DevBridgeStatus.CondPending;
             }
         }
@@ -436,10 +470,11 @@ internal sealed unsafe class ManagedProvider : IDisposable
            + ((modifiers & DevBridgeContract.ModifierShift) != 0 ? "Shift+" : "");
 
     /// <summary>The world and the component a request names. The world is lent for this call.</summary>
-    private DevBridgeStatus Borrow(ReadOnlySpan<byte> name, out NativeWorld? world, out NamedComponent component)
+    private static DevBridgeStatus Borrow(
+        EngineProbe probe, ReadOnlySpan<byte> name, out NativeWorld? world, out NamedComponent component)
     {
         component = default;
-        if (!_probe.TryGetWorld(out world))
+        if (!probe.TryGetWorld(out world))
             return DevBridgeStatus.CondBusy;
 
         string asked = Encoding.UTF8.GetString(name);

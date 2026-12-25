@@ -10,7 +10,7 @@ internal sealed class CliArguments
 {
     private static readonly HashSet<string> Flags = new(StringComparer.Ordinal)
     {
-        "json", "help", "paused", "gpu", "force", "expect-difference",
+        "json", "help", "paused", "menu", "gpu", "force", "expect-difference",
     };
 
     private static readonly HashSet<string> Valued = new(StringComparer.Ordinal)

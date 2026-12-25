@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.4.1
+version: 1.4.2
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-Q3
 title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_2B1 2026-12-24 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.'
 ---
@@ -49,7 +49,7 @@ Every thread the production process runs today, verified against code:
 | T5 | **GC / finalizer threads** | CLR | Two backstops: the destroy of a `NativeWorld` that no code disposed (`~NativeWorld`), and the flush of a leaked `WriteBatch<T>` (`~WriteBatch`), which writes to the live world outside any phase. The production teardown runs on T1 (`EngineSession.Dispose`) |
 | T6 | Transient `Task` pool threads | `SimulationStateController` | `PauseAsync` / `WaitForQuiescenceAsync` / `ResumeAsync` (K-L18 helpers) — lifecycle-only, never per-tick; no production caller today (MOD_OS_ARCHITECTURE §9.6 (quiescence)) |
 | T7 | "EngineLog" | `EngineLog` | One while there is something to write; it ends after ten idle seconds. A second one runs only while a stream is stuck. It puts out every line of the engine and of the mods and touches no engine state. Who writes a line that can be a last word waits for it at most 100 ms. At the end of the process the wait is 100 ms, in which the lines keep their order, and then at most two seconds more, in which the lines of the engine go before those of mods that still wait, of which the newest stay. A timer of the thread pool gives a stuck stream up; it runs only while a line waits behind one that is being put out |
-| T8 | "DevBridgeAccept", "DevBridgeRead", "DevBridgeReplies" | `DevBridgeHost` | Only in a build with the development bridge and with its flag. They move messages between the socket and two queues. The reader answers the operations of any thread from `EngineProbe` and the log; none of them touches the world |
+| T8 | "DevBridgeAccept", "DevBridgeRead", "DevBridgeReplies" | `DevBridgeHost` | Only in a build with the development bridge and with its flag. They move messages between the socket and two queues. The reader answers the operations of any thread from `EngineProbe` and the log; none of them touches the world. When the scene changes, T1 waits for the readers that entered before the change, and for no others; a reader touches no socket meanwhile |
 | T9 | One pool thread at the start | `UiRenderer.BeginLoading` | Reads the glyph atlas and two shaders and touches nothing but the files. `LauncherRenderer.Initialize` waits for it on T1, before the loop starts |
 
 Anchors: T1 — `src/DualFrontier.Launcher/Program.cs` (main loop), VULKAN_SUBSTRATE §(render-thread merge) ("a single render thread merged with the OS message pump — in production this is the `DualFrontier.Launcher` main thread"). T2 — `src/DualFrontier.Application/Loop/GameLoop.cs` (thread creation, `Name = "SimulationLoop"`, `IsBackground = true`), `TargetTps = 30`, the fixed-step inner loop. T3 — `src/DualFrontier.Core/Scheduling/ParallelSystemScheduler.cs` (MaxDoP), per-phase ForEach; THREADING §3 (phase barrier). T4 — `native/DualFrontier.Core.Native/src/thread_pool.cpp`; THREADING §2 (native pool). T5 — `~NativeWorld` (`src/DualFrontier.Core.Interop/NativeWorld.cs`). T6 — `src/DualFrontier.Application/Loop/SimulationStateController.cs`.
@@ -117,7 +117,7 @@ The tables below use *contexts*, not raw thread ids, because T3 workers are fung
 | ALCs (shared + per-mod collectible) | T1: menu path and shutdown | Load/unload only under K-L18 quiescence (К-L18); unload chain per MOD_OS_ARCHITECTURE §9.4 (`ModIntegrationPipeline.cs`); step 7 observes finalization by polling a `WeakReference` |
 | `ModRegistry`, `ModSubScheduler`, recorded mod subscriptions | T1: menu path and shutdown | Read by scheduler/buses during play; mutation while un-paused is a violation (same rule as `Rebuild`) |
 | `ManagedBusBridge` (GCHandles, reverse-P/Invoke callback registrations) | T1 at construction (`EngineComposer.CreateSession`); `EngineSession` owns it and `GameLoop` borrows it | `DrainBackgroundBatch` called from T2 (`GameLoop.RunTick`); `Shutdown` (`df_bus_clear`, then the `GCHandle`s are freed) called from T1 by `EngineSession.Dispose` after the fence |
-| `DevBridgeHost` queues and connection | -- | One lock. T2 and T1 begin a request and leave its reply under it; neither writes to the socket |
+| `DevBridgeHost` queues and connection | -- | One lock. T2 and T1 begin a request and leave its reply under it; neither writes to the socket. T1 changes the scene under it, and a reader takes the scene for its request in the moment the request enters |
 | `EngineLog` | -- | Any thread writes and reads. One lock; the write to a stream runs outside it, so no writer waits for a reader of the console. What waits is bounded by the whole line and a constant for each entry |
 | `ModFaultHandler`, `ModQuarantine` | — (written on the thread of the fault, cleared on T1 at an unload) | The handler has one lock. The quarantine is copy on write behind a volatile field, so the phase workers read it before each mod system without a lock |
 
@@ -295,6 +295,7 @@ Open from the priority list set at ratification: TLA+ Item 18, with the §3 rows
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4.2 | 2026-12-24 | **PATCH -- UI_2B1.** §1 T8 and §2.4: the development bridge changes its scene, and what the main thread waits for then. |
 | 1.4.1 | 2026-12-24 | **PATCH -- UI_2A.** §2.2: what T1 does with the handlers and the queued events of a mod that leaves, while the simulation stands still. §4 edge 8: what of them is dropped behind the unload call. |
 | 1.4.0 | 2026-12-23 | **MINOR -- UI_1.** §1 T7, §2.4 and §5.1: one engine log, with one thread and a leaf lock, puts out every line. §7: the record of a core fault is two lines of it. §1.1, §2.2 and §2.4: the menu path begins only when the tick in progress has ended, and runs in steps between frames. §1 T1, §1.1, §2.2 and §2.3: input goes to the open screen, the frame goes on with the mod menu, and the focus holds the pause too. §1 T9 and §2.3: a pool thread reads the files of the views at the start. §1 T7 and §2.4: the last word of the engine, and a stuck stream without another write. §1 T7: the two waits at the end of the process. |
 | 1.3.0 | 2026-12-23 | **MINOR -- GRAPH_B.** §3.1, §4, §5.1, §8: strings, and the tables of maps, sets and composites, may be used from any thread; the elements of one object belong to the component that holds it. §8 counts no rules. |

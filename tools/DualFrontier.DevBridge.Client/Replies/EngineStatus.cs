@@ -8,7 +8,8 @@ public sealed record EngineStatus(
     string Health,
     IReadOnlyList<HealthReason> Reasons,
     IReadOnlyList<ModState> Mods,
-    IReadOnlyList<SystemState> Systems)
+    IReadOnlyList<SystemState> Systems,
+    SceneState Scene)
 {
     public bool Degraded => Health != "normal";
 }

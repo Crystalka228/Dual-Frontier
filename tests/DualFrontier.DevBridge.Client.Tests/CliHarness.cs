@@ -101,6 +101,7 @@ internal sealed class CliHarness : IDisposable
         EngineProcessOptions fake = Launch.Options(options.Paused, options.UseGpu) with
         {
             RunDirectory = options.RunDirectory,
+            StartInMenu = options.StartInMenu,
             StartTimeout = options.StartTimeout,
             Client = options.Client,
         };

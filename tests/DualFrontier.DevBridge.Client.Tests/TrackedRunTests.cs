@@ -79,7 +79,7 @@ public sealed class TrackedRunTests : IDisposable
     public void ADegradedEngine_IsAFailureOfTheRun_AndAHealthyOneIsNot()
     {
         TrackedRun run = Run();
-        EngineStatus healthy = new(4, false, "normal", [], [], []);
+        EngineStatus healthy = new(4, false, "normal", [], [], [], new SceneState(true, 1));
         EngineStatus degraded = healthy with
         {
             Health = "degraded", Reasons = [new HealthReason("mod", "mod.a", "boom", 3, "disable it")],

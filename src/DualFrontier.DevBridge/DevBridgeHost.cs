@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using DualFrontier.Application.Loop;
@@ -20,6 +21,13 @@ namespace DualFrontier.DevBridge;
 /// writes the replies and drops what waited too long. The simulation groups are work posted to
 /// <see cref="GameLoop"/>; the main group runs inside <see cref="ServeMainThread"/>. No engine thread ever
 /// waits for a tool: it leaves its reply in a queue.
+/// </para>
+///
+/// <para>
+/// The socket, the connection, the queues and the threads live as long as this object. A scene comes with
+/// <see cref="Attach"/> and goes with <see cref="Detach"/>, both on the main thread. After the second nothing here
+/// holds the scene or posts to its loop but the work that its simulation thread has begun, and that ends with
+/// the fence of the session.
 /// </para>
 ///
 /// <para>
@@ -45,8 +53,6 @@ internal sealed class DevBridgeHost
 
     private readonly object _gate = new();
     private readonly DevBridgeOptions _options;
-    private readonly GameLoop _loop;
-    private readonly EngineProbe _probe;
     private readonly ManagedProvider _managed;
     private readonly DevBridgeProvider _managedTable;
     private readonly Socket _listener;
@@ -67,36 +73,85 @@ internal sealed class DevBridgeHost
     private bool _quitAsked;
     private bool _released;
 
+    // The hold belongs to the tool, so it passes from one scene to the next.
+    private bool _toolHoldsThePause;
+
+    // The reading threads that work on a request since the scene last changed.
+    private ReadersAtWork _readers = new();
+
     // Belongs to the main thread: the picture that was asked of the window and has not come. Between two
     // frames it stands among the waiting ones, so it can be dropped like them.
     private BridgeRequest? _openPicture;
 
-    private DevBridgeHost(DevBridgeOptions options, EngineSession session, IBridgeScreen screen, LogLines log)
+    private DevBridgeHost(DevBridgeOptions options, IBridgeScreen screen, LogLines log)
     {
         _options = options;
-        _loop = session.Loop;
-        _probe = session.OpenProbe();
+        _opened = options.StartInMenu;
+        _toolHoldsThePause = options.StartPaused;
         _listener = BridgeSocket.Listen(options.SocketPath);
-        _managed = new ManagedProvider(_loop, _probe, screen, log);
+        _managed = new ManagedProvider(screen, log) { HasNativeProvider = LibraryHasTheNativeProvider() };
         _managedTable = new DevBridgeProvider(_managed.Table);
         _acceptor = new Thread(AcceptClients) { Name = "DevBridgeAccept", IsBackground = true };
         _writer = new Thread(WriteReplies) { Name = "DevBridgeReplies", IsBackground = true };
     }
 
     /// <summary>
-    /// Makes the socket and starts to serve it. Call it on the main thread, when a frame can be drawn
-    /// and before the loop starts: the bridge takes its pause ahead of the first tick.
+    /// Makes the socket and starts to serve it, with no scene yet. Call it on the main thread, when a frame can
+    /// be drawn. An engine that starts in its menu takes a tool at once; any other keeps it waiting for the first
+    /// turn of its first scene, so that no tool is told that none runs.
     /// </summary>
     /// <exception cref="DevBridgeRefusedException">The socket cannot be made at that path.</exception>
-    public static DevBridgeHost Open(
-        DevBridgeOptions options, EngineSession session, IBridgeScreen screen, LogLines log)
+    public static DevBridgeHost Open(DevBridgeOptions options, IBridgeScreen screen, LogLines log)
     {
-        var host = new DevBridgeHost(options, session, screen, log);
-        host._loop.Post(host.BeginOnSimulationThread);
+        var host = new DevBridgeHost(options, screen, log);
         host._acceptor.Start();
         host._writer.Start();
         return host;
     }
+
+    /// <summary>The same with a scene that is there already; see <see cref="Attach"/>.</summary>
+    /// <exception cref="DevBridgeRefusedException">The socket cannot be made at that path.</exception>
+    public static DevBridgeHost Open(
+        DevBridgeOptions options, EngineSession session, IBridgeScreen screen, LogLines log)
+    {
+        DevBridgeHost host = Open(options, screen, log);
+        host.Attach(session);
+        return host;
+    }
+
+    /// <summary>
+    /// Serves a scene from now on. Call it on the main thread before the loop of the session starts: a pause that
+    /// the tool holds is taken ahead of the first tick. The session before must be detached and closed. After
+    /// <see cref="Close"/> it does nothing.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The loop runs already, or another scene is attached.</exception>
+    public void Attach(EngineSession session)
+    {
+        if (session.Loop.HasStarted)
+            throw new InvalidOperationException("The bridge takes a scene only before its loop starts.");
+        if (_managed.Scene is not null)
+            throw new InvalidOperationException("The bridge serves a scene already; detach that one first.");
+
+        bool startsHeld;
+        lock (_gate)
+        {
+            if (_closing)
+                return;
+            startsHeld = _toolHoldsThePause;
+        }
+
+        // Posted before any reader can see the scene, so it runs ahead of all that a tool asks.
+        var scene = new BridgeScene(session.Loop, session.OpenProbe(), startsHeld);
+        session.Loop.Post(() => BeginOnSimulationThread(scene));
+        ChangeScene(scene);
+    }
+
+    /// <summary>
+    /// Lets go of the scene. Call it on the main thread before the session is closed, also from inside
+    /// <see cref="ServeMainThread"/>, when a key that a tool sent ends the scene. What waits for the simulation is
+    /// answered; what the simulation thread has begun runs on, and is not waited for. Harmless without a scene.
+    /// </summary>
+    public void Detach() => ChangeScene(null);
 
     /// <summary>
     /// Whether a tool asked the engine to end. True only once its reply is out, so the main loop may
@@ -178,6 +233,9 @@ internal sealed class DevBridgeHost
             Monitor.PulseAll(_gate);
         }
 
+        // Nothing waits any more, so nobody is told that the scene has ended: the connection ends.
+        Detach();
+
         try
         {
             _listener.Dispose();
@@ -197,21 +255,69 @@ internal sealed class DevBridgeHost
         ReleaseProviderWhenUnused();
     }
 
-    /// <summary>The first turn of the simulation thread. No tool is served before it.</summary>
-    private int BeginOnSimulationThread()
+    /// <summary>
+    /// Whether the loaded library has the native provider. No scene is needed to ask: without a world the export
+    /// refuses, and only a library that lacks it throws.
+    /// </summary>
+    private static unsafe bool LibraryHasTheNativeProvider()
     {
         try
         {
-            if (_options.StartPaused)
-                _loop.PauseForBridge();
-            _managed.HasNativeProvider =
-                _probe.TryGetWorld(out NativeWorld? world) && DevBridgeNative.TryOpen(world, out _);
+            _ = DevBridgeNativeMethods.df_devbridge_native_table(IntPtr.Zero, null);
+            return true;
         }
-        catch (Exception ex)
+        catch (EntryPointNotFoundException)
         {
-            Report("the native provider cannot be used", ex);
+            return false;
         }
+    }
 
+    /// <summary>
+    /// Puts a scene, or none, in the place of the present one. When it returns, no reading thread works on the
+    /// one before or will post to its loop. The wait is short: a reader asks for an answer that needs no other
+    /// thread, or posts its work, and touches no socket meanwhile. Those that begin after the change are not
+    /// waited for, so a tool that never stops asking cannot make it long.
+    /// </summary>
+    private void ChangeScene(BridgeScene? next)
+    {
+        lock (_gate)
+        {
+            ReadersAtWork before = _readers;
+            _readers = new ReadersAtWork();
+            _managed.Scene = next;
+            if (next is null)
+                AnswerWhatWaitsForTheSimulation();
+            Monitor.PulseAll(_gate);
+            while (before.Count > 0)
+                Monitor.Wait(_gate);
+        }
+    }
+
+    // Under the gate. Whoever takes a request out of the waiting ones owns it, so none of these is begun later.
+    private void AnswerWhatWaitsForTheSimulation()
+    {
+        for (int i = 0; i < _waiting.Count;)
+        {
+            BridgeRequest request = _waiting[i];
+            if (!IsForTheSimulation(request.Op))
+            {
+                i++;
+                continue;
+            }
+            _waiting.RemoveAt(i);
+            _replies.Enqueue(Refusal(
+                request, DevBridgeStatus.ErrInvalidState,
+                "The scene ended before the request was begun. It did nothing, and no scene runs now."));
+        }
+    }
+
+    /// <summary>
+    /// The first turn of the simulation thread of a scene. No tool is served before that of the first one, unless
+    /// the engine started in its menu.
+    /// </summary>
+    private int BeginOnSimulationThread(BridgeScene scene)
+    {
+        scene.TakeHold();
         lock (_gate)
         {
             _opened = true;
@@ -303,35 +409,59 @@ internal sealed class DevBridgeHost
         End(client);
     }
 
-    /// <summary>Hands a request to its thread. False when the connection or the host ends.</summary>
+    /// <summary>
+    /// Hands a request to its thread. False when the connection or the host ends. It is never inlined: the scene
+    /// lies in its frame, and the caller would go on to wait for the next message with that frame, so a silent
+    /// tool would keep a scene that ended.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private bool TryTake(BridgeClient client, DevBridgeMessage header, byte[]? payload)
     {
-        uint group = DevBridgeContract.GroupOf(header.Op);
-        bool waits = payload is not null
-                     && group is DevBridgeContract.GroupNativeSim
-                         or DevBridgeContract.GroupSim
-                         or DevBridgeContract.GroupMain;
-        if (Enter(client, header, payload ?? [], waits) is not { } request)
+        if (Enter(client, header, payload) is not { } entry)
             return false;
-
-        if (payload is null)
-            Finish(Refusal(request, DevBridgeStatus.ErrSizeMismatch));
-        else if (group == DevBridgeContract.GroupSim)
-            _loop.Post(() => RunOnSimulationThread(request, CallManaged));
-        else if (group == DevBridgeContract.GroupNativeSim)
-            _loop.Post(() => RunOnSimulationThread(request, CallNative));
-        else if (group == DevBridgeContract.GroupAny)
-            Finish(AskOnce(request, CallManaged));
-        else if (!waits)
-            Finish(Refusal(request, DevBridgeStatus.ErrUnsupported));
+        try
+        {
+            HandOver(entry, payload is not null);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                entry.Readers.Count--;
+                Monitor.PulseAll(_gate);
+            }
+        }
         return true;
     }
 
+    private void HandOver(Entry entry, bool wasRead)
+    {
+        (BridgeRequest request, BridgeScene? scene, _) = entry;
+        uint group = DevBridgeContract.GroupOf(request.Op);
+        if (!wasRead)
+            Finish(Refusal(request, DevBridgeStatus.ErrSizeMismatch));
+        else if (group == DevBridgeContract.GroupAny)
+            Finish(AskOnce(request, CallManaged));
+        else if (IsForTheSimulation(request.Op))
+        {
+            if (scene is null)
+                Finish(Refusal(request, DevBridgeStatus.ErrInvalidState, ManagedProvider.NoSceneRuns));
+            else
+                scene.Loop.Post(() => RunOnSimulationThread(request, scene));
+        }
+        else if (group != DevBridgeContract.GroupMain)
+            Finish(Refusal(request, DevBridgeStatus.ErrUnsupported));
+    }
+
+    private static bool IsForTheSimulation(DevBridgeOp op)
+        => DevBridgeContract.GroupOf(op) is DevBridgeContract.GroupNativeSim or DevBridgeContract.GroupSim;
+
     /// <summary>
     /// Counts a request as in flight, once there is room for it, and puts it among the waiting ones or
-    /// begins it at once. Null when the connection or the host ends first.
+    /// begins it at once. Null when the connection or the host ends first. The scene is chosen in the same
+    /// moment, and the caller counts among the readers of that scene until it has handed the request over.
     /// </summary>
-    private BridgeRequest? Enter(BridgeClient client, DevBridgeMessage header, byte[] payload, bool waits)
+    private Entry? Enter(BridgeClient client, DevBridgeMessage header, byte[]? payload)
     {
         while (true)
         {
@@ -345,18 +475,24 @@ internal sealed class DevBridgeHost
                 {
                     long deadline = Stopwatch.GetTimestamp()
                                     + (long)(_options.RequestTimeout.TotalSeconds * Stopwatch.Frequency);
-                    var request = new BridgeRequest(client, header, payload, deadline);
+                    var request = new BridgeRequest(client, header, payload ?? [], deadline);
+                    var entry = new Entry(request, _managed.Scene, _readers);
+                    _readers.Count++;
                     _inFlight++;
+                    bool waits = payload is not null
+                                 && (IsForTheSimulation(header.Op)
+                                     ? entry.Scene is not null
+                                     : DevBridgeContract.GroupOf(header.Op) == DevBridgeContract.GroupMain);
                     if (!waits)
                     {
                         _running++;
-                        return request;
+                        return entry;
                     }
                     _waiting.Add(request);
 
                     // The reply thread learns of the new deadline.
                     Monitor.PulseAll(_gate);
-                    return request;
+                    return entry;
                 }
             }
 
@@ -366,15 +502,22 @@ internal sealed class DevBridgeHost
         }
     }
 
-    private int RunOnSimulationThread(BridgeRequest request, ProviderCall call)
+    private int RunOnSimulationThread(BridgeRequest request, BridgeScene scene)
     {
         if (!TryBegin(request))
             return 0;
-        BridgeReply reply = AskOnce(request, call);
+        BridgeReply reply = DevBridgeContract.GroupOf(request.Op) == DevBridgeContract.GroupSim
+            ? AskOnce(request, CallManaged)
+            : AskOnce(request, (BridgeRequest asked, ref byte[] buffer, out int length, out string? why) =>
+                CallNative(scene.Probe, asked, ref buffer, out length, out why));
+
+        // Read here and not when the scene goes, because a request that has begun may end behind that.
+        lock (_gate)
+            _toolHoldsThePause = (scene.Loop.PauseOwners & PauseOwners.Bridge) != 0;
 
         // The process ends when this work returns, so no reply may speak of an engine that goes on. The
         // tool sees the connection end.
-        if (_loop.TickThrew)
+        if (scene.Loop.TickThrew)
             Abandon(request);
         else
             Finish(reply);
@@ -470,12 +613,13 @@ internal sealed class DevBridgeHost
         return status;
     }
 
-    private DevBridgeStatus CallNative(BridgeRequest request, ref byte[] buffer, out int length, out string? why)
+    private static DevBridgeStatus CallNative(
+        EngineProbe probe, BridgeRequest request, ref byte[] buffer, out int length, out string? why)
     {
         // The world and the table over it are lent for this turn and are asked for anew in the next.
         length = 0;
         why = null;
-        if (!_probe.TryGetWorld(out NativeWorld? world))
+        if (!probe.TryGetWorld(out NativeWorld? world))
             return DevBridgeStatus.CondBusy;
         return DevBridgeNative.TryOpen(world, out DevBridgeProvider? native)
             ? native.CallGrowing(request.Op, request.Payload, ref buffer, out length)
@@ -616,4 +760,13 @@ internal sealed class DevBridgeHost
 
     private delegate DevBridgeStatus ProviderCall(
         BridgeRequest request, ref byte[] buffer, out int length, out string? why);
+
+    /// <summary>A request that was taken, the scene that ran in that moment, and where its reader is counted.</summary>
+    private readonly record struct Entry(BridgeRequest Request, BridgeScene? Scene, ReadersAtWork Readers);
+
+    /// <summary>How many reading threads entered under one scene and have not left. Guarded by the gate.</summary>
+    private sealed class ReadersAtWork
+    {
+        public int Count { get; set; }
+    }
 }

@@ -12,10 +12,11 @@ internal static class Help
         df-devbridge stands for: dotnet tools/DualFrontier.DevBridge.Cli/bin/Release/net10.0/DualFrontier.DevBridge.Cli.dll
 
         COMMANDS
-          start [--paused] [--gpu] [--build debug|release] [--launcher PATH] [--expect-failure CODE[:TEXT]]
-                [--start-timeout SECONDS]
-                                   start the game and keep it running between calls
-          status                   tick, pause, health, mods, systems
+          start [--paused] [--menu] [--gpu] [--build debug|release] [--launcher PATH]
+                [--expect-failure CODE[:TEXT]] [--start-timeout SECONDS]
+                                   start the game and keep it running between calls; with --menu it starts in its
+                                   main menu, where no scene runs, and --paused then holds the first scene
+          status                   the scene, tick, pause, health, mods, systems
           shot [--out FILE.png]    a picture of the window
           pause | resume           the bridge's hold on the pause
           step [N]                 run exactly N ticks ({Range(Limits.StepTicks)}, default 1) while paused
