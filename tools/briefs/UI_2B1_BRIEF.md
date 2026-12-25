@@ -3,11 +3,11 @@ register_id: DOC-D-UI_2B1_BRIEF
 project: Dual Frontier
 category: D
 tier: 3
-lifecycle: Draft
+lifecycle: EXECUTED
 owner: Volodymyr (Crystalka)
 version: '1.0'
 first_authored: '2026-12-24'
-last_modified: '2026-12-24'
+last_modified: '2026-12-25'
 content_language: en
 next_review_due: null
 title: 'UI_1, stage 2, part B1 -- what the engine gives to a main menu: scenes in a row, a start with chosen mods, settings, the planet, a bridge without a scene'
