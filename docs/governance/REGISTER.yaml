@@ -5709,7 +5709,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, and scene after scene.'
+  last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, scene after scene, and a first scene that never ran.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5932,7 +5932,7 @@ documents:
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2B1 2026-12-24: a start into the main menu, scenes in the status, settings apart from those of the user.'
+  last_review_event: 'UI_2B1 2026-12-24: a start into the main menu and its check, the scene beside the tick of a run, settings apart from those of the user.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-FONT_ATLAS
   path: tools/font-atlas/MODULE.md

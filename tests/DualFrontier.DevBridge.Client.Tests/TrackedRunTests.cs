@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using DualFrontier.Core.Interop.DevBridge;
@@ -292,6 +293,84 @@ public sealed class TrackedRunTests : IDisposable
         one.Explain(BridgeResult<int>.Broken("nonsense"), "camera");
 
         store.Load()!.Failures.Should().HaveCount(2);
+    }
+
+    private static EngineStatus StatusOf(int scene, long tick, bool running = true)
+        => new(tick, false, "normal", [], [], [], new SceneState(running, scene));
+
+    [Fact]
+    public void ALaterScene_LowersTheTickOfTheRun()
+    {
+        RunStore store = new(_directory.File("state"));
+        TrackedRun run = Run(store: store);
+        run.Health(StatusOf(scene: 1, tick: 1000), "status");
+
+        run.Health(StatusOf(scene: 2, tick: 5), "status");
+
+        run.State.Tick.Should().Be(5);
+        store.Load().Should().BeEquivalentTo(new { Tick = 5L, Scene = 2 });
+        run.Explain(BridgeResult<int>.Unresponsive("no reply"), "step").Verdict!.Where
+            .Should().Be("during `step`, after tick 5");
+    }
+
+    /// <summary>Only the status has the number of the scene, and a command may never ask for it.</summary>
+    [Fact]
+    public void AStepInALaterScene_LowersTheTickToo()
+    {
+        RunStore store = new(_directory.File("state"));
+        Run(store: store).Health(StatusOf(scene: 1, tick: 1000), "status");
+        TrackedRun next = TrackedRun.Open(store.Load()!, store);
+
+        next.Stepped(5, new SimState(5, 1, 5));
+
+        store.Load().Should().BeEquivalentTo(new { Tick = 5L, Scene = 2 });
+    }
+
+    [Theory]
+    [InlineData(1, 1000, 2, 5, 2, 5)]
+    [InlineData(2, 5, 1, 1000, 2, 5)]
+    [InlineData(2, 5, 2, 8, 2, 8)]
+    [InlineData(2, 8, 2, 5, 2, 8)]
+    public void OfTwoCommands_TheLaterTickOfTheLaterSceneCounts(
+        int mine, long myTick, int written, long writtenTick, int scene, long tick)
+    {
+        KeptRun state = Run().State with { Scene = mine, Tick = myTick };
+
+        state.TakeOver(Run().State with { Scene = written, Tick = writtenTick });
+
+        state.Should().BeEquivalentTo(new { Scene = scene, Tick = tick });
+    }
+
+    [Fact]
+    public void ARecordWithoutTheNumberOfTheScene_IsOlderThanEveryScene()
+    {
+        RunStore store = new(_directory.File("state"));
+        store.Save(Run(tick: 1000).State);
+        string file = Path.Combine(store.Directory, "engine.json");
+        JsonObject record = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        record.Remove("Scene").Should().BeTrue();
+        File.WriteAllText(file, record.ToJsonString());
+        TrackedRun run = TrackedRun.Open(store.Load()!, store);
+        run.State.Scene.Should().Be(0);
+
+        run.Health(StatusOf(scene: 1, tick: 3), "status");
+
+        store.Load().Should().BeEquivalentTo(new { Tick = 3L, Scene = 1 });
+    }
+
+    /// <summary>The engine then names tick 0, in the status and in a picture. What was seen of the last scene stays true.</summary>
+    [Fact]
+    public void WithoutAScene_TheRunKeepsTheTickOfTheLastOne()
+    {
+        TrackedRun run = Run();
+        run.Health(StatusOf(scene: 1, tick: 1000), "status");
+
+        run.Health(StatusOf(scene: 1, tick: 0, running: false), "status");
+        run.Keep(FrameImage.FromContract(
+            new DevBridgeFrame { Width = 1, Height = 1, RowBytes = 4, Format = DevBridgeContract.FormatRgba8Srgb },
+            new byte[4]));
+
+        run.State.Should().BeEquivalentTo(new { Tick = 1000L, Scene = 1 });
     }
 
     [Fact]

@@ -46,6 +46,9 @@ internal sealed class FakeEngine : IDisposable
     /// <summary>No scene runs: the state says so, and what asks the simulation is refused.</summary>
     public bool InMenu { get; set; }
 
+    /// <summary>The number of the scene that runs, when one does.</summary>
+    public int Scene { get; set; } = 1;
+
     /// <summary>
     /// How many connections to close at once before one is served, as an engine does that has not yet
     /// noticed that its last client left.
@@ -177,7 +180,7 @@ internal sealed class FakeEngine : IDisposable
                 }));
                 break;
             case DevBridgeOp.Status:
-                connection.Reply(request, Utf8(StatusJson(Tick, Paused != 0, scene: InMenu ? NoScene : FirstScene)));
+                connection.Reply(request, Utf8(StatusJson(Tick, Paused != 0, scene: InMenu ? NoScene : SceneJson(Scene))));
                 break;
             case DevBridgeOp.LogTail:
                 connection.Reply(request, Utf8("[Mod:a] loaded\n[Mod:b] loaded\n"));
@@ -256,6 +259,8 @@ internal sealed class FakeEngine : IDisposable
     }
 
     public const string FirstScene = "\"scene\":{\"running\":true,\"started\":1},";
+
+    public static string SceneJson(int started) => $"\"scene\":{{\"running\":true,\"started\":{started}}},";
 
     public const string NoScene = "\"scene\":{\"running\":false,\"started\":0},";
 

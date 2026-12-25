@@ -218,7 +218,7 @@ public sealed class TrackedRun
     /// <summary>The verdict of a status; every reason of a degraded engine is a failure of the run.</summary>
     public RunVerdict Health(EngineStatus status, string seenBy)
     {
-        State.Tick = status.Tick;
+        NoteTick(status);
         IReadOnlyList<RunFailure> degraded = KeepDegraded(status, $"seen by `{seenBy}`");
         if (degraded.Count > 0)
         {
@@ -232,7 +232,7 @@ public sealed class TrackedRun
     /// <summary>The verdict of a step that was answered: as intended only when every tick asked for was run.</summary>
     public RunVerdict Stepped(int asked, SimState sim)
     {
-        State.Tick = sim.Tick;
+        State.NoteTick(sim.Tick);
         if (sim.TicksRun != asked)
         {
             return Judge(Keep(new RunFailure(
@@ -250,7 +250,7 @@ public sealed class TrackedRun
     /// <summary>The verdict of a pause that was taken or released, by what the engine says of it.</summary>
     public RunVerdict Paused(bool asked, SimState sim)
     {
-        State.Tick = sim.Tick;
+        State.NoteTick(sim.Tick);
         if (sim.PausedByBridge != asked)
         {
             return Judge(Keep(new RunFailure(
@@ -277,12 +277,35 @@ public sealed class TrackedRun
                 $"it refused ({read.Status}): {read.Message}"));
         }
 
-        State.Tick = read.Value!.Tick;
+        State.NoteTick(read.Value!.Tick);
         return read.Value.PausedByBridge
             ? null
             : Keep(new RunFailure(
                 FailureCodes.StartFailed, "the engine runs and is not paused as it was asked to be", Where,
                 $"tick {read.Value.Tick}, {read.Value.Pause}"));
+    }
+
+    /// <summary>
+    /// Checks a start into the main menu by the status of the engine, which needs no scene; the failure when a scene
+    /// runs there, or when the engine would not say.
+    /// </summary>
+    public RunFailure? CheckStartedInTheMenu(BridgeResult<EngineStatus> read)
+    {
+        const string Where = "reading the status after the start";
+        if (!read.IsOk)
+        {
+            return Note(read, Where) ?? Keep(new RunFailure(
+                FailureCodes.StartFailed, "the engine runs and does not say whether it is in its main menu", Where,
+                $"it refused ({read.Status}): {read.Message}"));
+        }
+
+        EngineStatus status = read.Value!;
+        NoteTick(status);
+        return !status.Scene.Running
+            ? null
+            : Keep(new RunFailure(
+                FailureCodes.StartFailed, "the engine runs a scene and not its main menu, which it was asked for", Where,
+                $"scene {status.Scene.Started} runs, at tick {status.Tick}"));
     }
 
     /// <summary>The verdict of a start that led to a run; <paramref name="paused"/> is its state when it waits.</summary>
@@ -292,8 +315,9 @@ public sealed class TrackedRun
             "after the start");
 
     /// <summary>
-    /// The verdict of a start into the main menu. A pause that was asked for is not looked at, because without a
-    /// scene there is nothing that could be paused, and the engine refuses the question; the verdict says so.
+    /// The verdict of a start that <see cref="CheckStartedInTheMenu"/> found in the main menu. A pause that was asked
+    /// for is not looked at, because without a scene there is nothing that could be paused, and the engine refuses
+    /// the question; the verdict says so.
     /// </summary>
     public RunVerdict StartedInTheMenu(bool pauseAsked)
         => AsIntended(
@@ -348,7 +372,13 @@ public sealed class TrackedRun
     public void Keep(FrameImage frame)
     {
         string path = Path.Combine(Run.Directory, "last-frame.png");
-        State.Tick = frame.Tick ?? State.Tick;
+
+        // A picture says 0 also where no scene runs, so that is no news of a scene.
+        if (frame.Tick is long tick && (tick > 0 || State.Tick is null))
+        {
+            State.NoteTick(tick);
+        }
+
         Save(() =>
         {
             if (Write(path, frame))
@@ -472,6 +502,15 @@ public sealed class TrackedRun
         + "; if that stop was interrupted, stop the run again for its verdict",
         null);
 
+    // Without a scene the engine names tick 0, and what was last seen of one stays true.
+    private void NoteTick(EngineStatus status)
+    {
+        if (status.Scene.Running)
+        {
+            State.NoteTick(status.Tick, status.Scene.Started);
+        }
+    }
+
     private string During(string call)
         => State.Tick is long tick ? $"during `{call}`, after tick {tick}" : $"during `{call}`";
 
@@ -592,8 +631,8 @@ public sealed class TrackedRun
         RunFailure? noState = Note(state, "reading the status at the stop");
         if (state.IsOk)
         {
-            State.Tick = state.Value!.Tick;
-            KeepDegraded(state.Value, "seen at the stop");
+            NoteTick(state.Value!);
+            KeepDegraded(state.Value!, "seen at the stop");
         }
 
         if (client.ConnectionEnded || state.Outcome == BridgeOutcome.Unresponsive)
@@ -659,7 +698,9 @@ public sealed class TrackedRun
         await Run.CloseAsync(cancellation).ConfigureAwait(false);
         RunVerdict? verdict = Close(
             "the engine stopped when asked",
-            State.Tick is long tick ? $"the whole run, {tick} ticks" : "the whole run");
+            State.Tick is not long tick ? "the whole run"
+                : State.Scene > 1 ? $"the whole run, up to tick {tick} of the last scene"
+                : $"the whole run, {tick} ticks");
         if (verdict is null)
         {
             return null;

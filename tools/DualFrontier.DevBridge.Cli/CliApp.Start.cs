@@ -73,16 +73,22 @@ internal sealed partial class CliApp
         {
             TrackedRun tracked = TrackedRun.Begin(run, client, expected, store, _notes);
             SimState? sim = null;
-            if (options.Paused && !options.StartInMenu)
+            RunFailure? failure = null;
+            if (options.StartInMenu)
+            {
+                failure = tracked.CheckStartedInTheMenu(await client.StatusAsync().ConfigureAwait(false));
+            }
+            else if (options.Paused)
             {
                 BridgeResult<SimState> read = await client.SimStateAsync().ConfigureAwait(false);
-                if (tracked.CheckStartedPaused(read) is RunFailure failure)
-                {
-                    await run.DisposeAsync().ConfigureAwait(false);
-                    return NeverStarted(tracked, failure);
-                }
-
+                failure = tracked.CheckStartedPaused(read);
                 sim = read.Value;
+            }
+
+            if (failure is not null)
+            {
+                await run.DisposeAsync().ConfigureAwait(false);
+                return NeverStarted(tracked, failure);
             }
 
             // Saved before the release: a crash in between leaves a state without processes, never the

@@ -17,6 +17,23 @@ public static unsafe class DevBridgeNative
     public static uint LibraryAbiVersion => (uint)NativeMethods.df_abi_version();
 
     /// <summary>
+    /// Whether the loaded library has the native provider. No world is needed to ask: without one the export
+    /// refuses, and only a library that lacks it throws.
+    /// </summary>
+    public static bool LibraryHasTheNativeProvider()
+    {
+        try
+        {
+            _ = DevBridgeNativeMethods.df_devbridge_native_table(IntPtr.Zero, null);
+            return true;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The native provider over <paramref name="world"/>, or false when the loaded
     /// library was built without it. That is no fault: the ABI version is the same
     /// with and without the bridge (IDENTITY_AND_ABI_CONTRACT section 3.1,

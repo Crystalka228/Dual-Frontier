@@ -29,7 +29,8 @@ no normal build.
   at the scene or posts to its loop. What its simulation thread has begun runs on to the fence and is answered.
 - Without a scene the status, the log, pictures, keys and the mouse work, and every request for the simulation
   is refused with a sentence. So is one that waited when its scene ended.
-- No tool is served before the first turn of the first scene, unless the engine starts in its menu.
+- No tool is served before the first turn of the first scene, unless the engine starts in its menu. A first scene
+  that ends without a turn, because its start failed, lets the tools in as well.
 - What a request holds of a scene lies in the frame of a method that is never inlined. In the frame of the loop that
   reads messages it would keep an ended session for as long as a tool is silent.
 - The directory of the socket must be private (mode 0700). A missing one is made so, any other is
@@ -46,7 +47,8 @@ no normal build.
   ticks can take longer than that and holds up the requests for the simulation behind it.
 - **A picture** gets the next frame, and what is asked behind it is done after that frame. A frame that is lost,
   as while the window changes its size, gives none: the picture then waits for another one, for the same
-  10 seconds in all, and everything but a second picture passes it.
+  10 seconds in all, and everything but a second picture passes it. The tick beside
+  it belongs to the scene it shows, not to one that ended before that frame.
 - **Input** goes through the queue of the window and is taken before the reply; an event that no screen takes is
   dropped and counted. Its line in the log is out before the reply too.
 - The focus of the window is not followed while the bridge is open.
@@ -91,5 +93,5 @@ title: DualFrontier.DevBridge module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
 last_review_date: '2026-12-24'
-last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, and scene after scene.'
+last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, scene after scene, and a first scene that never ran.'
 ---

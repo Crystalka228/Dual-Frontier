@@ -89,7 +89,7 @@ internal sealed class DevBridgeHost
         _opened = options.StartInMenu;
         _toolHoldsThePause = options.StartPaused;
         _listener = BridgeSocket.Listen(options.SocketPath);
-        _managed = new ManagedProvider(screen, log) { HasNativeProvider = LibraryHasTheNativeProvider() };
+        _managed = new ManagedProvider(screen, log) { HasNativeProvider = DevBridgeNative.LibraryHasTheNativeProvider() };
         _managedTable = new DevBridgeProvider(_managed.Table);
         _acceptor = new Thread(AcceptClients) { Name = "DevBridgeAccept", IsBackground = true };
         _writer = new Thread(WriteReplies) { Name = "DevBridgeReplies", IsBackground = true };
@@ -98,7 +98,8 @@ internal sealed class DevBridgeHost
     /// <summary>
     /// Makes the socket and starts to serve it, with no scene yet. Call it on the main thread, when a frame can
     /// be drawn. An engine that starts in its menu takes a tool at once; any other keeps it waiting for the first
-    /// turn of its first scene, so that no tool is told that none runs.
+    /// turn of its first scene, or for the end of one that never got a turn, so that no tool is told that none runs
+    /// while one is on its way.
     /// </summary>
     /// <exception cref="DevBridgeRefusedException">The socket cannot be made at that path.</exception>
     public static DevBridgeHost Open(DevBridgeOptions options, IBridgeScreen screen, LogLines log)
@@ -109,13 +110,25 @@ internal sealed class DevBridgeHost
         return host;
     }
 
-    /// <summary>The same with a scene that is there already; see <see cref="Attach"/>.</summary>
+    /// <summary>
+    /// The same with a scene that is there already; see <see cref="Attach"/>. When that one is refused nothing stays
+    /// open, because the caller has no host to close.
+    /// </summary>
     /// <exception cref="DevBridgeRefusedException">The socket cannot be made at that path.</exception>
+    /// <exception cref="InvalidOperationException">The loop of the session runs already.</exception>
     public static DevBridgeHost Open(
         DevBridgeOptions options, EngineSession session, IBridgeScreen screen, LogLines log)
     {
         DevBridgeHost host = Open(options, screen, log);
-        host.Attach(session);
+        try
+        {
+            host.Attach(session);
+        }
+        catch
+        {
+            host.Close();
+            throw;
+        }
         return host;
     }
 
@@ -256,23 +269,6 @@ internal sealed class DevBridgeHost
     }
 
     /// <summary>
-    /// Whether the loaded library has the native provider. No scene is needed to ask: without a world the export
-    /// refuses, and only a library that lacks it throws.
-    /// </summary>
-    private static unsafe bool LibraryHasTheNativeProvider()
-    {
-        try
-        {
-            _ = DevBridgeNativeMethods.df_devbridge_native_table(IntPtr.Zero, null);
-            return true;
-        }
-        catch (EntryPointNotFoundException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
     /// Puts a scene, or none, in the place of the present one. When it returns, no reading thread works on the
     /// one before or will post to its loop. The wait is short: a reader asks for an answer that needs no other
     /// thread, or posts its work, and touches no socket meanwhile. Those that begin after the change are not
@@ -280,10 +276,16 @@ internal sealed class DevBridgeHost
     /// </summary>
     private void ChangeScene(BridgeScene? next)
     {
+        // Ahead of the gate, which is a leaf: it asks the window.
+        _managed.SettlePicture();
         lock (_gate)
         {
             ReadersAtWork before = _readers;
             _readers = new ReadersAtWork();
+
+            // A scene whose loop never ran would else keep every tool waiting for its first turn.
+            if (next is null && _managed.Scene is not null)
+                _opened = true;
             _managed.Scene = next;
             if (next is null)
                 AnswerWhatWaitsForTheSimulation();
@@ -313,7 +315,7 @@ internal sealed class DevBridgeHost
 
     /// <summary>
     /// The first turn of the simulation thread of a scene. No tool is served before that of the first one, unless
-    /// the engine started in its menu.
+    /// the engine started in its menu or that scene ended without a turn.
     /// </summary>
     private int BeginOnSimulationThread(BridgeScene scene)
     {

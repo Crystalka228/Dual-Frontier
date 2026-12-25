@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using DualFrontier.Runtime.Backdrop;
 using DualFrontier.Runtime.Diagnostic;
 using DualFrontier.Runtime.Graphics;
+using DualFrontier.Runtime.Native.Vulkan;
 using DualFrontier.Runtime.Native.Xcb;
 using DualFrontier.Runtime.Sprite;
 using DualFrontier.Runtime.Tests.Ui;
@@ -19,6 +20,9 @@ public sealed class PlanetBackdropTests
 {
     private const uint Width = 320;
     private const uint Height = 180;
+
+    // The ground has turned once after this many seconds, and the clouds have not.
+    private const double SecondsForOneTurnOfTheGround = 1500.0;
 
     // Both turns are whole after this many seconds.
     private const double SecondsUntilAllRepeats = 186_000.0;
@@ -70,6 +74,75 @@ public sealed class PlanetBackdropTests
 
         scene.Draw(seed: 3, time: 300.0).Should().Equal(first);
         scene.Planet.Drawings.Should().Be(1);
+    }
+
+    [RequiresVulkanFact]
+    public void The_clouds_move_over_the_ground()
+    {
+        PlanetConstants before = PlanetConstants.For(Width, Height, seed: 1, seconds: 0.0, targetEncodes: true);
+        PlanetConstants after = PlanetConstants.For(
+            Width, Height, seed: 1, SecondsForOneTurnOfTheGround, targetEncodes: true);
+        (after.GroundCos, after.GroundSin).Should().Be((before.GroundCos, before.GroundSin));
+        using var scene = new Scene();
+
+        uint[] first = scene.Draw(seed: 1, time: 0.0);
+
+        scene.Draw(seed: 1, SecondsForOneTurnOfTheGround).Should().NotEqual(first);
+    }
+
+    /// <summary>
+    /// Only the part of the picture that the window shows is drawn. A window that is higher shows the planet down to
+    /// its lower rim and a wider one to its right rim, at the same scale, so their pictures have more than is needed.
+    /// </summary>
+    [RequiresVulkanTheory]
+    [InlineData(1, 2)]
+    [InlineData(2, 1)]
+    public void Nothing_of_the_planet_is_missing_at_the_edge_of_the_window(uint wider, uint higher)
+    {
+        using var scene = new Scene();
+        uint[] shown = scene.Draw(seed: 3, time: 300.0);
+
+        uint[] fromMore = scene.Draw(seed: 3, time: 300.0, pictureFor: (wider * Width, higher * Height));
+
+        scene.Planet.Drawings.Should().Be(2);
+        shown.Should().Equal(fromMore);
+    }
+
+    /// <summary>
+    /// The sky reads the planet out of its small picture, so both have to agree on its size there. The planet drawn
+    /// right at the pixels of the window tells the size: the shown one has its edges where that one has them, and not
+    /// where a planet a little smaller or larger has them.
+    /// </summary>
+    [RequiresVulkanFact]
+    public void The_planet_has_the_same_size_in_its_picture_and_in_the_sky()
+    {
+        using var scene = new Scene(width: 960, height: 540);
+        uint[] shown = scene.Draw(seed: 3, time: 300.0);
+
+        double same = scene.EdgesApart(shown, scene.DrawPlanetAlone(seed: 3, time: 300.0, scale: 1.0f));
+
+        same.Should().BeLessThan(scene.EdgesApart(shown, scene.DrawPlanetAlone(seed: 3, time: 300.0, scale: 0.98f)));
+        same.Should().BeLessThan(scene.EdgesApart(shown, scene.DrawPlanetAlone(seed: 3, time: 300.0, scale: 1.02f)));
+    }
+
+    /// <summary>One target turns linear light into sRGB by itself and for the other the shader does it.</summary>
+    [RequiresVulkanFact]
+    public void A_target_that_does_not_encode_shows_the_same_picture()
+    {
+        using var encodes = new Scene();
+        using var plain = new Scene(format: VkFormatPublic.B8G8R8A8_UNorm);
+
+        uint[] one = encodes.Draw(seed: 3, time: 300.0), other = plain.Draw(seed: 3, time: 300.0);
+
+        int most = 0;
+        for (int i = 0; i < one.Length; i++)
+        {
+            for (int shift = 0; shift < 24; shift += 8)
+            {
+                most = Math.Max(most, Math.Abs((int)((one[i] >> shift) & 0xFF) - (int)((other[i] >> shift) & 0xFF)));
+            }
+        }
+        most.Should().BeLessThanOrEqualTo(2, "the two only round differently");
     }
 
     [RequiresVulkanFact]
@@ -170,6 +243,24 @@ public sealed class PlanetBackdropTests
         window.Runtime.VulkanDevice.WaitIdle();
     }
 
+    /// <summary>The game draws its frames with a camera, and that is a way in of its own.</summary>
+    [RequiresDisplayFact]
+    public void A_frame_seen_by_a_camera_has_it_too()
+    {
+        using var window = new WindowScene();
+        using PlanetBackdrop planet = window.Runtime.CreatePlanetBackdrop();
+        planet.Seed = 3;
+        planet.Time = 300.0;
+        byte[] shown = window.Take(view: null, planet);
+        byte[] without = window.Take(view: null, planet: null);
+
+        byte[] seen = window.Take(view: null, planet, new Camera2D { Position = new Vector2(40f, 30f), Zoom = 2f });
+
+        seen.Should().Equal(shown, "no camera moves it");
+        seen.Should().NotEqual(without);
+        window.Runtime.VulkanDevice.WaitIdle();
+    }
+
     [RequiresVulkanValidationFact]
     public void The_validation_layer_has_nothing_to_say_about_it()
     {
@@ -266,7 +357,8 @@ public sealed class PlanetBackdropTests
             Runtime.RecreateFramebuffersForSwapchain();
         }
 
-        public byte[] Take(IUiView? view, PlanetBackdrop? planet)
+        /// <summary>Draws a frame and returns its picture. Without a camera the frame takes a matrix.</summary>
+        public byte[] Take(IUiView? view, PlanetBackdrop? planet, Camera2D? camera = null)
         {
             using VulkanCommandBuffer commands = Runtime.GraphicsCommandPool.AllocateBuffer();
             using var acquired = new VulkanSemaphore(Runtime.VulkanDevice);
@@ -276,7 +368,14 @@ public sealed class PlanetBackdropTests
             outOfDate.Should().BeFalse();
             Runtime.FrameCapture!.Request();
             commands.Begin();
-            Runtime.RecordSpritesFrame(commands, (int)image, [], Matrix4x4.Identity, Clear, view, planet);
+            if (camera is null)
+            {
+                Runtime.RecordSpritesFrame(commands, (int)image, [], Matrix4x4.Identity, Clear, view, planet);
+            }
+            else
+            {
+                Runtime.RecordSpritesFrame(commands, (int)image, [], camera, Clear, view, planet);
+            }
             Runtime.FrameCapture.Record(commands, (int)image);
             commands.End();
             commands.SubmitTo(
@@ -295,11 +394,16 @@ public sealed class PlanetBackdropTests
     private sealed class Scene : IDisposable
     {
         private readonly SpriteDescriptorSetLayout _layout;
+        private readonly uint _width;
+        private readonly uint _height;
 
-        public Scene(bool validation = false)
+        public Scene(
+            bool validation = false, VkFormatPublic format = VkFormatPublic.B8G8R8A8_SRgb,
+            uint width = Width, uint height = Height)
         {
-            const VkFormatPublic format = VkFormatPublic.B8G8R8A8_SRgb;
-            Target = new OffscreenTarget(Width, Height, format, validation);
+            _width = width;
+            _height = height;
+            Target = new OffscreenTarget(width, height, format, validation);
             _layout = new SpriteDescriptorSetLayout(Target.Device);
             Planet = new PlanetBackdrop(
                 Target.Device, Target.Allocator, Target.RenderPass, format, _layout, Path.Combine(Repository.Root, "assets"));
@@ -308,11 +412,68 @@ public sealed class PlanetBackdropTests
         public OffscreenTarget Target { get; }
         public PlanetBackdrop Planet { get; }
 
-        public uint[] Draw(uint seed, double time)
+        /// <param name="seed">Which planet.</param>
+        /// <param name="time">When.</param>
+        /// <param name="pictureFor">The window the picture of the planet is drawn for, when it is not the one shown.</param>
+        public uint[] Draw(uint seed, double time, (uint Width, uint Height)? pictureFor = null)
         {
             Planet.Seed = seed;
             Planet.Time = time;
-            return Target.Draw(c => Planet.Record(c, Width, Height), before: c => Planet.Prepare(c, Width, Height));
+            (uint width, uint height) = pictureFor ?? (_width, _height);
+            return Target.Draw(c => Planet.Record(c, _width, _height), before: c => Planet.Prepare(c, width, height));
+        }
+
+        /// <summary>The planet right at the pixels of the window, without its picture, its air and the sky.</summary>
+        public unsafe uint[] DrawPlanetAlone(uint seed, double time, float scale)
+        {
+            string shaders = Path.Combine(Repository.Root, "assets", "shaders");
+            using VulkanShaderModule vertex =
+                VulkanShaderModule.LoadFromFile(Target.Device, Path.Combine(shaders, "clearcolor.vert.spv"));
+            using VulkanShaderModule fragment =
+                VulkanShaderModule.LoadFromFile(Target.Device, Path.Combine(shaders, "planet.frag.spv"));
+            using var layout = new VulkanPipelineLayout(
+                Target.Device, pushConstantRanges: [new(VkShaderStageFlagsPublic.Fragment, 0, PlanetConstants.Size)]);
+            using var pipeline = new VulkanGraphicsPipeline(Target.Device, layout, Target.RenderPass, vertex, fragment);
+            PlanetConstants constants = PlanetConstants.For(_width, _height, seed, time, targetEncodes: true);
+            constants.Radius *= scale;
+            return Target.Draw(commands =>
+            {
+                PlanetConstants pushed = constants;
+                VkApi.vkCmdBindPipeline(
+                    commands.Handle, VkPipelineBindPoint.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.Handle);
+                VkApi.vkCmdPushConstants(
+                    commands.Handle, layout.Handle, VkShaderStageFlags.VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                    PlanetConstants.Size, &pushed);
+                VkApi.vkCmdDraw(commands.Handle, vertexCount: 3, instanceCount: 1, firstVertex: 0, firstInstance: 0);
+            });
+        }
+
+        /// <summary>
+        /// How far the steps from pixel to pixel lie apart in two pictures, well inside the planet. The air lies over
+        /// the shown one as a soft light, which has hardly any steps.
+        /// </summary>
+        public double EdgesApart(uint[] one, uint[] other)
+        {
+            PlanetConstants planet = PlanetConstants.For(_width, _height, seed: 0, seconds: 0.0, targetEncodes: true);
+            double apart = 0.0;
+            for (int y = 1; y < _height; y++)
+            {
+                for (int x = 1; x < _width; x++)
+                {
+                    if (Vector2.Distance(new Vector2(x, y), new Vector2(planet.CentreX, planet.CentreY)) > 0.8f * planet.Radius)
+                    {
+                        continue;
+                    }
+                    int at = y * (int)_width + x;
+                    apart += Math.Abs(Step(one, at, 1) - Step(other, at, 1));
+                    apart += Math.Abs(Step(one, at, (int)_width) - Step(other, at, (int)_width));
+                }
+            }
+            return apart;
+
+            static int Step(uint[] picture, int at, int back) => Green(picture[at]) - Green(picture[at - back]);
+
+            static int Green(uint pixel) => (int)((pixel >> 8) & 0xFF);
         }
 
         public void Dispose()

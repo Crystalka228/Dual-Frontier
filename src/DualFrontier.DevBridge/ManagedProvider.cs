@@ -92,6 +92,20 @@ internal sealed unsafe class ManagedProvider : IDisposable
         _picture = null;
     }
 
+    /// <summary>
+    /// Settles whose ticks an open picture tells. For the main thread, before <see cref="Scene"/> changes: a picture
+    /// that is drawn already shows the scene that goes, and one that is not will not show it.
+    /// </summary>
+    public void SettlePicture()
+    {
+        if (!_pictureRequested)
+            return;
+        if (_screen.TryTakePicture(out _picture))
+            _pictureRequested = false;
+        else
+            _pictureTick = 0;
+    }
+
     public void Dispose() => _self.Free();
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

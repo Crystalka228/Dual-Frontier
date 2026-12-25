@@ -13,7 +13,7 @@ next_review_due: null
 title: DevBridge client, command line and server module
 review_cadence: on-source-commit+quarterly
 last_review_date: 2026-12-24
-last_review_event: 'UI_2B1 2026-12-24: a start into the main menu, scenes in the status, settings apart from those of the user.'
+last_review_event: 'UI_2B1 2026-12-24: a start into the main menu and its check, the scene beside the tick of a run, settings apart from those of the user.'
 reviewer: Crystalka
 ---
 
@@ -69,9 +69,13 @@ the game running between calls.
   another code the verdict says both. `start-failed:TEXT` matches the sentence.
 - **A scene comes and goes.** The engine can start in its main menu (`--menu`, `menu`) and run one scene after
   another over the same connection. While none runs, pictures, keys, the mouse, the status and the log work, and
-  what asks the simulation is refused, which is wrong use and no failure. After a paused start into the menu the
-  tools do not look at the pause and say so; the pause holds the first scene at tick 0. A pause that the tool
-  holds when a scene ends holds the next one too.
+  what asks the simulation is refused, which is wrong use and no failure. After a start into the menu
+  the tools ask the status once, and a scene that runs there is a breakage. They do not look at the pause then and
+  say so; it holds the first scene at tick 0. A pause that the tool holds when a scene ends holds the next one too.
+- **The tick of a run belongs to a scene.** `engine.json` keeps the number of the scene beside the last tick, and of
+  two commands the pair that is later counts: the tick of a new scene is lower than the last of the one before. Only
+  the status tells the number. A lower tick in any other answer counts as a later scene, and tick 0 in a picture as
+  no news, because a picture says that where no scene runs too.
 - **The settings of the user stay untouched.** Every run gets an `XDG_CONFIG_HOME` of its own, `config/` in the
   directory of the run, unless the caller of the library names another folder (`ConfigHome`).
 - **At tick 0** the window shows an empty map, because colonists are drawn from the first tick on.
@@ -80,9 +84,10 @@ the game running between calls.
   the engine has noticed that the first one left.
 - **What counts as a failure.** An engine that ends unasked or badly, stops answering, breaks the
   contract, runs degraded (one failure for each reason) or has to be killed, a step that ran fewer ticks than
-  asked, a start that did not show its pause, a picture that differs from its reference, a picture that stays
-  the same when a change was announced (`--expect-difference`, `expect_difference`), and a tool that itself
-  failed. A request the engine refuses is wrong use and leaves the run as it was.
+  asked, a start that did not show its pause or did not lead to the menu it was sent to, a picture that differs
+  from its reference, a picture that stays the same when a change was announced (`--expect-difference`,
+  `expect_difference`), and a tool that itself failed. A request the engine refuses is wrong use and leaves the
+  run as it was.
 - **What is one failure.** An engine dies once. A hang lasts until the thread that hung answers again, and a
   lost connection until the engine answers at all. A second thread that hangs is a second failure only when
   the bridge has answered something since the first: before that the whole engine may hang. Two operations of

@@ -230,16 +230,23 @@ internal sealed partial class EngineHost
         _running = new Running(Path.GetFileName(run.Directory), tracked) { Client = start.Client };
 
         SimState? sim = null;
-        if (paused && !inMenu)
+        RunFailure? failure = null;
+        if (inMenu)
+        {
+            failure = tracked.CheckStartedInTheMenu(
+                await start.Client!.StatusAsync(cancellation).ConfigureAwait(false));
+        }
+        else if (paused)
         {
             BridgeResult<SimState> read = await start.Client!.SimStateAsync(cancellation).ConfigureAwait(false);
-            if (tracked.CheckStartedPaused(read) is RunFailure failure)
-            {
-                // The session stays: log_tail and game_stop work on it.
-                return ToolAnswer.Of(tracked.Judge(failure), $"session: {_running.Id}\ngame_stop closes the run");
-            }
-
+            failure = tracked.CheckStartedPaused(read);
             sim = read.Value;
+        }
+
+        if (failure is not null)
+        {
+            // The session stays: log_tail and game_stop work on it.
+            return ToolAnswer.Of(tracked.Judge(failure), $"session: {_running.Id}\ngame_stop closes the run");
         }
 
         return ToolAnswer.Of(

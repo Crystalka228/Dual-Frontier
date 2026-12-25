@@ -275,6 +275,18 @@ public sealed class RunTests
     }
 
     [UnixFact]
+    public async Task AStartIntoTheMenuThatFindsAScene_IsABreakage_AndTheSessionStaysToBeClosed()
+    {
+        using McpHarness mcp = new() { Prepare = engine => engine.InMenu = false };
+        await mcp.StartServerAsync();
+
+        (string session, ToolReply reply) = await mcp.StartGameAsync(new { menu = true });
+
+        reply.First.Should().Be("BREAKAGE: the engine runs a scene and not its main menu, which it was asked for");
+        (await mcp.CallAsync("game_stop", new { session })).First.Should().StartWith("BREAKAGE: ");
+    }
+
+    [UnixFact]
     public async Task APictureThatDiffers_IsABreakage_WithTheDifferenceAndCountsAtTheStop()
     {
         using McpHarness mcp = new();

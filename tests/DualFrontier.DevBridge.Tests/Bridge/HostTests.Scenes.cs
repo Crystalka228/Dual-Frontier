@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -17,6 +18,9 @@ namespace DualFrontier.DevBridge.Tests.Bridge;
 /// </summary>
 public sealed partial class HostTests
 {
+    // Far below the time a request may wait for its thread, and far above what an answer takes on a loaded machine.
+    private static readonly TimeSpan AnswerAtOnce = TimeSpan.FromSeconds(10);
+
     [Fact]
     public void WithoutAScene_PicturesAndKeysWork_AndASimRequestSaysThatNoSceneRuns()
     {
@@ -96,6 +100,21 @@ public sealed partial class HostTests
             state.Tick.Should().Be(0);
     }
 
+    /// <summary>Only the hold of the tool passes on, although the tool sees both as a pause.</summary>
+    [Fact]
+    public void ThePauseOfThePlayer_IsNotHeldOverTheNextScene()
+    {
+        using var engine = new EngineFixture(paused: false);
+        using ToolClient tool = engine.Attach();
+        engine.Session.Loop.SetPaused(true);
+        tool.Ask(DevBridgeOp.SimState).As<DevBridgeSimState>().PauseOwners.Should().Be(DevBridgeContract.PausedByEngine);
+
+        engine.EndScene();
+        engine.StartScene();
+
+        tool.Ask(DevBridgeOp.SimState).As<DevBridgeSimState>().PauseOwners.Should().Be(0);
+    }
+
     [Fact]
     public void AStartIntoTheMenuThatWasAskedToPause_HoldsTheFirstScene()
     {
@@ -137,11 +156,31 @@ public sealed partial class HostTests
         tool.Receive(state).Status.Should().Be(DevBridgeStatus.Ok);
     }
 
+    /// <summary>Its loop is never started, as when the start of the scene fails. The menu can then say why.</summary>
+    [Fact]
+    public void AFirstSceneThatEndsWithoutATurn_LetsTheToolIn()
+    {
+        using var engine = new EngineFixture(scene: false, inMenu: false);
+        using ToolClient tool = engine.Attach();
+        tool.LongestWait = AnswerAtOnce;
+        engine.StartScene(simulate: false);
+
+        engine.EndScene();
+
+        tool.Ask(DevBridgeOp.Hello).Status.Should().Be(DevBridgeStatus.Ok);
+        SceneOf(tool).Should().Be((false, 1));
+    }
+
+    /// <summary>
+    /// The answer comes from the end of the scene. Without that it would still come, at the deadline of the request,
+    /// so the tool here waits much shorter than that.
+    /// </summary>
     [Fact]
     public void DetachingWhileARequestWaits_AnswersIt()
     {
         using var engine = new EngineFixture(paused: false);
         using ToolClient tool = engine.Attach();
+        tool.LongestWait = AnswerAtOnce;
         GameLoop loop = engine.Session.Loop;
         using (SimulationBlock block = engine.BlockSimulation())
         {
@@ -188,7 +227,8 @@ public sealed partial class HostTests
 
     /// <summary>
     /// The reading thread is stopped in the middle of its work by a lock that the test holds: in the health of
-    /// the session, or on the way into the queue of the loop. The scene may not end around it.
+    /// the session, or on the way into the queue of the loop. The scene may not end around it, and a request that is
+    /// read during that wait no longer finds the scene.
     /// </summary>
     [Theory]
     [InlineData(DevBridgeOp.Status)]
@@ -201,19 +241,25 @@ public sealed partial class HostTests
         object held = op == DevBridgeOp.Status
             ? EngineFixture.Field<object>(engine.Session, "_healthLock")
             : EngineFixture.Field<object>(EngineFixture.Field<object>(engine.Session.Loop, "_requests"), "_lock");
+        ManagedProvider managed = EngineFixture.Field<ManagedProvider>(engine.Host, "_managed");
         var detaching = new Thread(engine.Host.Detach);
         uint asked;
+        uint later;
         lock (held)
         {
             asked = tool.Send(op);
             SpinWait.SpinUntil(() => InFlight(engine.Host) == 1, EngineFixture.Patience).Should().BeTrue();
             detaching.Start();
+            SpinWait.SpinUntil(() => managed.Scene is null, AnswerAtOnce)
+                .Should().BeTrue("nobody enters the scene once its end has begun");
+            later = tool.Send(DevBridgeOp.Status);
             detaching.Join(5 * Short).Should().BeFalse("a reader is in the scene");
         }
 
         detaching.Join(EngineFixture.Patience).Should().BeTrue();
         tool.Receive(asked).Status.Should().Be(
             op == DevBridgeOp.Status ? DevBridgeStatus.Ok : DevBridgeStatus.ErrInvalidState);
+        tool.Receive(later).Json.GetProperty("scene").GetProperty("running").GetBoolean().Should().BeFalse();
         engine.HoldFrames(false);
         engine.OnSimulation(() => 0);
         engine.Session.Loop.PauseOwners.Should().Be(PauseOwners.None, "a request that was answered so did nothing");
@@ -240,7 +286,7 @@ public sealed partial class HostTests
         tool.Step(4);
         engine.LoseFrames(true);
         uint picture = tool.Send(DevBridgeOp.FrameCapture);
-        tool.Ask(DevBridgeOp.Hello);
+        SpinWait.SpinUntil(() => engine.Screen.PictureIsRequested, EngineFixture.Patience).Should().BeTrue();
 
         engine.EndScene();
         engine.LoseFrames(false);
@@ -248,6 +294,61 @@ public sealed partial class HostTests
         ToolClient.Reply reply = tool.Receive(picture);
         reply.Status.Should().Be(DevBridgeStatus.Ok);
         reply.As<DevBridgeFrame>().Tick.Should().Be(0, "it shows no scene");
+    }
+
+    [Fact]
+    public void APictureWhoseFrameWasLost_SaysTheTickOfTheFrameThatCame()
+    {
+        using var engine = new EngineFixture();
+        using ToolClient tool = engine.Attach();
+        tool.Step(4);
+        engine.LoseFrames(true);
+        uint picture = tool.Send(DevBridgeOp.FrameCapture);
+        SpinWait.SpinUntil(() => engine.Screen.PictureIsRequested, EngineFixture.Patience).Should().BeTrue();
+        tool.Step(3).Status.Should().Be(DevBridgeStatus.Ok);
+
+        engine.LoseFrames(false);
+
+        tool.Receive(picture).As<DevBridgeFrame>().Tick.Should().Be(7);
+    }
+
+    /// <summary>
+    /// The scene changes in the gap between two frames. A picture that is drawn by then shows the old scene, though
+    /// nobody has taken it yet; one that is drawn afterwards does not.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false, 4)]
+    [InlineData(true, true, 4)]
+    [InlineData(false, false, 0)]
+    [InlineData(false, true, 0)]
+    public void APictureOverAChangeOfScene_SaysTheTickOfTheSceneItShows(bool drawnBefore, bool another, long tick)
+    {
+        using var engine = new EngineFixture();
+        using ToolClient tool = engine.Attach();
+        tool.Step(4);
+        SpinWait.SpinUntil(() => InFlight(engine.Host) == 0, EngineFixture.Patience).Should().BeTrue();
+        engine.HoldFrames(true);
+        uint picture = tool.Send(DevBridgeOp.FrameCapture);
+        SpinWait.SpinUntil(() => InFlight(engine.Host) == 1, EngineFixture.Patience).Should().BeTrue();
+        engine.Host.ServeMainThread();
+        engine.Screen.PictureIsRequested.Should().BeTrue();
+
+        if (drawnBefore)
+            engine.Screen.DrawFrame();
+        engine.Host.Detach();
+        using EngineSession next = EngineFixture.NewSession();
+        if (another)
+            engine.Host.Attach(next);
+        if (!drawnBefore)
+            engine.Screen.DrawFrame();
+
+        engine.HoldFrames(false);
+        ToolClient.Reply reply = tool.Receive(picture);
+        engine.HoldFrames(true);
+        engine.Host.Detach();
+        engine.HoldFrames(false);
+        reply.Status.Should().Be(DevBridgeStatus.Ok);
+        reply.As<DevBridgeFrame>().Tick.Should().Be(tick);
     }
 
     [Fact]
@@ -274,6 +375,25 @@ public sealed partial class HostTests
         engine.Host.Attach(second);
         managed.Scene.Should().BeNull("the bridge is closed");
         engine.HoldFrames(false);
+    }
+
+    /// <summary>The caller gets no host then, so nobody else could close it.</summary>
+    [Fact]
+    public void OpeningWithALoopThatRuns_LeavesNothingOpen()
+    {
+        using var directory = new TempDirectory();
+        var options = new DevBridgeOptions(directory.File("engine.sock"), StartPaused: false, StartInMenu: false);
+        var screen = new FakeScreen();
+        var log = new LogLines();
+        using EngineSession session = EngineFixture.NewSession();
+        session.Loop.Start();
+
+        FluentActions.Invoking(() => DevBridgeHost.Open(options, session, screen, log))
+            .Should().Throw<InvalidOperationException>().WithMessage("*before its loop starts*");
+
+        File.Exists(options.SocketPath).Should().BeFalse();
+        DevBridgeHost second = DevBridgeHost.Open(options, screen, log);
+        second.Close();
     }
 
     /// <summary>
