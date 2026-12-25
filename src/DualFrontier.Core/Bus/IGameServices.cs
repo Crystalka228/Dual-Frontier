@@ -25,8 +25,17 @@ public interface IGameServices
     internal RandomService Random { get; }
 
     /// <summary>
-    /// Takes every handler that a mod has subscribed off the bus and returns how many there were. The unload of
-    /// the mod calls it.
+    /// Takes every handler that a mod has subscribed, in whichever load, off the bus and returns how many there
+    /// were. The unload of the mod calls it.
     /// </summary>
     internal int DropHandlersOf(string modId);
+
+    /// <summary>The same for one load of the mod.</summary>
+    internal int DropHandlersOf(string modId, int modLoad);
+
+    /// <summary>
+    /// Drops the queued events that one load of a mod published and returns how many there were. The caller has
+    /// stopped the simulation.
+    /// </summary>
+    internal int DropDeferredOf(string modId, int modLoad);
 }

@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.5.0
+version: 1.5.1
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 1.4.3 -> 1.5.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.5.0 -> 1.5.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.'
 ---
@@ -63,6 +63,7 @@ One table, every identity the engine mints. Column definitions: **allocation** �
 | 10 | System id | `uint32` at ABI (`df_capi.h`); string `SystemId` in `SystemRegistration` (KERNEL_ARCHITECTURE §1.10) | kernel scheduler | **TODAY: the loop index of the registration loop in `EngineComposer.CreateSession`, from 0; the core set is empty, so no production system gets an id** | none — caller-supplied, unchecked | none | string form (`"vanilla.pawn.needs_system"`) is the stable name; the uint32 is per-run | **none — 0 would name a live system**, note 6 | until unregister / `df_scheduler_clear` |
 | 11 | Wake id (Explicit wake type) | `uint32` (`df_capi.h`) | undeclared | caller-chosen | **ABSENT** — two systems can claim one wake id | none | never persisted | none defined | until unsubscribe |
 | 12 | Pipeline id | `uint32`, native-allocated monotonically from 1 (`df_capi.h`) | kernel compute registry | native returns id at registration | duplicate pipeline *name* rejected (`df_capi.h`) | none within a process | persist the pipeline name, never the id | 0 = failure/invalid | world lifetime (mod-unload cleanup is a placeholder, VULKAN §3.4.1) |
+| 13 | Load of a mod | `int` (`LoadedMod.Load`) | `ModLoader` | counts from 1 with each load of a regular mod; a shared mod has none | impossible (single allocator) | never reused within a loader | never persisted | 0 = a shared mod, or a load that nobody has numbered | until the load is released; the native side does not know it |
 
 ### Notes (the actual law per row)
 
@@ -352,6 +353,7 @@ The development bridge (section 3.7) defines the codes it returns in `df_devbrid
 
 | Version | Date | Change |
 |---|---|---|
+| **1.5.1** | 2026-12-24 | **PATCH -- UI_2A.** §1 row 13: the number of a load of a mod. |
 | **1.5.0** | 2026-12-23 | **MINOR -- UI_1.** §3.7: contract 1.1, the bridge sends keys and the mouse. |
 | **1.4.3** | 2026-12-23 | **PATCH -- GRAPH_B.** §3.6: the rows for the string pool and for maps, sets and composites; the basis of the first row. |
 | **1.4.2** | 2026-12-23 | **PATCH -- GRAPH_A.** The defect account names `GameBootstrap` as removed where it gave a line of it. §1: which mod ids are rejected at parse. |

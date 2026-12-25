@@ -152,6 +152,7 @@ internal sealed partial class EngineHost
         bool gpu = args.Flag("gpu") ?? false;
         string? announced = args.Text("expect_failure");
         FailureExpectation? expected = FailureExpectation.Parse(announced);
+        string? build = LauncherLocator.Configuration(args.Text("build"));
 
         if (_running is Running mine)
         {
@@ -173,8 +174,13 @@ internal sealed partial class EngineHost
         string? launcher = null;
         if (_settings.EngineScript is null)
         {
-            launcher = LauncherLocator.Find(_settings.Launcher, _settings.CurrentDirectory)
-                ?? (_settings.Launcher is null ? LauncherLocator.Find(null, AppContext.BaseDirectory) : null);
+            launcher = LauncherLocator.Find(_settings.Launcher, _settings.CurrentDirectory, build)
+                ?? (_settings.Launcher is null ? LauncherLocator.Find(null, AppContext.BaseDirectory, build) : null);
+            if (launcher is null && build is not null)
+            {
+                throw new UsageException(LauncherLocator.NotBuilt(build));
+            }
+
             if (launcher is null && _settings.Launcher is string missing)
             {
                 throw new UsageException(LauncherLocator.Missing(missing));
@@ -215,7 +221,8 @@ internal sealed partial class EngineHost
         TrackedRun tracked = TrackedRun.Begin(run, start.Client, expected, notes: _notes);
         if (start.Failure is not null)
         {
-            return ToolAnswer.Of(tracked.NeverStarted(start.Failure), $"run: {run.Directory}", full: true);
+            return ToolAnswer.Of(
+                tracked.NeverStarted(start.Failure), $"run: {run.Directory}{LauncherLine(launcher)}", full: true);
         }
 
         _running = new Running(Path.GetFileName(run.Directory), tracked) { Client = start.Client };
@@ -234,8 +241,12 @@ internal sealed partial class EngineHost
         }
 
         return ToolAnswer.Of(
-            tracked.Started(sim), $"session: {_running.Id}\n{ReplyText.Of(start.Client!.Engine, run, gpu)}");
+            tracked.Started(sim),
+            $"session: {_running.Id}\n{ReplyText.Of(start.Client!.Engine, run, gpu)}{LauncherLine(launcher)}");
     }
+
+    // There is no Launcher behind an engine script.
+    private static string LauncherLine(string? launcher) => launcher is null ? "" : $"\nlauncher: {launcher}";
 
     private async Task<CallToolResult> StopAsync(ToolArguments args, CancellationToken cancellation)
     {

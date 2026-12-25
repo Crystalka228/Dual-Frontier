@@ -36,12 +36,19 @@ public sealed record ModFaultReport(
     string ExceptionKind,
     string Text)
 {
+    /// <summary>
+    /// Which load of the mod is at fault. While a mod is exchanged two loads of it share the id. 0 when the host
+    /// did not say.
+    /// </summary>
+    public int ModLoad { get; init; }
+
     /// <summary>Makes the report of an exception.</summary>
     internal static ModFaultReport Of(
-        string modId, string? system, ModActivity activity, string? eventType, Exception exception)
+        string modId, string? system, ModActivity activity, string? eventType, Exception exception,
+        int modLoad = 0)
     {
         (string kind, string text) = ExceptionText.Split(exception);
-        return new ModFaultReport(modId, system, activity, eventType, kind, text);
+        return new ModFaultReport(modId, system, activity, eventType, kind, text) { ModLoad = modLoad };
     }
 
     /// <summary>The report in one sentence, for the log and for a tool.</summary>

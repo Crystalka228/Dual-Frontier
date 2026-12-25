@@ -5,15 +5,15 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.1
+version: 1.3.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.2.1 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.'
 ---
@@ -75,7 +75,7 @@ Corollaries:
 
 | Transition | Stages present today | Missing stages | Today's contradictions |
 |---|---|---|---|
-| Mod Apply (menu) | prepare, validate, quiesce (acknowledged by the loop), commit, reclaim (departing mods), resume | recover | none — the conformant example (§2.1) |
+| Mod Apply (menu), an exchange of a mod included | prepare, validate, quiesce (acknowledged by the loop), commit, reclaim (what the commit replaced or took out), resume | recover | none — the conformant example (§2.1); a mod at fault leaves before it, in a transition of its own (§2.3) |
 | Mod unload / disable | quiesce (К-L18 at step 3.5), commit (fused into chain), reclaim | prepare/validate (n/a); recover; *separated* commit vs reclaim state variables | §9 vs §9.5.1 "atomic" vs "irreversible" (§1.1); chain continues after quiesce rejection (§6-5) |
 | Mod fault handling | commit (quarantine), reclaim (at the next `Apply`) | recover | none in the game; the fault is not kept over a restart (§2.3) |
 | Scheduler graph rebuild | prepare, validate, commit | a quiesce of its own (three unfused pause surfaces, §2.4) | none doc-side; enforcement is a flag check |
@@ -92,23 +92,26 @@ Corollaries:
 |---|---|
 | [1] `ModLoader` reads manifest, creates collectible ALC | prepare |
 | [2] `ContractValidator.Validate` (version + write-write) | validate |
-| [3] `IMod.Initialize(RestrictedModApi)` — registration | prepare (see caveat) |
+| [3] `IMod.Initialize(RestrictedModApi)` — registration into the unit of this load | prepare (see caveat) |
 | [4] `DependencyGraph.Reset()+AddSystems()+Build()` on a **local** graph | prepare + final validate (`Build` proves acyclicity) |
 | [5] `ParallelSystemScheduler.Rebuild(phases)`, then the world seeders | prepare (contexts, `Initialize` of the new systems, all before the install), then the install of phases, metadata and contexts as one object; it can still be put back |
-| [6] the batch joins the active set | **commit** |
+| [6] one assignment of the active set: the mods that stay, then the batch | **commit** |
+| [7] what the commit has replaced or taken out is released, a dependent first, and its memory is waited for, unless a mod that stays still needs it | reclaim |
 
-Quiesce is the `_isRunning` guard — `Apply` throws `InvalidOperationException("Pause the scheduler before applying mods")` (`ModIntegrationPipeline.cs`, MOD_OS_ARCHITECTURE §9.3 (pause-before-apply)). Reclaim is `ALC.Unload()` on every departing mod (MOD_OS_ARCHITECTURE §9.2) plus the faulted-set drain (`ModIntegrationPipeline.cs`). Resume is `ModIntegrationPipeline.Resume()`. The regular mods of a batch become active all or none; only a shared mod outlives a refused batch (MOD_OS_ARCHITECTURE §8.4 (pipeline result)). The commit guarantee is stated (MOD_OS_ARCHITECTURE §8.3: "After a refused `Apply`, whatever the stage, every mod that was active before still runs, in the same graph, and nothing the batch registered is left") and tested (`ApplyTransactionTests`, `Pipeline_build_failure_leaves_old_scheduler_intact`).
+Quiesce is the `_isRunning` guard — `Apply` throws `InvalidOperationException("Pause the scheduler before applying mods")` (`ModIntegrationPipeline.cs`, MOD_OS_ARCHITECTURE §9.3 (pause-before-apply)). Reclaim is the unload chain for every mod that left with the commit (MOD_OS_ARCHITECTURE §9.4). It obeys corollary 1 of §1.1: a version that runs is not touched before the commit, and a refusal leaves it running with its state (MOD_OS_ARCHITECTURE §8.3). A commit that only takes out is an unload (§2.2). The drain of the mods at fault comes before the batch is loaded and is a transition of its own (§2.3). Resume is `ModIntegrationPipeline.Resume()`. The regular mods of a batch become active all or none; only a shared mod outlives a refused batch (MOD_OS_ARCHITECTURE §8.4 (pipeline result)). The commit guarantee is stated (MOD_OS_ARCHITECTURE §8.3: "After a refused `Apply`, whatever the stage, every mod that was active before still runs, in the same graph, and nothing the batch registered is left") and tested (`ApplyTransactionTests`, `ReplaceTransactionTests`, `LeavingModsTests`, `Pipeline_build_failure_leaves_old_scheduler_intact`).
 
-Caveat (residual): step [3] mutates the *live* `ModRegistry` before commit, and the systems' `Initialize` and the seeders write the live world. The registry is compensated for each mod of the batch by the steps of the unload chain (MOD_OS_ARCHITECTURE §8.3 (the commit guarantee)); the world is not (ledger F-58). Acceptable today; a candidate-scoped registry is the eventual clean shape. Quiesce is a flag for the pipeline: it cannot tell whether the loop stands still. The mod menu sees to that before it clears the flag (§2.4). Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs`).
+Caveat (residual): the systems' `Initialize` and the seeders write the live world, and it is not rolled back (ledger F-58); the result says that it can have been written (`PipelineResult.WorldMayHaveChanged`). What a batch registers stands apart from what runs: each load has a unit of its own in the `ModRegistry` (MOD_OS_ARCHITECTURE §4.1), and its contracts, capability rows, handlers and faults carry the number of the load. A refusal closes the units of the batch, and those of the mods that run are kept whole. What is not kept apart is the bus: a synchronous event that a new version publishes while it starts reaches the handlers of the version that runs (ledger F-118). Quiesce is a flag for the pipeline: it cannot tell whether the loop stands still. The mod menu sees to that before it clears the flag (§2.4). Apply should adopt the К-L18 helper (`PauseAsync` → `WaitForQuiescenceAsync(timeout)` → op → `ResumeAsync`, К-L18; `src/DualFrontier.Application/Loop/SimulationStateController.cs`).
 
 ### 2.2 Mod unload / disable — commit vs reclamation, separated
+
+This is the transition of a mod that leaves without anything coming in: a commit of the menu that only takes out, and the shutdown. It has nothing to prepare (§1.2). When something comes in with the same commit, the mod leaves by the reclaim stage of §2.1, and there commit and reclaim are apart.
 
 Today the unload chain (MOD_OS_ARCHITECTURE §9.4 (the canonical chain); the predecessor's variant step order at `historical/MOD_PIPELINE.md`) fuses commit and reclaim into one linear sequence, and the successor keeps the fusion's consequence: "the mod is removed from the active set regardless of whether the assembly actually unloaded" (MOD_OS_ARCHITECTURE §9.4). That sentence *is* the desired-state commit — it just has no name.
 
 Under this contract, unload is two machines:
 
 - **Desired-state commit (atomic):** mod leaves the active set; graph rebuilt without it; scheduler swaps. Mod's desired state: `Active → LogicallyDisabled`. This either happens or it doesn't.
-- **Reclamation (best-effort, monotonic):** the chain steps 1-3.6 (unsubscribe, revoke contracts, remove systems, native T0-T7 primitive, V resource cleanup), then `ALC.Unload()` + the WeakReference GC pump (100 × 100 ms = 10 s, MOD_OS_ARCHITECTURE §9.4 (reclamation pump); `ModIntegrationPipeline.cs`). Reclamation state: `LogicallyDisabled → Reclaiming → Reclaimed | ReclaimFailed(leaked)`.
+- **Reclamation (best-effort, monotonic):** the chain steps 1-3.6 (unsubscribe, revoke contracts, remove systems, native T0-T7 primitive, V resource cleanup), then `ALC.Unload()` + the WeakReference GC pump (100 × 100 ms = 10 s, MOD_OS_ARCHITECTURE §9.4 (reclamation pump); `ModIntegrationPipeline.cs`). The pump is left out while a mod that stays still needs this one (MOD_OS_ARCHITECTURE §9.4, step 7). Reclamation state: `LogicallyDisabled → Reclaiming → Reclaimed | ReclaimFailed(leaked)`.
 
 `ReclaimFailed(leaked)` is the named terminal for today's "the mod is marked as a leaked reference and the user is advised to restart" (MOD_OS_ARCHITECTURE §9.4). Recover stage today: none (no pump retry, no Degraded); §3.1 adds it. The native step does not yet obey the commit law: `df_scheduler_unload_mod_native_state` refuses before it touches anything when the K-L18 precondition fails, then clears the bus tiers one mutex at a time, and its capability, shared-memory, wake and access-declaration steps are stubs (SCHEDULER_ARCHITECTURE §4.3 (native unload primitive)).
 
@@ -120,16 +123,16 @@ The same event — "a mod system throws at runtime" — was specified three inco
 2. **`historical/MOD_PIPELINE.md` §ModFaultHandler** (retired): the chain runs **now**, but "Step [7] (DependencyGraph rebuild) is deferred… the mod's systems are marked `Disabled` in the scheduler, and the graph is rebuilt the next time the mod menu is opened."
 3. **`historical/ISOLATION.md` §"ModFaultHandler — lifecycle on a mod fault"** (retired): an **immediate** "strict sequence" of all six steps — log, unsubscribe, evict from scheduler, `IMod.Unload` with timeout ("the call is aborted when the timeout elapses"), ALC unload, publish `ModDisabledEvent`.
 
-Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is written to standard error and rethrown, which ends the process. `DomainEventBus` delivery routes a subscriber fault through the same method, under the context the subscriber captured. A mod-origin fault from either site goes to the scheduler, the sink of every context it builds: it reports to `ModFaultHandler.ReportFault`, which keeps the first report, counts the rest and writes one line to standard error, and it adds the mod to `ModQuarantine`, so its systems are skipped until the mod is unloaded and the session has a Degraded reason (§4.1). A throw from a system's `Initialize` or from a world seeder during `Apply` refuses the batch (§2.1).
+Code truth: `ParallelSystemScheduler.ExecutePhase` catches around each system's `Update` and routes the exception through `SystemExecutionContext.RouteFault`. A core-origin fault is written to standard error and rethrown, which ends the process. `DomainEventBus` delivery routes a subscriber fault through the same method, under the context the subscriber captured. A mod-origin fault from either site goes to the scheduler, the sink of every context it builds: it reports to `ModFaultHandler.ReportFault`, which keeps the first report of each load of a mod, counts the rest and writes one line to standard error, and it adds the mod to `ModQuarantine`, so its systems are skipped until the mod is unloaded and the session has a Degraded reason (§4.1). A throw from a system's `Initialize` or from a world seeder during `Apply` refuses the batch (§2.1).
 
-The reported set is drained by the next `ModIntegrationPipeline.Apply`, which unloads each mod in it; the unload ends the quarantine, the fault and the Degraded reason. After boot only a commit of the mod menu applies, and it does so for the mods at fault alone too. `ModLoader.HandleModFault` has no caller in `src/`; it reports the fault and degrades the session without a quarantine. The game shows a fault by a mark and in the menu (MOD_OS_ARCHITECTURE §9.5).
+The reported set is drained by the next `ModIntegrationPipeline.Apply`, which unloads each mod in it; the unload ends the quarantine, the fault and the Degraded reason. A mod at fault is not kept beside a new version: it leaves first, and a refusal of the new one does not bring it back. A fault belongs to one load. While a mod is exchanged, a fault of the old version ends with its release and does not stop the new one, and the fault of a refused version ends with it and leaves the one that runs as it was; the quarantine and the Degraded reason go by the id and end with the last fault of it (`FaultsOfALoadTests`). After boot only a commit of the mod menu applies, and it does so for the mods at fault alone too. `ModLoader.HandleModFault` has no caller in `src/`; it reports the fault and degrades the session without a quarantine. The game shows a fault by a mark and in the menu (MOD_OS_ARCHITECTURE §9.5).
 
 **The resolution** (stage-split, like §2.2):
 
 - **Fault → immediate quarantine = commit.** Built, for a fault in `Update` and in an event handler: the skip-set is consulted before each system run, so the mod's desired state commits `Active → LogicallyDisabled(faulted)` with no graph rebuild mid-tick.
 - **Queued reclamation at the next `Apply` = reclaim.** The MOD_OS_ARCHITECTURE §9.4 chain (including `IMod.Unload` and the ALC pump) runs when `Apply` drains the reported set.
 
-**Targets not built** (ledger F-101): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a fault that keeps the mod off over a restart. .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; the swallowed-`try/catch` discipline (MOD_OS_ARCHITECTURE §9.4) is the behavior.
+**Targets not built** (ledger F-101): unsubscribing the mod at fault time, a `ReclaimFailed` state for a failed reclaim, and a fault that keeps the mod off over a restart. .NET offers no safe mid-call abort, so no step aborts `IMod.Unload` on a timeout; a throw in it is caught, becomes a warning, and the chain goes on (MOD_OS_ARCHITECTURE §9.4).
 
 ### 2.4 Scheduler graph rebuild
 
@@ -249,7 +252,7 @@ Coverage today, per transition:
 
 | Transition | (a) commit atomicity | (b) reclaim-failure isolation | (c) quiesce refusal |
 |---|---|---|---|
-| Mod Apply | **exists** (`ApplyTransactionTests`, at each stage; `Pipeline_build_failure_leaves_old_scheduler_intact`) | partial (fault-drain path untested) | **exists** (`M71PauseResumeTests.cs`; throw at `ModIntegrationPipeline.cs`) |
+| Mod Apply | **exists** (`ApplyTransactionTests`, at each stage; `ReplaceTransactionTests` for an exchange; `Pipeline_build_failure_leaves_old_scheduler_intact`) | **exists** for a throw behind the commit and a commit that is given up there (`ReplaceTransactionTests`); the drain at fault: its waits (`LeavingModsTests`), no throwing step | **exists** (`M71PauseResumeTests.cs`; throw at `ModIntegrationPipeline.cs`) |
 | Mod unload | **exists** (`Pipeline_unload_removes_mod_systems_from_scheduler`) | **exists** (`M72UnloadChainTests.cs` step-throw seams) | **exists** (throw at `ModIntegrationPipeline.cs`) |
 | Mod fault | **exists** (`SchedulerFaultDispatchTests`, `FaultRecordTests`: quarantine after a fault in a system and in a handler) | partial (`ModFaultLifetimeTests`: the fault ends with the unload) | n/a (fault arrives mid-tick by definition; quarantine takes effect from the next run) |
 | Graph rebuild | **exists** (`SchedulerRebuildTests`; shared with Apply) | n/a | flag-check only |
@@ -276,13 +279,13 @@ Coverage today, per transition:
 - **OQ-4** Retry policies for class 2: per-subsystem constants or a config surface? (No config layer exists anywhere today.)
 - **OQ-5** Shutdown quiesce timeout -- **CLOSED by К-L20:** a missed fence fails fast in both configurations.
 - **OQ-6** Where do lifecycle events live long-term — managed log only, or the native observability API (`historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 19)?
-- **OQ-7** Should Apply's step [3] (`IMod.Initialize`, §2.1 caveat) move to a candidate-scoped `ModRegistry` so prepare never touches live state, or is compensation-based rollback (the unload steps, for each mod of the batch) acceptable permanently?
+- **OQ-7** A registry of its own for the candidates of an Apply -- **CLOSED by UI_2A:** the unit of a load is that registry, one mod at a time (§2.1). What a batch registers is held in its units and never mixed with that of a mod that runs, and a refusal closes them. The world stays outside of it (ledger F-58).
 
 **Explicit LOCKED-doc conflicts this contract resolves (or exposes):**
 
 1. **RESOLVED in-corpus.** The predecessor's "atomic / rolls back" vs "no atomic-unload guarantee" contradiction is reconciled at MOD_OS_ARCHITECTURE §9.1 (commit/reclaim split), which adopts this draft's §1.1 law by name: atomic = commit, best-effort = reclaim.
 2. **RESOLVED in-corpus (was session finding N-8).** Mod fault-unload timing is canonicalized at MOD_OS_ARCHITECTURE §9.5 (queue at fault, chain at next `Apply`); the MOD_PIPELINE and ISOLATION variants are retired to `historical/`. The §2.3 quarantine-at-fault commit is built, and so is the user surface but for what lasts over a restart.
-3. `historical/ISOLATION.md` step-4 abort-on-timeout ("the call is aborted when the timeout elapses") vs the swallowed-`try/catch` best-effort discipline (MOD_OS_ARCHITECTURE §9.4) — no safe abort primitive exists; the quarantine amendment rewrites it to bounded-wait-then-`ReclaimFailed`. **(Open — the abort wording survives only in the historical record; the live §9.4 discipline governs.)**
+3. `historical/ISOLATION.md` step-4 abort-on-timeout ("the call is aborted when the timeout elapses") vs the best-effort `try/catch` that makes a warning of a throw (MOD_OS_ARCHITECTURE §9.4) — no safe abort primitive exists; the quarantine amendment rewrites it to bounded-wait-then-`ReclaimFailed`. **(Open — the abort wording survives only in the historical record; the live §9.4 discipline governs.)**
 4. MOD_OS_ARCHITECTURE §9.1 has no mod-state enum; a quarantined mod shows as a session Degraded reason and as a fault in the mod menu. Resolved by the §3.1 quarantine commit + reclamation axis **(open until that amendment lands)**.
 5. `historical/KERNEL_FULL_NATIVE_SCHEDULER.md` Item 41: the native primitive "returns error code if violated (does not perform partial teardown)" vs MOD_OS_ARCHITECTURE §9.4: after step 3.5 rejects for quiescence violation, steps 3.6 onward proceed best-effort — the managed chain keeps reclaiming after the native side refused the transition. Under §1.1 corollary 2, a quiesce rejection aborts the whole transition before any reclaim step runs; §9.4's sentence must change when that corollary lands (MOD_OS §9.6 fences to this draft). **(Open.)**
 6. **RESOLVED in-corpus (was session finding N-9).** MOD_OS_ARCHITECTURE §9.4 canonicalizes one ordered, code-verified chain; `ModDisabledEvent` was proven nonexistent; the MOD_PIPELINE 8-step variant is retired to `historical/`.
@@ -295,6 +298,7 @@ Until each item above is ratified per the preamble, the LOCKED texts stand as wr
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3.0 | 2026-12-24 | **MINOR -- UI_2A.** §2, §2.1, §2.2 and §5: a change that brings a mod in is one transaction, and an old version is reclaimed only behind the commit. §2.1 and §6: the unit of a load answers the caveat on the registry and OQ-7. §2.3: a fault belongs to a load. |
 | 1.2.1 | 2026-12-23 | **PATCH -- UI_1.** §2, §2.1, §2.3, §2.4, §3.1 and §4: the mod menu waits for the tick in progress before it changes the mods, and a commit takes out the mods at fault. A reported fault degrades the session. §2, §2.3, §4 and §6: the game shows a fault. §6: where a quarantined mod shows. |
 | 1.2.0 | 2026-12-23 | **MINOR -- DIST_1.** §2.6 and §3.2: a start that cannot succeed has an order, a line and an exit code. |
 | 1.1.3 | 2026-12-23 | **PATCH -- DEVBRIDGE_1.** §2.4 names the pause as it is held now. §2.6: the development bridge closes first. |

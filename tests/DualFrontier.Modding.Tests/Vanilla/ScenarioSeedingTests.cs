@@ -7,6 +7,7 @@ using DualFrontier.Components.Pawn;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Distribution;
 using DualFrontier.Contracts.Math;
+using DualFrontier.Modding.Tests.Pipeline;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Vanilla;
@@ -41,7 +42,7 @@ public sealed class ScenarioSeedingTests
             ItemFactorySeed: itemSeed,
             Counts: new ScenarioCounts(pawns, food, water, beds, decorations));
 
-    // ── the colonists ─────────────────────────────────────────────────────────
+    // ---- The colonists ----
 
     [Fact]
     public void EveryColonistHasEverySkillKindRolledWithinRange()
@@ -80,7 +81,7 @@ public sealed class ScenarioSeedingTests
             blocked.Should().NotContain(tile, $"a colonist stands on impassable tile {tile.X},{tile.Y}");
     }
 
-    // ── the items ─────────────────────────────────────────────────────────────
+    // ---- The items ----
 
     [Fact]
     public void EachItemKindGetsExactlyTheRequestedCount()
@@ -150,7 +151,7 @@ public sealed class ScenarioSeedingTests
             blocked.Should().NotContain(tile, $"an item sits on impassable tile {tile.X},{tile.Y}");
     }
 
-    // ── determinism ───────────────────────────────────────────────────────────
+    // ---- Determinism ----
 
     [Fact]
     public void TheSameSeedsProduceTheSameColony()
@@ -174,7 +175,7 @@ public sealed class ScenarioSeedingTests
         a.tiles.Should().NotEqual(b.tiles, "the seeds are the only source of variation, so they must vary it");
     }
 
-    // ── the degenerate and the impossible ─────────────────────────────────────
+    // ---- The degenerate and the impossible ----
 
     [Fact]
     public void AScenarioAskingForNothingSeedsNothing()
@@ -206,7 +207,7 @@ public sealed class ScenarioSeedingTests
         ScenarioHarness.AllStartingEntities(h.World).Should().BeEmpty();
     }
 
-    // ── reload ────────────────────────────────────────────────────────────────
+    // ---- Reload ----
 
     [Fact]
     public void AReloadKeepsTheTerrain()
@@ -237,6 +238,41 @@ public sealed class ScenarioSeedingTests
             "standing on an obstacle means the second grid was left wholly passable");
     }
 
+    /// <summary>
+    /// The menu loads the new version beside the one that runs. Its seeder finds the seeded world, and its grid gets
+    /// the terrain, as after an unload; a version that is refused has changed neither.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnExchangeOfTheMod_GoesOnWithTheColonyAndTheTerrain(bool isRefused)
+    {
+        ScenarioConfig scenario = Scenario(
+            pawns: 12, food: 4, water: 3, beds: 2, decorations: 1,
+            width: 40, height: 40, obstacles: 900);
+        using var h = new ApplyHarness(new ApplyHarnessOptions { Scenario = scenario });
+        h.Apply(ScenarioHarness.ScenarioPath).Success.Should().BeTrue();
+        int entities = h.World.EntityCount;
+        var arriving = new List<string> { ScenarioHarness.ScenarioPath };
+        if (isRefused)
+        {
+            // It breaks when the systems of the new version have started.
+            arriving.Add(h.Add("tests.breaks", api => api.RegisterWorldSeeder(
+                _ => throw new InvalidOperationException("deliberate seeder failure"))));
+        }
+
+        PipelineResult result = h.Exchange(arriving, "dualfrontier.vanilla.scenario");
+
+        result.Success.Should().Be(!isRefused, ApplyHarness.Describe(result));
+        result.Warnings.Should().BeEmpty();
+        h.World.EntityCount.Should().Be(entities, "a seeded world is not seeded again");
+        for (int i = 0; i < 60; i++)
+            h.Scheduler.ExecuteTick(1f / 30f);
+        HashSet<GridVector> blocked = ScenarioHarness.ObstacleTiles(scenario);
+        List<GridVector> occupied = ScenarioHarness.TilesOf<IdentityComponent>(h.World);
+        occupied.Should().HaveCount(12).And.OnlyContain(tile => !blocked.Contains(tile));
+    }
+
     [Fact]
     public void AColonistLessScenarioIsStillSeededOnlyOnce()
     {
@@ -261,7 +297,7 @@ public sealed class ScenarioSeedingTests
         ScenarioHarness.Ids<DecorativeAuraComponent>(h.World).Should().HaveCount(2);
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────────
+    // ---- Helpers ----
 
     private static (List<GridVector> Tiles, List<string> Names) SeedAndDescribe(ScenarioConfig scenario)
     {

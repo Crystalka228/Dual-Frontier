@@ -11,17 +11,28 @@ namespace DualFrontier.Modding.Tests.Menu;
 
 /// <summary>
 /// A mod menu over a real pipeline and real folders. Each mod is an assembly of its own that does nothing, so
-/// only the manifests decide what can be loaded, and a mod can be loaded as often as a test likes.
+/// only the manifests decide what can be loaded, and a mod can be loaded as often as a test likes. The code of a mod
+/// can be broken: then its manifest is as good as before, and its start throws. The clock of the menu stands still but
+/// for <see cref="Rounds"/>, and each file that is written has a later time than the one before.
 /// </summary>
 internal sealed class DiskMenu : IDisposable
 {
     private readonly TemporaryMods _mods = new();
+    private readonly DiskVersionsTests.ManualClock _clock = new();
+    private readonly CountingDiscoverer _discoverer;
+    private DateTime _written = DateTime.UtcNow;
 
     internal DiskMenu(params string[] rootMods)
-        => Controller = new ModMenuController(Engine.Pipeline, new DefaultModDiscoverer(_mods.Root), hold: null, rootMods);
+    {
+        _discoverer = new CountingDiscoverer(new DefaultModDiscoverer(_mods.Root));
+        Controller = new ModMenuController(Engine.Pipeline, _discoverer, hold: null, rootMods, _clock);
+    }
 
     internal ApplyHarness Engine { get; } = new();
     internal ModMenuController Controller { get; }
+
+    /// <summary>How often the menu has read the mods folder.</summary>
+    internal int Reads => _discoverer.Reads;
 
     internal string PathOf(string modId) => Path.Combine(_mods.Root, modId);
 
@@ -30,14 +41,10 @@ internal sealed class DiskMenu : IDisposable
     {
         string path = Directory.CreateDirectory(PathOf(manifest.Id)).FullName;
         if (!File.Exists(Path.Combine(path, manifest.Id + ".dll")))
-        {
-            var assembly = new WrittenAssembly(manifest.Id);
-            if (manifest.Kind == ModKind.Regular)
-                assembly.WithEntryPoint(manifest.Id + ".Entry");
-            assembly.SaveTo(path);
-        }
+            PutCode(manifest.Id, manifest.Kind, isBroken: false);
 
-        File.WriteAllText(Path.Combine(path, TestManifest.FileName), JsonSerializer.Serialize(new
+        string file = Path.Combine(path, TestManifest.FileName);
+        File.WriteAllText(file, JsonSerializer.Serialize(new
         {
             manifestVersion = "3",
             id = manifest.Id,
@@ -53,6 +60,29 @@ internal sealed class DiskMenu : IDisposable
                 id = needed.ModId, version = needed.Version?.ToString(), optional = needed.IsOptional,
             }),
         }));
+        Date(file);
+    }
+
+    /// <summary>Writes the assembly of a mod whose folder is there, over the one that lies in it.</summary>
+    internal void PutCode(string modId, ModKind kind, bool isBroken)
+    {
+        var assembly = new WrittenAssembly(modId);
+        if (kind == ModKind.Regular)
+            assembly.WithEntryPoint(modId + ".Entry", throwsInInitialize: isBroken);
+        assembly.SaveTo(PathOf(modId));
+        Date(Path.Combine(PathOf(modId), modId + ".dll"));
+    }
+
+    /// <summary>Lets the open menu look at the files of every loaded mod this many times, a second apart.</summary>
+    internal void Rounds(int rounds)
+    {
+        for (int round = 0; round < rounds; round++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            int loaded = Engine.Pipeline.GetActiveMods().Count + Engine.Pipeline.GetSharedMods().Count;
+            for (int frame = 0; frame <= loaded; frame++)
+                Controller.Update();
+        }
     }
 
     internal void Delete(string modId) => Directory.Delete(PathOf(modId), recursive: true);
@@ -78,5 +108,18 @@ internal sealed class DiskMenu : IDisposable
     {
         Engine.Dispose();
         _mods.Dispose();
+    }
+
+    private void Date(string file) => File.SetLastWriteTimeUtc(file, _written = _written.AddSeconds(1));
+
+    private sealed class CountingDiscoverer(IModDiscoverer inner) : IModDiscoverer
+    {
+        public int Reads { get; private set; }
+
+        public ModDiscovery Discover()
+        {
+            Reads++;
+            return inner.Discover();
+        }
     }
 }

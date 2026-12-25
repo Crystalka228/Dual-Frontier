@@ -24,6 +24,7 @@ internal enum MenuText
     KeyClose,
     KeyKeep,
     KeyTurnOffTogether,
+    KeyReload,
 
     // The list.
     ColumnMod,
@@ -39,6 +40,7 @@ internal enum MenuText
     WillTurnOn,
     WillTurnOff,
     WillReload,
+    NewOnDisk,
 
     // In place of the list.
     Waiting,
@@ -54,6 +56,8 @@ internal enum MenuText
     Keep,
     TurnOffTogether,
     TryAgain,
+    ReloadButton,
+    ReloadButtonUndo,
 
     // The footer: what Apply will do, with the names or, when they are too long, with their number.
     NothingChanges,
@@ -67,16 +71,26 @@ internal enum MenuText
     OffBrokenCount,
     ReloadCount,
     OnTogether,
+    OnForTheChange,
     SeeTheReason,
     OthersNeedIt,
     OthersNeedItCount,
     TurnOffAll,
+    ReloadKeepsWorld,
+    ReloadTogether,
     ChoiceLasts,
-    Refused,
+    NothingChanged,
+    ModsAsBefore,
     RefusedInPart,
     AlreadyOff,
     AlreadyOffCount,
     RefusedAdvice,
+    RestartRefusedAdvice,
+    RestartRefusedLockedAdvice,
+    OldVersionRunsOn,
+    WorldWasWritten,
+    WorldWasWrittenByNewMod,
+    WorldWasWrittenByNewCode,
 
     // The steps of a commit, with the name of the mod.
     StepUnloading,
@@ -115,10 +129,12 @@ internal enum MenuText
     NeedsRestart,
     BackAfterRestart,
     OnAfterRestart,
+    IdIsLoadedAlready,
     LeavesAtFault,
     NeedsAbsentMod,
     NeedsAbsentMods,
     NeedsLockedMod,
+    NeedsModThatIsOff,
     NeedsOtherVersion,
     ForOtherEngine,
     IsOtherVersion,
@@ -127,6 +143,13 @@ internal enum MenuText
     AsksTooMuch,
     LibraryThatRuns,
     NeededByLocked,
+    NeededByLockedForRestart,
+    NeededByChosenForNewVersion,
+    NeededByChosenAsItIs,
+    NeededByOneThatCannotCome,
+    NewVersionDoesNotFit,
+    NeededByMarkedRoot,
+    ReloadNotWhileRunning,
     IsRepeated,
     IsGone,
 
@@ -143,9 +166,12 @@ internal enum MenuText
 
     // Why a mod was refused, and what the player can do.
     NotTurnedOn,
+    RestartRefused,
     RefusedForAnother,
     RefusedVersion,
     RefusedFile,
+    RefusedNeedsModNowOn,
+    RefusedNeedsModThatStays,
     RefusedThrew,
     RefusedConflict,
     RefusedConflictWithGame,
@@ -159,6 +185,8 @@ internal enum MenuText
     NoteTypes,
     NoteUnload,
     NoteMemory,
+    NewOnDiskAdvice,
+    NewOnDiskShared,
 
     // A folder that holds no mod the game can load.
     CannotBeRead,

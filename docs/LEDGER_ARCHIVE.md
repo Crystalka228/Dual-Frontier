@@ -7,13 +7,13 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-11-22
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q2
 title: Findings ledger -- archive
 review_cadence: on-closure+quarterly
-last_review_event: 'UI_1 2026-12-23: F-97, F-102 and F-110 received.'
-last_review_date: 2026-12-23
+last_review_event: 'UI_2A 2026-12-24: F-115 received.'
+last_review_date: 2026-12-24
 reviewer: Crystalka
 ---
 
@@ -138,3 +138,4 @@ remaining the maximum.
 | F-107 | **A write batch vanished while any span of the world was open.** The kernel counted open spans once for the whole world and refused to apply a batch while one was open, whatever component it was of. The systems of one phase run in parallel, so a system that read one component made the batch of another disappear; the native destructor swallowed the refusal, and `Dispose` could not know. KERNEL_ARCHITECTURE section 2 refuses only the mutation of the store that is read | S2 | CLOSED | Found on 2026-12-23 in the inventory of duplicates, where the flush stood twice in `world.cpp`. Measured in the shipped game over 6000 ticks: of 100 updates of needs 62 were lost, of 100 updates of moods 93. **CLOSED 2026-12-23** in `bd8fd578`: a span counts on its component store, a batch applies whole or not at all, and a refusal throws. Held by `scenario_batch_under_spans`, `WriteBatchTests` and `ParallelExecutionTests`. Colonists now get hungry at the rate the constants state, about two and a half times as fast as before |
 | F-108 | **Two test classes could read each other's validation messages.** The callback of `ValidationLayer` wrote to the log of the layer created last, and `LauncherCaptureTests` and `RuntimeCompositionTests`, which read such a log, ran beside each other. A test could pass although the layer had complained | S3 | CLOSED | Found on 2026-12-23 by reading, never seen red. **CLOSED 2026-12-23** in `8c2bd659`: each layer hands its own log to the messenger, held by `ValidationLayerTests`; the collection that kept other tests away is gone |
 | F-110 | **Seven places write to the console, each in its own way, and one of them runs for a mod inside the tick.** Only `ModFaultHandler` writes from a thread of its own, one line, with a limit of length and time. `RestrictedModApi` writes what a mod logs to standard output on the thread of the caller, with no catch and no limit, so a pipe that nobody reads stops the tick; `SystemExecutionContext`, `EngineSession`, `DevBridgeHost`, `Program` and `VulkanDevice` differ in tag, form and what they catch | S3 | CLOSED | With F-97 in UI_1: one engine log in Core with the safety of `ModFaultHandler`; Runtime takes a writer, because it does not reference Core. Owner: architect **CLOSED 2026-12-23** in `481cf267` (UI_1): `EngineLog` in Core is the only way to the console, held by `ConsoleMetaTests`; any thread writes and none waits, one thread puts the lines out, and at the end the lines of the engine go before those of the mods. |
+| F-115 | **A mod cannot say what it does.** The manifest holds name, version and author and no description, so the mod menu shows the state of a mod and not its purpose | S3 | CLOSED | A field `description` with a text for each language, read by the menu. It changes the manifest, so it waits for the word of the operator. Owner: operator **UI_2A (2026-12-24):** the word is given; the manifest holds `description` (MOD_OS_ARCHITECTURE section 2.2) and every shipped mod has a text in English and Russian. Left: the menu does not show it. Owner: architect **CLOSED 2026-12-24 (UI_2A)** in `5cb791e4`, the field and the texts of the shipped mods, and in `622971e9`, the menu: it shows the description under the name and the id, in its own language, and a long one gives way before a reason does. Held by `DescriptionTests` |

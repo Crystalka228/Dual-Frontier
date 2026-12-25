@@ -20,7 +20,10 @@ internal sealed class MenuItem
 
     public Tone StateTone { get; init; }
 
-    /// <summary>What the commit will do with the mod, in a word; null when nothing.</summary>
+    /// <summary>
+    /// What the commit will do with the mod, in a word, or, when nothing, that the disk holds another version of it;
+    /// null when neither.
+    /// </summary>
     public string? Tag { get; init; }
 
     public Tone TagTone { get; init; }
@@ -41,6 +44,12 @@ internal sealed class MenuItem
     public ValidationError? Refusal { get; init; }
 
     public bool IsRefused => Refusal is not null;
+
+    /// <summary>Whether what was refused is its restart: it runs and is well, and keeps the mark for the next try.</summary>
+    public bool IsRefusedRestart => IsRefused && Mod is { Reload: not null, Change: ModChange.Reload };
+
+    /// <summary>Whether R takes the mark of a restart away. It does not while a chosen mod counts on the new version.</summary>
+    public bool CanStayAsItRuns => Mod is { Change: ModChange.Reload, Reload.IsPossible: true };
 
     /// <summary>Whether it is loaded and at fault.</summary>
     public bool IsBroken => Mod is { IsCurrentlyActive: true, Fault.IsCounted: true };

@@ -40,4 +40,11 @@ internal readonly record struct DetailsFact(string Label, string Value);
 
 /// <summary>What stands beside the list about the selected row, the weightiest first.</summary>
 internal sealed record MenuDetails(
-    string Name, string Id, IReadOnlyList<DetailsBox> Boxes, IReadOnlyList<DetailsFact> Facts);
+    string Name, string Id, IReadOnlyList<DetailsBox> Boxes, IReadOnlyList<DetailsFact> Facts)
+{
+    /// <summary>What the mod says about itself, under its id; empty when it says nothing.</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>Whether the button of a restart stands at the foot, so that the text ends above it.</summary>
+    public bool HasRestart { get; init; }
+}

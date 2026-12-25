@@ -7,13 +7,13 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-12-23
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: null
 title: DevBridge client, command line and server module
 review_cadence: on-source-commit+quarterly
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24: a start can name the build, and says which Launcher it took.'
 reviewer: Crystalka
 ---
 
@@ -107,6 +107,11 @@ the game running between calls.
 Every command takes `--json` (one object, the verdict first), `--state` (the state directory)
 and `--wait` (seconds to wait for the engine).
 
+`start` looks for the Launcher in the repository around the current directory, the Release build first.
+`--build debug|release` takes that build and no other, and the answer of a start names the Launcher it took.
+A build beside a Launcher that is named (`--launcher`, `DF_LAUNCHER`) is wrong use. A Release build writes
+`hotReload: false` into the manifests of the scene's mods, so they can be restarted in a Debug build only.
+
 ## Exit codes
 
 | Code | Verdict |
@@ -120,7 +125,7 @@ and `--wait` (seconds to wait for the engine).
 
 | Name | Meaning |
 | ---- | ------- |
-| `DF_LAUNCHER` | the Launcher's directory or DLL, when it is not the one of the surrounding repository |
+| `DF_LAUNCHER` | the Launcher's directory or DLL, when it is not the one of the surrounding repository; not together with a build |
 | `DF_DEVBRIDGE_STATE` | the state directory; default `$XDG_RUNTIME_DIR/df-devbridge`, else `~/.cache/df-devbridge` |
 | `engine.json` in the state directory | the run that goes on |
 | `runs/<id>/` in the state directory | socket, logs, record, pictures and verdict of one run; the last ten are kept, and every one whose engine or display lives |
@@ -136,7 +141,7 @@ and holds one engine at a time, from `game_start` to `game_stop`; every other to
 
 | Tool | Parameters besides `session` |
 | ---- | ---------------------------- |
-| `game_start` (no session) | `paused` (default true), `gpu`, `expect_failure` |
+| `game_start` (no session) | `paused` (default true), `gpu`, `build`, `expect_failure` |
 | `game_stop` | none |
 | `screenshot` | `max_width` |
 | `sim_pause` | `paused` |
@@ -173,7 +178,7 @@ What the code does not show:
 
 | Parameter | Meaning |
 | --------- | ------- |
-| `--launcher` | the Launcher's directory or DLL; default `DF_LAUNCHER`, else the build of the repository |
+| `--launcher` | the Launcher's directory or DLL; default `DF_LAUNCHER`, else the build of the repository; `game_start` then takes no `build` |
 | `--state` | the state directory; default that of the command line |
 | `--references` | the reference pictures; default `references/` in the state directory |
 | `--start-timeout`, `--wait`, `--quit-timeout` | seconds to wait for a start, for the engine, and for it to end |

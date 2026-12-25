@@ -25,6 +25,7 @@ internal enum MenuPhase
 internal enum MenuFocus
 {
     List,
+    Restart,
     Secondary,
     Primary,
 }
@@ -88,6 +89,15 @@ internal sealed class MenuPicture
 
     /// <summary>How much of a commit is done, from 0 to 1.</summary>
     public float Progress { get; set; }
+
+    /// <summary>The label of the button of a restart; null when the selected row has none.</summary>
+    public string? Restart { get; set; }
+
+    /// <summary>Whether that button can mark now; when it cannot, a press of it still says why.</summary>
+    public bool RestartWorks { get; set; }
+
+    /// <summary>Whether the question of the menu is one about a restart, and not one about turning mods off.</summary>
+    public bool AsksForRestart { get; set; }
 
     /// <summary>What the disk said.</summary>
     public string? Failure { get; set; }

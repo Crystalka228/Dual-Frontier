@@ -5,7 +5,10 @@ namespace DualFrontier.Application.Modding;
 /// <summary>What a change of the mod set does in one of its steps.</summary>
 internal enum ModChangeStage
 {
-    /// <summary>A mod is taken out: its registrations, its systems, its code.</summary>
+    /// <summary>
+    /// A mod is taken out: its registrations, its systems, its code. When other mods come in with the same change,
+    /// or another version of this one, that is behind all of their steps, but for a mod at fault.
+    /// </summary>
     Unloading,
 
     /// <summary>
@@ -14,7 +17,7 @@ internal enum ModChangeStage
     /// </summary>
     WaitingForMemory,
 
-    /// <summary>The assembly of a mod is loaded.</summary>
+    /// <summary>The assembly of a mod is loaded, beside the version that runs when there is one.</summary>
     Loading,
 
     /// <summary>The mods that come in are checked against each other and against the active ones.</summary>

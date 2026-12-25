@@ -35,14 +35,28 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
 
     private volatile bool _worldClosed;
 
-    /// <param name="registry">Finds the API and the presentation of the mod.</param>
-    /// <param name="modId">The mod that gets the view.</param>
+    /// <param name="registry">Finds the presentation.</param>
+    /// <param name="unit">The load that gets the view, with its API issued.</param>
     /// <param name="currentTick">The tick of the simulation.</param>
     /// <param name="system">
     /// The system the view is for; it may touch what its <see cref="SystemAccessAttribute"/> declares. Null
     /// for a seeder, which runs alone before the first tick and declares nothing.
     /// </param>
+    internal SystemContextView(ModRegistry registry, ModSubScheduler unit, Func<long> currentTick, Type? system)
+        : this(registry, (unit ?? throw new ArgumentNullException(nameof(unit))).ModId, unit.Api, currentTick, system)
+    {
+    }
+
+    /// <summary>The same for the unit of an id. Without one, the view has a world and no events.</summary>
     internal SystemContextView(ModRegistry registry, string modId, Func<long> currentTick, Type? system)
+        : this(
+            registry, modId, (registry ?? throw new ArgumentNullException(nameof(registry))).GetModApi(modId),
+            currentTick, system)
+    {
+    }
+
+    private SystemContextView(
+        ModRegistry registry, string modId, RestrictedModApi? api, Func<long> currentTick, Type? system)
     {
         if (system is not null)
         {
@@ -55,7 +69,7 @@ internal sealed class SystemContextView : ISystemContext, IWriteBatchCapability
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _modId = modId ?? throw new ArgumentNullException(nameof(modId));
         _currentTick = currentTick ?? throw new ArgumentNullException(nameof(currentTick));
-        _api = registry.GetModApi(modId);
+        _api = api;
     }
 
     private NativeWorld World

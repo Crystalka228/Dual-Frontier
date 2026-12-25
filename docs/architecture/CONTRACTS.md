@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.2.4
+version: 2.3.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Contract system (authored rework; evolution rules tightened, version-gate truth corrected)
 supersedes:
 - DOC-A-CONTRACTS
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 2.2.3 -> 2.2.4. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 2.2.4 -> 2.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-CONTRACTS per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM; evolution rules tightened, version-gate truth corrected against code.
 ---
@@ -138,9 +138,13 @@ Withdrawn during the same wave: an `ISystemServices.NavGrid` member and its `INa
 
 **Planned** — the BD-9 layer/slot presentation model supersedes and ABSORBS the three sprite effects along with `SetAmbientTint`; see [ROADMAP.md](../ROADMAP.md).
 
+### §4.4 The description of a mod (added 2026-12-24, MINOR — `ContractsVersion.Current` 2.2.1 → 2.3.0)
+
+`ModManifest` has one more optional member, `Description`, and there is one new type for it, `Modding/ModDescription`: one text for every language, or a text for each language, and the rule which text a language gets (`In`). A manifest without the field reads as `ModDescription.None`, so every mod of before loads as before and `^2.0.0` stays satisfied. The form in the manifest is MOD_OS_ARCHITECTURE.md §2.2.
+
 ## §5 Versioning and the version gate
 
-`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (presently `2.2.1`: the parser of versions accepts three plain numbers and nothing else; `2.2.0` came with the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
+`DualFrontier.Contracts` versions as `MAJOR.MINOR.PATCH` (`Modding/ContractsVersion.cs`); the running build is the hardcoded `ContractsVersion.Current` (presently `2.3.0`: the description of a mod — §4.4; with `2.2.1` the parser of versions accepts three plain numbers and nothing else; `2.2.0` came with the W4 SDK additions — §4.3; `2.1.0` came from W3 — §4.2; `2.0.0` from the W2/BD-3a bus-interface removal — §2, §4), bumped manually per breaking release.
 
 Two declaration paths, both wired into production (not test-only):
 
@@ -182,6 +186,7 @@ Tier 1, LOCKED — amendments via FRAMEWORK.md §7.2 protocol. Amendment: surfac
 
 | Version | Date | Change |
 |---|---|---|
+| **2.3.0** | 2026-12-24 | **MINOR -- UI_2A.** NEW §4.4: `ModManifest.Description` and `ModDescription`. §5: Contracts 2.3.0. |
 | **2.2.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The analyzer note: the rules run over `mods/` too. |
 | **2.2.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §4: Contracts 2.2.1, a stricter parser of versions, no member changed. §1: the bus does not read `[Immediate]`. The analyzer note says every `src/` project where it gave a wrong number. |
 | **2.2.2** | 2026-12-22 | **PATCH -- LEDGER_1.** The getters of `IGameServices` that remain are named, and the example record is one that exists. The bare contracts version is read as a caret constraint. Line numbers into source files that moved are gone; files and members are named. |

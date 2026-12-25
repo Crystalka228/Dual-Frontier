@@ -51,14 +51,18 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     private long _seenRevision = -1;
     private bool _wasChanging;
 
-    // The mod that others need and that the player wants to turn off.
+    // The mod that others need and that the player wants to turn off, or to restart, and the others that go with it.
     private string? _asked;
+    private IReadOnlyList<string> _askedOthers = [];
 
     // Until then neither the buttons nor the keys that stand for them do anything.
     private double _buttonsWorkFrom;
 
     // What the last action has to say, until the next one.
     private string? _remark;
+
+    // What stood in the way of the load of the selected mod when the footer was last made.
+    private string? _inTheWay;
 
     // Until the player does something after it, the footer speaks of the refusal and not of the plan.
     private bool _speaksOfRefusal;
@@ -273,9 +277,14 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             case Key.Right when _picture.Focus == MenuFocus.Secondary:
                 MoveFocus(1);
                 break;
+            case Key.R:
+                Restart();
+                break;
             case Key.Enter:
                 if (_picture.Focus == MenuFocus.Secondary)
                     PressSecondary();
+                else if (_picture.Focus == MenuFocus.Restart)
+                    Restart();
                 else
                     PressPrimary();
                 break;
@@ -284,6 +293,8 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
                     PressSecondary();
                 else if (_picture.Focus == MenuFocus.Primary)
                     PressPrimary();
+                else if (_picture.Focus == MenuFocus.Restart)
+                    Restart();
                 else
                     Switch();
                 break;
@@ -306,7 +317,7 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
 
     private void MoveFocus(int step)
     {
-        const int Places = 3;
+        const int Places = 4;
         var focus = (int)_picture.Focus;
         do
             focus = (focus + step + Places) % Places;
@@ -319,6 +330,8 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
 
     private bool CanFocus(MenuFocus focus) => focus switch
     {
+        // Also in the off colour, because a press of it says why.
+        MenuFocus.Restart => _picture.Restart is not null && _picture.Phase == MenuPhase.Choosing,
         MenuFocus.Secondary => _picture.SecondaryWorks,
         MenuFocus.Primary => _picture.PrimaryWorks,
         _ => true,
@@ -349,6 +362,9 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
                 _picture.Focus = MenuFocus.List;
                 Select(target.Row);
                 Switch();
+                break;
+            case MenuPart.Restart:
+                Restart();
                 break;
             case MenuPart.Secondary:
                 PressSecondary();
@@ -389,7 +405,8 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         if (_pointer is { } pointer)
         {
             System.Numerics.Vector2 at = _viewport().ToDesign(pointer.X, pointer.Y);
-            target = MenuLayout.At(at.X, at.Y, _picture.Scroll, _picture.List.Items.Count, _picture.List.Group);
+            target = MenuLayout.At(
+                at.X, at.Y, _picture.Scroll, _picture.List.Items.Count, _picture.List.Group, _picture.Restart is not null);
         }
         if (target == _picture.Hovered)
             return;
@@ -458,16 +475,12 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         ToggleResult result = _mods.Toggle(mod.ModId);
         if (result == ToggleResult.NeedsOthers && mod.IsPendingActive)
         {
-            _asked = mod.ModId;
-            _picture.Focus = MenuFocus.List;
-            SetPressed(default);
-            Refresh();
+            Ask(mod.ModId, mod.Switch.Others, forRestart: false);
         }
         else if (result == ToggleResult.NeedsOthers)
         {
             _mods.Toggle(mod.ModId, withOthers: true);
-            IReadOnlyList<string> others = _picture.List.NamesOf(mod.Switch.Others);
-            Changed(_texts.Counted(MenuText.OnTogether, others.Count, item.Name, _texts.List(others)));
+            Changed(WhatComesWith(item, mod.Switch.Others));
         }
         else if (result == ToggleResult.Toggled)
         {
@@ -479,12 +492,100 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         }
     }
 
+    // A running mod among the others restarts and does not turn on. The plan above names it, so this line says it only
+    // when no mod turns on beside.
+    private string WhatComesWith(MenuItem item, IReadOnlyList<string> others)
+    {
+        (List<string> turnOn, List<string> restart) = PartsOf(others);
+        return turnOn.Count > 0
+            ? SentenceOf(WhyTheyTurnOn(restart), item, turnOn)
+            : SentenceOf(MenuText.ReloadTogether, item, restart);
+    }
+
+    // Beside mods that restart nobody can say whether the mod itself needs them or the new version of one of those.
+    private static MenuText WhyTheyTurnOn(List<string> restart)
+        => restart.Count > 0 ? MenuText.OnForTheChange : MenuText.OnTogether;
+
+    // Of the mods that come with another one, those that run restart, and those that are off turn on.
+    private (List<string> TurnOn, List<string> Restart) PartsOf(IReadOnlyList<string> others)
+    {
+        var turnOn = new List<string>();
+        var restart = new List<string>();
+        foreach (string modId in others)
+        {
+            int row = _picture.List.IndexOf(modId);
+            bool runs = row >= 0 && _picture.List.Items[row].Mod is { IsPendingActive: true };
+            (runs ? restart : turnOn).Add(modId);
+        }
+        return (turnOn, restart);
+    }
+
+    private string SentenceOf(MenuText text, MenuItem item, List<string> along)
+        => _texts.Counted(text, along.Count, item.Name, _texts.List(_picture.List.NamesOf(along)));
+
+    // The key R and the button below the details. It marks, and Apply is what restarts.
+    private void Restart()
+    {
+        if (_picture.Phase != MenuPhase.Choosing || _picture.Selected < 0)
+            return;
+
+        MenuItem item = _picture.List.Items[_picture.Selected];
+        if (item.Mod is not { } mod)
+        {
+            Say(_texts[MenuText.SeeTheReason]);
+            return;
+        }
+
+        var words = new ModWords(_picture.List, _texts);
+        if (mod.Reload is not { } restart)
+        {
+            if (words.NoRestartOf(item) is { } why)
+                Say(why);
+            return;
+        }
+
+        ToggleResult result = _mods.Reload(mod.ModId);
+        if (result == ToggleResult.NeedsOthers && mod.Change != ModChange.Reload)
+        {
+            Ask(mod.ModId, restart.Others, forRestart: true);
+        }
+        else if (result == ToggleResult.NeedsOthers)
+        {
+            // What goes with a mark that is taken away needs no question: nothing happens before Apply.
+            _mods.Reload(mod.ModId, withOthers: true);
+            Changed(null);
+        }
+        else if (result == ToggleResult.Toggled)
+        {
+            Changed(null);
+        }
+        else
+        {
+            Say(words.SentenceOfRestart(restart.Obstacles[0], mod));
+        }
+    }
+
+    private void Ask(string modId, IReadOnlyList<string> others, bool forRestart)
+    {
+        _asked = modId;
+        _askedOthers = others;
+        _picture.AsksForRestart = forRestart;
+        _picture.Focus = MenuFocus.List;
+        SetPressed(default);
+        Refresh();
+    }
+
     private void Answer(bool yes)
     {
         string? modId = _asked;
         EndTheQuestion();
         if (yes && modId is not null)
-            _mods.Toggle(modId, withOthers: true);
+        {
+            if (_picture.AsksForRestart)
+                _mods.Reload(modId, withOthers: true);
+            else
+                _mods.Toggle(modId, withOthers: true);
+        }
         if (_picture.Focus == MenuFocus.Primary)
             _picture.Focus = MenuFocus.List;
         Changed(null);
@@ -498,6 +599,36 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         _asked = null;
         _buttonsWorkFrom = _now + ButtonsRest;
         SetPressed(default);
+    }
+
+    // The disk can change while the menu asks. What was asked is then no longer what the answer would do, or cannot be
+    // done, and the row shows what is so now.
+    private void EndAQuestionThatHasChanged()
+    {
+        if (_asked is null)
+            return;
+        int row = _picture.List.IndexOf(_asked);
+        EditableModInfo? mod = row < 0 ? null : _picture.List.Items[row].Mod;
+        ModSwitch? now = _picture.AsksForRestart
+            ? mod is { Change: ModChange.None } ? mod.Reload : null
+            : mod is { IsPendingActive: true } ? mod.Switch : null;
+        if (now is { IsPossible: true } && AreTheSame(now.Others, _askedOthers))
+            return;
+        EndTheQuestion();
+        _picture.Focus = MenuFocus.List;
+    }
+
+    private static bool AreTheSame(IReadOnlyList<string> some, IReadOnlyList<string> others)
+    {
+        if (some.Count != others.Count)
+            return false;
+        var known = new HashSet<string>(others, StringComparer.Ordinal);
+        foreach (string modId in some)
+        {
+            if (!known.Contains(modId))
+                return false;
+        }
+        return true;
     }
 
     private void Changed(string? remark)
@@ -586,6 +717,9 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     private void Refresh()
     {
         _revision++;
+        CommitResult? refusal = _mods.LastCommit is { Success: false } refused ? refused : null;
+        TakeRows(refusal);
+        EndAQuestionThatHasChanged();
         _picture.Phase = _mods.State switch
         {
             ModMenuState.WaitingForTick => MenuPhase.Waiting,
@@ -594,14 +728,13 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             _ => _asked is null ? MenuPhase.Choosing : MenuPhase.Asking,
         };
         _picture.Failure = _mods.OpenFailure;
-        CommitResult? refusal = _mods.LastCommit is { Success: false } refused ? refused : null;
-        TakeRows(refusal);
         PickARow();
         _picture.Tick = _mods.IsEditing ? _texts.With(MenuText.Tick, _engine.Tick()) : null;
         _picture.Summary = _picture.List.Items.Count > 0 ? SummaryOf(_picture.List) : "";
         _picture.Details = _picture.Selected < 0
             ? null
             : new ModWords(_picture.List, _texts).DetailsOf(_picture.List.Items[_picture.Selected], _warnings);
+        SetRestartButton();
         SetFooter(refusal);
         Point();
     }
@@ -695,6 +828,15 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
         return summary;
     }
 
+    private void SetRestartButton()
+    {
+        EditableModInfo? mod = _picture.Selected < 0 ? null : _picture.List.Items[_picture.Selected].Mod;
+        _picture.Restart = mod?.Reload is null
+            ? null
+            : _texts[mod.Change == ModChange.Reload ? MenuText.ReloadButtonUndo : MenuText.ReloadButton];
+        _picture.RestartWorks = mod?.Reload is { IsPossible: true } && _picture.Phase == MenuPhase.Choosing;
+    }
+
     private void SetFooter(CommitResult? refusal)
     {
         MenuPicture picture = _picture;
@@ -734,14 +876,28 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
     {
         _picture.Plan = ChangeWords.Planned(_picture.List, _texts);
         _picture.PrimaryWorks = _picture.Plan.Count > 0;
+
+        // What the disk has put in the way since then goes before what the last action had to say.
+        string? inTheWay = _picture.Selected >= 0 && _picture.List.Items[_picture.Selected].Mod is { } selected
+            ? new ModWords(_picture.List, _texts).LoadObstacleOf(selected)
+            : null;
+        if (inTheWay is not null && inTheWay != _inTheWay)
+            _remark = null;
+        _inTheWay = inTheWay;
         _picture.FooterSecond = _remark;
         if (_speaksOfRefusal && refusal is not null)
         {
             _picture.Refusal = ChangeWords.Refused(refusal, _picture.List, _texts);
-            _picture.FooterSecond ??= ChangeWords.AdviceAfter(refusal, _picture.List, _texts);
+            // That the world holds what the refused version wrote goes before the advice: no new choice takes it back.
+            _picture.FooterSecond ??= refusal.WorldMayHaveChanged
+                ? ChangeWords.WorldWrittenAfter(_picture.List, _texts)
+                : ChangeWords.AdviceAfter(refusal, _picture.List, _texts);
         }
+        _picture.FooterSecond ??= inTheWay;
         if (_picture.PrimaryWorks)
         {
+            if (RestartsOne(_picture.List))
+                _picture.FooterSecond ??= _texts[MenuText.ReloadKeepsWorld];
             _picture.SecondaryLabel = _texts[MenuText.Cancel];
             _picture.FooterNote = _texts[MenuText.ChoiceLasts];
             return;
@@ -751,10 +907,44 @@ internal sealed class ModMenuScreen : IInputScreen, IUiView
             _picture.FooterSecond ??= _texts[MenuText.HowToAdd];
     }
 
+    private static bool RestartsOne(MenuList list)
+    {
+        foreach (MenuItem item in list.Items)
+        {
+            if (item.Mod is { Change: ModChange.Reload })
+                return true;
+        }
+        return false;
+    }
+
     private void SetQuestion()
     {
+        // It has a row: the question ends with it.
         MenuItem item = _picture.List.Items[_picture.List.IndexOf(_asked)];
-        IReadOnlyList<string> others = _picture.List.NamesOf(item.Mod!.Switch.Others);
+        if (_picture.AsksForRestart)
+        {
+            (List<string> turnOn, List<string> restart) = PartsOf(_askedOthers);
+            var plan = new List<ChangeClause>();
+            if (restart.Count > 0)
+            {
+                plan.Add(new ChangeClause(
+                    Tone.Accent, SentenceOf(MenuText.ReloadTogether, item, restart),
+                    _texts.Counted(MenuText.ReloadCount, restart.Count + 1)));
+            }
+            if (turnOn.Count > 0)
+            {
+                plan.Add(new ChangeClause(
+                    Tone.Good, SentenceOf(WhyTheyTurnOn(restart), item, turnOn), _texts.Counted(MenuText.OnCount, turnOn.Count)));
+            }
+            _picture.Plan = plan;
+            _picture.FooterSecond = _texts[MenuText.ReloadKeepsWorld];
+            _picture.SecondaryLabel = _texts[MenuText.Keep];
+            _picture.PrimaryLabel = _texts[MenuText.ReloadButton];
+            _picture.PrimaryWorks = true;
+            return;
+        }
+
+        IReadOnlyList<string> others = _picture.List.NamesOf(_askedOthers);
         _picture.Plan =
         [
             new ChangeClause(

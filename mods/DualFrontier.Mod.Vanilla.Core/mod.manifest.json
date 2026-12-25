@@ -4,6 +4,10 @@
   "name": "Vanilla Core",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
+  "description": {
+    "en": "A library for the parts of the scene: what they share.",
+    "ru": "Библиотека для частей сцены: то, что у них общее."
+  },
   "kind": "shared",
   "apiVersion": "^2.0.0",
   "entryAssembly": "",

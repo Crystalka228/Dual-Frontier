@@ -50,6 +50,12 @@ public sealed class ModManifest
     public string Name { get; init; } = string.Empty;
 
     /// <summary>
+    /// What the mod does, shown in the mod menu; <see cref="ModDescription.None"/> when the manifest says
+    /// nothing.
+    /// </summary>
+    public ModDescription Description { get; init; } = ModDescription.None;
+
+    /// <summary>
     /// SemVer version of the mod itself (e.g. <c>1.2.0</c>).
     /// Independent from the contracts version.
     /// </summary>

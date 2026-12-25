@@ -4,7 +4,10 @@
   "name": "Weather",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
-  "description": "Deterministic world weather: transitions on a fixed cadence, announces each change, and tints the scene to match.",
+  "description": {
+    "en": "The weather changes with time and colours the world: clear, rain, storm, fog, snow, ether storm.",
+    "ru": "Погода меняется со временем и окрашивает мир: ясно, дождь, гроза, туман, снег, эфирная буря."
+  },
   "kind": "regular",
   "apiVersion": "^2.0.0",
   "entryAssembly": "DualFrontier.Mod.Weather.dll",

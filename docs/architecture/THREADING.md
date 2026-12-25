@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.3
+version: 1.1.4
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Multithreading (authored rework; absorbs the FEEDBACK_LOOPS engine cycle/snapshot rule)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-THREADING
 last_modified_commit: ff24980
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'GRAPH_B 2026-12-23 -- PATCH 1.1.2 -> 1.1.3. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- PATCH 1.1.3 -> 1.1.4. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-THREADING per EVT-2026-07-15-CORPUS_REWORK_R1_KERNEL_CORE; sole normative home of the engine cycle/snapshot rule (§7; gameplay residue in DOC-J-FEEDBACK_LOOPS).
 ---
@@ -73,7 +73,7 @@ The cross-layer **batched callback ABI** for native-driven managed dispatch (the
 
 > **FENCED (target / planned):** production dispatch is planned to route through this adapter, gated per [EXECUTION_AUTHORITY_MATRIX.md](./EXECUTION_AUTHORITY_MATRIX.md) §3 cutover conditions; today dispatch runs exclusively through `Parallel.ForEach` above, the deletion trigger for the managed `DependencyGraph` is ratified law at EXECUTION_AUTHORITY_MATRIX.md §3 (fires when GATE-S1..S4 have held for one full release cycle — all four gates OPEN at ratification).
 
-Mod systems are tracked per-mod by `ModSubScheduler` (`ModSubScheduler.cs`): each mod ALC owns a sub-scheduler holding its registered systems, torn down on unload alongside native per-mod state (К-L12 kernel/user split).
+Mod systems are tracked for each load of a mod by `ModSubScheduler` (`ModSubScheduler.cs`): each mod ALC owns a sub-scheduler holding its registered systems, torn down when that load leaves; the native state of the mod goes only when no other load of it runs (MOD_OS_ARCHITECTURE.md §4.1 and §9.4; К-L12 kernel/user split).
 
 ## §4 `[SystemAccess]` declarations
 
@@ -99,7 +99,7 @@ The attribute is read once via reflection at registration — no runtime reparse
 
 ## §5 Execution contexts (К8.3+К8.4)
 
-Each system runs under its own `SystemExecutionContext`, pushed before `Update` and popped in `finally` (`ExecutePhase`, `:149-164`), held in a `ThreadLocal<T>` slot per scheduler thread. It carries the active `NativeWorld`, the `IGameServices` aggregator, the system's `SystemOrigin`/`ModId`, the fault sink, and the Path β managed-storage resolver (MOD_OS_ARCHITECTURE.md, Path β section).
+Each system runs under its own `SystemExecutionContext`, pushed before `Update` and popped in `finally` (`ExecutePhase`, `:149-164`), held in a `ThreadLocal<T>` slot per scheduler thread. It carries the active `NativeWorld`, the `IGameServices` aggregator, the system's `SystemOrigin`/`ModId` and the number of the load (`ModLoad`), the fault sink, and the Path β managed-storage resolver (MOD_OS_ARCHITECTURE.md, Path β section).
 
 `[SystemAccess]` gates edge-building in `DependencyGraph` at registration. `DFK012_A` and `DFK012_B` check the calls of a system class against its declaration when `src/` and `mods/` are built; what the rule cannot see is in [ANALYZER_RULES.md](./ANALYZER_RULES.md) §1.1. A system written against the SDK is also held to its declaration when it runs, at the border, `SystemContextView` (MOD_OS_ARCHITECTURE.md §10.1).
 
@@ -187,6 +187,7 @@ Amendments surface to the owner (Crystalka) with rationale before landing — no
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1.4 | 2026-12-24 | **PATCH -- UI_2A.** §3: a sub-scheduler belongs to one load of a mod, and the native state to the mod. §5: a context carries the number of the load. |
 | 1.1.3 | 2026-12-23 | **PATCH -- GRAPH_B.** §5: a system written against the SDK is held to its declaration at the border. §5 and §8: the build checks a system class against its declaration. |
 | 1.1.2 | 2026-12-23 | **PATCH -- GRAPH_A.** The analyzer item names `src/Directory.Build.props` without lines it does not have. §6: the tick rates stand in Contracts only. The analyzer item says every managed `src/` project where it gave a wrong number. |
 | 1.1.1 | 2026-12-22 | **PATCH -- LEDGER_1.** §2 describes the native thread pool as built: it serves the bootstrap only and has no modes. §6: `TickScheduler` holds one counter and memoises nothing. §9 and §10 follow the code: a handler fault quarantines like a system fault, until the unload, and an exception out of the main loop takes the shutdown order. Line numbers into source files that moved are gone; files and members are named. |

@@ -369,6 +369,59 @@ public sealed class CliTests
         Directory.GetDirectories(Path.Combine(cli.State, "runs")).Should().BeEmpty();
     }
 
+    [UnixTheory]
+    [InlineData("Debug", "--build=debug")]
+    [InlineData("Release", "--build=Release")]
+    [InlineData("Release", null)]
+    public async Task Start_TakesTheBuild(string configuration, string? option)
+    {
+        using CliHarness cli = new();
+        string release = BuiltLauncher(cli, "Release");
+        string debug = BuiltLauncher(cli, "Debug");
+
+        (int exit, string output) = await cli.RunAsync(option is null ? ["start"] : ["start", option]);
+
+        exit.Should().Be(0, output);
+        output.Should().Contain($"launcher: {(configuration == "Debug" ? debug : release)}");
+        (await cli.RunAsync("stop")).Exit.Should().Be(0);
+    }
+
+    [UnixFact]
+    public async Task ABuildThatIsNotThere_IsNamed_AndNothingIsStarted()
+    {
+        using CliHarness cli = new();
+        BuiltLauncher(cli, "Release");
+
+        (int exit, string output) = await cli.RunAsync("start", "--build", "debug");
+
+        exit.Should().Be(2, output);
+        output.Should().StartWith("WRONG USE: there is no Debug build of the Launcher").And.Contain("-c Debug");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    [UnixFact]
+    public async Task ABuildBesideANamedLauncher_IsRefused()
+    {
+        using CliHarness cli = new();
+        string launcher = BuiltLauncher(cli, "Release");
+
+        (int exit, string output) = await cli.RunAsync("start", "--build", "release", "--launcher", launcher);
+
+        exit.Should().Be(2, output);
+        output.Should().StartWith("WRONG USE: ").And.Contain("--launcher").And.Contain("build");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    // A file at the place where a build puts the Launcher, in the directory the command is run in.
+    private static string BuiltLauncher(CliHarness cli, string configuration)
+    {
+        string directory = cli.File(Path.Combine("src", "DualFrontier.Launcher", "bin", configuration, "net10.0"));
+        Directory.CreateDirectory(directory);
+        string dll = Path.Combine(directory, LauncherLocator.LauncherDll);
+        File.WriteAllText(dll, "");
+        return dll;
+    }
+
     [UnixFact]
     public async Task AStartWhileAnotherStarts_IsRefused()
     {

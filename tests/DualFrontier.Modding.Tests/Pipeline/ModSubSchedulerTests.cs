@@ -7,15 +7,16 @@ using Xunit;
 namespace DualFrontier.Modding.Tests.Pipeline;
 
 /// <summary>
-/// K10.2 Item 21 — Per-mod sub-scheduler instance ownership tests.
+/// The unit of a load on its own: it holds systems and disposes them together (K-L12).
 /// </summary>
 public sealed class ModSubSchedulerTests
 {
     private sealed class FakeSystem : SystemBase
     {
-        public bool Disposed { get; private set; }
+        public int Disposals { get; private set; }
+        public bool Disposed => Disposals > 0;
         public override void Update(float deltaSeconds) { }
-        protected override void OnDispose() => Disposed = true;
+        protected override void OnDispose() => Disposals++;
     }
 
     [Fact]
@@ -53,14 +54,40 @@ public sealed class ModSubSchedulerTests
     }
 
     [Fact]
+    public void Teardown_ASystemThatThrows_KeepsNoOtherFromBeingDisposed_AndNoneIsDisposedTwice()
+    {
+        var sub = new ModSubScheduler("test.mod");
+        var before = new FakeSystem();
+        var after = new FakeSystem();
+        sub.AddSystem(before);
+        sub.AddSystem(new ThrowingSystem());
+        sub.AddSystem(after);
+
+        sub.Teardown();
+        sub.Teardown();
+
+        (before.Disposals, after.Disposals).Should().Be((1, 1));
+    }
+
+    [Fact]
     public void Teardown_AbsorbsDisposeExceptions()
     {
-        // Per MOD_OS §9.5.1 failure semantics: best-effort sequential
+        // An unload is best effort (MOD_OS_ARCHITECTURE section 9.4, the unload chain).
         var sub = new ModSubScheduler("test.mod");
         sub.AddSystem(new ThrowingSystem());
 
         Action act = () => sub.Teardown();
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void TakeSeeders_HandsThemOverOnce()
+    {
+        var sub = new ModSubScheduler("test.mod");
+        sub.AddSeeder(_ => { });
+
+        sub.TakeSeeders().Should().ContainSingle();
+        sub.TakeSeeders().Should().BeEmpty();
     }
 
     [Fact]
@@ -120,9 +147,6 @@ public sealed class ModRegistrySubSchedulerTests
         removed.Should().BeFalse();
     }
 
-    // TestableModRegistry exposes the internal ModRegistry for these tests.
-    // ModRegistry is internal sealed; this test class is in the same internal-visible
-    // assembly per InternalsVisibleTo declarations.
     private sealed class TestableModRegistry
     {
         private readonly ModRegistry _inner = new();

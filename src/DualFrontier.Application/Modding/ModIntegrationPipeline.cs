@@ -48,6 +48,18 @@ public sealed record PipelineResult(
     /// nothing was unloaded.
     /// </summary>
     public IReadOnlyList<string> UnloadedAtFault { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The active mods that left because the change went well, in the order in which they left. One that is in
+    /// <see cref="LoadedModIds"/> too was exchanged for another version. Empty on a failure: then they run on.
+    /// </summary>
+    public IReadOnlyList<string> ReleasedModIds { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// True for a refusal that came when systems of the batch had already started. They have had the world, and what
+    /// they wrote into it stays (MOD_OS_ARCHITECTURE section 8.3, the commit guarantee).
+    /// </summary>
+    public bool WorldMayHaveChanged { get; init; }
 }
 
 /// <summary>
@@ -56,10 +68,19 @@ public sealed record PipelineResult(
 ///
 /// <para>
 /// <see cref="Apply"/> is one transaction (MOD_OS_ARCHITECTURE section 8.3, the commit guarantee).
-/// What the manifests alone can refuse is refused before anything is unloaded or loaded. A batch that fails at any stage is discarded: its registrations and load contexts go, the graph
-/// that ran before runs again, and no active mod is touched. Two things outlive a refused batch: a
-/// shared mod, because the shared context cannot unload (section 5.2, the shared ALC), and whatever
-/// its systems and world seeders wrote into the world before the failure.
+/// What the manifests alone can refuse is refused before anything is unloaded or loaded. A batch that fails at any
+/// stage is discarded: its registrations and load contexts go, the graph that ran before runs again, and no active
+/// mod is touched. Three things outlive a refused batch: a shared mod, because the shared context cannot unload
+/// (section 5.2, the shared ALC), whatever its systems and world seeders wrote into the world before the failure,
+/// and the events it had published.
+/// </para>
+///
+/// <para>
+/// Mods can leave with the same transaction, also for another version of themselves. What comes is loaded and
+/// started beside what runs, and nothing of a mod that leaves is released before the commit
+/// (ENGINE_LIFECYCLE_AND_TRANSACTIONS section 1.1, atomic commit, best-effort reclaim). Until then such a mod is
+/// only hidden: it neither answers a question of a new one nor stands in its way. A mod at fault is the exception.
+/// It leaves first, and a refusal does not bring it back.
 /// </para>
 ///
 /// <para>
@@ -69,7 +90,7 @@ public sealed record PipelineResult(
 ///
 /// <para>
 /// Both exist in two forms with one body. <see cref="Apply"/> and <see cref="UnloadMod"/> return when all is
-/// done. <see cref="BeginApply"/> and <see cref="UnloadInSteps"/> give the thread back after each step, so that
+/// done. <c>BeginApply</c> and <see cref="UnloadInSteps"/> give the thread back after each step, so that
 /// the thread that draws can do the work. No other change can begin before such a one has ended.
 /// </para>
 /// </summary>
@@ -97,10 +118,15 @@ internal sealed class ModIntegrationPipeline
     private readonly ModFaultHandler _faultHandler;
     private readonly KernelCapabilityRegistry _kernelCapabilities = new();
     private readonly SharedModLoadContext _sharedAlc = new();
-    private readonly List<LoadedMod> _activeMods = new();
     private readonly List<LoadedSharedMod> _activeShared = new();
     private readonly VResourceCleanup _vResourceCleanup = new();
     private readonly ComponentTypeRegistry? _componentRegistry;
+
+    // The mods that have left and may still be held by one that runs. The question for the memory of a mod cleans it.
+    private readonly List<LeftMod> _left = new();
+
+    // Replaced as a whole by the commit of an apply, so that nobody sees half of it.
+    private List<LoadedMod> _activeMods = new();
 
     // False until the first Resume, so a pipeline can load mods before a simulation exists.
     private bool _isRunning;
@@ -109,8 +135,9 @@ internal sealed class ModIntegrationPipeline
     private bool _isChanging;
 
     /// <summary>
-    /// Called with the id of a mod that has left the session, by an unload or with a refused batch.
-    /// Whoever keeps something about the mod outside the pipeline drops it here.
+    /// Called with the id of a mod that has left the session, by an unload or with a refused batch, and of one whose
+    /// last fault has ended because the version at fault left while another one runs. Whoever keeps something about
+    /// the fault of the mod outside the pipeline drops it here.
     /// </summary>
     internal Action<string>? OnModReleased { get; set; }
 
@@ -183,6 +210,24 @@ internal sealed class ModIntegrationPipeline
         return result;
     }
 
+    /// <summary>
+    /// The files that an active mod was loaded from, regular or shared, to compare them with what lies on the disk
+    /// now. Null when no active mod has the id, and for a mod that was built in memory.
+    /// </summary>
+    internal ModFileStamp? StampOf(string modId)
+    {
+        if (modId is null) throw new ArgumentNullException(nameof(modId));
+        if (FindActiveMod(modId) is { } regular)
+            return regular.Files;
+
+        foreach (LoadedSharedMod shared in _activeShared)
+        {
+            if (StringComparer.Ordinal.Equals(shared.ModId, modId))
+                return shared.Files;
+        }
+        return null;
+    }
+
     /// <summary>The ids of the active mods at fault, which the next <see cref="Apply"/> unloads.</summary>
     internal IReadOnlyList<string> GetModsAtFault()
     {
@@ -235,9 +280,9 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// What the manifests on the disk say against a change that unloads <paramref name="leaving"/> and the mods at
-    /// fault and then applies <paramref name="modPaths"/>. Nothing is changed. Empty when only the change itself
-    /// can show whether it works.
+    /// What the manifests on the disk say against a change with which <paramref name="leaving"/> and the mods at fault
+    /// leave and <paramref name="modPaths"/> come in. Nothing is changed. Empty when only the change itself can show
+    /// whether it works.
     /// </summary>
     internal IReadOnlyList<ValidationError> JudgeBatch(
         IReadOnlyCollection<string> leaving, IReadOnlyList<string> modPaths)
@@ -318,6 +363,15 @@ internal sealed class ModIntegrationPipeline
         internal List<LoadedSharedMod> SharedMods { get; } = new();
 
         /// <summary>
+        /// The active mods that leave when the batch is committed, in the order of leaving, each hidden from the
+        /// batch. A refusal shows them again.
+        /// </summary>
+        internal List<LoadedMod> Hidden { get; } = new();
+
+        /// <summary>Their ids. The batch may bring another version of any of them.</summary>
+        internal HashSet<string> LeavingIds { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
         /// Component identities this batch created, as owner and type. An identity that an earlier
         /// load of the same mod left behind is not among them: it is how the mod finds its data
         /// again, so a refused reload must not remove it.
@@ -331,23 +385,30 @@ internal sealed class ModIntegrationPipeline
         internal bool CodeHasHadTheWorld { get; set; }
 
         internal List<ValidationError> LoadErrors { get; } = new();
-        internal List<ValidationWarning> Warnings { get; } = new();
+        internal List<ValidationWarning> Warnings { get; set; } = new();
         internal List<string> FailedPaths { get; } = new();
     }
 
     /// <summary>
     /// One apply that is done in steps, on the thread that owns the mod set. It ends by its last step or by
     /// <see cref="Abandon"/>, and until then nothing else may change the mod set.
+    ///
+    /// <para>
+    /// It has two parts. The first ends with the commit or with a refusal. The second runs behind either: it
+    /// releases what has left and waits for the memory, and nothing in it takes the commit back.
+    /// </para>
     /// </summary>
     internal sealed class ApplyRun
     {
         private readonly ModIntegrationPipeline _pipeline;
         private IEnumerator<ModChangeStep>? _steps;
+        private bool _isBehindTheDecision;
 
-        internal ApplyRun(ModIntegrationPipeline pipeline, IReadOnlyList<string> modPaths)
+        internal ApplyRun(
+            ModIntegrationPipeline pipeline, IReadOnlyList<string> modPaths, IReadOnlyCollection<string> leaving)
         {
             _pipeline = pipeline;
-            _steps = pipeline.RunApplyStages(modPaths, this);
+            _steps = pipeline.RunApplyStages(modPaths, leaving, this);
             pipeline._isChanging = true;
         }
 
@@ -355,14 +416,38 @@ internal sealed class ModIntegrationPipeline
         internal ModChangeStep Next { get; private set; }
 
         /// <summary>The result; null until the run has ended, and for ever when it was abandoned.</summary>
-        internal PipelineResult? Result { get; set; }
+        internal PipelineResult? Result { get; private set; }
+
+        /// <summary>What the result will be; null until the batch is committed or refused.</summary>
+        internal PipelineResult? Decided { get; set; }
 
         /// <summary>
-        /// What a refusal has to take out of the session; null while the mods at fault leave, which stands.
+        /// What a refusal has to take out of the session. Null while the mods at fault leave, which stands, and
+        /// behind the commit, which stands too.
         /// </summary>
         internal ApplyBatch? Batch { get; set; }
 
+        /// <summary>
+        /// The mods that the commit has replaced or taken out and that are still to be released, in the order of
+        /// leaving. Empty before the commit.
+        /// </summary>
+        internal List<LoadedMod> Leaving { get; } = new();
+
+        /// <summary>The ids of those that are released.</summary>
+        internal List<string> Released { get; } = new();
+
         internal List<string> UnloadedAtFault { get; } = new();
+
+        /// <summary>The load contexts of the released mods, whose memory is to come back.</summary>
+        internal List<(string ModId, WeakReference Context)> ReleasedContexts { get; } = new();
+
+        /// <summary>
+        /// The same for the mods at fault. They leave first, and a mod that leaves later can still hold what they gave
+        /// it, so their memory is waited for behind its release.
+        /// </summary>
+        internal List<(string ModId, WeakReference Context)> DrainedContexts { get; } = new();
+
+        internal List<ValidationWarning> Warnings { get; } = new();
 
         /// <summary>
         /// Does the announced step and announces the next one. False when there is none left; then the result
@@ -376,16 +461,17 @@ internal sealed class ModIntegrationPipeline
             bool goesOn = false;
             try
             {
-                goesOn = _steps.MoveNext();
+                goesOn = MoveNext();
+                if (!goesOn && !_isBehindTheDecision)
+                {
+                    _steps.Dispose();
+                    _steps = _pipeline.RunReleaseStages(this);
+                    _isBehindTheDecision = true;
+                    goesOn = MoveNext();
+                }
                 Next = goesOn ? _steps.Current : default;
-            }
-            catch (Exception ex) when (Batch is not null)
-            {
-                // Every stage reports the failures it expects. This is for one it did not, such as a
-                // type of the mod that reflection cannot load: the batch must leave all the same.
-                Result = _pipeline.RefuseWhole(
-                    this, BatchPseudoId, ValidationErrorKind.MissingDependency,
-                    $"Apply failed: {ExceptionText.Describe(ex)}");
+                if (!goesOn)
+                    Result = Decided;
             }
             finally
             {
@@ -395,20 +481,50 @@ internal sealed class ModIntegrationPipeline
             return goesOn;
         }
 
+        private bool MoveNext()
+        {
+            try
+            {
+                return _steps!.MoveNext();
+            }
+            catch (Exception ex) when (Batch is not null)
+            {
+                // Every stage reports the failures it expects. This is for one it did not, such as a
+                // type of the mod that reflection cannot load: the batch must leave all the same.
+                Decided = _pipeline.RefuseWhole(
+                    this, BatchPseudoId, ValidationErrorKind.MissingDependency,
+                    $"Apply failed: {ExceptionText.Describe(ex)}");
+            }
+            catch (Exception ex) when (Decided is not null)
+            {
+                Warnings.Add(new ValidationWarning(
+                    BatchPseudoId,
+                    $"What left with a change of the mods was not released cleanly: {ExceptionText.Describe(ex)}. " +
+                    "The change itself stands.")
+                {
+                    Kind = ValidationWarningKind.UnloadIncomplete,
+                });
+                _pipeline.ReleaseAllThatLeft(this);
+            }
+            return false;
+        }
+
         /// <summary>
-        /// Gives the apply up between two steps: the batch leaves as a refused one does. What was unloaded stays
-        /// unloaded. Returns what went wrong meanwhile.
+        /// Gives the apply up between two steps. Before the commit the batch leaves as a refused one does, and what
+        /// was to leave runs on. Behind it, what has left is released without a wait for its memory: its code still
+        /// has to hear that it goes. What was unloaded stays unloaded. Returns what went wrong meanwhile.
         /// </summary>
         internal IReadOnlyList<ValidationWarning> Abandon()
         {
             if (_steps is null)
                 return Array.Empty<ValidationWarning>();
 
-            ApplyBatch? batch = Batch;
-            if (batch is not null)
-                _pipeline.DiscardBatch(batch);
+            IReadOnlyList<ValidationWarning> warnings = Batch?.Warnings ?? Warnings;
+            if (Batch is not null)
+                _pipeline.DiscardBatch(Batch);
+            _pipeline.ReleaseAllThatLeft(this);
             End();
-            return batch?.Warnings ?? (IReadOnlyList<ValidationWarning>)Array.Empty<ValidationWarning>();
+            return warnings;
         }
 
         // Nothing of a mod may stay reachable from here: whoever drives the run can keep it.
@@ -417,6 +533,7 @@ internal sealed class ModIntegrationPipeline
             _steps?.Dispose();
             _steps = null;
             Batch = null;
+            Leaving.Clear();
             _pipeline._isChanging = false;
         }
     }
@@ -447,11 +564,23 @@ internal sealed class ModIntegrationPipeline
     /// <exception cref="InvalidOperationException">
     /// <see cref="IsRunning"/> is true, or another change has not ended.
     /// </exception>
-    internal ApplyRun BeginApply(IReadOnlyList<string> modPaths)
+    internal ApplyRun BeginApply(IReadOnlyList<string> modPaths) => BeginApply(modPaths, Array.Empty<string>());
+
+    /// <summary>
+    /// The same for a change with which mods leave. They run until the batch is committed, and are released behind
+    /// that; a refusal leaves them as they are.
+    /// </summary>
+    /// <param name="modPaths">The mods that come in. Another version of a mod that leaves may be among them.</param>
+    /// <param name="leaving">The ids of the mods that leave. One that is not active is passed over.</param>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="IsRunning"/> is true, or another change has not ended.
+    /// </exception>
+    internal ApplyRun BeginApply(IReadOnlyList<string> modPaths, IReadOnlyCollection<string> leaving)
     {
         if (modPaths is null) throw new ArgumentNullException(nameof(modPaths));
+        if (leaving is null) throw new ArgumentNullException(nameof(leaving));
         RequireChangeable("applying mods");
-        return new ApplyRun(this, modPaths);
+        return new ApplyRun(this, modPaths, leaving);
     }
 
     private void RequireChangeable(string what)
@@ -462,30 +591,38 @@ internal sealed class ModIntegrationPipeline
             throw new InvalidOperationException($"Another change of the mods must end before {what}");
     }
 
-    private IEnumerator<ModChangeStep> RunApplyStages(IReadOnlyList<string> modPaths, ApplyRun run)
+    /// <summary>
+    /// The first part of an apply, up to its commit or its refusal. No local here may hold a mod that leaves: the
+    /// iterator keeps its locals from step to step.
+    /// </summary>
+    private IEnumerator<ModChangeStep> RunApplyStages(
+        IReadOnlyList<string> modPaths, IReadOnlyCollection<string> leaving, ApplyRun run)
     {
         var batch = new ApplyBatch();
         run.Batch = batch;
         IReadOnlyList<string> atFault = InOrderOfLeaving(GetModsAtFault());
-        ReadBatch(modPaths, atFault, batch);
+        var gone = new HashSet<string>(InOrderOfLeaving(leaving), StringComparer.Ordinal);
+        gone.UnionWith(atFault);
+        ReadBatch(modPaths, gone, batch);
         if (batch.LoadErrors.Count > 0)
         {
-            run.Result = Refuse(run, batch.LoadErrors);
+            run.Decided = Refuse(run, batch.LoadErrors);
             yield break;
         }
 
         run.Batch = null;
-        var drainWarnings = new List<ValidationWarning>();
-        EndFaultsOfAbsentMods(drainWarnings);
+        EndFaultsOfAbsentMods(run.Warnings);
         foreach (string faultedId in atFault)
         {
+            yield return new ModChangeStep(ModChangeStage.Unloading, faultedId);
             run.UnloadedAtFault.Add(faultedId);
-            foreach (ModChangeStep step in UnloadSteps(faultedId, drainWarnings))
-                yield return step;
+            DrainModAtFault(faultedId, run);
         }
-        batch.Warnings.InsertRange(0, drainWarnings);
-        batch.GraphBefore = _scheduler.CurrentGraph;
+        run.Warnings.AddRange(batch.Warnings);
+        batch.Warnings = run.Warnings;
         run.Batch = batch;
+        batch.GraphBefore = _scheduler.CurrentGraph;
+        HideThoseThatLeave(leaving, batch);
 
         foreach (ModChangeStep step in LoadBatch(batch))
             yield return step;
@@ -496,7 +633,7 @@ internal sealed class ModIntegrationPipeline
             _registry.GetCoreSystemInstances(),
             kernelCapabilities: _kernelCapabilities,
             sharedMods: batch.SharedMods,
-            activeMods: _activeMods,
+            activeMods: ModsThatStay(batch),
             activeSharedMods: _activeShared);
         batch.Warnings.AddRange(report.Warnings);
 
@@ -504,7 +641,7 @@ internal sealed class ModIntegrationPipeline
         {
             var errors = new List<ValidationError>(batch.LoadErrors);
             errors.AddRange(report.Errors);
-            run.Result = Refuse(run, errors);
+            run.Decided = Refuse(run, errors);
             yield break;
         }
 
@@ -516,42 +653,221 @@ internal sealed class ModIntegrationPipeline
         }
         if (initErrors.Count > 0)
         {
-            run.Result = Refuse(run, initErrors);
+            run.Decided = Refuse(run, initErrors);
             yield break;
         }
 
         yield return new ModChangeStep(ModChangeStage.Scheduling, ModId: null);
-        run.Result = InstallGraphWith(run);
-        if (run.Result is not null)
+        run.Decided = InstallGraphWith(run);
+        if (run.Decided is not null)
             yield break;
 
-        foreach ((string modId, Action<ISystemContext> seed) in _registry.TakePendingSeeders())
+        for (int i = 0; i < batch.Mods.Count; i++)
         {
-            yield return new ModChangeStep(ModChangeStage.Seeding, modId);
-            run.Result = RunWorldSeeder(run, modId, seed);
-            if (run.Result is not null)
-                yield break;
+            foreach (Action<ISystemContext> seed in batch.Mods[i].Unit!.TakeSeeders())
+            {
+                yield return new ModChangeStep(ModChangeStage.Seeding, batch.Mods[i].ModId);
+                run.Decided = RunWorldSeeder(run, batch.Mods[i], seed);
+                if (run.Decided is not null)
+                    yield break;
+            }
         }
 
-        // The commit. Nothing after this line can fail.
-        _activeMods.AddRange(batch.Mods);
-        foreach (LoadedSharedMod shared in batch.SharedMods)
-        {
-            if (!_activeShared.Contains(shared))
-                _activeShared.Add(shared);
-        }
-        foreach (LoadedMod mod in batch.Mods)
-            _faultHandler.ForgetEndedFault(mod.ModId);
+        Commit(run);
+    }
 
-        run.Result = new PipelineResult(
+    /// <summary>
+    /// The second part of an apply: releases what the commit has replaced or taken out, then waits for the memory of
+    /// all that left, but not of a mod that is held by right (<see cref="IsHeldByRight"/>). A refused apply has only
+    /// the mods at fault to wait for.
+    /// </summary>
+    private IEnumerator<ModChangeStep> RunReleaseStages(ApplyRun run)
+    {
+        while (run.Leaving.Count > 0)
+        {
+            yield return new ModChangeStep(ModChangeStage.Unloading, run.Leaving[0].ModId);
+            ReleaseNextThatLeft(run);
+        }
+
+        foreach ((string modId, WeakReference context) in run.ReleasedContexts)
+        {
+            if (IsHeldByRight(modId, run.Decided!.LoadedModIds))
+                continue;
+            foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
+                yield return step;
+        }
+        foreach ((string modId, WeakReference context) in run.DrainedContexts)
+        {
+            if (IsHeldByRight(modId, run.Decided!.LoadedModIds))
+                continue;
+            foreach (ModChangeStep step in WaitForMemory(modId, context, run.Warnings))
+                yield return step;
+        }
+    }
+
+    /// <summary>
+    /// Hides every active mod among <paramref name="leaving"/> from the batch that is to come: in the contract
+    /// store, in the claims of the registry and in the ledger. Its handlers stay on the bus.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void HideThoseThatLeave(IReadOnlyCollection<string> leaving, ApplyBatch batch)
+    {
+        _contractStore.BeginHiding();
+        foreach (string modId in InOrderOfLeaving(leaving))
+        {
+            LoadedMod mod = FindActiveMod(modId)!;
+            batch.LeavingIds.Add(modId);
+            batch.Hidden.Add(mod);
+            _contractStore.Hide(modId, mod.Load);
+            _registry.Hide(mod.Unit!);
+            _kernelCapabilities.Hide(OwnerOf(modId), mod.Load);
+        }
+    }
+
+    /// <summary>
+    /// Takes <see cref="HideThoseThatLeave"/> back. The batch must have left: a contract of it would stand in the way.
+    /// Each mod is shown whatever became of the others.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ShowAgain(ApplyBatch batch)
+    {
+        foreach (LoadedMod mod in batch.Hidden)
+        {
+            _registry.Show(mod.Unit!);
+            _kernelCapabilities.Show(OwnerOf(mod.ModId), mod.Load);
+            try
+            {
+                _contractStore.Show(mod.ModId, mod.Load);
+            }
+            catch (Exception ex)
+            {
+                batch.Warnings.Add(new ValidationWarning(
+                    mod.ModId,
+                    $"Mod '{mod.ModId}' runs on, but its contracts are not given out any more: {ExceptionText.Describe(ex)}"));
+            }
+        }
+        batch.Hidden.Clear();
+        batch.LeavingIds.Clear();
+    }
+
+    /// <summary>
+    /// The commit: the new mods are active, and what was hidden from them is to be released. From here on nothing can
+    /// fail the apply and nothing goes back, so the graph from before is let go.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Commit(ApplyRun run)
+    {
+        ApplyBatch batch = run.Batch!;
+        List<LoadedMod> activeNow = ModsAfter(batch);
+
+        _activeMods = activeNow;
+        run.Batch = null;
+        run.Leaving.AddRange(batch.Hidden);
+        batch.Hidden.Clear();
+        batch.GraphBefore = null;
+        run.Decided = new PipelineResult(
             Success: true,
             Errors: Array.Empty<ValidationError>(),
             LoadedModIds: CollectModIds(batch.Mods),
             FailedModIds: Array.Empty<string>())
         {
-            Warnings = batch.Warnings,
+            Warnings = run.Warnings,
             UnloadedAtFault = run.UnloadedAtFault,
+            ReleasedModIds = run.Released,
         };
+
+        foreach (LoadedMod mod in batch.Mods)
+        {
+            if (ReferenceEquals(_loader.TryGetCandidate(mod.ModId), mod))
+                _loader.Promote(mod.ModId);
+            _faultHandler.ForgetEndedFault(mod.ModId);
+        }
+        foreach (LoadedSharedMod shared in batch.SharedMods)
+        {
+            if (!_activeShared.Contains(shared))
+                _activeShared.Add(shared);
+        }
+    }
+
+    private List<LoadedMod> ModsThatStay(ApplyBatch batch)
+    {
+        var staying = new List<LoadedMod>(_activeMods.Count);
+        foreach (LoadedMod mod in _activeMods)
+        {
+            if (!batch.LeavingIds.Contains(mod.ModId))
+                staying.Add(mod);
+        }
+        return staying;
+    }
+
+    /// <summary>The mods that are active once the batch is committed, those of the batch last.</summary>
+    private List<LoadedMod> ModsAfter(ApplyBatch batch)
+    {
+        List<LoadedMod> after = ModsThatStay(batch);
+        after.AddRange(batch.Mods);
+        return after;
+    }
+
+    /// <summary>
+    /// Whether an active mod names <paramref name="modId"/>, which has left, among its dependencies, directly or
+    /// through a mod that has left too and is still in memory. The active mod holds by right what it was given, and
+    /// with it what the giver had from others. So the memory comes back only when it leaves too, and nothing has
+    /// leaked. Every other mod that has left is forgotten here.
+    /// </summary>
+    /// <param name="modId">The mod that has left.</param>
+    /// <param name="arrived">The mods that came with the same change. They never met the one that has left.</param>
+    private bool IsHeldByRight(string modId, IReadOnlyList<string> arrived)
+    {
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (LoadedMod mod in _activeMods)
+        {
+            if (!Contains(arrived, mod.ModId))
+                needed.UnionWith(NeedsOf(mod.Manifest));
+        }
+
+        // Each round but the last takes at least one mod off the list.
+        var held = new List<LeftMod>();
+        bool hasGrown = true;
+        while (hasGrown)
+        {
+            hasGrown = false;
+            for (int i = _left.Count - 1; i >= 0; i--)
+            {
+                LeftMod left = _left[i];
+                if (!needed.Contains(left.ModId))
+                    continue;
+                _left.RemoveAt(i);
+                if (!left.Context.IsAlive)
+                    continue;
+                held.Add(left);
+                needed.UnionWith(left.Needs);
+                hasGrown = true;
+            }
+        }
+        _left.Clear();
+        _left.AddRange(held);
+        return needed.Contains(modId);
+    }
+
+    private static string[] NeedsOf(ModManifest manifest)
+    {
+        var needs = new string[manifest.Dependencies.Count];
+        for (int i = 0; i < needs.Length; i++)
+            needs[i] = manifest.Dependencies[i].ModId;
+        return needs;
+    }
+
+    /// <summary>What is kept of a mod that has left: words, and a reference that does not hold it.</summary>
+    private readonly record struct LeftMod(string ModId, string[] Needs, WeakReference Context);
+
+    private static bool Contains(IReadOnlyList<string> modIds, string modId)
+    {
+        foreach (string one in modIds)
+        {
+            if (StringComparer.Ordinal.Equals(one, modId))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -561,8 +877,7 @@ internal sealed class ModIntegrationPipeline
     private PipelineResult? InstallGraphWith(ApplyRun run)
     {
         ApplyBatch batch = run.Batch!;
-        var modsAfter = new List<LoadedMod>(_activeMods);
-        modsAfter.AddRange(batch.Mods);
+        List<LoadedMod> modsAfter = ModsAfter(batch);
 
         DependencyGraph graph;
         try
@@ -578,11 +893,12 @@ internal sealed class ModIntegrationPipeline
         batch.CodeHasHadTheWorld = true;
         try
         {
-            _scheduler.Rebuild(graph.GetPhases(), SystemMetadataBuilder.Build(_registry));
+            _scheduler.Rebuild(graph.GetPhases(), SystemMetadataBuilder.Build(_registry, UnitsOf(modsAfter)));
         }
         catch (Exception ex)
         {
-            return RefuseWhole(run, GraphPseudoId, ValidationErrorKind.MissingDependency,
+            string culprit = (ex as SystemInitializeException)?.ModId ?? GraphPseudoId;
+            return RefuseWhole(run, culprit, ValidationErrorKind.MissingDependency,
                 $"Scheduler rebuild failed: {ExceptionText.Describe(ex)}");
         }
         return null;
@@ -598,9 +914,10 @@ internal sealed class ModIntegrationPipeline
         var gone = new HashSet<string>(leaving, StringComparer.Ordinal);
         foreach (string path in modPaths)
         {
-            // An id in place of a path names a mod the loader already holds.
-            LoadedMod? preloaded = _loader.TryGetLoaded(path);
-            bool isLeaving = preloaded is not null && gone.Contains(preloaded.ModId);
+            // An id in place of a path names a mod the loader already holds: another version of a loaded one first.
+            LoadedMod? candidate = _loader.TryGetCandidate(path);
+            LoadedMod? preloaded = candidate ?? _loader.TryGetLoaded(path);
+            bool isLeaving = candidate is null && preloaded is not null && gone.Contains(preloaded.ModId);
 
             // It must not enter the batch: a refused batch unloads its mods.
             if (preloaded is not null && !isLeaving && _activeMods.Contains(preloaded))
@@ -655,7 +972,7 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>The manifests of the active mods that stay and that the batch does not name.</summary>
-    private Dictionary<string, ModManifest> ManifestsBeside(ApplyBatch batch, HashSet<string> leaving)
+    private Dictionary<string, ModManifest> ManifestsBeside(ApplyBatch batch, IReadOnlySet<string> leaving)
     {
         var staying = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
         foreach (LoadedMod mod in _activeMods)
@@ -679,7 +996,7 @@ internal sealed class ModIntegrationPipeline
     private IEnumerable<ModChangeStep> LoadBatch(ApplyBatch batch)
     {
         batch.LoadingHasBegun = true;
-        Dictionary<string, ModManifest> staying = ManifestsBeside(batch, new HashSet<string>());
+        Dictionary<string, ModManifest> staying = ManifestsBeside(batch, batch.LeavingIds);
         Dictionary<string, ModManifest> known = ManifestRules.Together(batch.Manifests, staying);
         foreach (ModManifest manifest in TopoSortSharedMods(ManifestRules.OfKind(known, ModKind.Shared), known).SortedShared)
         {
@@ -693,7 +1010,7 @@ internal sealed class ModIntegrationPipeline
             if (!batch.ToLoad.Contains(manifest.Id))
                 continue;
             yield return new ModChangeStep(ModChangeStage.Loading, manifest.Id);
-            LoadRegularMod(batch.Paths[manifest.Id], AbsentOptional(manifest, known), batch);
+            LoadRegularMod(batch.Paths[manifest.Id], manifest.Id, AbsentOptional(manifest, known), batch);
         }
     }
 
@@ -709,10 +1026,9 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Names the loaded mod that holds <paramref name="id"/>, or returns null when the id is free.
-    /// The capability ledger, the component registry and the unload steps know a mod by its id
-    /// alone, so a second mod under the id would take the first one's entries with it when it leaves
-    /// (MOD_OS_ARCHITECTURE section 1.5, one mod per id).
+    /// Names the loaded mod that holds <paramref name="id"/>, or returns null when the id is free. A dependency, a
+    /// capability and the identity of a component name a mod by its id, so two mods that stay under one id would be
+    /// one to them (MOD_OS_ARCHITECTURE section 1.5, one mod per id).
     /// </summary>
     /// <param name="id">The id in question.</param>
     /// <param name="path">Where the mod lies that wants it.</param>
@@ -758,11 +1074,12 @@ internal sealed class ModIntegrationPipeline
         }
     }
 
-    private void LoadRegularMod(string path, IReadOnlyList<string> absentOptional, ApplyBatch batch)
+    private void LoadRegularMod(string path, string modId, IReadOnlyList<string> absentOptional, ApplyBatch batch)
     {
         try
         {
-            LoadedMod mod = _loader.LoadRegularMod(path, _sharedAlc, absentOptional);
+            LoadedMod mod = _loader.LoadRegularMod(
+                path, _sharedAlc, absentOptional, besideTheLoaded: batch.LeavingIds.Contains(modId));
             batch.Mods.Add(mod);
 
             // The system names an assembly or a member and never a mod, so the warning gives its words and
@@ -782,7 +1099,7 @@ internal sealed class ModIntegrationPipeline
             {
                 // An assembly the context delegated to belongs to the shared mod that vends it.
                 if (AssemblyLoadContext.GetLoadContext(assembly) == mod.Context)
-                    _kernelCapabilities.RegisterOwner(OwnerOf(mod.ModId), assembly);
+                    _kernelCapabilities.RegisterOwner(OwnerOf(mod.ModId), mod.Load, assembly);
             }
         }
         catch (Exception ex)
@@ -806,15 +1123,17 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Calls <c>IMod.Initialize</c> on a mod of the batch and gives its components their native ids.
+    /// Opens the unit of a mod of the batch, calls <c>IMod.Initialize</c> and gives its components their native ids.
     /// </summary>
     private void InitializeMod(LoadedMod mod, ApplyBatch batch, List<ValidationError> errors)
     {
+        ModSubScheduler unit = _registry.Open(mod.ModId, mod.Load);
+        mod.Unit = unit;
         var api = new RestrictedModApi(
-            mod.ModId, mod.Manifest, _registry, _contractStore, _services, _kernelCapabilities,
-            ownContext: _scheduler.ContextOfMod($"{mod.ModId} (outside its systems)", mod.ModId));
+            mod.ModId, mod.Manifest, _registry, unit, _contractStore, _services, _kernelCapabilities,
+            ownContext: _scheduler.ContextOfMod(NameOutsideSystems(mod), mod.ModId, mod.Load, unit));
         mod.Api = api;
-        _registry.RegisterRestrictedModApi(mod.ModId, api);
+        unit.Api = api;
         _faultHandler.NoteLoaded(mod.ModId);
 
         try
@@ -836,7 +1155,7 @@ internal sealed class ModIntegrationPipeline
 
         try
         {
-            RegisterModComponents(mod.ModId, batch.NewComponentRows);
+            RegisterModComponents(unit, batch.NewComponentRows);
         }
         catch (Exception ex)
         {
@@ -853,10 +1172,10 @@ internal sealed class ModIntegrationPipeline
     /// an explicit registration for each mod, and two mods may name a type alike. A managed
     /// component lives in the mod's own store and takes no id.
     /// </summary>
-    private void RegisterModComponents(string modId, List<KeyValuePair<string, Type>> newRows)
+    private void RegisterModComponents(ModSubScheduler unit, List<KeyValuePair<string, Type>> newRows)
     {
-        string owner = OwnerOf(modId);
-        foreach (Type componentType in _registry.ComponentTypesOf(modId))
+        string owner = OwnerOf(unit.ModId);
+        foreach (Type componentType in unit.ComponentTypes)
         {
             if (!componentType.IsValueType)
                 continue;
@@ -864,7 +1183,7 @@ internal sealed class ModIntegrationPipeline
             if (_componentRegistry is null)
             {
                 throw new InvalidOperationException(
-                    $"Mod '{modId}' claims Path α component '{componentType.FullName}', but this " +
+                    $"Mod '{unit.ModId}' claims Path α component '{componentType.FullName}', but this " +
                     "pipeline was built with no ComponentTypeRegistry. Construct the world through " +
                     "Bootstrap.Run(useRegistry: true) and pass NativeWorld.Registry to the pipeline, " +
                     "as the composition root does.");
@@ -881,18 +1200,22 @@ internal sealed class ModIntegrationPipeline
         }
     }
 
+    // What a report calls the code of a mod that no system runs.
+    private static string NameOutsideSystems(LoadedMod mod) => $"{mod.ModId} (outside its systems)";
+
     /// <summary>
     /// Runs a queued world seeder, after the systems have subscribed and before the first tick.
     /// A throw is not contained the way a tick fault is: a half-seeded world is a broken game and
     /// not a degraded one, so the batch is refused, and the refusal is what this returns then.
     /// </summary>
-    private PipelineResult? RunWorldSeeder(ApplyRun run, string modId, Action<ISystemContext> seed)
+    private PipelineResult? RunWorldSeeder(ApplyRun run, LoadedMod mod, Action<ISystemContext> seed)
     {
-        SystemContextView view = _registry.CreateSeederView(modId);
+        string modId = mod.ModId;
+        SystemContextView view = _registry.CreateSeederView(mod.Unit!);
         try
         {
             _scheduler.RunOutsideGraph($"{modId}.worldSeeder", SystemOrigin.Mod, modId,
-                () => seed(view));
+                () => seed(view), mod.Load, mod.Unit);
             return null;
         }
         catch (Exception ex)
@@ -921,6 +1244,7 @@ internal sealed class ModIntegrationPipeline
         failedModIds.AddRange(batch.FailedPaths);
 
         DiscardBatch(batch);
+        run.Batch = null;
         return new PipelineResult(
             Success: false,
             Errors: errors,
@@ -929,13 +1253,14 @@ internal sealed class ModIntegrationPipeline
         {
             Warnings = batch.Warnings,
             UnloadedAtFault = run.UnloadedAtFault,
+            WorldMayHaveChanged = batch.CodeHasHadTheWorld,
         };
     }
 
     /// <summary>
     /// Takes a refused batch out of the session. The old graph comes back first, so the scheduler
     /// never holds a system whose mod is going; the mods leave in reverse load order, so a dependent
-    /// leaves before what it depends on.
+    /// leaves before what it depends on. Last, what the batch was to replace is shown again.
     /// </summary>
     private void DiscardBatch(ApplyBatch batch)
     {
@@ -950,12 +1275,53 @@ internal sealed class ModIntegrationPipeline
         for (int i = batch.Mods.Count - 1; i >= 0; i--)
         {
             LoadedMod mod = batch.Mods[i];
-            ReleaseRegistrations(mod, batch.Warnings);
-            TryUnloadStep(6, mod.ModId, batch.Warnings, () => _loader.UnloadMod(mod.ModId));
+            Departure departure = DepartureOf(mod, "a refused version of ", batch.Warnings);
+            ReleaseRegistrations(mod, departure);
+            UnloadCode(mod, departure);
 
             // Its code may have faulted inside this Apply.
-            ForgetFault(mod.ModId, batch.Warnings);
+            EndFaults(departure);
         }
+        ShowAgain(batch);
+    }
+
+    /// <summary>
+    /// Releases the first mod of <see cref="ApplyRun.Leaving"/>, of which the commit has made an earlier version or no
+    /// mod at all. It is off the list before anything of it is touched, so that nothing is released twice. Not
+    /// inlined, so that no frame keeps the mod reachable while its memory is waited for.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReleaseNextThatLeft(ApplyRun run)
+    {
+        LoadedMod mod = run.Leaving[0];
+        run.Leaving.RemoveAt(0);
+        run.Released.Add(mod.ModId);
+        run.ReleasedContexts.Add((mod.ModId, NoteThatItLeaves(mod)));
+
+        Departure departure = DepartureOf(mod, "an earlier version of ", run.Warnings);
+        ReleaseRegistrations(mod, departure);
+        UnloadCode(mod, departure);
+        EndFaults(departure);
+    }
+
+    private void ReleaseAllThatLeft(ApplyRun run)
+    {
+        while (run.Leaving.Count > 0)
+            ReleaseNextThatLeft(run);
+    }
+
+    /// <summary>
+    /// Unloads a mod at fault for an apply. Its memory is not waited for here: a mod that leaves later in the same
+    /// apply can still hold what this one gave it. Not inlined, for the reason
+    /// <see cref="ReleaseNextThatLeft"/> gives.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void DrainModAtFault(string modId, ApplyRun run)
+    {
+        WeakReference? context = RunUnloadSteps1Through6AndCaptureAlc(modId, run.Warnings);
+        ForgetFault(modId, run.Warnings);
+        if (context is not null)
+            run.DrainedContexts.Add((modId, context));
     }
 
     private void WithdrawComponentRows(List<KeyValuePair<string, Type>> rows)
@@ -1009,9 +1375,10 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// The unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain). Its step 7 asks whether the
-    /// collector has released the load context, and warns when it has not within the timeout, which means that
-    /// something still refers to the mod.
+    /// The unload chain (MOD_OS_ARCHITECTURE section 9.4, the unload chain) for a mod that leaves without a
+    /// successor. Its step 7 asks whether the collector has released the load context, and warns when it has not
+    /// within the timeout, which means that something still refers to the mod. It is left out for a mod that is held
+    /// by right (<see cref="IsHeldByRight"/>).
     /// </summary>
     private IEnumerable<ModChangeStep> UnloadSteps(string modId, List<ValidationWarning> warnings)
     {
@@ -1026,9 +1393,19 @@ internal sealed class ModIntegrationPipeline
         // well: a host can have reported a fault of it.
         ForgetFault(modId, warnings);
 
-        if (alcRef is null)
+        if (alcRef is null || IsHeldByRight(modId, Array.Empty<string>()))
             yield break;
 
+        foreach (ModChangeStep step in WaitForMemory(modId, alcRef, warnings))
+            yield return step;
+    }
+
+    /// <summary>
+    /// Step 7 of the unload chain for a load context whose unload has begun. While another version of the mod runs,
+    /// the warning is about the earlier one.
+    /// </summary>
+    private IEnumerable<ModChangeStep> WaitForMemory(string modId, WeakReference alcRef, List<ValidationWarning> warnings)
+    {
         for (int i = 0; i < Step7MaxIterations; i++)
         {
             TimeSpan pause = i == 0 ? TimeSpan.Zero : i == 1 ? Step7FirstPause : Step7Pause;
@@ -1038,16 +1415,36 @@ internal sealed class ModIntegrationPipeline
                 yield break;
         }
 
+        bool idStays = FindActiveMod(modId) is not null;
         warnings.Add(new ValidationWarning(
             modId,
-            $"ModUnloadTimeout: mod '{modId}' assembly load context did not " +
+            $"ModUnloadTimeout: {(idStays ? "an earlier version of " : "")}mod '{modId}' assembly load context did not " +
             $"release within {Step7TimeoutMs} ms after Unload (MOD_OS_ARCHITECTURE section 9.4, " +
             "the unload chain: step 7). " +
-            "The mod has been removed from the active set; restart the game " +
-            "to fully reclaim memory.")
+            (idStays
+                ? "The version that is active now is not affected; restart the game to fully reclaim memory."
+                : "The mod has been removed from the active set; restart the game to fully reclaim memory."))
         {
             Kind = ValidationWarningKind.MemoryNotReleased,
         });
+    }
+
+    /// <summary>
+    /// Ends the faults of a load that has left. While another load of the mod is active, the skip in the scheduler
+    /// and what the host keeps go by the id of both, so they end only when that one has no fault of its own.
+    /// </summary>
+    private void EndFaults(Departure departure)
+    {
+        _faultHandler.EndFaultsOf(departure.ModId, departure.Load, keepRecord: !departure.IdStays);
+        if (!departure.IdStays)
+        {
+            ForgetFault(departure.ModId, departure.Warnings);
+            return;
+        }
+        if (_faultHandler.HasFault(departure.ModId))
+            return;
+        _scheduler.ReleaseQuarantine(departure.ModId);
+        TellTheHost(departure.ModId, departure.Warnings);
     }
 
     /// <summary>
@@ -1058,6 +1455,11 @@ internal sealed class ModIntegrationPipeline
     {
         _scheduler.ReleaseQuarantine(modId);
         _faultHandler.ClearFault(modId);
+        TellTheHost(modId, warnings);
+    }
+
+    private void TellTheHost(string modId, List<ValidationWarning> warnings)
+    {
         try
         {
             OnModReleased?.Invoke(modId);
@@ -1087,10 +1489,11 @@ internal sealed class ModIntegrationPipeline
         if (mod is null)
             return null;
 
-        ReleaseRegistrations(mod, warnings);
+        Departure departure = new(modId, mod.Load, "", IdStays: false, warnings);
+        ReleaseRegistrations(mod, departure);
 
         // The graph loses the systems of the mod before their assembly unloads.
-        TryUnloadStep(4, modId, warnings, () =>
+        TryUnloadStep(4, departure, () =>
         {
             var modsAfter = new List<LoadedMod>(_activeMods);
             modsAfter.Remove(mod);
@@ -1107,43 +1510,107 @@ internal sealed class ModIntegrationPipeline
             }
         });
 
-        TryUnloadStep(6, modId, warnings, () => _loader.UnloadMod(modId));
+        UnloadCode(mod, departure);
 
-        WeakReference alcRef = CaptureAlcWeakReference(mod);
+        WeakReference alcRef = NoteThatItLeaves(mod);
         _activeMods.Remove(mod);
+        _faultHandler.EndFaultsOf(modId, mod.Load, keepRecord: true);
 
         return alcRef;
     }
 
     /// <summary>
-    /// Steps 1 to 3.6 of the unload chain: takes back everything a mod can have registered with the
-    /// host. The unload of an active mod and the discard of a refused one share it, so that a new
-    /// kind of registration is released on both ways out. Each step does nothing for a mod that did
+    /// Which load leaves, and how a warning about it speaks. It holds no mod.
+    /// </summary>
+    /// <param name="ModId">The mod.</param>
+    /// <param name="Load">Its load.</param>
+    /// <param name="Version">
+    /// What stands before the name of the mod, when another version of it is the active one; empty otherwise.
+    /// </param>
+    /// <param name="IdStays">
+    /// Whether another load of the mod is active. Then only what this load registered may go: what the host and the
+    /// native side keep by the id is that of the other one too.
+    /// </param>
+    /// <param name="Warnings">Receives one warning for each step that failed.</param>
+    private readonly record struct Departure(
+        string ModId, int Load, string Version, bool IdStays, List<ValidationWarning> Warnings);
+
+    private Departure DepartureOf(LoadedMod mod, string version, List<ValidationWarning> warnings)
+    {
+        bool idStays = FindActiveMod(mod.ModId) is not null;
+        return new Departure(mod.ModId, mod.Load, idStays ? version : "", idStays, warnings);
+    }
+
+    /// <summary>
+    /// Steps 1 to 3.6 of the unload chain: takes back everything this load of a mod can have registered with the
+    /// host. The unload of an active mod, the release behind a commit and the discard of a refused batch share it, so
+    /// that a new kind of registration is released on every way out. Each step does nothing for a mod that did
     /// not get that far. Not inlined, for the reason <see cref="UnloadMod"/> gives.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void ReleaseRegistrations(LoadedMod mod, List<ValidationWarning> warnings)
+    private void ReleaseRegistrations(LoadedMod mod, Departure departure)
     {
         string modId = mod.ModId;
+        int load = mod.Load;
 
         // First, so that no code of the mod that still runs can put back what the steps take out.
         mod.Api?.Close();
 
         // The second takes what a system has subscribed past the API of its mod, where nothing records it.
-        TryUnloadStep(1, modId, warnings, () => mod.Api?.UnsubscribeAll());
-        TryUnloadStep(1, modId, warnings, () => _services.DropHandlersOf(modId));
-        TryUnloadStep(2, modId, warnings, () => _contractStore.RevokeAll(modId));
-        TryUnloadStep(25, modId, warnings, () => _kernelCapabilities.RemoveOwner(OwnerOf(modId)));
-        TryUnloadStep(3, modId, warnings, () => _registry.RemoveMod(modId));
+        TryUnloadStep(1, departure, () => mod.Api?.UnsubscribeAll());
+        TryUnloadStep(1, departure, () => _services.DropHandlersOf(modId, load));
+        TryUnloadStep(2, departure, () => _contractStore.RevokeAll(modId, load));
+        TryUnloadStep(25, departure, () => _kernelCapabilities.RemoveOwner(OwnerOf(modId), load));
 
-        // A mod without an API was never initialized, so no code of it can have registered native
-        // state. The native primitive refuses concurrent callers, so it is not called for nothing.
-        if (mod.Api is not null)
-            TryUnloadStep(35, modId, warnings, () => ReleaseNativeState(modId, warnings));
-        TryUnloadStep(35, modId, warnings, () => _registry.RemoveSubScheduler(modId));
+        // A mod without a unit was never initialized, so no code of it can have registered anything more. The
+        // native primitive refuses concurrent callers, so it is not called for nothing.
+        if (mod.Unit is { } unit)
+        {
+            TryUnloadStep(3, departure, () => _registry.Close(unit));
+            if (!departure.IdStays)
+                TryUnloadStep(35, departure, () => ReleaseNativeState(modId, departure.Warnings));
+            TryUnloadStep(35, departure, () => RunAsTheMod(mod, () => _registry.TearDown(unit)));
+            foreach ((string system, string text) in unit.ThrownInTeardown)
+                WarnOfAThrow(departure, $"OnDispose of system '{system}'", text);
+        }
 
-        TryUnloadStep(36, modId, warnings, () => ReleaseGpuResources(modId, warnings));
+        if (!departure.IdStays)
+            TryUnloadStep(36, departure, () => ReleaseGpuResources(modId, departure.Warnings));
     }
+
+    /// <summary>
+    /// Step 6 of the unload chain, and after it the queued events and the handlers of the load: <c>OnDispose</c> of
+    /// its systems and <c>IMod.Unload</c> can both have left some, on the bus itself, which no closed API guards. Not
+    /// inlined, for the reason <see cref="UnloadMod"/> gives.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void UnloadCode(LoadedMod mod, Departure departure)
+    {
+        TryUnloadStep(6, departure, () => RunAsTheMod(
+            mod, () => _loader.Unload(mod, text => WarnOfAThrow(departure, "IMod.Unload", text))));
+        TryUnloadStep(6, departure, () => _services.DropDeferredOf(departure.ModId, departure.Load));
+        TryUnloadStep(6, departure, () => _services.DropHandlersOf(departure.ModId, departure.Load));
+    }
+
+    /// <summary>
+    /// Says that the last code of a mod threw. Its author hears of it nowhere else, because the unload goes on.
+    /// </summary>
+    private static void WarnOfAThrow(Departure departure, string what, string text)
+        => departure.Warnings.Add(new ValidationWarning(
+            departure.ModId,
+            $"{what} of {departure.Version}mod '{departure.ModId}' threw: {text}. The unload went on, and what this " +
+            "code was still to take back may have stayed (MOD_OS_ARCHITECTURE section 9.4, the unload chain).")
+        {
+            Kind = ValidationWarningKind.UnloadIncomplete,
+        });
+
+    /// <summary>
+    /// Runs the last code of a mod in a context of its load. The bus reads there whose events it queues and whose
+    /// handlers it takes off; without it they would be nobody's, or those of the version that runs.
+    /// </summary>
+    private void RunAsTheMod(LoadedMod mod, Action body)
+        => _scheduler.RunOutsideGraph(
+            NameOutsideSystems(mod), SystemOrigin.Mod, mod.ModId, body, mod.Load, mod.Unit);
 
     private static void ReleaseNativeState(string modId, List<ValidationWarning> warnings)
     {
@@ -1206,7 +1673,19 @@ internal sealed class ModIntegrationPipeline
 
     /// <summary>Builds the graph for <paramref name="mods"/> and hands it to the scheduler.</summary>
     private void InstallGraph(IReadOnlyList<LoadedMod> mods)
-        => _scheduler.Rebuild(BuildGraph(mods).GetPhases(), SystemMetadataBuilder.Build(_registry));
+        => _scheduler.Rebuild(
+            BuildGraph(mods).GetPhases(), SystemMetadataBuilder.Build(_registry, UnitsOf(mods)));
+
+    private static List<ModSubScheduler> UnitsOf(IReadOnlyList<LoadedMod> mods)
+    {
+        var units = new List<ModSubScheduler>(mods.Count);
+        foreach (LoadedMod mod in mods)
+        {
+            if (mod.Unit is not null)
+                units.Add(mod.Unit);
+        }
+        return units;
+    }
 
     /// <summary>
     /// The part of an installed graph that does not belong to <paramref name="modId"/>. Without a
@@ -1240,16 +1719,16 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Builds the graph of every registered system except the core systems that one of
-    /// <paramref name="mods"/> replaces (MOD_OS_ARCHITECTURE section 6.1, explicit replaces). The
-    /// registry keeps a replaced system, so <paramref name="mods"/> must name every mod that will
-    /// be active, or the system comes back next to its replacement.
+    /// Builds the graph of the core systems and those of <paramref name="mods"/>, except the core systems that one
+    /// of these mods replaces (MOD_OS_ARCHITECTURE section 6.1, explicit replaces). The registry keeps a replaced
+    /// system and the systems of a version that leaves, so <paramref name="mods"/> must name every mod that will be
+    /// active and none beside.
     /// </summary>
     private DependencyGraph BuildGraph(IReadOnlyList<LoadedMod> mods)
     {
         HashSet<string> replacedFqns = CollectReplacedFqns(mods);
         var graph = new DependencyGraph();
-        foreach (SystemRegistration registration in _registry.GetAllSystems())
+        foreach (SystemRegistration registration in _registry.SystemsOf(UnitsOf(mods)))
         {
             if (registration.Origin == SystemOrigin.Core
                 && registration.Instance.GetType().FullName is { } fqn
@@ -1267,11 +1746,7 @@ internal sealed class ModIntegrationPipeline
     /// Runs one step of the unload chain. A throw becomes a warning, so that the later steps run:
     /// what is already released cannot be put back, and stopping would only leave more behind.
     /// </summary>
-    private static void TryUnloadStep(
-        int stepNumber,
-        string modId,
-        List<ValidationWarning> warnings,
-        Action action)
+    private static void TryUnloadStep(int stepNumber, Departure departure, Action action)
     {
         try
         {
@@ -1279,11 +1754,13 @@ internal sealed class ModIntegrationPipeline
         }
         catch (Exception ex)
         {
-            warnings.Add(new ValidationWarning(
-                modId,
-                $"Unload step {stepNumber} failed for mod '{modId}': {ExceptionText.Describe(ex)}. " +
+            departure.Warnings.Add(new ValidationWarning(
+                departure.ModId,
+                $"Unload step {stepNumber} failed for {departure.Version}mod '{departure.ModId}': " +
+                $"{ExceptionText.Describe(ex)}. " +
                 "Unload is best effort (MOD_OS_ARCHITECTURE section 9.4, the unload chain): " +
-                "the later steps ran all the same, and the mod is not active.")
+                "the later steps ran all the same, " +
+                (departure.IdStays ? "and the version that is active is not affected." : "and the mod is not active."))
             {
                 Kind = ValidationWarningKind.UnloadIncomplete,
             });
@@ -1291,11 +1768,16 @@ internal sealed class ModIntegrationPipeline
     }
 
     /// <summary>
-    /// Not inlined, so that the context appears in no frame that lives through step 7.
+    /// Notes a mod for <see cref="IsHeldByRight"/> and gives the reference that step 7 asks. Not inlined, so that the
+    /// context appears in no frame that lives through step 7.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference CaptureAlcWeakReference(LoadedMod mod)
-        => new WeakReference(mod.Context);
+    private WeakReference NoteThatItLeaves(LoadedMod mod)
+    {
+        var context = new WeakReference(mod.Context);
+        _left.Add(new LeftMod(mod.ModId, NeedsOf(mod.Manifest), context));
+        return context;
+    }
 
     /// <summary>Test seam: the fault handler, to report a fault without causing one.</summary>
     internal ModFaultHandler GetFaultHandlerForTests() => _faultHandler;

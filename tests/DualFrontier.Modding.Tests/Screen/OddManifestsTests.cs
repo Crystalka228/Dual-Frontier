@@ -51,6 +51,8 @@ public sealed class OddManifestsTests : IDisposable
         { "dependencies", "[{\"id\": \"tests.a\", \"version\": 1}]" }, { "dependencies", "[{\"id\": \"tests.a\", \"optional\": \"no\"}]" },
         { "capabilities", "[]" }, { "capabilities", "{\"required\": \"all\"}" }, { "capabilities", "{\"required\": [\"everything\"]}" },
         { "capabilities", "{\"provided\": [1]}" }, { "capabilities", "{\"provided\": [\"\"]}" },
+        { "description", "1" }, { "description", "true" }, { "description", "[\"a\"]" }, { "description", "\"\\ud800\"" },
+        { "description", "{\"en\": 1}" }, { "description", "{\"en\": null}" }, { "description", "{\"no language\": \"a\"}" },
     };
 
     /// <summary>Values that can be read and that nobody expects.</summary>
@@ -69,6 +71,8 @@ public sealed class OddManifestsTests : IDisposable
         { "dependencies", "[{\"id\": \"tests.plain\"}, {\"id\": \"tests.plain\", \"version\": \"^9.0.0\"}]" }, { "dependencies", "MANY" },
         { "capabilities", "{\"required\": [\"kernel.publish:A.Event\"], \"provided\": [\"mod.other.read:A.B\"]}" },
         { "capabilities", "{\"required\": null}" }, { "unknownField", "{\"a\": [1, null]}" },
+        { "description", "null" }, { "description", "\"\"" }, { "description", "\"{0} {9} {\"" }, { "description", "\"two\\nlines\\t\\u0000\\u202e\"" },
+        { "description", "LONG" }, { "description", "{}" }, { "description", "{\"ru\": \"\\ud83d\\ude00\"}" }, { "description", "{\"en\": \"\"}" },
     };
 
     [Theory]

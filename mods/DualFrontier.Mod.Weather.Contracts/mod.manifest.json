@@ -4,7 +4,10 @@
   "name": "Weather Contracts",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
-  "description": "Shared vendor for the weather vocabulary: WeatherKind and WeatherChangedEvent. Carries no code that runs — it exists so every mod reacting to weather resolves the same Type through the shared ALC.",
+  "description": {
+    "en": "A library for Weather: the kinds of weather and the message that it has changed.",
+    "ru": "Библиотека для мода Weather: виды погоды и сообщение о её смене."
+  },
   "kind": "shared",
   "apiVersion": "^2.0.0",
   "hotReload": true,

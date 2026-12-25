@@ -5,17 +5,17 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.5.0
+version: 2.6.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q2
 title: Roadmap
 supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 2.4.0 -> 2.5.0. Stage 1 of UI_1 is done; stage 2 is the main menu with the asset baker.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 2.5.0 -> 2.6.0. Stage 2 of UI_1 has four parts and the first is done; EQ-c has a place in the order; what the stubs stood for is listed for design; the size of the map becomes dynamic later.'
 reviewer: Crystalka
 ---
 
@@ -35,17 +35,20 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | UI_1, stage 2: the main menu | nothing |
+| 1 | UI_1, stage 2: the main menu, parts B1, B2 and C | nothing |
 | 2 | W5 | UI_1, and the answer to its open question |
-| 3 | W6 | W5, and the K-L17 layer framework |
-| 4 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
-| 5 | W8 | W6 and W7 |
+| 3 | The lock of the Mod API (K-L21) | W5 |
+| 4 | EQ-c: the native scheduler, then the native bus | the lock of the Mod API, and a measurement |
+| 5 | W6 | W5, and the K-L17 layer framework |
+| 6 | W7 | W5, what is left of the RNG law (F-42), and ratification of the persistence contract |
+| 7 | W8 | W6 and W7 |
 
 Stage C of PROJECT_GRAPH (tests) goes beside UI_1.
 
 Beside this line stands the engine work under
 [Native foundation tracks](#native-foundation-tracks); only what a step above names is scheduled.
-Dynamic map expansion was named part of the scope to ship; no wave holds it and it has no design yet.
+The size of the map becomes dynamic later than UI_1 (operator, 2026-12-23): it was named part of the scope to ship, no wave holds it and it
+has no design yet. Until then no menu offers a size. F-104 is one place that assumes one.
 
 ## PROJECT_GRAPH
 
@@ -70,11 +73,21 @@ W5 rewrites the ten running systems, and each is held to its declaration from it
 Stage 1, the mod menu, is done: text and shapes over the game, keyboard and mouse, F10, two languages, and the fault of a mod shown in the
 game.
 
-- **Stage 2, the main menu.** The same look: new game, mods, quit; what does not exist yet is shown as such. An asset baker turns pictures, fonts and
-  frames of an animation into what the card reads, outside the game; it takes over the script that bakes the glyph atlas. The background is a live
-  shader, its first user a planet. A settings file of the player: language, transitions, the choice of mods (F-113).
+Stage 2, the main menu, has four parts, each merged by itself. There is no game yet: what starts is the test scene, and the stage is measured by
+what it proves and gives to the engine and by its use for development (operator, 2026-12-23).
+
+- **Part A, the change of the mods, is done.** A change of the mods is one transaction: the old version of a mod runs until the new one is proven.
+  A key and a button restart a mod from the disk, the menu marks a newer version that lies there, and a mod says in its manifest what it does.
+- **Part B1, what the engine gives.** Several scenes in a row in one process, a start with chosen mods, the choice of mods without a session, the
+  store of the settings, the planet as a live shader. The Launcher still starts as today.
+- **Part B2, the application and its screens.** Main menu, pause, settings, the mods without a session, transitions, the pace of the frames. The
+  settings file of the player holds language, transitions and the choice of mods (F-113).
+- **Part C, the asset baker.** It turns pictures, fonts and frames of an animation into what the card reads, outside the game, and takes over the
+  script that bakes the glyph atlas.
+
+Also open:
+
 - A debug overlay with a frame timer.
-- A description of a mod in its manifest: F-115.
 - Particles, light and glow of the world come with the layer framework, at W6.
 
 ## Vanilla-separation track (W0-W8)
@@ -96,6 +109,21 @@ open.
 Decided by the operator on 2026-12-23: the wave rewrites the systems that run today and deletes the stubs, the
 faction systems among them, so no faction mod is made now. The Mod API lock (K-L21) comes after the wave,
 which is the first real use of that API.
+
+What the 17 stubs stood for is work to be designed, each subject by itself (operator, 2026-12-24); the wave moves none of it. Combat and magic are
+designed together. The commit is the one that last changed the file, so `git show <commit>:<path>` gives the stub also when W5 has deleted it. The
+paths are under `src/DualFrontier.Systems/`, and the plan is the separation plan, section 8.
+
+| Subject | Stubs | Last commit | Design |
+|---|---|---|---|
+| Combat (6) | `Combat/CombatSystem.cs` | `351d6235` | plan, "W5 -- Combat"; [COMPOSITE_REQUESTS](/docs/mechanics/COMPOSITE_REQUESTS.md), [COMBO_RESOLUTION](/docs/mechanics/COMBO_RESOLUTION.md) |
+| | `Combat/ComboResolutionSystem.cs`, `CompositeResolutionSystem.cs`, `DamageSystem.cs`, `ProjectileSystem.cs`, `StatusEffectSystem.cs` | `6b0b7d62` | the same |
+| Magic (5) | `Magic/ManaSystem.cs` | `351d6235` | plan, "W5 -- Magic"; [RESOURCE_MODELS](/docs/mechanics/RESOURCE_MODELS.md), [GOLEM_OWNERSHIP](/docs/mechanics/GOLEM_OWNERSHIP.md), [COMBO_RESOLUTION](/docs/mechanics/COMBO_RESOLUTION.md), [FEEDBACK_LOOPS](/docs/mechanics/FEEDBACK_LOOPS.md) |
+| | `Magic/EtherGrowthSystem.cs`, `GolemSystem.cs`, `RitualSystem.cs`, `SpellSystem.cs` | `6b0b7d62` | the same |
+| Factions (3), no mod yet | `Faction/RaidSystem.cs`, `RelationSystem.cs`, `TradeSystem.cs` | `6b0b7d62` | plan, "W5 -- World", the last point |
+| Craft | `Inventory/CraftSystem.cs` | `6b0b7d62` | plan, "W5 -- every slice" (`RecipeDef`); no design of its own |
+| Skills | `Pawn/SkillSystem.cs` | `6b0b7d62` | plan, "W5 -- Pawn"; no design of its own |
+| Map | `World/MapSystem.cs` | `6b0b7d62` | plan, "W5 -- World" |
 
 Open: the SDK has no map or set primitive for `StorageComponent` (F-77).
 
@@ -139,7 +167,10 @@ K0 to K10.3 are closed, except K8.5 ([history](/docs/reports/ROADMAP_HISTORY_REP
 - The native bus becomes the authority: F-57.
 - EQ-c, the cutover gates GATE-S1 to S4 and GATE-B1 to B4
   ([EXECUTION_AUTHORITY_MATRIX](/docs/architecture/EXECUTION_AUTHORITY_MATRIX.md) section 3).
-  They cover the dispatch switch, access-set marshalling and the wake wire-up.
+  They cover the dispatch switch, access-set marshalling and the wake wire-up. What exists twice, in C# and in C++, is in the queue
+  (operator, 2026-12-23): after W5 and the lock of the Mod API, the scheduler first and then the bus. Before it a measurement: what a tick costs with the managed and with the
+  native one, by batches and not by single calls, at 50 to 100 000 entities. The managed scheduler does not go whole: the native one takes
+  the order between the mods, and inside a mod a small managed one keeps order, priority and parallelism (K-L12).
 - A subscriber registry for `[WakeOnSlotTransition]`
   ([THREADING](/docs/architecture/THREADING.md) section 2).
 - An owner for the bounded-queue law

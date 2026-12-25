@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
-using DualFrontier.Application.Modding;
 using AwesomeAssertions;
+using DualFrontier.Application.Modding;
+using DualFrontier.Core.Diagnostics;
+using DualFrontier.Core.ECS;
 using Xunit;
 
 namespace DualFrontier.Modding.Tests.Pipeline;
@@ -97,6 +100,101 @@ public sealed class ModFaultHandlerTests
         IReadOnlyList<string> faulted = handler.GetFaultedMods();
         faulted.Should().HaveCount(distinctMods);
     }
+
+    // ---- Two loads of one mod ----
+
+    [Fact]
+    public void AQuestionById_GetsTheFaultOfTheNewestLoad_AndEachLoadIsCountedForItself()
+    {
+        var handler = new ModFaultHandler();
+        handler.ReportFault(OfLoad(1, "earlier"));
+        handler.ReportFault(OfLoad(2, "later"));
+        handler.ReportFault(OfLoad(1, "earlier again"));
+        handler.ReportFault(OfLoad(1, "and again"));
+
+        ModFault newest = handler.GetFault(Mod)!;
+        newest.First.Text.Should().Be("later");
+        (newest.ModLoad, newest.Count).Should().Be((2, 1L));
+        handler.GetLastFault(Mod).Should().Be(newest);
+        handler.ReadFaults().Should().Equal(newest);
+        handler.GetFaultedMods().Should().Equal(Mod);
+
+        handler.EndFaultsOf(Mod, 2, keepRecord: false);
+        handler.GetFault(Mod)!.Count.Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheEndOfOneLoad_LeavesTheFaultOfTheOther_AndARecordOnlyWhenItIsWanted(bool keepRecord)
+    {
+        var handler = new ModFaultHandler();
+        handler.ReportFault(OfLoad(1, "earlier"));
+        handler.ReportFault(OfLoad(2, "later"));
+        long revision = handler.Revision;
+
+        handler.EndFaultsOf(Mod, 1, keepRecord);
+        handler.HasFault(Mod).Should().BeTrue();
+        handler.GetFault(Mod)!.ModLoad.Should().Be(2);
+        handler.Revision.Should().BeGreaterThan(revision);
+
+        handler.EndFaultsOf(Mod, 2, keepRecord);
+        handler.HasFault(Mod).Should().BeFalse();
+        handler.GetFaultedMods().Should().BeEmpty();
+        handler.GetLastFault(Mod)?.First.Text.Should().Be("later");
+        (handler.GetLastFault(Mod) is not null).Should().Be(keepRecord);
+    }
+
+    [Fact]
+    public void ClearFault_EndsTheFaultsOfAllLoads_AndKeepsTheNewest()
+    {
+        var handler = new ModFaultHandler();
+        handler.ReportFault(OfLoad(2, "later"));
+        handler.ReportFault(OfLoad(1, "earlier"));
+
+        handler.ClearFault(Mod);
+
+        handler.GetFaultedMods().Should().BeEmpty();
+        ModFault ended = handler.ReadFaults().Should().ContainSingle().Subject;
+        (ended.First.Text, ended.IsCounted).Should().Be(("later", false));
+    }
+
+    /// <summary>
+    /// Code that a load has left behind throws. The mod is there, so it is no mod that has left, and the fault is none
+    /// of the load that runs.
+    /// </summary>
+    [Fact]
+    public void AFaultOfALoadThatHasLeft_IsWrittenOnceAndChangesNothing()
+    {
+        var written = new StringWriter();
+        var handler = new ModFaultHandler(new EngineLog(() => TextWriter.Null, () => written));
+        handler.EndFaultsOf(Mod, 1, keepRecord: false);
+        long revision = handler.Revision;
+
+        handler.ReportFault(OfLoad(1, "late")).Should().BeFalse();
+        handler.ReportFault(OfLoad(1, "later still")).Should().BeFalse();
+
+        handler.ReadFaults().Should().BeEmpty();
+        handler.Revision.Should().Be(revision);
+        written.ToString().Should().Contain("late -- this version of the mod has been unloaded already").And.NotContain("later still");
+        handler.ReportFault(OfLoad(2, "of the one that runs")).Should().BeTrue();
+    }
+
+    /// <summary>A host that gives no number can mean any load, so its word is taken for one of a load that is there.</summary>
+    [Fact]
+    public void AFaultWithoutANumber_IsNeverTakenForALateOne()
+    {
+        var handler = new ModFaultHandler();
+        handler.EndFaultsOf(Mod, 0, keepRecord: false);
+
+        handler.ReportFault(OfLoad(0, "of nobody knows which")).Should().BeTrue();
+
+        handler.GetFaultedMods().Should().Equal(Mod);
+    }
+
+    private const string Mod = "tests.fault.loads";
+
+    private static ModFaultReport OfLoad(int load, string text) => Faults.Report(Mod, text) with { ModLoad = load };
 
     [Fact]
     public void ApplyAfterFault_DrainsFaultedMods()

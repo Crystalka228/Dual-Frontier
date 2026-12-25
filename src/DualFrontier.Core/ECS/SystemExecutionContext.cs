@@ -32,6 +32,7 @@ public sealed class SystemExecutionContext
     private readonly IGameServices? _services;
     private readonly NativeWorld _nativeWorld;
     private readonly IManagedStorageResolver? _managedStorageResolver;
+    private readonly int _modLoad;
 
     private int _coreFaultWritten;
 
@@ -42,6 +43,7 @@ public sealed class SystemExecutionContext
     /// <param name="nativeWorld">World behind <c>SystemBase.NativeWorld</c>.</param>
     /// <param name="services">Buses behind <c>SystemBase.Services</c>; null when no system uses them.</param>
     /// <param name="managedStorageResolver">Finds the managed stores of the mod; null when no system uses them.</param>
+    /// <param name="modLoad">Which load of the mod this is; 0 for the core and for a mod without a number.</param>
     internal SystemExecutionContext(
         string systemName,
         SystemOrigin origin,
@@ -49,7 +51,8 @@ public sealed class SystemExecutionContext
         IModFaultSink faultSink,
         NativeWorld nativeWorld,
         IGameServices? services = null,
-        IManagedStorageResolver? managedStorageResolver = null)
+        IManagedStorageResolver? managedStorageResolver = null,
+        int modLoad = 0)
     {
         _systemName = systemName ?? throw new ArgumentNullException(nameof(systemName));
         _faultSink = faultSink ?? throw new ArgumentNullException(nameof(faultSink));
@@ -59,10 +62,17 @@ public sealed class SystemExecutionContext
         _modId = modId;
         _services = services;
         _managedStorageResolver = managedStorageResolver;
+        _modLoad = modLoad;
     }
 
     /// <summary>The owning mod; null for the core.</summary>
     internal string? ModId => _modId;
+
+    /// <summary>
+    /// Which load of <see cref="ModId"/> the code belongs to: the id alone is shared by two of them while a mod is
+    /// exchanged. 0 for the core and for a mod without a number.
+    /// </summary>
+    internal int ModLoad => _modLoad;
 
     /// <summary>The buses, or null when the scheduler was built without them.</summary>
     internal IGameServices? Services => _services;
@@ -96,7 +106,7 @@ public sealed class SystemExecutionContext
     {
         if (_origin == SystemOrigin.Mod && _modId is not null)
         {
-            _faultSink.ReportFault(ModFaultReport.Of(_modId, _systemName, activity, eventType, ex));
+            _faultSink.ReportFault(ModFaultReport.Of(_modId, _systemName, activity, eventType, ex, _modLoad));
             modId = _modId;
             return FaultDisposition.ContainedMod;
         }

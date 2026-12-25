@@ -4,6 +4,10 @@
   "name": "Vanilla Pawn",
   "version": "0.1.0",
   "author": "Dual Frontier Team",
+  "description": {
+    "en": "A place for the rules of colonists. It holds nothing yet.",
+    "ru": "Место для правил колонистов. Пока в нём ничего нет."
+  },
   "kind": "regular",
   "apiVersion": "^2.0.0",
   "entryAssembly": "DualFrontier.Mod.Vanilla.Pawn.dll",

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Modding.Tests.Pipeline;
@@ -354,12 +356,152 @@ public sealed class ModMenuControllerTests
         h.Controller.IsEditing.Should().BeFalse();
     }
 
+    [Fact]
+    public void WithTheMenuClosed_NothingIsLookedAt()
+    {
+        using var h = new Harness();
+        var b = TestMod.Build("tests.menu.b", hotReload: true);
+        h.Discoverer.Mods.Add(new DiscoveredModInfo(b.Manifest.Id, b.Manifest));
+        h.Loader.RegisterLoaded(b);
+        h.RegisterAndApply(TestMod.BuildFromFiles("tests.menu.a"));
+
+        h.Frames(3);
+        h.Files.Looked.Should().BeEmpty("no session was opened");
+
+        h.Controller.BeginEditing();
+        h.Frames(2);
+        h.Files.Looked.Should().NotBeEmpty();
+        h.Controller.Toggle("tests.menu.b");
+        h.Controller.BeginCommit();
+        h.Files.Looked.Clear();
+        for (int step = 0; step < 100 && h.Controller.State == ModMenuState.Committing; step++)
+        {
+            h.Frames(1);
+            if (h.Controller.State == ModMenuState.Committing)
+                h.Files.Looked.Should().BeEmpty("a commit runs");
+        }
+        h.Controller.State.Should().Be(ModMenuState.Closed);
+        h.Files.Looked.Clear();
+
+        h.Frames(3);
+
+        h.Files.Looked.Should().BeEmpty("the session is over");
+    }
+
+    [Fact]
+    public void AMarkThatComes_MovesTheRevision()
+    {
+        using var h = new Harness();
+        LoadedMod a = TestMod.BuildFromFiles("tests.menu.a");
+        h.RegisterAndApply(a);
+        h.Discoverer.Mods.Add(new DiscoveredModInfo(a.ModId, a.Manifest));
+        h.Files.Put(a.Files!.AssemblyPath, "rebuilt", length: 2);
+
+        h.Controller.BeginEditing();
+        long opened = h.Controller.Revision;
+        h.Frames(1);
+        h.Controller.Revision.Should().Be(opened, "one look does not tell that the file stands still");
+        h.Controller.GetEditableState()[0].NewVersionOnDisk.Should().BeFalse();
+
+        h.Frames(1);
+
+        h.Controller.Revision.Should().Be(opened + 1);
+        h.Controller.GetEditableState()[0].NewVersionOnDisk.Should().BeTrue();
+        h.Frames(3);
+        h.Controller.Revision.Should().Be(opened + 1, "the mark has not moved");
+    }
+
+    /// <summary>Over real files, so that the look and the load of a shared mod are seen to hash alike.</summary>
+    [Fact]
+    public void ASharedMod_WithOtherBytesOnTheDisk_IsMarkedToo()
+    {
+        const string Library = "tests.menu.library";
+        using var mods = new DiskMenu();
+        mods.Start(
+            MenuHarness.Manifest(Library, kind: ModKind.Shared),
+            MenuHarness.Manifest("tests.menu.a", needs: ModDependency.Required(Library)));
+        var clock = new DiskVersionsTests.ManualClock();
+        var controller = new ModMenuController(
+            mods.Engine.Pipeline, new DefaultModDiscoverer(Path.GetDirectoryName(mods.PathOf(Library))!), clock: clock);
+        controller.BeginEditing();
+        new WrittenAssembly(Library).WithInternalEvent(Library + ".Newer").SaveTo(mods.PathOf(Library));
+
+        // Two mods are loaded, and each is looked at twice.
+        for (int frame = 0; frame < 4; frame++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            controller.Update();
+        }
+
+        controller.GetEditableState().Should().ContainSingle(row => row.NewVersionOnDisk)
+            .Which.ModId.Should().Be(Library);
+    }
+
+    [Fact]
+    public void AModThatARefusedCommitUnloaded_KeepsNoMark()
+    {
+        using var h = new Harness();
+        const string A = "tests.menu.a";
+        PutInFromOtherFiles(h, A);
+        var bad = TestMod.BuildThrowing("tests.menu.bad");
+        h.Discoverer.Mods.Add(new DiscoveredModInfo(bad.Manifest.Id, bad.Manifest));
+        h.Loader.RegisterLoaded(bad);
+        h.Fault(A);
+        h.Controller.BeginEditing();
+        h.Frames(2);
+        h.Controller.GetEditableState()[0].NewVersionOnDisk.Should().BeTrue("a mod at fault is loaded and watched");
+        h.Controller.Toggle(bad.ModId);
+
+        CommitResult refused = h.Controller.Commit();
+
+        refused.Success.Should().BeFalse();
+        refused.UnloadedAtFault.Should().Equal(A);
+        refused.Warnings.Should().BeEmpty("nothing holds its memory");
+        h.Controller.GetEditableState().Should().OnlyContain(row => !row.IsCurrentlyActive && !row.NewVersionOnDisk);
+    }
+
+    // In a frame of its own, so that the test holds no mod while the commit waits for its memory.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void PutInFromOtherFiles(Harness h, string modId)
+    {
+        LoadedMod mod = TestMod.BuildFromFiles(modId);
+        h.RegisterAndApply(mod);
+        h.Discoverer.Mods.Add(new DiscoveredModInfo(modId, mod.Manifest));
+        h.Files.Put(mod.Files!.AssemblyPath, "rebuilt", length: 2);
+    }
+
+    /// <summary>The folder can be away for a moment, and the player has not finished choosing.</summary>
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void AFolderThatCannotBeReadAgain_LeavesTheSessionAsItIs(Type failure)
+    {
+        using var h = new Harness();
+        PutInFromOtherFiles(h, "tests.menu.a");
+        h.Controller.BeginEditing();
+        h.Controller.Reload("tests.menu.a").Should().Be(ToggleResult.Toggled);
+        h.Discoverer.Failure = (Exception)Activator.CreateInstance(failure, "the disk is gone")!;
+
+        h.Frames(2);
+
+        h.Controller.State.Should().Be(ModMenuState.Editing);
+        EditableModInfo row = h.Controller.GetEditableState().Should().ContainSingle().Subject;
+        row.NewVersionOnDisk.Should().BeTrue();
+        row.Change.Should().Be(ModChange.Reload);
+        h.Discoverer.Reads.Should().Be(2, "the mark has come, and that is when it tries");
+    }
+
     /// <summary>A menu controller over a real pipeline and a list of mods that the test writes.</summary>
     private sealed class Harness : IDisposable
     {
         private readonly ApplyHarness _engine = new();
 
-        public Harness() => Controller = new ModMenuController(Pipeline, Discoverer);
+        private readonly DiskVersionsTests.ManualClock _clock = new();
+
+        public Harness() => Controller = new ModMenuController(Pipeline, Discoverer, clock: _clock, files: Files);
+
+        /// <summary>The disk that the controller looks at for newer versions.</summary>
+        public DiskVersionsTests.FakeFiles Files { get; } = new();
 
         public ModLoader Loader => _engine.Loader;
         public ModIntegrationPipeline Pipeline => _engine.Pipeline;
@@ -368,8 +510,26 @@ public sealed class ModMenuControllerTests
 
         public void Dispose() => _engine.Dispose();
 
+        /// <summary>Lets the menu draw this many frames, a second apart.</summary>
+        public void Frames(int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                _clock.Advance(TimeSpan.FromSeconds(1));
+                Controller.Update();
+            }
+        }
+
+        public void Fault(string modId)
+            => _engine.Faults.ReportFault(Faults.Report(modId, "deliberate fault"));
+
         public void RegisterAndApply(LoadedMod mod)
         {
+            if (mod.Files is { } stamp)
+            {
+                Files.Put(stamp.AssemblyPath, stamp.AssemblyHash);
+                Files.Put(stamp.ManifestPath, stamp.ManifestHash);
+            }
             Loader.RegisterLoaded(mod);
             PipelineResult result = Pipeline.Apply(new[] { mod.ModId });
             result.Success.Should().BeTrue(
@@ -382,7 +542,16 @@ public sealed class ModMenuControllerTests
     {
         public List<DiscoveredModInfo> Mods { get; } = new();
 
-        public ModDiscovery Discover() => ModDiscovery.Of(Mods);
+        /// <summary>What the disk answers with instead of the mods; null while it can be read.</summary>
+        public Exception? Failure { get; set; }
+
+        public int Reads { get; private set; }
+
+        public ModDiscovery Discover()
+        {
+            Reads++;
+            return Failure is null ? ModDiscovery.Of(Mods) : throw Failure;
+        }
     }
 
     private static class TestMod
@@ -400,6 +569,10 @@ public sealed class ModMenuControllerTests
             var context = new ModLoadContext(id);
             return new LoadedMod(id, manifest, new EmptyMod(), context, Array.Empty<Type>());
         }
+
+        /// <summary>A mod that says it was loaded from files, which the test keeps.</summary>
+        public static LoadedMod BuildFromFiles(string id)
+            => Build(id, hotReload: true) with { Files = DiskVersionsTests.StampOf(id) };
 
         /// <summary>A mod whose manifest is all right, so only an apply finds out that it cannot run.</summary>
         public static LoadedMod BuildThrowing(string id)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -144,6 +145,30 @@ public sealed class ManifestRewriterTests : IDisposable
         JsonElement caps = root.GetProperty("capabilities");
         caps.GetProperty("required").GetArrayLength().Should().Be(1);
         caps.GetProperty("provided").GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public void Rewrite_DescriptionObject_IsCopiedThrough()
+    {
+        string path = WriteManifest("""
+            {
+              "id": "tests.m74.described",
+              "name": "Described",
+              "version": "1.0.0",
+              "description": { "en": "A thing with \"quotes\".", "ru": "Вещь." },
+              "hotReload": true
+            }
+            """);
+
+        ManifestRewriter.Rewrite(path).Should().Be(ManifestRewriter.Result.Rewritten);
+
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+        JsonElement description = doc.RootElement.GetProperty("description");
+        description.ValueKind.Should().Be(JsonValueKind.Object);
+        List<string> members = new();
+        foreach (JsonProperty member in description.EnumerateObject())
+            members.Add($"{member.Name}={member.Value.GetString()}");
+        members.Should().Equal("en=A thing with \"quotes\".", "ru=Вещь.");
     }
 
     [Fact]

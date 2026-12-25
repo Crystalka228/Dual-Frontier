@@ -27,6 +27,7 @@ namespace DualFrontier.Modding.Tests.Loop;
 public sealed class MenuAndSessionTests
 {
     private const string Mod = "tests.session.menu";
+    private const string Reloaded = "tests.session.reloaded";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -80,13 +81,15 @@ public sealed class MenuAndSessionTests
     }
 
     /// <summary>
-    /// The window can be closed between any two steps. Each length of the way is tried, until one is the whole.
-    /// The seeder comes late enough that every kind of step lies before it.
+    /// The window can be closed between any two steps. Each length of the way is tried, until one is the whole. One mod
+    /// is taken out, one is loaded anew and one comes in, so there are steps on both sides of the commit, and whatever
+    /// the step, the systems of the two that run are disposed once.
     /// </summary>
     [Fact]
     public void AGameThatEndsInTheMiddleOfACommit_EndsWell()
     {
         bool committed = false;
+        bool hasStoppedAmongTheReleases = false;
         for (int frames = 0; !committed; frames++)
         {
             var log = new StringWriter();
@@ -96,15 +99,20 @@ public sealed class MenuAndSessionTests
                 Log = new EngineLog(() => TextWriter.Null, () => log),
                 OnStep = steps.Add,
             }, WithTheWeather());
-            Load(session, new QuietSystem());
+            var ofTheMod = new QuietSystem();
+            Load(session, ofTheMod);
+            var ofTheOldVersion = new BesideTheQuietSystem();
+            Load(session, ofTheOldVersion, Reloaded);
             session.Loop.Start();
             Open(session);
             session.Controller.Toggle(Mod).Should().Be(ToggleResult.Toggled);
+            session.Controller.Reload(Reloaded).Should().Be(ToggleResult.Toggled);
             session.Controller.Toggle(WeatherOnDisk.Weather, withOthers: true).Should().Be(ToggleResult.Toggled);
             session.Controller.BeginCommit();
             for (int i = 0; i < frames; i++)
                 Step(session.Controller);
             committed = session.Controller.State == ModMenuState.Closed;
+            bool hasBegunToRelease = ofTheMod.Disposed + ofTheOldVersion.Disposed == 1;
 
             session.Dispose();
 
@@ -112,9 +120,12 @@ public sealed class MenuAndSessionTests
             steps.Should().EndWith([ShutdownStep.WorldDisposed], at);
             log.ToString().Should().Contain("session closed").And.Contain(", 0 warning(s)", at);
             Field<ModLoader>(Pipeline(session), "_loader").GetLoaded().Should().BeEmpty(at);
+            (ofTheMod.Disposed, ofTheOldVersion.Disposed).Should().Be((1, 1), at);
+            hasStoppedAmongTheReleases |= !committed && hasBegunToRelease;
             session.Controller.BeginEditing();
             session.Controller.State.Should().Be(ModMenuState.Closed);
         }
+        hasStoppedAmongTheReleases.Should().BeTrue("behind the commit lies the part that an end must not cut off");
     }
 
     [Fact]
@@ -155,8 +166,8 @@ public sealed class MenuAndSessionTests
         fault.Should().Be(new ModFault(
             new ModFaultReport(
                 Mod, typeof(ThrowingSystem).FullName, ModActivity.Update, EventType: null,
-                "System.InvalidOperationException", "deliberate fault"),
-            FirstTick: 0, LastTick: 0, Count: 1, IsCounted: true));
+                "System.InvalidOperationException", "deliberate fault") { ModLoad = 1 },
+            FirstTick: 0, LastTick: 0, Count: 1, IsCounted: true) { ModLoad = 1 });
         session.FaultRevision.Should().BeGreaterThan(before);
 
         Pipeline(session).UnloadMod(Mod);
@@ -199,7 +210,8 @@ public sealed class MenuAndSessionTests
         }, Patience).Should().BeTrue();
     }
 
-    // The fixtures lie beside the tests, and a folder with the two mods alone is what the menu shall find.
+    // The fixtures lie beside the tests, and a folder with the weather and one mod to load anew is what the menu shall
+    // find.
     private static string WithTheWeather()
     {
         string root = Path.Combine(AppContext.BaseDirectory, "WeatherAlone");
@@ -209,6 +221,9 @@ public sealed class MenuAndSessionTests
             if (!Directory.Exists(folder))
                 TemporaryMods.CopyFixtureFiles(mod, Directory.CreateDirectory(folder).FullName);
         }
+        string reloaded = Path.Combine(root, EngineComposer.ModsDirectoryName, Reloaded);
+        TestManifest.Write(reloaded, Reloaded, more: "\"hotReload\": true");
+        new WrittenAssembly(Reloaded).WithEntryPoint(Reloaded + ".Entry").SaveTo(reloaded);
         return root;
     }
 
@@ -219,13 +234,13 @@ public sealed class MenuAndSessionTests
         return EngineComposer.CreateSession(new PresentationBridge(), manifest, root ?? AppContext.BaseDirectory, hooks);
     }
 
-    private static void Load<T>(EngineSession session, T system) where T : SystemBase
+    private static void Load<T>(EngineSession session, T system, string modId = Mod) where T : SystemBase
     {
         ModIntegrationPipeline pipeline = Pipeline(session);
         ApplyHarness.AddTo(
-            Field<ModLoader>(pipeline, "_loader"), Mod, api => api.RegisterSystem(_ => system), new[] { typeof(T) },
-            MenuHarness.Manifest(Mod));
-        PipelineResult result = pipeline.Apply(new[] { Mod });
+            Field<ModLoader>(pipeline, "_loader"), modId, api => api.RegisterSystem(_ => system), new[] { typeof(T) },
+            MenuHarness.Manifest(modId));
+        PipelineResult result = pipeline.Apply(new[] { modId });
         result.Success.Should().BeTrue(ApplyHarness.Describe(result));
     }
 
@@ -241,7 +256,23 @@ public sealed class MenuAndSessionTests
     [TickRate(TickRates.REALTIME)]
     internal sealed class QuietSystem : SystemBase
     {
+        public int Disposed { get; private set; }
+
         public override void Update(float delta) { }
+
+        protected override void OnDispose() => Disposed++;
+    }
+
+    /// <summary>The same for a second mod: it writes nothing, so the two are no rivals.</summary>
+    [SystemAccess(reads: new Type[0], writes: new Type[0])]
+    [TickRate(TickRates.REALTIME)]
+    internal sealed class BesideTheQuietSystem : SystemBase
+    {
+        public int Disposed { get; private set; }
+
+        public override void Update(float delta) { }
+
+        protected override void OnDispose() => Disposed++;
     }
 
     [SystemAccess(reads: new Type[0], writes: new[] { typeof(State) })]

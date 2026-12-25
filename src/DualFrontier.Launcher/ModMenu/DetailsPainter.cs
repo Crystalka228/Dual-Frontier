@@ -25,6 +25,13 @@ internal sealed class DetailsPainter
     private const float FactLabelWidth = 112f;
     private const int FactLines = 2;
 
+    private const float DescriptionGap = 6f;
+    private const float GapAboveTheButton = 12f;
+
+    // A description gives way before anything else, down to this, and at last down to one line.
+    private const int MostDescriptionLines = 8;
+    private const int LeastDescriptionLines = 3;
+
     // The step of a fact holds some air below its text, and the last one can do without.
     private const float AirBelowAFact = 4f;
 
@@ -40,6 +47,7 @@ internal sealed class DetailsPainter
 
     private readonly Share[] _shares = new Share[MostBoxes];
     private int _facts;
+    private int _descriptionLines;
 
     private static float WidthInABox => MenuLayout.Details.Width - BoxBar - TextFromTheBar - BoxPadding;
 
@@ -54,10 +62,17 @@ internal sealed class DetailsPainter
             canvas.Text(details.Id, area.Left, y + 11f, MenuStyle.DetailsId, MenuStyle.Low, area.Width);
             y += 18f;
         }
-        y += BoxGap;
 
         int boxes = Math.Min(details.Boxes.Count, MostBoxes);
-        ShareTheRoom(canvas, details, boxes, area.Bottom - y);
+        float bottom = details.HasRestart ? MenuLayout.Restart.Top - GapAboveTheButton : area.Bottom;
+        ShareTheRoom(canvas, details, boxes, bottom - y - BoxGap);
+        if (_descriptionLines > 0)
+        {
+            y += DescriptionGap;
+            y += LineStep * canvas.WrappedText(
+                details.Description, area.Left, y + 15f, LineStep, area.Width, _descriptionLines, MenuStyle.Sentence, MenuStyle.Body);
+        }
+        y += BoxGap;
         for (int i = 0; i < boxes; i++)
         {
             if (_shares[i].IsLeftOut)
@@ -78,9 +93,10 @@ internal sealed class DetailsPainter
     }
 
     /// <summary>
-    /// Leaves out as little as there is no room for: first the texts of others, down to a few lines, then the facts, then
-    /// the rest of those texts, the remarks, and the reasons but for the first, which then say how many more there
-    /// are. What has happened to the mod gives way last.
+    /// Leaves out as little as there is no room for: first the description, down to a few lines, then the texts of
+    /// others in the same way, then the facts, then the rest of those texts, the remarks, and the reasons but for the
+    /// first, which then say how many more there are. What has happened to the mod gives way last, and after it only
+    /// the description, down to one line.
     /// </summary>
     private void ShareTheRoom(IUiCanvas canvas, MenuDetails details, int boxes, float room)
     {
@@ -100,7 +116,13 @@ internal sealed class DetailsPainter
         _facts = details.Facts.Count;
         for (int n = 0; n < _facts; n++)
             room -= HeightOf(canvas, details.Facts[n]);
+        _descriptionLines = details.Description.Length == 0
+            ? 0
+            : Math.Min(MostDescriptionLines, canvas.Fonts.CountLines(details.Description, MenuStyle.Sentence, MenuLayout.Details.Width));
+        if (_descriptionLines > 0)
+            room -= DescriptionGap + LineStep * _descriptionLines;
 
+        ShortenTheDescription(LeastDescriptionLines, ref room);
         ShortenTheTextsOfOthers(boxes, LeastVerbatimLines, ref room);
         while (_facts > 0 && room < -AirBelowAFact)
             room += HeightOf(canvas, details.Facts[--_facts]);
@@ -117,6 +139,8 @@ internal sealed class DetailsPainter
         Shorten(canvas, details, boxes, DetailsWeight.News, ref room);
         if (room < 0f && LeaveOutTheLast(details, boxes, DetailsWeight.News))
             return false;
+
+        ShortenTheDescription(1, ref room);
 
         // What was shortened last can have left more than was missing, too.
         for (int i = 0; i < boxes; i++)
@@ -162,6 +186,15 @@ internal sealed class DetailsPainter
             return true;
         }
         return false;
+    }
+
+    private void ShortenTheDescription(int least, ref float room)
+    {
+        while (room < 0f && _descriptionLines > least)
+        {
+            _descriptionLines--;
+            room += LineStep;
+        }
     }
 
     // The longest gives way first.

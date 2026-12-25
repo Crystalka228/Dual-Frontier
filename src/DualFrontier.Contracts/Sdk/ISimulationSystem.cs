@@ -53,7 +53,9 @@ public interface ISimulationSystem
     /// <summary>
     /// One-time teardown: unsubscribe, release acquired resources. Called once
     /// at disable / fault / unload. Law-mandated (see the type remarks); a
-    /// system with nothing to release simply leaves it empty.
+    /// system with nothing to release simply leaves it empty. Take back only what
+    /// THIS instance gave: a new version of a mod is initialized before the old
+    /// one is disposed, and a refused one is disposed while the old one runs on.
     /// </summary>
     void OnDispose();
 }

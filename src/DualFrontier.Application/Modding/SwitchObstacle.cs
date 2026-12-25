@@ -27,7 +27,9 @@ internal enum SwitchObstacleKind
     /// <summary>It needs the other mod in another version than the one that is there.</summary>
     NeedsOtherVersion,
 
-    /// <summary>The other mod needs it and cannot be taken out.</summary>
+    /// <summary>
+    /// The other mod needs it and cannot be taken out, or runs, names it and cannot be loaded anew with it.
+    /// </summary>
     NeededByMod,
 
     /// <summary>Its id occurs more than once on the disk, so there is no one mod to load.</summary>

@@ -34,8 +34,9 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
   ([TIME_AND_CONSISTENCY_MODEL](../../docs/architecture/TIME_AND_CONSISTENCY_MODEL.md) section 6).
   Only systems under `src/` reach it. A `GameServices` built without a tick reader counts flushes
   instead, so a session passes one.
-- Subscribing an equal delegate twice does nothing. A system that subscribes owes an
-  `Unsubscribe` in `OnDispose`; the gameplay systems do not do it, and the unload of their mod does.
+- Subscribing an equal delegate twice does nothing within one load of one mod; two loads are two
+  subscribers. A system that subscribes owes an `Unsubscribe` in `OnDispose`; the gameplay systems do
+  not do it, and the unload of their mod does.
 - One component type has one writer across the whole graph, and a second system of the same type
   is rejected at build.
 - `Services` and `NativeWorld` work only on a thread the scheduler set up. An `await` inside a
@@ -46,7 +47,10 @@ Application composes it; game systems derive from `SystemBase`. Entity storage i
 - `Diagnostics/EngineLog` is the only way to the console in `src/`; `ConsoleMetaTests` holds that and names
   the exceptions. A write never waits and never throws, inside a tick too. Whoever writes what may be the last
   word of the process calls `Flush`. The last 1000 entries stay readable.
-- The capability ledger starts empty: the engine owns no component or event type.
+- The capability ledger starts empty: the engine owns no component or event type. Its rows are kept by
+  owner and load, and a hidden load answers nobody but itself.
+- Contexts, fault reports, handlers and queued events carry the number of the load of their mod. It is 0
+  for the core and where the host gives none.
 - `SpatialGrid` has no user in production. Native component ids are issued in Core.Interop.
 
 ## Tests
@@ -63,12 +67,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: 2026-04-20
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: null
 title: DualFrontier.Core module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23: the engine log; the unload takes every handler of a mod off the bus.'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24: contexts, handlers, events and capability rows know the load of their mod, and the pipeline gives it.'
 ---

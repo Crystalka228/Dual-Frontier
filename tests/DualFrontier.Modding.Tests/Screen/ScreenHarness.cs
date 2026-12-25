@@ -25,29 +25,40 @@ internal sealed class ScreenHarness : IDisposable
 
     private readonly StringWriter _log = new();
     private readonly EngineLog _engineLog;
+    private DiskMenu? _disk;
 
     /// <param name="mods">The mods and the disk; the harness disposes them.</param>
     /// <param name="language">What the menu speaks.</param>
     /// <param name="warnings">What the start has warned about.</param>
     /// <param name="transitions">How long a transition lasts; none by default, so that a frame shows its end.</param>
+    /// <param name="controller">A controller over the engine of the mods, for a test that needs its own.</param>
     internal ScreenHarness(
-        MenuHarness mods, Language language = Language.English, ValidationWarning[]? warnings = null, double transitions = 0d)
+        MenuHarness mods, Language language = Language.English, ValidationWarning[]? warnings = null, double transitions = 0d,
+        ModMenuController? controller = null)
     {
         Mods = mods;
+        Controller = controller ?? mods.Controller;
         _engineLog = new EngineLog(() => TextWriter.Null, () => _log);
         Texts = MenuTexts.In(language);
         Screen = new ModMenuScreen(
             new MenuEngine(
-                mods.Controller, () => Tick, () => mods.Engine.Faults.Revision, mods.Engine.Faults.ReadFaults,
+                Controller, () => Tick, () => mods.Engine.Faults.Revision, mods.Engine.Faults.ReadFaults,
                 warnings ?? [], _engineLog),
             Texts, () => UiViewport.Fit(Window.Width, Window.Height), transitions);
     }
+
+    /// <summary>The menu over real folders; the harness disposes them.</summary>
+    internal static ScreenHarness Over(DiskMenu disk, Language language = Language.English)
+        => new(new MenuHarness(), language, controller: disk.Controller) { _disk = disk };
 
     internal static UiFonts Fonts { get; } = UiFonts.Load(Path.Combine(Repository.Root, "assets", "fonts", "ui.dfatlas"));
 
     internal static IReadOnlyList<Language> Languages { get; } = Enum.GetValues<Language>();
 
     internal MenuHarness Mods { get; }
+
+    /// <summary>The controller the menu is over: that of the mods, unless a test brought its own.</summary>
+    internal ModMenuController Controller { get; }
     internal ModMenuScreen Screen { get; }
     internal MenuTexts Texts { get; }
     internal long Tick { get; set; } = 3000;
@@ -75,7 +86,7 @@ internal sealed class ScreenHarness : IDisposable
 
     internal ScreenHarness Frame(float seconds = FrameTime)
     {
-        Mods.Controller.Update();
+        Controller.Update();
         Screen.Update(seconds);
         return this;
     }
@@ -86,7 +97,7 @@ internal sealed class ScreenHarness : IDisposable
         SpinWait.SpinUntil(() =>
         {
             Frame();
-            return Mods.Controller.State != ModMenuState.Committing;
+            return Controller.State != ModMenuState.Committing;
         }, Patience).Should().BeTrue();
         return this;
     }
@@ -147,7 +158,11 @@ internal sealed class ScreenHarness : IDisposable
     /// <summary>What a player reads. The lines of a paragraph stand in one, as he reads them.</summary>
     internal string Read() => string.Join(' ', Draw().Texts);
 
-    public void Dispose() => Mods.Dispose();
+    public void Dispose()
+    {
+        Mods.Dispose();
+        _disk?.Dispose();
+    }
 
     private static (float X, float Y) MiddleOf(UiRect area) => (area.Left + area.Width / 2f, area.Top + area.Height / 2f);
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DualFrontier.Contracts.Modding;
 
 namespace DualFrontier.Application.Modding;
@@ -11,6 +12,9 @@ namespace DualFrontier.Application.Modding;
 /// </summary>
 internal static class ManifestParser
 {
+    // Two or three small letters, then any number of parts such as "-BR" or "-Hans".
+    private static readonly Regex s_language = new(@"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*\z", RegexOptions.CultureInvariant);
+
     /// <summary>
     /// Parses a manifest of <see cref="ModManifest.SchemaVersion"/>; any other version is refused (MOD_OS_ARCHITECTURE section 4.4,
     /// strict v3).
@@ -62,6 +66,7 @@ internal static class ManifestParser
             RequireReadable(ContractsVersion.Parse, version, "version", sourcePath);
 
             string author = ReadOptionalString(root, "author", "", sourcePath);
+            ModDescription description = ReadDescription(root, sourcePath);
             string requiresVersion = ReadOptionalString(
                 root, "requiresContractsVersion", ModManifest.DefaultRequiredContractsVersion, sourcePath);
             RequireReadable(VersionConstraint.Parse, requiresVersion, "requiresContractsVersion", sourcePath);
@@ -82,6 +87,7 @@ internal static class ManifestParser
                 Name = name,
                 Version = version,
                 Author = author,
+                Description = description,
                 RequiresContractsVersion = requiresVersion,
                 EntryAssembly = entryAssembly,
                 EntryType = entryType,
@@ -130,6 +136,48 @@ internal static class ManifestParser
                 $"Mod manifest field '{key}' at '{sourcePath}' must be a string.");
 
         return element.GetString() ?? defaultValue;
+    }
+
+    /// <summary>One text for every language, or an object that holds a text for each language.</summary>
+    private static ModDescription ReadDescription(JsonElement root, string sourcePath)
+    {
+        if (!ManifestJson.TryGetField(root, "description", out JsonElement element))
+            return ModDescription.None;
+
+        if (element.ValueKind == JsonValueKind.Null)
+            return ModDescription.None;
+
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            string text = element.GetString()!;
+            return string.IsNullOrWhiteSpace(text) ? ModDescription.None : new ModDescription { ForAll = text };
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException(
+                $"Mod manifest field 'description' at '{sourcePath}' must be a string " +
+                "or an object with a string for each language.");
+
+        Dictionary<string, string> byLanguage = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty member in element.EnumerateObject())
+        {
+            if (!s_language.IsMatch(member.Name))
+                throw new InvalidOperationException(
+                    $"Mod manifest field 'description' at '{sourcePath}' has the member '{member.Name}', " +
+                    "which names no language such as 'en' or 'pt-BR'.");
+
+            if (member.Value.ValueKind != JsonValueKind.String)
+                throw new InvalidOperationException(
+                    $"Mod manifest field 'description' at '{sourcePath}' must contain only strings.");
+
+            // A blank text is none, so that a reader gets the one of another language. A language written twice: the
+            // first counts, as for a field.
+            string text = member.Value.GetString()!;
+            if (!string.IsNullOrWhiteSpace(text))
+                byLanguage.TryAdd(member.Name, text);
+        }
+
+        return byLanguage.Count == 0 ? ModDescription.None : new ModDescription { ByLanguage = byLanguage };
     }
 
     private static bool ReadOptionalBool(JsonElement root, string key, bool defaultValue, string sourcePath)

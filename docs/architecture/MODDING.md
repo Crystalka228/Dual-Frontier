@@ -5,9 +5,9 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.1.5
+version: 1.2.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Writing mods (authored rework; guide, non-normative — every example passes the real v3 schema)
@@ -15,8 +15,8 @@ supersedes:
 - DOC-A-MODDING
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- PATCH 1.1.4 -> 1.1.5. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -111,7 +111,7 @@ void     SetAmbientTint(float r, float g, float b, float strength);   // whole-s
 
 Two rules about the context itself, and they differ:
 
-- **Do NOT hold the context, or anything you reach through it, across ticks.** It is a per-tick view; a cached one survives graph rebuilds and hot-reloads that invalidate it.
+- **Do NOT hold the context, or anything you reach through it, across ticks.** It is a per-tick view; a cached one survives graph rebuilds and hot-reloads that invalidate it. One exception: a system that paints the scene keeps the context it painted with, to take its own tint back in `OnDispose`, which is given none (§11). It is for that call alone and never for the world.
 - **DO feel free to hold an `EntityId` across ticks.** An id is world IDENTITY, not an engine reference — the W3 Weather mod keeps its singleton id for the life of the world. Just probe it with `IsEntityAlive` before use, because the entity may be gone.
 
 ## 4. Allowed and forbidden actions
@@ -147,6 +147,7 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 {
   "manifestVersion": "3", "id": "com.example.voidmagic", "name": "Void Magic",
   "version": "1.2.0", "author": "Example Modder", "kind": "regular",
+  "description": { "en": "Adds the magic of the void.", "de": "Bringt die Magie der Leere." },
   "apiVersion": "^2.0.0",
   "entryAssembly": "VoidMagic.dll", "entryType": "VoidMagic.VoidMagicMod",
   "hotReload": true,
@@ -165,6 +166,7 @@ Below is a trimmed, working manifest — the actual shape shipped at `mods/DualF
 Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 
 - `id`, `name`, `version`, `author` — required strings (`ManifestParser.ReadRequiredString`; `author` optional, defaults `""`). The `version` is three numbers, `MAJOR.MINOR.PATCH`; any other text is refused, such as `1.0` or `1.0.0-beta`. An `id` consists of small letters, digits and dots, with at least one dot; any other is refused. An `id` names one mod: a second mod with the same id is refused, also when one of the two is a shared mod (MOD_OS_ARCHITECTURE.md §1.5).
+- `description` — optional: what your mod does, in a sentence or two for a player. Write one text for every language, or an object with a text for each language as above. A language is written like `en`, `ru` or `pt-BR`; who asks for one you did not write gets your English text. Any other form makes the manifest unreadable (MOD_OS_ARCHITECTURE.md §2.2). The mods under `mods/` carry one.
 - `kind` — `"regular"` (has an `IMod`, default) or `"shared"` (pure type vendor, no entry point — §9).
 - **Contracts-version constraint — two real fields, not one.** `ModManifest` carries both: `RequiresContractsVersion`, the v1-era field — read as a caret constraint, written with a `^` or without one (`ModManifest.EffectiveApiVersion`); it cannot express an exact pin; and `ApiVersion`, the v2 field, a `VersionConstraint` that accepts an optional `^` caret prefix. `ManifestParser.Parse` reads both; Phase A prefers `ApiVersion`, falling back to `RequiresContractsVersion` only when `apiVersion` is absent (default `"2.0.0"`). The major must equal that of `ContractsVersion.Current`, so a `^1.0.0` manifest is refused. **Every shipped manifest except the Example mod's declares `apiVersion` `"^2.0.0"`**; the Example mod omits it and falls back to the `requiresContractsVersion` default — declare `apiVersion` in new manifests; declaring both is pointless since `ApiVersion` wins.
 - `entryAssembly` / `entryType` — required for `kind: "regular"`; must be empty for `kind: "shared"` (`ContractValidator` Phase F, `ContractValidator.cs`).
@@ -172,8 +174,6 @@ Field notes, re-read against `ManifestParser.cs` and `ModManifest.cs`:
 - `dependencies` — bare id strings or `{ "id", "version", "optional" }` objects, not mixable in one manifest (`ManifestParser.ReadDependencies`). **No separate `optionalDependencies` array** — optionality is the per-entry `"optional": true` flag (real fixture: `tests/Fixture.RegularMod_MissingOptional/mod.manifest.json:11`; read by `ManifestParser.ReadDependencyObject`). A missing required dependency blocks loading; a missing optional one does not. Types of your mod that do not load are left out while an optional dependency is absent, and a warning names them; otherwise your mod is refused for them (MOD_OS_ARCHITECTURE.md section 5.3).
 - `replaces` — FQNs of kernel bridge systems this mod supersedes; target must carry `[BridgeImplementation(Replaceable = true)]`; two mods may not replace the same FQN, both in the batch or one of them already active; your replacement may write what the bridge writes (`ContractValidator.cs`; bridge-replacement law in MOD_OS_ARCHITECTURE.md).
 - `capabilities.required` / `.provided` — validated by `ManifestCapabilities.Parse`; grammar in §7.
-
-No `description` field exists in the parsed schema — `ManifestParser` never reads one. `mods/DualFrontier.Mod.Example/mod.manifest.json` includes it anyway; it is silently ignored.
 
 ## 7. Capability grammar
 
@@ -273,7 +273,16 @@ public sealed class MyFirstMod : IMod
 
 `IMod.Unload` must release everything your mod holds; event subscriptions registered via `Subscribe<T>` are removed automatically as part of the unload chain (`RestrictedModApi.UnsubscribeAll`) — no need to track and unsubscribe yourself. Path β managed-component data does not survive a reload — it lives in a per-mod store collected with the `AssemblyLoadContext`.
 
-**You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Switch the mod off and on in the mod menu, or reload it, and the new version runs. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
+**Take back only what this instance gave.** A new version of your mod is started BESIDE the old one, and only when all of it has worked is the old one let go (MOD_OS_ARCHITECTURE.md §9.2). So:
+
+- `Initialize` of the new version runs BEFORE `OnDispose` and `IMod.Unload` of the old one.
+- `OnDispose` of a version that was refused runs while the old one goes on.
+
+If your system paints the scene, remember whether THIS instance has painted, and clear the tint in `OnDispose` only then (`WeatherPresentationSystem` in `mods/DualFrontier.Mod.Weather`). What the old version takes back is gone for the new one too, so set such a thing at the first `Tick` or on an event, not in `Initialize`. A synchronous event that you publish in `Initialize` also reaches the handlers of the old version.
+
+When the new version is refused, the old one runs on with its state. What the systems and seeders of the refused one wrote into the world stays there, so a seeder has to look whether its entities exist already.
+
+**You may build over your mod while the game runs.** The game reads your `.dll` once, when it loads the mod, and keeps no hold of the file. Mark the mod in the mod menu with R and press Apply, or switch it off, apply, and switch it on again, and the new version runs; when it does not start, a reload leaves the old one running. While the menu is open it marks a mod as a new version when other bytes lie there, and reads the manifests again then: a dependency that is new in yours shows before you apply. Whenever your mod is loaded, by a reload or by a switch on, every running mod that names yours as a dependency, an optional one too, is loaded anew with it; if one of them says `hotReload: false`, neither goes while the game runs. When `OnDispose` or `IMod.Unload` of the old version throws, the unload goes on, the menu says that something of your mod may have stayed, and the log of the engine has the text of the exception. Put the `.pdb` of the same build beside the `.dll`, or embed the symbols, and the stack trace of a fault has your lines. Two limits: a shared mod stays as it was loaded until the game is started again (§9), and your assembly does not know where it lies. `Assembly.Location` is empty, and `IModApi` offers no way to the folder of your mod, so embed what the code needs as a resource of the assembly.
 
 The exact unload sequence — order, atomic vs. best-effort, timeout behavior — is normative content owned by [MOD_OS_ARCHITECTURE](./MOD_OS_ARCHITECTURE.md); this guide does not restate it, so the two documents cannot drift the way the old MODDING/MOD_PIPELINE/ISOLATION trio did. Practical takeaway: don't leave a reference to your mod's types in another mod's static field — `AssemblyLoadContext.Unload` is collaborative, and a stray external reference is what keeps an assembly pinned after the chain runs.
 
@@ -295,6 +304,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. §3.1: the one context a system may keep. §11: a new version starts beside the old one, what `OnDispose` may take back, who is loaded anew along, and when the menu reads your manifest. |
 | **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |
 | **1.1.3** | 2026-12-23 | **PATCH -- GRAPH_A.** §6: what a legal mod id is; a tilde in a version is refused. §6: what happens to types that do not load. |

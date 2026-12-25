@@ -41,6 +41,10 @@ internal sealed class GameServices : IGameServices, IDeferredFlush
 
     int IGameServices.DropHandlersOf(string modId) => _bus.DropHandlersOf(modId);
 
+    int IGameServices.DropHandlersOf(string modId, int modLoad) => _bus.DropHandlersOf(modId, modLoad);
+
+    int IGameServices.DropDeferredOf(string modId, int modLoad) => _bus.DropDeferredOf(modId, modLoad);
+
     /// <summary>
     /// Drops every subscription and every queued deferred event.
     /// </summary>

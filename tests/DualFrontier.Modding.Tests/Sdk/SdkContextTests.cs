@@ -323,7 +323,7 @@ public sealed class SdkContextTests
     [Fact]
     public void ContractsVersion_IsMinorBumped_AndStillSatisfiesCaret2_0_0_Manifests()
     {
-        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 2, 1),
+        ContractsVersion.Current.Should().Be(new ContractsVersion(2, 3, 0),
             "a change of the surface raises it by the rules of CONTRACTS section 4, and here on purpose");
 
         VersionConstraint.Parse("^2.0.0").IsSatisfiedBy(ContractsVersion.Current).Should().BeTrue(
