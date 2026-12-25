@@ -71,10 +71,13 @@ internal sealed class ChosenMods
                 return true;
 
             PipelineResult result = pipeline.Apply(PathsOf(batch, discovery));
+            if (RefuseThoseOfAnotherId(batch, result, discovery))
+            {
+                KeepWhatMayHaveStayed(result.Warnings);
+                return false;
+            }
             if (result.Success)
             {
-                if (RefuseThoseOfAnotherId(batch, RunningBesideTheRootMods(pipeline), discovery))
-                    return false;
                 _warnings.AddRange(result.Warnings);
                 before = batch[^1];
                 continue;
@@ -203,18 +206,22 @@ internal sealed class ChosenMods
     }
 
     /// <summary>
-    /// Refuses each mod of a loaded batch that does not run: the pipeline has read its folder anew, and by then another
-    /// mod lay there. True when there is one. What came in instead is nobody's choice, so the session cannot be used.
+    /// Refuses each mod of a batch in whose folder the pipeline, which reads it anew, has found another mod. True when
+    /// there is one. Then the errors of the batch count against nobody, because others may only lack that mod or share
+    /// the id that came to lie there; and what came in instead is nobody's choice, so the session cannot be used.
     /// </summary>
-    private bool RefuseThoseOfAnotherId(List<string> batch, HashSet<string> running, ModDiscovery discovery)
+    private bool RefuseThoseOfAnotherId(List<string> batch, PipelineResult result, ModDiscovery discovery)
     {
         bool isAny = false;
         foreach (string modId in batch)
         {
-            if (running.Contains(modId))
+            string path = Find(modId, discovery).Path;
+            if (!result.IdsByPath.TryGetValue(path, out string? found)
+                || string.Equals(found, modId, StringComparison.Ordinal))
+            {
                 continue;
-            Refuse(
-                modId, $"while the scene started, another mod came to lie in '{Find(modId, discovery).Path}'", discovery);
+            }
+            Refuse(modId, $"while the scene started, another mod came to lie in '{path}'", discovery);
             isAny = true;
         }
         return isAny;
@@ -225,7 +232,7 @@ internal sealed class ChosenMods
     {
         var reasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var all = new List<string>();
-        HashSet<string> hasAnotherFault = ThoseWithMoreThanAConflict(result, batch, discovery);
+        bool isAnyAtFaultAlone = HasMoreThanConflicts(result, batch, discovery);
         foreach (ValidationError error in result.Errors)
         {
             all.Add(error.Message);
@@ -256,30 +263,31 @@ internal sealed class ChosenMods
         else
             _oneByOne = true;
 
-        // A conflict names both sides alike. It is no reason against a mod whose rival cannot come in anyway, nor
-        // against one that the rival builds on: the rival knew of it, and not the other way round. An active rival
-        // stays, so there it is one.
+        // A conflict names both sides alike, and it is no reason against a mod whose rival does not come in. A fault of
+        // another kind can keep the rival out, its own or one of a mod that it needs. So while the batch has such a
+        // fault, no conflict inside it counts; one that is left shows again in the next round. Nor does it count
+        // against a mod that the rival builds on: the rival knew of it, and not the other way round. An active rival
+        // stays, so there it counts.
         bool IsTheFaultOfTheOther(ValidationError error, string modId)
         {
             if (!IsConflict(error) || error.ConflictingModId is not { } rival || !batch.Contains(rival))
                 return false;
-            return hasAnotherFault.Contains(rival) || NeedsOneOf([modId], rival, discovery);
+            return isAnyAtFaultAlone || NeedsOneOf([modId], rival, discovery);
         }
     }
 
     private static bool IsConflict(ValidationError error)
         => error.Kind is ValidationErrorKind.WriteWriteConflict or ValidationErrorKind.BridgeReplacementConflict;
 
-    private static HashSet<string> ThoseWithMoreThanAConflict(
-        PipelineResult result, List<string> batch, ModDiscovery discovery)
+    // Only a mod of the batch, because one of them has to be refused for it.
+    private static bool HasMoreThanConflicts(PipelineResult result, List<string> batch, ModDiscovery discovery)
     {
-        var modIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (ValidationError error in result.Errors)
         {
-            if (!IsConflict(error) && NamedBy(error, batch, discovery) is { } modId)
-                modIds.Add(modId);
+            if (!IsConflict(error) && NamedBy(error, batch, discovery) is not null)
+                return true;
         }
-        return modIds;
+        return false;
     }
 
     // A mod that could not be read or loaded is named by its path.

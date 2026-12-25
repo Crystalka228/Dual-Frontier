@@ -352,13 +352,13 @@ internal sealed class EngineSession : IDisposable
         _pipeline.Pause();
         int unloadedMods = _pipeline.GetActiveMods().Count;
         warnings.AddRange(_pipeline.UnloadAll());
-
-        // Nothing runs any more that could hold the memory of a mod by right.
-        _pipeline.NameThoseStillInMemory(warnings);
         Step(ShutdownStep.ModsUnloaded);
 
         // Behind the regular mods, whose types are built on those of the shared ones.
         _pipeline.ReleaseShared(warnings);
+
+        // Behind the shared ones, because a static field of theirs can hold a mod, and that is no leak.
+        _pipeline.NameThoseStillInMemory(warnings);
         foreach (ValidationWarning warning in warnings)
             WriteLog(EngineLogLevel.Warning, $"[SHUTDOWN][WARNING][{warning.ModId}]", warning.Message);
         _end = new SessionEnd(droppedEvents, unloadedMods, warnings, ModsThatKeptTheirMemory(warnings));

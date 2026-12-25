@@ -60,6 +60,13 @@ public sealed record PipelineResult(
     /// they wrote into it stays (MOD_OS_ARCHITECTURE section 8.3, the commit guarantee).
     /// </summary>
     public bool WorldMayHaveChanged { get; init; }
+
+    /// <summary>
+    /// The id that the pipeline found in each folder of the batch, by the path it was given. The folder can hold another
+    /// mod than the caller saw there. A folder that was not reached or could not be read is absent, so this accuses
+    /// nobody of what was not seen.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> IdsByPath { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>
@@ -360,6 +367,12 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
 
         /// <summary>Where they lie.</summary>
         internal Dictionary<string, string> Paths { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The other way round, and for every manifest that could be read, also of a mod that was refused for its id.
+        /// The load reads the manifest again, and what it finds counts.
+        /// </summary>
+        internal Dictionary<string, string> IdsByPath { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Those of them that the loader does not hold yet.</summary>
         internal HashSet<string> ToLoad { get; } = new(StringComparer.Ordinal);
@@ -782,6 +795,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             Warnings = run.Warnings,
             UnloadedAtFault = run.UnloadedAtFault,
             ReleasedModIds = run.Released,
+            IdsByPath = batch.IdsByPath,
         };
 
         foreach (LoadedMod mod in batch.Mods)
@@ -949,6 +963,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             }
 
             string id = preloaded?.ModId ?? manifest.Id;
+            batch.IdsByPath[path] = id;
             string? holder = batch.Paths.TryGetValue(id, out string? otherPath)
                 ? $"the mod at '{otherPath}' in the same batch"
                 : FindHolderOfId(id, path, manifest.Kind, gone.Contains(id) ? _loader.TryGetLoaded(id) : preloaded);
@@ -1069,6 +1084,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             LoadedSharedMod shared =
                 _loader.TryGetLoadedShared(modId) ?? _loader.LoadSharedMod(path, _sharedAlc);
             batch.SharedMods.Add(shared);
+            batch.IdsByPath[path] = shared.ModId;
 
             // Never removed, not even with a refused batch: the types stay loaded, and the ledger
             // says who owns them (MOD_OS_ARCHITECTURE section 3.4, the ledger).
@@ -1089,6 +1105,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             LoadedMod mod = _loader.LoadRegularMod(
                 path, _sharedAlc, absentOptional, besideTheLoaded: batch.LeavingIds.Contains(modId));
             batch.Mods.Add(mod);
+            batch.IdsByPath[path] = mod.ModId;
 
             // The system names an assembly or a member and never a mod, so the warning gives its words and
             // does not claim that the absent mod is the cause.
@@ -1262,6 +1279,7 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             Warnings = batch.Warnings,
             UnloadedAtFault = run.UnloadedAtFault,
             WorldMayHaveChanged = batch.CodeHasHadTheWorld,
+            IdsByPath = batch.IdsByPath,
         };
     }
 
@@ -1679,21 +1697,15 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
     }
 
     /// <summary>
-    /// Warns of each mod that has left during the session and is still in memory, for the end of it, once
-    /// <see cref="UnloadAll"/> has taken out the rest. An unload that was given up between its steps has not waited,
-    /// and neither has a refusal or the unload of a mod that another one held by right. A mod that
-    /// <paramref name="warnings"/> names already is passed over. All of them together get a moment, and not the
-    /// timeout of step 7 each.
+    /// Makes <paramref name="warnings"/> name each mod that has left during the session and is still in memory, and no
+    /// other, for the end of it, once <see cref="ReleaseShared"/> has let go of what a shared mod held of a regular one.
+    /// An unload that was given up between its steps has not waited for the memory, and neither has a refusal or the
+    /// unload of a mod that another one held by right; and what step 7 waited for in vain can have gone since then. All
+    /// of them together get a moment, and not the timeout of step 7 each.
     /// </summary>
     internal void NameThoseStillInMemory(List<ValidationWarning> warnings)
     {
         if (warnings is null) throw new ArgumentNullException(nameof(warnings));
-
-        foreach (ValidationWarning warning in warnings)
-        {
-            if (warning.Kind == ValidationWarningKind.MemoryNotReleased)
-                _mayBeInMemory.RemoveAll(mod => StringComparer.Ordinal.Equals(mod.ModId, warning.ModId));
-        }
 
         _mayBeInMemory.RemoveAll(static mod => !mod.Context.IsAlive);
         for (int i = 0; i < LastLookMaxIterations && _mayBeInMemory.Count > 0; i++)
@@ -1703,10 +1715,20 @@ internal sealed class ModIntegrationPipeline : ILoadedMods
             _mayBeInMemory.RemoveAll(static mod => !mod.Context.IsAlive);
         }
 
-        var named = new HashSet<string>(StringComparer.Ordinal);
+        var unnamed = new HashSet<string>(StringComparer.Ordinal);
+        foreach ((string modId, WeakReference _) in _mayBeInMemory)
+            unnamed.Add(modId);
+        warnings.RemoveAll(
+            warning => warning.Kind == ValidationWarningKind.MemoryNotReleased && !unnamed.Contains(warning.ModId));
+        foreach (ValidationWarning warning in warnings)
+        {
+            if (warning.Kind == ValidationWarningKind.MemoryNotReleased)
+                unnamed.Remove(warning.ModId);
+        }
+
         foreach ((string modId, WeakReference _) in _mayBeInMemory)
         {
-            if (!named.Add(modId))
+            if (!unnamed.Remove(modId))
                 continue;
             warnings.Add(new ValidationWarning(
                 modId,

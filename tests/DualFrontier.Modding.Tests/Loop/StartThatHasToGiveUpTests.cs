@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
+using System.Text;
+using System.Threading;
 using AwesomeAssertions;
 using DualFrontier.Application.Bridge;
 using DualFrontier.Application.Loop;
@@ -48,6 +51,7 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
     public void Dispose()
     {
         Kept.Clear();
+        ActsWhenItIsMade.Act = null;
         _game.Dispose();
     }
 
@@ -72,6 +76,58 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
         ModLeftOut left = session.Start.LeftOut.Should().ContainSingle().Subject;
         (left.ModId, left.Kind).Should().Be((One, ModLeftOut.Refused));
         _closed.Should().Be(1, "what came in instead was nobody's choice");
+    }
+
+    /// <summary>
+    /// The others see the exchange as a mod that they lack, or as one that has their id. Neither is their fault.
+    /// </summary>
+    [Theory]
+    [InlineData("another regular mod")]
+    [InlineData("another shared mod")]
+    [InlineData("a copy of a mod beside it")]
+    public void AFolderThatHoldsAnotherModByNow_CostsNoOtherMod(string whatItHolds)
+    {
+        const string Needs = "tests.chosen.needsone";
+        bool isShared = whatItHolds == "another shared mod";
+        string other = whatItHolds == "a copy of a mod beside it" ? Two : "tests.good.other";
+        if (isShared)
+        {
+            TestManifest.Write(_game.PathOf(One), One, kind: "shared");
+            new WrittenAssembly(One).SaveTo(_game.PathOf(One));
+        }
+        _game.Write(Needs, typeof(ScenesOnDisk.QuietEntry), [typeof(ScenesOnDisk.BusySystem)], needs: One);
+
+        using EngineSession session = _game.Start(
+            _bridge, isShared ? [Needs, Two] : [One, Needs, Two],
+            offRecordOf: _ =>
+            {
+                if (isShared)
+                    TestManifest.Write(_game.PathOf(One), other, kind: "shared", more: $"\"entryAssembly\": \"{One}.dll\"");
+                else
+                    TestManifest.Write(_game.PathOf(One), other, entryAssembly: One + ".dll");
+                return null;
+            },
+            hooks: CountTheClosed());
+
+        ScenesOnDisk.RunningIn(session).Should().Equal(Two);
+        KindsOf(session).Should().Equal((Needs, ModLeftOut.NeedsAnother), (One, ModLeftOut.Refused));
+        _closed.Should().Be(1);
+    }
+
+    /// <summary>The manifests of a batch are read before its first mod is loaded, and each one again at its load.</summary>
+    [Fact]
+    public void AFolderThatIsExchangedBetweenTheCheckAndTheLoad_IsRefused()
+    {
+        const string First = "tests.chosen.first";
+        _game.Write(First, typeof(ActsWhenItIsMade), typeof(ScenesOnDisk.BusySystem));
+        _game.Write(Bad, typeof(ScenesOnDisk.QuietEntry), [typeof(ScenesOnDisk.BusySystem)], needs: First);
+        ActsWhenItIsMade.Act = () => TestManifest.Write(_game.PathOf(Bad), "tests.good.other", entryAssembly: Bad + ".dll");
+
+        using EngineSession session = _game.Start(_bridge, [Bad, First], hooks: CountTheClosed());
+
+        AssertOnlyRefused(session, Bad);
+        ScenesOnDisk.RunningIn(session).Should().Equal(First);
+        _closed.Should().Be(1);
     }
 
     /// <summary>The refused mod had sent something at which a part of the scene broke.</summary>
@@ -191,19 +247,33 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
         ScenesOnDisk.RunningIn(session).Should().BeEquivalentTo(Base, User);
     }
 
-    [Fact]
-    public void AConflictWithAModThatCannotRunAnyway_CostsNothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AConflictWithAModThatCannotRunAnyway_CostsNothing(bool isBrokenInWhatItNeeds)
     {
+        const string Good = "tests.chosen.good";
+        const string Rival = "tests.chosen.rival";
+        const string Broken = "\"replaces\": [\"No.Such.System\"]";
         Type[] writes = [typeof(StartWithChosenModsTests.WritesTheHen)];
-        _game.Write(
-            Bad, typeof(ScenesOnDisk.QuietEntry), writes, needs: null, more: "\"replaces\": [\"No.Such.System\"]");
-        _game.Write("tests.chosen.good", typeof(ScenesOnDisk.QuietEntry), writes);
+        _game.Write(Good, typeof(ScenesOnDisk.QuietEntry), writes);
+        if (isBrokenInWhatItNeeds)
+        {
+            _game.Write(Bad, typeof(ScenesOnDisk.QuietEntry), [typeof(ScenesOnDisk.BusySystem)], needs: null, more: Broken);
+            _game.Write(Rival, typeof(ScenesOnDisk.QuietEntry), writes, needs: Bad);
+        }
+        else
+        {
+            _game.Write(Rival, typeof(ScenesOnDisk.QuietEntry), writes, needs: null, more: Broken);
+        }
 
-        using EngineSession session = _game.Start(_bridge, ["tests.chosen.good", Bad]);
+        using EngineSession session = _game.Start(_bridge, [Good, Rival]);
 
-        AssertOnlyRefused(session, Bad);
+        KindsOf(session).Should().Equal(isBrokenInWhatItNeeds
+            ? [(Bad, ModLeftOut.Refused), (Rival, ModLeftOut.NeedsAnother)]
+            : [(Rival, ModLeftOut.Refused)]);
         session.Start.LeftOut[0].Reason.Should().Contain("No.Such.System");
-        ScenesOnDisk.RunningIn(session).Should().Equal("tests.chosen.good");
+        ScenesOnDisk.RunningIn(session).Should().Equal(Good);
     }
 
     /// <summary>
@@ -253,6 +323,49 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
         ValidationWarning warning = session.Start.Warnings.Should().ContainSingle().Subject;
         (warning.ModId, warning.Kind).Should().Be((Bad, ValidationWarningKind.UnloadIncomplete));
         warning.Message.Should().Contain("not without a word");
+    }
+
+    /// <summary>A mod that is well is loaded by each try, and says the same at the end of each.</summary>
+    [Fact]
+    public void WhatTwoTriesLeftBehindAlike_IsInTheReportOnce()
+    {
+        const string Loud = "tests.chosen.a.loud";
+        _game.Write(Loud, typeof(ThrowsAtItsEnd), typeof(ScenesOnDisk.BusySystem));
+        foreach (string modId in new[] { Bad, Circle })
+            _game.Write(modId, typeof(ScenesOnDisk.QuietEntry), typeof(ScenesOnDisk.SystemThatCannotStart));
+
+        using EngineSession session = _game.Start(_bridge, [Loud, Bad, Circle], hooks: CountTheClosed());
+
+        _closed.Should().Be(2);
+        ScenesOnDisk.RunningIn(session).Should().Equal(Loud);
+        ValidationWarning warning = session.Start.Warnings.Should().ContainSingle().Subject;
+        (warning.ModId, warning.Kind).Should().Be((Loud, ValidationWarningKind.UnloadIncomplete));
+    }
+
+    /// <summary>
+    /// A static field of a library holds the mod. That is no leak: the library goes with the session, and the mod with it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AModThatOnlyItsLibraryHolds_IsNotNamedForItsMemory(bool isRefused)
+    {
+        const string Kept = "tests.chosen.kept";
+        TestManifest.Write(_game.PathOf(KeptByItsLibrary.Library), KeptByItsLibrary.Library, kind: "shared");
+        new WrittenAssembly(KeptByItsLibrary.Library).WithStaticField(KeptByItsLibrary.Holder, KeptByItsLibrary.Field)
+            .SaveTo(_game.PathOf(KeptByItsLibrary.Library));
+        _game.Write(
+            Kept, typeof(KeptByItsLibrary),
+            [isRefused ? typeof(ScenesOnDisk.SystemThatCannotStart) : typeof(ScenesOnDisk.BusySystem)],
+            needs: KeptByItsLibrary.Library);
+        EngineSession session = _game.Start(_bridge, [Kept], hooks: CountTheClosed());
+        _closed.Should().Be(isRefused ? 1 : 0);
+
+        SessionEnd end = session.Close();
+
+        session.Start.Warnings.Should().BeEmpty();
+        end.Warnings.Should().BeEmpty();
+        end.ModsThatKeptTheirMemory.Should().BeEmpty();
     }
 
     [Fact]
@@ -316,6 +429,53 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
         log.ToString().Should().Contain("[SHUTDOWN][ERROR]").And.Contain("the end went wrong");
     }
 
+    /// <summary>
+    /// The exception goes on at once and can end the process, so the line must be out by then. A stream that takes its
+    /// time shows it; with a fast one the line is out by chance.
+    /// </summary>
+    [Fact]
+    public void WhatACloseBehindAFailedStartThrew_IsOutBeforeTheExceptionGoesOn()
+    {
+        _game.Write(Bad, typeof(ScenesOnDisk.QuietEntry), typeof(ScenesOnDisk.SystemThatCannotStart));
+        var stream = new SlowStream();
+        string outByThen = "";
+
+        try
+        {
+            _game.Start(_bridge, hooks: new ShutdownTransactionHooks
+            {
+                Log = new EngineLog(() => TextWriter.Null, () => stream),
+                OnStep = step =>
+                {
+                    if (step == ShutdownStep.WorldDisposed)
+                        throw new InvalidOperationException("the end went wrong");
+                },
+            }, rootMods: Bad);
+        }
+        catch (InvalidOperationException)
+        {
+            outByThen = stream.Taken;
+        }
+
+        outByThen.Should().Contain("[SHUTDOWN][ERROR]").And.Contain("the end went wrong");
+    }
+
+    /// <summary>Takes a line only after a pause that is far shorter than the wait for a last word.</summary>
+    private sealed class SlowStream : TextWriter
+    {
+        private volatile string _taken = "";
+
+        public string Taken => _taken;
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void WriteLine(string? value)
+        {
+            Thread.Sleep(20);
+            _taken += value + "\n";
+        }
+    }
+
     private ShutdownTransactionHooks CountTheClosed() => new()
     {
         OnStep = step =>
@@ -369,9 +529,31 @@ public sealed class StartThatHasToGiveUpTests : IDisposable
         }
     }
 
+    public abstract class ActsWhenItIsMade : ScenesOnDisk.QuietEntry
+    {
+        internal static Action? Act { get; set; }
+
+        protected ActsWhenItIsMade() => Act?.Invoke();
+    }
+
     public abstract class ThrowsAtItsEnd : ScenesOnDisk.QuietEntry
     {
         public override void Unload() => throw new InvalidOperationException("not without a word");
+    }
+
+    /// <summary>Puts itself into a static field of the library that it needs.</summary>
+    public abstract class KeptByItsLibrary : ScenesOnDisk.QuietEntry
+    {
+        internal const string Library = "tests.lib.holds";
+        internal const string Holder = Library + ".Holder";
+        internal const string Field = "Kept";
+
+        public override void Initialize(IModApi api)
+        {
+            base.Initialize(api);
+            AssemblyLoadContext.GetLoadContext(GetType().Assembly)!.LoadFromAssemblyName(new AssemblyName(Library))
+                .GetType(Holder, throwOnError: true)!.GetField(Field)!.SetValue(null, this);
+        }
     }
 
     public abstract class SendsAndRegisters : ScenesOnDisk.QuietEntry

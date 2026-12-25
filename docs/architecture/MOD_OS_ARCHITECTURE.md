@@ -582,6 +582,7 @@ public sealed record PipelineResult(
     public IReadOnlyList<string> UnloadedAtFault { get; init; }      // what stage [-1] unloaded; empty when the manifests refused the batch
     public IReadOnlyList<string> ReleasedModIds { get; init; }       // what left behind the commit, in that order; empty on a refusal
     public bool WorldMayHaveChanged { get; init; }                   // a refusal at stage [8] or later
+    internal IReadOnlyDictionary<string, string> IdsByPath { get; init; }  // the id found in each folder of the batch that was read
 }
 ```
 
@@ -593,7 +594,7 @@ public sealed record PipelineResult(
 
 ### §8.5 `UnloadAll`
 
-`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, a dependent before what it depends on, otherwise the last loaded first (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods stay until `ReleaseShared` gives their context back (§5.2). The production caller of both is the shutdown transaction: `EngineSession.Close` calls `Pause`, `UnloadAll` and `ReleaseShared` in this order after the fence passes. The menu path does not use it: a commit that only takes out unloads mod by mod, and any other is one `Apply` (§9.2).
+`public IReadOnlyList<ValidationWarning> UnloadAll()` (`ModIntegrationPipeline.UnloadAll`) delegates to `UnloadMod` per active mod, a dependent before what it depends on, otherwise the last loaded first (snapshot-by-id through a non-inlined helper for GC-cleanliness) and, when no mod was active, still rebuilds the kernel-only graph with fresh metadata. Shared mods stay until `ReleaseShared` gives their context back (§5.2). The production caller of both is the shutdown transaction: `EngineSession.Close` calls `Pause`, `UnloadAll` and `ReleaseShared` in this order after the fence passes, and then `NameThoseStillInMemory`, which says whose memory has not come back. The menu path does not use it: a commit that only takes out unloads mod by mod, and any other is one `Apply` (§9.2).
 
 ---
 
@@ -693,12 +694,12 @@ A mod with `"hotReload": false` cannot be reloaded or disabled mid-session: `Tog
 
 **What a start loads.** `EngineComposer.CreateSession` loads the root mods in one batch; one that is refused is fatal. Behind them, and before the first tick, it loads the mods that the player has switched on, if it is given any, with what they need, as `StartChoice.Resolve` says (§9.2):
 
-- They come in one batch. A mod that an error names, by its id or its path, is refused, the choice is resolved anew without it, and the rest is applied again. A mod that lacks only a refused one is not refused itself; that holds for an optional dependency too: the mod is tried again without it. A conflict names two mods. It does not count against one whose rival has another fault, nor against one that the rival names among its dependencies, optional or not.
+- They come in one batch. A mod that an error names, by its id or its path, is refused, the choice is resolved anew without it, and the rest is applied again. A mod that lacks only a refused one is not refused itself; that holds for an optional dependency too: the mod is tried again without it. A conflict names two mods. One between mods of the batch counts only when no mod of the batch has a fault of another kind, because that one can keep the rival out; the next round finds it again. It never counts against a mod that the rival names among its dependencies, optional or not.
 - An error that names no mod makes the switched-on mods come one by one, each with what it needs, and then costs one of them.
 - A refusal at stage [8] or later (§8.2) has let code of a mod have the world, and one before that can have broken another mod by an event. In both cases the session is closed, what it had queued for the screen is dropped, and a new session is made without that mod. Nothing of a player is in the world yet.
 - A mod that is at fault before the first tick would be unloaded in silence by the next batch (stage [-1]). So a chosen one is refused with its fault as the reason. When a root mod broke after a chosen one had come in, that one is refused; when it broke by itself, no chosen mod is loaded, and each is named.
 - `StartReport.LeftOut` names each mod that was left out, with its kind (not on the disk, off after an error, refused, needs another one), the reason and the version. `StartReport.CameAlong` names what runs only because another mod needs it. `StartReport.Warnings` also holds what the tries that were given up may have left in the process. A chosen mod never keeps the scene from starting.
-- The folder of the mods is read once for a start. When the folder of a chosen mod holds another mod by the time it is loaded, the chosen one is refused and the session is made anew.
+- The folder of the mods is read once for a start. When the folder of a chosen mod holds another mod by the time it is loaded (`PipelineResult.IdsByPath`), the chosen one is refused and the session is made anew. The other errors of that batch count against nobody.
 - The root mods come first. So a root mod that names a chosen mod as an optional dependency starts without it, as if it were absent; no shipped root mod does (ledger F-120).
 
 `EngineComposer.Probe` asks what can be asked without a session: the native library, the folder of the mods, the root mods and the assemblies they need. `StartWithChosenModsTests` and `ScenesInARowTests` hold this.

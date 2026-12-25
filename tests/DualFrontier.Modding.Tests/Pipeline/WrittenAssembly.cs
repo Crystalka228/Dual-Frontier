@@ -56,6 +56,15 @@ internal sealed class WrittenAssembly
         return this;
     }
 
+    /// <summary>A public class with one public static field that takes anything.</summary>
+    internal WrittenAssembly WithStaticField(string name, string field)
+    {
+        TypeBuilder type = _module.DefineType(name, TypeAttributes.Public);
+        type.DefineField(field, typeof(object), FieldAttributes.Public | FieldAttributes.Static);
+        type.CreateType();
+        return this;
+    }
+
     /// <summary>A public unmanaged component with the fields.</summary>
     internal WrittenAssembly WithComponent(string name, out Type type, params Type[] fields)
     {
