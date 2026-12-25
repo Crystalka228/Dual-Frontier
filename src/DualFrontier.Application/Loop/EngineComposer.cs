@@ -121,6 +121,9 @@ internal static class EngineComposer
                 EngineLogLevel.Error, "shutdown",
                 $"The session of a start that failed was not closed to its end: {ExceptionText.Describe(ex)}",
                 mark: "[SHUTDOWN][ERROR]");
+
+            // The exception that goes on can end the process, and the line with it.
+            log.Flush();
         }
     }
 
