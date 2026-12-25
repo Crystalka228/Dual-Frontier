@@ -9507,3 +9507,93 @@ audit_trail:
     - F-115
     - F-118
     - F-119
+- id: EVT-2026-12-25-UI_2B1
+  date: 2026-12-25
+  event: >-
+    UI_1 stage 2, part B1 executed -- what the engine gives to a main menu. One process runs scene after
+    scene, a scene starts with the mods that the player chose and names those it left out, the mods can
+    be chosen where no scene runs, the settings are kept in a file, a planet can stand behind a frame,
+    and the development bridge serves a program without a scene.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-UI_2B1_BRIEF
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-DEVBRIDGE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-TOOLS-DEVBRIDGE
+  commits:
+    range: 4ff0629..(the closure commit carries this entry)
+    key_commits:
+    - 78c7b8c
+    - a39a9e2
+    - 1ba5fcd
+    - 2c5ed45
+    - a94398e
+    - e82045f
+    - a7d6e0b
+    - f65838d
+    - 1aa5e99
+    - 6119c4b
+    - 0a60dbf
+    - 4b84ac1
+    - 35aae14
+    - 7633234
+    - 0a84352
+    - 2b61f66
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23 to 2026-12-25: the main menu follows the mod menu and is
+    measured by what it proves for the engine (K-22 to K-24, K-31), its picture (K-38), the architecture
+    documents read first (K-42), merging this part alone (K-55). Rulings V-12 to V-20 and V-30 to V-35
+    are in the run home.
+
+
+    LAW. A mod is left out of a start only when it cannot start beside those that start, and of mods that
+    exclude each other all stay out, because only the player can say which. MOD_OS_ARCHITECTURE 1.12.0
+    holds it, and ENGINE_LIFECYCLE_AND_TRANSACTIONS 1.4.0 holds a process with several sessions.
+
+
+    LEDGER. F-120 and F-121 enter: a root mod starts without a chosen mod that it names as optional, and
+    the native registry of event types is not cleared between scenes. F-43 and F-98 have a dated line.
+
+
+    REVIEW. Four lenses read the four units: forty findings, all repaired but one that was void. Two
+    more read the repairs and gave nine: a mod that was well stayed out for a rival that could
+    not run, and the rows of the menu had become slow; repaired as well. The last one read those
+    repairs and gave one small finding, which stays: two mods whose folders change places during
+    a start are both refused.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0
+    errors; 14 test projects, 4056 total = 4049 passed + 0 failed + 7 skipped; native selftest
+    ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 155 passed
+    and 4 skipped, Core.Interop.Tests 277 passed.
+
+
+    LIVE. The published folder of this branch and the build of main, both on the graphics card and a
+    virtual display: at tick 5, at tick 300 and with the mod menu open no pixel differs, the
+    scene is healthy and stops cleanly. The planet was looked at in the pictures of its unit;
+    no program shows it yet.
+
+
+    FRICTION. Each exception to the order in which mods are blamed had made another one, for three rounds
+    of repairs. One rule in their place, tested over random worlds, left a single rare shape, which the last
+    round took out by making the rule wider and not by an exception.
+  cross_references:
+    ledger_rows:
+    - F-43
+    - F-98
+    - F-120
+    - F-121

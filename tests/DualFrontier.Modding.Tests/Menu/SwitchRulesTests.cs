@@ -156,6 +156,30 @@ public sealed class SwitchRulesTests
             new SwitchObstacle(SwitchObstacleKind.NeedsOtherVersion, Base, VersionConstraint.Parse("^2.0.0").ToString()));
     }
 
+    /// <summary>A chosen mod without a folder has no row, and yet the player can take it out.</summary>
+    [Fact]
+    public void AChosenModThatIsGone_IsNamed_AndCanBeTakenOut()
+    {
+        const string Runs = "tests.rules.runs";
+        using var menu = new DiskMenu();
+        menu.Start(MenuHarness.Manifest(Runs));
+        menu.Put(MenuHarness.Manifest(Mod));
+        menu.Controller.BeginEditing();
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.Toggled);
+        menu.Controller.ChosenButNotOnDisk.Should().BeEmpty();
+        menu.Rounds(2);
+
+        menu.Delete(Mod);
+        menu.Put(MenuHarness.Manifest(Runs, version: "1.1.0"));
+        menu.Rounds(2);
+
+        menu.Controller.GetEditableState().Should().NotContain(row => row.ModId == Mod);
+        menu.Controller.ChosenButNotOnDisk.Should().Equal(Mod);
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.Toggled);
+        menu.Controller.ChosenButNotOnDisk.Should().BeEmpty();
+        menu.Controller.Toggle(Mod).Should().Be(ToggleResult.UnknownMod);
+    }
+
     [Fact]
     public void AnAbsentOptionalDependency_IsNoObstacle()
     {

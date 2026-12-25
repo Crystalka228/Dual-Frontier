@@ -207,7 +207,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.4.1
+  version: 1.4.2
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -215,7 +215,7 @@ documents:
   title: Concurrency & Memory Model — owner threads, happens-before catalog, lock order, shutdown semantics (the A1 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 1.4.0 -> 1.4.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 1.4.1 -> 1.4.2. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A1 concurrency/memory model — thread census, owner-thread table, resource×operation matrix, 12-edge happens-before catalog, lock-order law, shutdown quiesce law, fault-crossing symmetry; §9.1/§9.3 conflicts already resolved in-corpus; the deferred-catch asymmetry and shutdown-fence items are the seeded engineering work orders.
 - register_id: DOC-A-CONTRACTS
@@ -303,7 +303,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -311,7 +311,7 @@ documents:
   title: Engine Lifecycle & Transactions — prepare/validate/quiesce/commit/reclaim/recover vocabulary, transition inventory, fault taxonomy (the A3+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.2.1 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A3+A8 transition/fault contract — seven-stage vocabulary, atomic-commit/best-effort-reclaim law, transition inventory, fault taxonomy; MOD_OS §9.1/§9.5 already carry its reconciliations (was N-8/N-9); the shutdown-transaction and Degraded-surface work orders are seeded in the ROADMAP engineering queue.
 - register_id: DOC-A-EVENT_BUS
@@ -538,7 +538,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.5.1
+  version: 1.6.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -546,7 +546,7 @@ documents:
   title: Identity & ABI Contract — identity registry table, version-0 resolution, C ABI protocol, error taxonomy (the A5+A6+A8 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 1.5.0 -> 1.5.1. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.5.1 -> 1.6.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A5+A6+A8 identity/ABI contract — identity registry (12 id spaces with per-row law), the version-0 resolution (highest-value single fix; ECS §5 defers here), C ABI protocol (negotiation, type/ownership/no-exception laws, pointer windows, thread affinity), df_status error taxonomy; the identity-versions surface and DFK-entity-identity rule are the seeded engineering work orders.
 - register_id: DOC-A-ISOLATION
@@ -821,7 +821,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.2.0
+  version: 1.2.1
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -832,7 +832,7 @@ documents:
   last_modified_commit: 6a67da5
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 - register_id: DOC-A-MOD_OS
@@ -869,7 +869,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.11.0
+  version: 1.12.0
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -881,7 +881,7 @@ documents:
   - DOC-A-ISOLATION
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 1.10.0 -> 1.11.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.11.0 -> 1.12.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Merged successor of DOC-A-MOD_OS + DOC-A-MOD_PIPELINE + DOC-A-ISOLATION per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM: one unload chain, one fault timing, one capability grammar, 15-member ValidationErrorKind; commit/reclaim split per the ENGINE_LIFECYCLE draft.'
 - register_id: DOC-A-MOD_PIPELINE
@@ -1042,7 +1042,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.0.7
+  version: 2.0.8
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -1050,7 +1050,7 @@ documents:
   title: Resource Ownership & Lifetime — ownership tree, per-resource lifetime table, dispose law (the A2 contract)
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- PATCH 2.0.6 -> 2.0.7. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: UI_2B1 2026-12-24 -- PATCH 2.0.7 -> 2.0.8. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A2 ownership/lifetime/dispose contract — the ownership tree, per-resource lifetime table, lease law, shutdown law S1–S8, deferred-reclamation split; §7.1-1 already resolved in-corpus (MOD_OS §9.1 adopted the logical/physical split); the G1–G6 shutdown-gap family is the seeded engineering work order.
 - register_id: DOC-A-SCHEDULER_ARCHITECTURE
@@ -1139,16 +1139,16 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Time & Consistency Model — canonical time vocabulary, visibility table, determinism classes D0/D1/D2, RNG law (the A4 contract)
   last_modified_commit: b38d95a
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.
 - register_id: DOC-A-VANILLA_SEPARATION_MIGRATION_PLAN
@@ -1228,17 +1228,17 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 1.3.0
+  version: 1.4.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q3
   title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
   supersedes:
   - DOC-A-VULKAN_SUBSTRATE
   review_cadence: on-change+annual
-  last_review_date: 2026-12-23
-  last_review_event: UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_date: 2026-12-24
+  last_review_event: UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
   provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 - register_id: DOC-B-BRIEF_TEMPLATE
@@ -1423,7 +1423,7 @@ documents:
   tier: 1
   lifecycle: LOCKED
   owner: Crystalka
-  version: 2.4.7
+  version: 2.4.8
   first_authored: 2026-07-15
   last_modified: 2026-12-24
   content_language: en
@@ -1431,7 +1431,7 @@ documents:
   title: Testing strategy
   review_cadence: on-change+annual
   last_review_date: 2026-12-24
-  last_review_event: PATCH 2.4.6 -> 2.4.7 2026-12-24 (UI_2A). The change history says what moved. No lifecycle transition (LOCKED).
+  last_review_event: PATCH 2.4.7 -> 2.4.8 2026-12-24 (UI_2B1). The change history says what moved. No lifecycle transition (LOCKED).
   reviewer: Crystalka
 - register_id: DOC-C-IDEAS_RESERVOIR
   path: docs/IDEAS_RESERVOIR.md
@@ -1465,7 +1465,7 @@ documents:
   next_review_due: 2027-Q2
   title: Findings ledger -- live rows
   review_cadence: on-closure+quarterly
-  last_review_event: 'UI_2A 2026-12-24: F-118 and F-119 received, each with a dated line of the repairs; F-58 and F-100 have a dated line; F-115 closed and moved to the archive.'
+  last_review_event: 'UI_2B1 2026-12-24: F-120 and F-121 received; F-43 and F-98 have a dated line.'
   last_review_date: 2026-12-24
   reviewer: Crystalka
 - register_id: DOC-C-LEDGER-ARCHIVE
@@ -1510,17 +1510,17 @@ documents:
   tier: 2
   lifecycle: Live
   owner: Crystalka
-  version: 2.6.0
+  version: 2.7.0
   first_authored: 2026-07-15
-  last_modified: 2026-12-24
+  last_modified: 2026-12-25
   content_language: en
   next_review_due: 2027-Q2
   title: Roadmap
   supersedes:
   - DOC-A-MIGRATION_PLAN
   review_cadence: on-closure+quarterly
-  last_review_date: 2026-12-24
-  last_review_event: UI_2A 2026-12-24 -- MINOR 2.5.0 -> 2.6.0. Stage 2 of UI_1 has four parts and the first is done; EQ-c has a place in the order; what the stubs stood for is listed for design; the size of the map becomes dynamic later.
+  last_review_date: 2026-12-25
+  last_review_event: UI_2B1 2026-12-25 -- MINOR 2.6.0 -> 2.7.0. Part B1 of stage 2 of UI_1 is done; B2 and C are left.
   reviewer: Crystalka
 - register_id: DOC-C-SECRET_SCANNING
   path: docs/SECRET_SCANNING.md
@@ -3647,6 +3647,21 @@ documents:
   title: 'UI_1, stage 2, part A -- a change of the mods is one transaction: the old version runs until the new one is proven'
   authored_by: Claude Opus (architect session)
   basis: 'operator, chat, 2026-12-24: rulings K-38 to K-42, K-47, K-48; design DESIGN.md with the reviews reports/D1.md and reports/D2.md and rulings V-12 to V-20 in /mnt/Work/Temporal/ui2-run/; facts read at 65b94a97'
+- register_id: DOC-D-UI_2B1_BRIEF
+  path: tools/briefs/UI_2B1_BRIEF.md
+  project: Dual Frontier
+  category: D
+  tier: 3
+  lifecycle: EXECUTED
+  owner: Volodymyr (Crystalka)
+  version: 1.0
+  first_authored: 2026-12-24
+  last_modified: 2026-12-25
+  content_language: en
+  next_review_due: 
+  title: 'UI_1, stage 2, part B1 -- what the engine gives to a main menu: scenes in a row, a start with chosen mods, settings, the planet, a bridge without a scene'
+  authored_by: Claude Opus (architect session)
+  basis: 'operator, chat, 2026-12-23 and 2026-12-24: rulings K-22 to K-24, K-31, K-38, K-42; design DESIGN.md with the reviews reports/D1.md and reports/D2.md and rulings V-12 to V-20 in /mnt/Work/Temporal/ui2-run/; facts read at 65b94a97'
 - register_id: DOC-D-V0_A
   path: tools/briefs/V0_A_EXECUTION_BRIEF.md
   project: Dual Frontier
@@ -5551,14 +5566,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: DualFrontier.Application module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the unused seam for input is gone.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: the settings of the player.'
 - register_id: DOC-F-SRC-APPLICATION-LOOP
   path: src/DualFrontier.Application/Loop/README.md
   project: Dual Frontier
@@ -5568,14 +5583,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-04-20
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: Application Loop submodule
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the hold of the mod menu, and what the start found; the focus holds the pause.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: one session after another, a start with chosen mods, what the end reports, the fourth owner of the pause.'
 - register_id: DOC-F-SRC-APPLICATION-MODDING
   path: src/DualFrontier.Application/Modding/README.md
   project: Dual Frontier
@@ -5592,7 +5607,7 @@ documents:
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a change of the mods is one transaction over the units of the loads; the look for a newer version; whose mark of a reload goes with which.'
+  last_review_event: 'UI_2B1 2026-12-24: the choice of mods where no scene runs, and what a start makes of it; the shared context goes with the session.'
 - register_id: DOC-F-SRC-COMPONENTS
   path: src/DualFrontier.Components/README.md
   project: Dual Frontier
@@ -5687,14 +5702,14 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-12-23
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 
   title: DualFrontier.DevBridge module
   review_cadence: on-source-commit+quarterly
   reviewer: Crystalka
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, scene after scene, and a first scene that never ran.'
 - register_id: DOC-F-SRC-EVENTS
   path: src/DualFrontier.Events/README.md
   project: Dual Frontier
@@ -5806,15 +5821,15 @@ documents:
   owner: Crystalka
   version: Live
   first_authored: 2026-05-18
-  last_modified: 2026-12-23
+  last_modified: 2026-12-24
   content_language: en
   next_review_due: 2027-Q2
   title: DualFrontier.Runtime — module doc
   review_cadence: phase-led
   reviewer: Crystalka
   provenance_note: 'Enrolled at CORPUS_CLOSURE_INVERSION_B CD2 per the ratified Cascade-B orphan triage (REGISTER_INVERSION_A_MEASURE_REPORT §4, verdict: enroll F/4); real git provenance.'
-  last_review_date: 2026-12-23
-  last_review_event: 'UI_1 2026-12-23: the log of the host; keys by their place; views over the sprites, and shaders built where the compiler is.'
+  last_review_date: 2026-12-24
+  last_review_event: 'UI_2B1 2026-12-24: a planet behind the sprites.'
 - register_id: DOC-F-SRC-RUNTIME-COMPUTE
   path: src/DualFrontier.Runtime/Compute/MODULE.md
   project: Dual Frontier
@@ -5917,7 +5932,7 @@ documents:
   title: DevBridge client, command line and server module
   review_cadence: on-source-commit+quarterly
   last_review_date: 2026-12-24
-  last_review_event: 'UI_2A 2026-12-24: a start can name the build, and says which Launcher it took.'
+  last_review_event: 'UI_2B1 2026-12-24: a start into the main menu and its check, the scene beside the tick of a run, settings apart from those of the user.'
   reviewer: Crystalka
 - register_id: DOC-F-TOOLS-FONT_ATLAS
   path: tools/font-atlas/MODULE.md
@@ -17095,3 +17110,71 @@ audit_trail:
     - F-115
     - F-118
     - F-119
+- id: EVT-2026-12-25-UI_2B1
+  date: 2026-12-25
+  event: UI_1 stage 2, part B1 executed -- what the engine gives to a main menu. One process runs scene after scene, a scene starts with the mods that the player chose and names those it left out, the mods can be chosen where no scene runs, the settings are kept in a file, a planet can stand behind a frame, and the development bridge serves a program without a scene.
+  event_type: execution_milestone
+  documents_affected:
+  - DOC-C-LEDGER
+  - DOC-C-ROADMAP
+  - DOC-A-CONCURRENCY_AND_MEMORY_MODEL
+  - DOC-A-ENGINE_LIFECYCLE_AND_TRANSACTIONS
+  - DOC-A-IDENTITY_AND_ABI_CONTRACT
+  - DOC-A-MODDING_V2
+  - DOC-A-MOD_OS_ARCHITECTURE
+  - DOC-A-RESOURCE_OWNERSHIP_AND_LIFETIME
+  - DOC-A-TIME_AND_CONSISTENCY_MODEL
+  - DOC-A-VULKAN_SUBSTRATE_V2
+  - DOC-B-TESTING_STRATEGY
+  - DOC-D-UI_2B1_BRIEF
+  - DOC-F-SRC-APPLICATION
+  - DOC-F-SRC-APPLICATION-LOOP
+  - DOC-F-SRC-APPLICATION-MODDING
+  - DOC-F-SRC-DEVBRIDGE
+  - DOC-F-SRC-RUNTIME
+  - DOC-F-TOOLS-DEVBRIDGE
+  commits:
+    range: 4ff0629..(the closure commit carries this entry)
+    key_commits:
+    - 78c7b8c
+    - a39a9e2
+    - 1ba5fcd
+    - 2c5ed45
+    - a94398e
+    - e82045f
+    - a7d6e0b
+    - f65838d
+    - 1aa5e99
+    - 6119c4b
+    - 0a60dbf
+    - 4b84ac1
+    - 35aae14
+    - 7633234
+    - 0a84352
+    - 2b61f66
+  governance_impact: >
+    RATIFICATION. Operator, chat, 2026-12-23 to 2026-12-25: the main menu follows the mod menu and is measured by what it proves for the engine (K-22 to K-24, K-31), its picture (K-38), the architecture documents read first (K-42), merging this part alone (K-55). Rulings V-12 to V-20 and V-30 to V-35 are in the run home.
+
+
+    LAW. A mod is left out of a start only when it cannot start beside those that start, and of mods that exclude each other all stay out, because only the player can say which. MOD_OS_ARCHITECTURE 1.12.0 holds it, and ENGINE_LIFECYCLE_AND_TRANSACTIONS 1.4.0 holds a process with several sessions.
+
+
+    LEDGER. F-120 and F-121 enter: a root mod starts without a chosen mod that it names as optional, and the native registry of event types is not cleared between scenes. F-43 and F-98 have a dated line.
+
+
+    REVIEW. Four lenses read the four units: forty findings, all repaired but one that was void. Two more read the repairs and gave nine: a mod that was well stayed out for a rival that could not run, and the rows of the menu had become slow; repaired as well. The last one read those repairs and gave one small finding, which stays: two mods whose folders change places during a start are both refused.
+
+
+    GATES. Once, over the last code commit, with both folders published first: build 0 warnings, 0 errors; 14 test projects, 4056 total = 4049 passed + 0 failed + 7 skipped; native selftest ALL PASSED in both forms; validate --armed exit 0. With the bridge: DevBridge.Tests 155 passed and 4 skipped, Core.Interop.Tests 277 passed.
+
+
+    LIVE. The published folder of this branch and the build of main, both on the graphics card and a virtual display: at tick 5, at tick 300 and with the mod menu open no pixel differs, the scene is healthy and stops cleanly. The planet was looked at in the pictures of its unit; no program shows it yet.
+
+
+    FRICTION. Each exception to the order in which mods are blamed had made another one, for three rounds of repairs. One rule in their place, tested over random worlds, left a single rare shape, which the last round took out by making the rule wider and not by an exception.
+  cross_references:
+    ledger_rows:
+    - F-43
+    - F-98
+    - F-120
+    - F-121

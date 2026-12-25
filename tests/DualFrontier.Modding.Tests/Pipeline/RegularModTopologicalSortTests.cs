@@ -127,9 +127,12 @@ public sealed class RegularModTopologicalSortTests
         sorted.Should().BeEmpty();
         cycleErrors.Should().HaveCount(3);
         cycleErrors.Should().OnlyContain(e => e.Kind == ValidationErrorKind.CyclicDependency);
-        cycleErrors.Should().Contain(e => e.ModId == "tests.regular.a");
-        cycleErrors.Should().Contain(e => e.ModId == "tests.regular.b");
-        cycleErrors.Should().Contain(e => e.ModId == "tests.regular.c");
+        cycleErrors.Should().Contain(e =>
+            e.ModId == "tests.regular.a" && e.Message.Contains("with: tests.regular.b, tests.regular.c. "));
+        cycleErrors.Should().Contain(e =>
+            e.ModId == "tests.regular.b" && e.Message.Contains("with: tests.regular.a, tests.regular.c. "));
+        cycleErrors.Should().Contain(e =>
+            e.ModId == "tests.regular.c" && e.Message.Contains("with: tests.regular.a, tests.regular.b. "));
     }
 
     [Fact]

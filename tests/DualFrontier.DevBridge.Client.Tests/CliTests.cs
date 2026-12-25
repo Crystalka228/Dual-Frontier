@@ -25,13 +25,13 @@ public sealed class CliTests
         (int exit, string output) = await cli.RunAsync("start", "--paused");
         exit.Should().Be(0, output);
         First(output).Should().Be("AS INTENDED: the engine runs on a virtual display, paused at tick 7");
-        output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.1");
+        output.Should().Contain("display: :7, the software driver").And.Contain("contract 1.2");
         ProcessIdentity?[] processes = cli.Processes();
         FakeLaunch.Alive(processes).Should().HaveCount(3);
 
         (exit, output) = await cli.RunAsync("status");
         exit.Should().Be(0, output);
-        output.Should().Contain("health normal").And.Contain("mod.core 1.0.0 active").And.Contain("phase 0  Needs");
+        output.Should().Contain("scene 1 runs: tick 7, paused, health normal\n").And.Contain("mod.core 1.0.0 active").And.Contain("phase 0  Needs");
 
         (exit, output) = await cli.RunAsync("shot", "--out", "before.png");
         exit.Should().Be(0, output);
@@ -228,6 +228,89 @@ public sealed class CliTests
         exit.Should().Be(1, output);
         First(output).Should().Be("BREAKAGE: the picture stayed the same although a change was announced");
         (await cli.RunAsync("compare", "a.png", "none.png")).Exit.Should().Be(2);
+    }
+
+    [UnixFact]
+    public async Task AStartIntoTheMenu_IsNotAskedForItsPause_AndSaysSo()
+    {
+        using CliHarness cli = new();
+
+        (int exit, string output) = await cli.RunAsync("start", "--menu", "--paused");
+
+        exit.Should().Be(0, output);
+        First(output).Should().Be(
+            "AS INTENDED: the engine runs on a virtual display, in its main menu; no scene runs, so its pause was " +
+            "not checked: it holds the first scene at tick 0");
+        cli.Launch.Seen.Should().Contain(" --dev-bridge-paused --dev-bridge-menu\n");
+        cli.Engine.Requests.Should().NotContain(request => request.Op == DevBridgeOp.SimState);
+
+        (exit, output) = await cli.RunAsync("status");
+        exit.Should().Be(0, output);
+        output.Should().Contain("no scene runs, 0 started so far, health normal\n");
+        JsonElement scene = (await cli.JsonAsync(0, "status")).GetProperty("result").GetProperty("scene");
+        scene.GetProperty("running").GetBoolean().Should().BeFalse();
+        scene.GetProperty("started").GetInt32().Should().Be(0);
+        (exit, output) = await cli.RunAsync("step");
+        exit.Should().Be(2, output);
+        output.Should().Contain("No scene runs");
+        (exit, output) = await cli.RunAsync("stop");
+        exit.Should().Be(0, output);
+    }
+
+    [UnixFact]
+    public async Task AStartIntoTheMenuWithoutAPause_DoesNotSpeakOfOne()
+    {
+        using CliHarness cli = new();
+
+        (int exit, string output) = await cli.RunAsync("start", "--menu");
+
+        exit.Should().Be(0, output);
+        First(output).Should().Be("AS INTENDED: the engine runs on a virtual display, in its main menu");
+        (await cli.RunAsync("stop")).Exit.Should().Be(0);
+    }
+
+    /// <summary>An engine that took the flag proves nothing by that.</summary>
+    [UnixFact]
+    public async Task AStartIntoTheMenuThatFindsAScene_IsABreakage_AndLeavesNoEngine()
+    {
+        using CliHarness cli = new();
+        cli.Script(engine => engine.InMenu = false);
+
+        (int exit, string output) = await cli.RunAsync("start", "--menu");
+
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine runs a scene and not its main menu, which it was asked for");
+        output.Should().Contain("scene 1 runs, at tick 7");
+        File.Exists(cli.File("engine.json")).Should().BeFalse();
+    }
+
+    [UnixFact]
+    public async Task AStartIntoTheMenuThatWillNotSayWhereItIs_IsABreakage()
+    {
+        using CliHarness cli = new();
+        cli.Script(engine => engine.On(
+            DevBridgeOp.Status, (request, connection) => connection.Refuse(request, DevBridgeStatus.ErrUnsupported, "no")));
+
+        (int exit, string output) = await cli.RunAsync("start", "--menu");
+
+        exit.Should().Be(1, output);
+        First(output).Should().Be("BREAKAGE: the engine runs and does not say whether it is in its main menu");
+    }
+
+    [UnixFact]
+    public async Task ARunOfSeveralScenes_EndsAtTheTickOfTheLastOne()
+    {
+        using CliHarness cli = new();
+        await cli.StartAsync();
+        cli.Engine.Tick = 1000;
+        (await cli.RunAsync("status")).Exit.Should().Be(0);
+        cli.Engine.Scene = 2;
+        cli.Engine.Tick = 5;
+
+        (int exit, string output) = await cli.RunAsync("stop");
+
+        exit.Should().Be(0, output);
+        output.Should().Contain("where: the whole run, up to tick 5 of the last scene\n");
     }
 
     [UnixFact]

@@ -1,7 +1,7 @@
 namespace DualFrontier.Application.Modding;
 
 /// <summary>
-/// Outcome of <see cref="ModMenuController.Toggle"/> and <see cref="ModMenuController.Reload"/>. Only
+/// Outcome of <see cref="IModMenu.Toggle"/> and <see cref="IModMenu.Reload"/>. Only
 /// <see cref="Toggled"/> changed the choice. The row of the mod says more about a refusal
 /// (<see cref="EditableModInfo.Switch"/>).
 /// </summary>
@@ -18,7 +18,7 @@ public enum ToggleResult
 
     /// <summary>
     /// The mods directory holds the id more than once and none of them is active, so there is no one mod
-    /// to put in. <see cref="ModMenuController.DiscoveryProblems"/> names the directories.
+    /// to put in. <see cref="IModMenu.DiscoveryProblems"/> names the directories.
     /// </summary>
     RejectedRepeatedId,
 

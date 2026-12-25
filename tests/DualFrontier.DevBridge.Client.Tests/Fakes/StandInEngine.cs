@@ -66,7 +66,8 @@ internal sealed class StandInEngine : IDisposable
         "if [[ -s $d/exit ]]; then end; fi\n" +
         "if [[ -e $d/ignore-term ]]; then trap '' TERM INT; fi\n" +
         "{ echo \"DISPLAY=$DISPLAY\"; echo \"LVP=${VK_LOADER_DRIVERS_SELECT-unset}\"; " +
-        "echo \"SW=${MESA_VK_WSI_DEBUG-unset}\"; echo \"WAYLAND=${WAYLAND_DISPLAY-unset}\"; echo \"ARGS=$*\"; } >\"$d/seen\"\n" +
+        "echo \"SW=${MESA_VK_WSI_DEBUG-unset}\"; echo \"WAYLAND=${WAYLAND_DISPLAY-unset}\"; " +
+        "echo \"CONFIG=${XDG_CONFIG_HOME-unset}\"; echo \"ARGS=$*\"; } >\"$d/seen\"\n" +
         "printf '%s\\n' \"$@\" >\"$d/args.partial\"; mv \"$d/args.partial\" \"$d/args\"\n" +
         "while [[ ! -s $d/exit ]]; do sleep 0.05; done\n" +
         "end\n");
@@ -119,7 +120,8 @@ internal sealed class StandInEngine : IDisposable
             {
                 before?.Dispose();
                 bridge.Quit = () => Exit(0);
-                bridge.Paused = arguments.Contains("--dev-bridge-paused") ? 1 : 0;
+                bridge.InMenu = arguments.Contains("--dev-bridge-menu");
+                bridge.Paused = !bridge.InMenu && arguments.Contains("--dev-bridge-paused") ? 1 : 0;
                 prepare?.Invoke(bridge);
                 _bridge = bridge;
             });

@@ -296,6 +296,54 @@ public sealed class EngineComposerIntegrationTests
             .Which.DeveloperHint.Should().Contain("dotnet build DualFrontier.sln");
     }
 
+    /// <summary>
+    /// The host asks before it opens a window, so the answer has to be that of the start, word for word.
+    /// </summary>
+    [Fact]
+    public void Probe_RefusesWhatTheStartWouldRefuse_WithoutASession()
+    {
+        using var d = Distribution.WithModsDirectory();
+        AssertSameRefusal("dualfrontier.absent");
+
+        d.WriteManifestOnlyMod("needy", "tests.composer.needy");
+        AssemblyFile.Write(Path.Combine(d.ModsRoot, "needy", "tests.composer.needy.dll"), "Df.Test.Absent");
+        AssertSameRefusal("dualfrontier.absent");
+        AssertSameRefusal("tests.composer.needy");
+
+        d.WriteManifestOnlyMod("copy-of-needy", "tests.composer.needy");
+        AssertSameRefusal("tests.composer.needy");
+
+        void AssertSameRefusal(string rootMod)
+        {
+            Action probe = () => EngineComposer.Probe(Manifest(rootMod), d.Root);
+            Action start = () => Compose(d, bridge: null, rootMod);
+            string refusal = start.Should().Throw<CannotStartException>().Which.Message;
+            probe.Should().Throw<CannotStartException>().Which.Message.Should().Be(refusal);
+        }
+    }
+
+    [Fact]
+    public void Probe_RefusesANativeLibraryOfAnotherVersion()
+    {
+        using var d = Distribution.WithModsDirectory();
+
+        Action probe = () => EngineComposer.Probe(Manifest(), d.Root, abiVersion: () => int.MaxValue);
+
+        probe.Should().Throw<BootstrapFailedException>();
+    }
+
+    [Fact]
+    public void Probe_FindsNothingAgainstAGameThatStarts()
+    {
+        using var d = Distribution.WithModsDirectory();
+        d.CopyDeployedFixture(ScenarioAssembly);
+        d.WriteManifestOnlyMod("optional", "tests.composer.optional");
+
+        Action probe = () => EngineComposer.Probe(Manifest(ScenarioModId), d.Root);
+
+        probe.Should().NotThrow("a mod that no root mod is, is none of its business");
+    }
+
     [Fact]
     public void CreateSession_NamesTheOneRootModThatIsAbsent()
     {

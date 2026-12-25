@@ -51,7 +51,7 @@ internal enum ModMenuState
 /// <see cref="DiscoveryProblems"/> says what is missing and why.
 /// </para>
 /// </summary>
-internal sealed class ModMenuController
+internal sealed class ModMenuController : IModMenu
 {
     private readonly ModIntegrationPipeline _pipeline;
     private readonly IModDiscoverer _discoverer;
@@ -118,6 +118,12 @@ internal sealed class ModMenuController
     public IReadOnlyList<ModDiscoveryProblem> DiscoveryProblems
         => _choice?.Discovery.Problems ?? Array.Empty<ModDiscoveryProblem>();
 
+    /// <summary>
+    /// The mods that are chosen, do not run and are gone from the disk. A commit warns of them and goes on without them.
+    /// Empty without a session.
+    /// </summary>
+    public IReadOnlyList<string> ChosenButNotOnDisk => _choice?.ChosenButNotOnDisk ?? Array.Empty<string>();
+
     /// <summary>Where the commit is; null when none runs.</summary>
     public CommitProgress? Progress => _commit?.Progress;
 
@@ -125,6 +131,9 @@ internal sealed class ModMenuController
     /// The result of the last commit, until the next one or the next session begins; null when there is none.
     /// </summary>
     public CommitResult? LastCommit { get; private set; }
+
+    /// <summary>Always true: a commit changes the mods of the pipeline.</summary>
+    public bool RunsAScene => true;
 
     /// <summary>
     /// Asks for a session with the active mods as the choice. The simulation is held at once, and the session
@@ -428,12 +437,13 @@ internal sealed class ModMenuController
             return ToggleResult.NoSession;
         if (_state != ModMenuState.Editing)
             return ToggleResult.Busy;
-        if (_choice!.Knows(modId))
+        if (_choice!.HasSwitch(modId))
             return null;
         return _choice.IsRepeated(modId) ? ToggleResult.RejectedRepeatedId : ToggleResult.UnknownMod;
     }
 
-    private static ToggleResult ResultOf(ModSwitch judged, bool withOthers)
+    /// <summary>The answer of a menu to a switch or a reload that was judged.</summary>
+    internal static ToggleResult ResultOf(ModSwitch judged, bool withOthers)
     {
         if (judged.IsPossible)
             return judged.Others.Count == 0 || withOthers ? ToggleResult.Toggled : ToggleResult.NeedsOthers;

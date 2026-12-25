@@ -5,17 +5,17 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.0
+version: 1.4.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Vulkan Substrate (V) (authored rework; string-id ABI corrected, device-lost fail-fast v1)
 supersedes:
 - DOC-A-VULKAN_SUBSTRATE
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 1.2.2 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Successor of DOC-A-VULKAN_SUBSTRATE per EVT-2026-07-15-CORPUS_REWORK_R3_SUBSTRATE; predecessor supersession chain (G-series/GODOT/VISUAL_ENGINE) untouched on the historical entry.
 ---
@@ -147,6 +147,8 @@ src/
       UiAtlas.cs / UiFace.cs / UiAssets.cs / UiDrawList.cs / UiInstance.cs / UiRun.cs
       UiRenderer.cs / UiDeviceState.cs / VulkanUiPipeline.cs             // the side of the card
 
+    Backdrop/  PlanetBackdrop.cs / PlanetConstants.cs                  // the planet behind the sprites (§2.10)
+
     Assets/  PngDecoder.cs / PngEncoder.cs / PngCrc32.cs / PngImage.cs / PngChunk.cs / PngDecoderException.cs
              AssetManager.cs / AssetPath.cs
     Diagnostic/  ValidationLog.cs      // the ONLY diagnostic type; no FrameTimer/DebugOverlay (§1.6)
@@ -173,6 +175,7 @@ tools/
     noop.comp                          //   V0 empty-dispatch test shader
     diffusion.comp                     //   V1 substrate shader   (no wave.comp — V2 not on disk)
     ui.vert / ui.frag                  //   views over the sprites
+    planet.frag / sky.frag             //   the planet behind them, with clearcolor.vert
   font-atlas/                          // bakes assets/fonts/ui.dfatlas from the fonts beside it (MODULE.md)
   glslangValidator.exe                 // committed Khronos compiler (build-time)
   scaffold-runtime.ps1                 // idempotent runtime-directory materializer
@@ -200,7 +203,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 ### 1.3 Module map and dependency rules
 
-**`DualFrontier.Runtime` (top-level facade).** Generic 2D Vulkan substrate — window management, instance/device/queues, rendering primitives, batched sprite rendering, texture loading, input events, compute pipeline plumbing, scalar-field compute primitives. Knows nothing of Domain gameplay. Public surface via `Runtime.cs`: `Create(RuntimeOptions)` (full composition with fail-safe disposal + the К-L19 and F06 gates), `Window`/`InputQueue`, frame recording (`RecordSpritesFrame` batched Camera2D-driven production path; `BeginRenderPassForSprites`/`EndSpriteRenderPass` for a caller that fills the frame's one batch itself; `RecordSpriteFrame` for a single sprite), `RecreateFramebuffersForSwapchain`, compute (`ComputePipelines` registry property, `CreateFieldStorageBinding(NativeWorld)`, `CreateV1DiffusionPipeline(...)`).
+**`DualFrontier.Runtime` (top-level facade).** Generic 2D Vulkan substrate — window management, instance/device/queues, rendering primitives, batched sprite rendering, texture loading, input events, compute pipeline plumbing, scalar-field compute primitives. Knows nothing of Domain gameplay. Public surface via `Runtime.cs`: `Create(RuntimeOptions)` (full composition with fail-safe disposal + the К-L19 and F06 gates), `Window`/`InputQueue`, frame recording (`RecordSpritesFrame` batched Camera2D-driven production path; `BeginRenderPassForSprites`/`EndSpriteRenderPass` for a caller that fills the frame's one batch itself; `RecordSpriteFrame` for a single sprite), `CreatePlanetBackdrop` (§2.10), `RecreateFramebuffersForSwapchain`, compute (`ComputePipelines` registry property, `CreateFieldStorageBinding(NativeWorld)`, `CreateV1DiffusionPipeline(...)`).
 
 **Sub-modules.**
 
@@ -211,6 +214,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 - `Compute` — compute pipeline, descriptors, dispatch wrapper, native pipeline registration (`FieldStorageBinding`), the shipped V1 primitive. Shares the one `VkInstance`/`VkDevice` with `Graphics`.
 - `Sprite` — atlas-based batched 2D rendering; `SpriteRenderer` (`BeginFrame`/`Submit`/`EndFrame`), `TileMap`, `Camera2D`.
 - `Ui` — an `IUiView` drawn over the sprites on an `IUiCanvas`: shapes, text, a clip area (§2.9). It knows no screen and no mod.
+- `Backdrop` — a planet behind the sprites (§2.10). It uses the units and the colour rule of `Ui`.
 - `Assets` — manual PNG decoder + asset path resolution (§2.7).
 - `Diagnostic` — `ValidationLog` only: a thread-safe ring buffer (1024-message cap) receiving validation-layer callbacks from any driver thread; its `ErrorCount == 0` is the smoke-test exit criterion (`Diagnostic/ValidationLog.cs:1-16`).
 - `DualFrontier.Launcher` — production presentation host; composes the engine session (via `EngineComposer`, whose content arrives from the distribution manifest's root mods) with Runtime; owns "what to draw" (`SceneState` + `RenderCommandDispatcher`); §2.2–§2.4.
@@ -219,7 +223,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 
 - **Rule 1.** `DualFrontier.Runtime` MUST compile and pass tests without any reference to Domain gameplay projects. Its only permitted project reference is `DualFrontier.Core.Interop` (the native kernel bridge, required for K9 field binding). Verified: the csproj carries exactly that one reference (`src/DualFrontier.Runtime/DualFrontier.Runtime.csproj:8`).
 - **Rule 2.** Domain ↔ Runtime communication happens ONLY through the `DualFrontier.Launcher` host (consumer chain `PresentationBridge` drain → `RenderCommandDispatcher` → `SceneState` → `Runtime.RecordSpritesFrame`) and through the field/compute bridge (`DualFrontier.Core.Interop`, plus the `IModApi` v3 surface for mods when wired — §3). Domain knows nothing of Runtime; Runtime knows nothing of Domain gameplay.
-- **Rule 3.** Within Runtime, dependency direction respects layering: `Native.Win32`/`Native.Vulkan` → `Window`/`Input`/`Assets` → `Graphics` → `Compute` → `Sprite` → `Ui` → `Diagnostic` → `Runtime.cs` facade.
+- **Rule 3.** Within Runtime, dependency direction respects layering: `Native.Win32`/`Native.Vulkan` → `Window`/`Input`/`Assets` → `Graphics` → `Compute` → `Sprite` → `Ui` → `Backdrop` → `Diagnostic` → `Runtime.cs` facade.
 - **Rule 4.** No layer skipping (`Diagnostic` does not import `Native.Vulkan` directly; it goes through `Graphics`).
 - **Rule 5.** Runtime exposes a minimal public API; implementation details are `internal`. Vulkan/Win32 struct names keep canonical spec naming (`VkInstanceCreateInfo`, `WNDCLASSEX`); C# wrappers are Pascal-case per the coding-standards law.
 
@@ -234,6 +238,7 @@ The scaffolding generator `tools/scaffold-runtime.ps1` remains committed and ide
 | `noop.comp` | V0 empty-dispatch test shader |
 | `diffusion.comp` | V1 substrate shader (one template serving isotropic + anisotropic — §4.3) |
 | `ui.vert` / `ui.frag` | Views over the sprites: shapes and distance-field text, one instance for each primitive (§2.9) |
+| `planet.frag` / `sky.frag` | The planet, into its small picture; the sky with that picture in it, into the frame (§2.10). Both run behind `clearcolor.vert` and hold the same block of constants |
 
 `mods/Directory.Build.targets` copies each mod to the folders it is loaded from and rewrites `hotReload` in Release -- **no mod build compiles shaders today**. The production binary depends on `vulkan-1.dll`, the pre-compiled `.spv` files and `assets/fonts/ui.dfatlas`, without which the start is refused; no shader-compiler dependency ships.
 
@@ -248,6 +253,7 @@ Domain tests are untouched by substrate work (L10). The substrate's own suites, 
 - **Input:** `KeyPlaceTests`, `InputRouterTests`, `WindowEventDecodeTests`, and `XcbInputTests`, which moves the keyboard and the mouse of an X server of its own; `MenuFrameTests`: a frame goes on with the mod menu.
 - **Graphics:** marshalling/layout suites (`VulkanInstanceMarshallingTests`, `VulkanDeviceMarshallingTests`, `VulkanPipelineLayoutTests`, …), `HardwareCapabilityCheckTests`, `AsyncComputeQueueSelectionTests`, `ShaderCompilationTests`, `VulkanSwapchainTests`, `TextureUploaderTests`, `MemoryAllocatorTests`, `PerImageSemaphoresTests`, `DeviceLostTests`, `SwapchainUsageTests` (the create info, without a device), `ImageReadbackTests` (channel order for every readable format), per-wrapper lifecycle suites.
 - **Views:** `UiViewportTests`, `UiAtlasTests`, `UiFontsTests`, `UiDrawListTests` (no device), `UiRendererTests` (draws off screen, reads the pixels back and counts the allocated bytes), `ShaderSourceTests` (§1.4). `tests/Shared/RecordingCanvas.cs` records what a view draws.
+- **Backdrop:** `PlanetBackdropTests`: draws off screen and in a real window, reads the pixels back, counts the drawings and the allocated bytes, compares the constants of the two shaders, and asks the validation layer.
 - **Frame capture:** `LauncherCaptureTests` takes pictures from the real `LauncherRenderer` on a real window: the
   colours, the one buffer, a resize while a request waits, and a silent validation layer.
 - **Compute:** `ComputePipelineRegistrationTests` (register/dispatch round-trip), `FieldStorageBindingTests`, `DiffusionPushConstantsTests`, `V1DiffusionFactoryTests`, `V1DiffusionIntegrationTests`, and `V1DiffusionEquivalenceTests` — CPU oracle vs GPU output on synthetic grids, tolerance-bounded (§6.2). A V2 equivalence suite is bound to land with V2 (§6.4 law).
@@ -434,12 +440,21 @@ The V substrate (this document) and the native ECS kernel are two independent na
 `Runtime.Ui` draws an `IUiView`: `LauncherRenderer.Screen` names it, and null draws nothing. It draws in the render pass of the sprites, after them, with a pipeline of its own, so that neither the ambient tint nor the grouping by texture touches it.
 
 - **The contract.** A view draws on `IUiCanvas`: filled shapes with cut corners, borders, lines, text, one clip area. What is drawn later lies above. Lengths are in units of a design of 1280 by 720, which one factor scales to the window and which stands in the middle; `Window` is the whole window in these units. Edges go to whole pixels.
-- **When it draws.** The view is asked only when its `Revision` or the size of the window has changed. In between, its last instances are recorded again, and the frame allocates nothing for them. Each piece between two changes of the clip area is one draw call.
+- **When it draws.** The view is asked only when its `Revision` or the size of the window has changed, or when a frame without a view lay between. In between, its last instances are recorded again, and the frame allocates nothing for them. Each piece between two changes of the clip area is one draw call.
 - **Text** comes from one atlas of distances with one channel (`assets/fonts/ui.dfatlas`), so one size serves every size of text. Characters in a row that a face lacks are one empty box. It is baked offline from fonts under the Open Font License by `tools/font-atlas` and committed; the published game carries the licences.
 - **On the card.** Pipeline, atlas and one buffer of instances are made with the first view and kept until the runtime is disposed, because the allocator gives nothing back. The buffer is written after the fence of the last frame (§5.3); a new drawing over a recording that is not submitted throws.
 - **Loading.** The atlas and the two shaders are read on another thread while the game starts, and `LauncherRenderer.Initialize` waits for them, so a game without these files is refused at its start.
 - **Colour.** Colours are given in sRGB. On a swapchain that is not sRGB the shader of the views encodes them itself, and what is translucent comes out a little darker. The sprites have no such handling.
 - **Mapping.** `MemoryAllocator.Map` is the only place that maps memory. It maps a block once and keeps it mapped, because buffers that do not know each other share it.
+
+### 2.10 A planet behind the sprites
+
+`Runtime.RecordSpritesFrame` takes a `PlanetBackdrop` and draws it first in the pass of the sprites; without one the frame is what it was. The caller makes it with `Runtime.CreatePlanetBackdrop`, keeps it and disposes it before the runtime. No host makes one yet.
+
+- **Two passes.** The planet is costly and soft, the sky cheap and sharp. So the planet goes into a picture of 640 by 640 half floats, in a pass of its own before that of the sprites, and each frame draws the sky and that picture in it. The pass ends with the picture readable by a shader and with a dependency on the fragment shader that reads it (`VulkanRenderPass`, `sampledAfterwards`); the validation layer sees a missing dependency only with synchronization validation, which no suite run switches on.
+- **When it draws.** `Time` is the caller's, in seconds, and counts in steps of a twentieth. The picture is drawn anew when the step, the `Seed` or the size of the window has changed, so one time and one seed are one picture, and a time that stands costs the sky alone. A frame allocates nothing for it.
+- **The recording counts.** A frame that drew the picture has to be submitted, because later frames show it as it is. The picture is one, and one frame is in flight (§5.3), so the frame before has read it.
+- **Its place** is in the units of the views (§2.9), beside their texts, at every size of the window.
 
 ---
 
@@ -760,6 +775,7 @@ Amendments follow the «stop, escalate, lock» discipline: open an §8 row (or c
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | UI_2B1 (v1.3.0 -> v1.4.0 MINOR): §2.10, §1.2 to §1.5: a planet behind the sprites. §2.9: a frame without a view lets go of the last one. |
 | 2026-12-22 | REV_5A (CORPUS_REVISION_1) (v1.0.6 → v1.0.7 PATCH): §3.2 `IModApi.Fields` is not wired in production; the §3.2 mod census and the title say what is on disk; §3.3 pointer to the lifetime document. |
 | 2026-12-22 | REV_5B (CORPUS_REVISION_1) (v1.0.7 → v1.0.8 PATCH): §4.3 the kernel copies the diffusion result back into the primary buffer, so no `SwapBuffers` belongs between iterations. §0.2 row L3 counts 31 XCB declarations. §6.1 gives CPU reference kernels to the diffusion shader only. |
 | 2026-12-22 | REV_6 (CORPUS_REVISION_1) (v1.0.8 -> v1.0.9 PATCH): the notes on forward work point at the ROADMAP sections that hold it after the rewrite, V substrate and UI_1. Pointer correction only. |

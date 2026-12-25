@@ -226,7 +226,7 @@ public sealed class VerdictTests
     public void ADegradedEngine_SaysWhichModAndWhy()
     {
         EngineStatus status = new(
-            4, false, "degraded", [new HealthReason("mod", "mod.x", "bang", 3, "unload")], [], []);
+            4, false, "degraded", [new HealthReason("mod", "mod.x", "bang", 3, "unload")], [], [], new SceneState(true, 1));
 
         RunFailures.Degraded(status, "stop").Should().ContainSingle()
             .Which.Why.Should().Be("mod mod.x faulted at tick 3: bang");

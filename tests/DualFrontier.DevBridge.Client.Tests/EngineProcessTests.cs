@@ -43,6 +43,22 @@ public sealed class EngineProcessTests
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
+    /// <summary>An engine must neither read nor change the settings of whoever sits at the computer.</summary>
+    [UnixTheory]
+    [InlineData(null)]
+    [InlineData("of the test")]
+    public async Task TheEngine_KeepsTheFilesOfAPlayerInTheRun_UnlessAnotherFolderIsNamed(string? named)
+    {
+        using FakeLaunch fake = new();
+        string? home = named is null ? null : Path.Combine(fake.Directory, named);
+
+        EngineStart start = await fake.StartAsync(fake.Options() with { ConfigHome = home });
+
+        await using EngineRun run = start.Run!;
+        await using DevBridgeClient client = start.Client!;
+        fake.Seen.Should().Contain($"CONFIG={home ?? Path.Combine(run.Directory, "config")}\n");
+    }
+
     [UnixFact]
     public async Task TheRealCard_IsAskedForWithThePresentationPathItNeeds()
     {

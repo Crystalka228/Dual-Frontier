@@ -40,7 +40,8 @@ extern "C" {
  *     version. An index is used again after its entity dies, with another
  *     version, so the two together name one entity for ever.
  *   - A tick is one step of the simulation. A tick number in a reply is how many
- *     ticks have finished since the start: 0 before the first one.
+ *     ticks have finished since the start of the scene: 0 before the first one, and
+ *     while no scene runs.
  *   - JSON is used only where the answer is a tree. A reader ignores the keys it
  *     does not know.
  */
@@ -52,7 +53,7 @@ extern "C" {
  * (MAJOR << 16) | MINOR. The two sides work together when MAJOR is equal.
  */
 #define DF_DEVBRIDGE_VERSION_MAJOR 1
-#define DF_DEVBRIDGE_VERSION_MINOR 1
+#define DF_DEVBRIDGE_VERSION_MINOR 2
 
 /*
  * Status codes. 0 is success, a negative code is a mistake of the caller that
@@ -65,7 +66,7 @@ extern "C" {
 #define DF_ERR_SIZE_MISMATCH      -3   /* the request is not as long as the operation says */
 #define DF_ERR_UNSUPPORTED        -7   /* this provider does not have the operation */
 #define DF_ERR_INVALID_ARGUMENT   -8   /* a value outside its range, or a null pointer */
-#define DF_ERR_INVALID_STATE      -9   /* not possible now: a step while the simulation runs */
+#define DF_ERR_INVALID_STATE      -9   /* not possible now: a step while the simulation runs, or no scene runs */
 #define DF_COND_NOT_FOUND          1   /* no such entity, component or name */
 #define DF_COND_BUFFER_TOO_SMALL   3   /* *out_len holds the size that is needed */
 #define DF_COND_PENDING            5   /* not done and not started; ask again */
@@ -160,6 +161,14 @@ DF_API df_status df_devbridge_native_table(df_world_handle world,
  * DF_ERR_SIZE_MISMATCH, DF_ERR_INVALID_ARGUMENT for a null pointer,
  * DF_COND_BUFFER_TOO_SMALL and DF_FAIL_PROVIDER. "Status" below names what comes
  * on top of these and DF_OK.
+ *
+ * SCENES. An engine runs one scene at a time or none, as in its main menu, and
+ * can run one after the other; the connection stays. While none runs, the host
+ * answers every operation of the two groups of the simulation thread with
+ * DF_ERR_INVALID_STATE, and all others work. A request for that thread that nobody
+ * has begun when its scene ends gets the same answer; it did nothing. The hold of
+ * the bridge on the pause is the tool's and not the scene's: held at the end of
+ * one scene, it holds the next one ahead of its first tick.
  */
 #define DF_DEVBRIDGE_GROUP_MASK        0xFF00
 #define DF_DEVBRIDGE_GROUP_NATIVE_SIM  0x0100   /* native provider, simulation thread */
@@ -273,13 +282,17 @@ typedef struct {
     uint32_t abi_version;         /* df_abi_version of the loaded library */
     uint32_t process_id;
     uint32_t has_native_provider; /* 1, or 0 when the library was built without it: every
-                                     0x01xx operation is then DF_ERR_UNSUPPORTED */
+                                     0x01xx operation is then DF_ERR_UNSUPPORTED while a
+                                     scene runs */
 } df_devbridge_hello;
 
 /*
  * The state of the engine as a whole. It is a snapshot that other threads go on
  * changing; it also answers while the simulation thread is busy.
  * Request: none.  Reply: JSON, one object:
+ *   "scene"    {"running": true or false, "started": number}: whether a scene
+ *              runs, and how many have started, that one included. Without one
+ *              nothing is paused or degraded, and the lists are empty
  *   "tick"     number, the ticks finished
  *   "paused"   true or false
  *   "health"   "normal" or "degraded"
@@ -323,6 +336,7 @@ typedef struct {
  */
 #define DF_DEVBRIDGE_PAUSED_BY_BRIDGE 1
 #define DF_DEVBRIDGE_PAUSED_BY_ENGINE 2   /* the engine itself, as while mods are edited */
+#define DF_DEVBRIDGE_PAUSED_BY_SCREEN 8   /* a screen over the scene, as a pause menu; a step goes on under it */
 
 /*
  * Reads the time and the pause.
@@ -351,7 +365,7 @@ typedef struct {
  * A tick that throws ends the engine: the provider returns DF_FAIL_PROVIDER, the
  * host sends no reply, and the connection ends with the process.
  * Request: df_devbridge_sim_step_request.  Reply: df_devbridge_sim_state.
- * Status: DF_ERR_INVALID_STATE when the bridge does not hold the pause;
+ * Status: DF_ERR_INVALID_STATE also when the bridge does not hold the pause;
  * DF_COND_BUSY when the engine holds it too; DF_ERR_INVALID_ARGUMENT for 0 ticks
  * or more than DF_DEVBRIDGE_MAX_STEP_TICKS.
  */

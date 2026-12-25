@@ -13,7 +13,7 @@ namespace DualFrontier.Application.Modding;
 /// <summary>
 /// Loads mod assemblies and holds what it loaded, by mod id. A regular mod gets a collectible
 /// <see cref="ModLoadContext"/> of its own, so it can be unloaded without a restart. The shared mods
-/// live together in one <see cref="SharedModLoadContext"/> that never unloads
+/// live together in one <see cref="SharedModLoadContext"/>, and none of them leaves before the session ends
 /// (MOD_OS_ARCHITECTURE section 1.2, load graph invariants).
 ///
 /// <para>
@@ -280,6 +280,11 @@ public sealed class ModLoader
         _sharedLoaded.TryGetValue(id, out LoadedSharedMod? mod);
         return mod;
     }
+
+    /// <summary>
+    /// Forgets the shared mods, for the end of the session: a mod that is held here keeps the shared context alive.
+    /// </summary>
+    internal void ForgetShared() => _sharedLoaded.Clear();
 
     /// <summary>Test seam: takes in a mod that was built in memory.</summary>
     internal void RegisterLoaded(LoadedMod mod)

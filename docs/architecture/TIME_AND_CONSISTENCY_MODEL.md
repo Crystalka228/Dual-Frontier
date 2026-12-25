@@ -5,16 +5,16 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.3.0
+version: 1.4.0
 first_authored: 2026-07-15
-last_modified: 2026-12-23
+last_modified: 2026-12-24
 content_language: en
 next_review_due: 2027-Q3
 title: Time & Consistency Model — canonical time vocabulary, visibility table, determinism classes D0/D1/D2, RNG law (the A4 contract)
 last_modified_commit: b38d95a
 review_cadence: on-change+annual
-last_review_date: 2026-12-23
-last_review_event: 'UI_1 2026-12-23 -- MINOR 1.2.0 -> 1.3.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_date: 2026-12-24
+last_review_event: 'UI_2B1 2026-12-24 -- MINOR 1.3.0 -> 1.4.0. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: 'Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-DRAFTS_RATIFICATION (item [6]). The A4 time/consistency contract — canonical time vocabulary, visibility table, cross-boundary consistency rules, pause/save/load boundaries, determinism classes D0/D1/D2, RNG law; VULKAN §7.2 and the COMBO/FEEDBACK successors already defer to its vocabulary; the RNG service (four fixed-seed sites) is the seeded engineering work order.'
 ---
@@ -156,11 +156,11 @@ Reading rules for the table:
 
 ## 4. Pause, save, load boundaries
 
-### 4.1 Pause — three owners, two strengths
+### 4.1 Pause — four owners, two strengths
 
 - **Flag pause**: `GameLoop.SetPaused(true)` takes the hold of the engine on the pause; the in-flight tick completes, a catch-up batch ends with it, and the loop then sleeps without advancing. Fire-and-forget -- the caller gets no acknowledgement that the tick finished.
-- **Three owners**: the engine (the mod menu), the development bridge and the focus of the window hold the pause apart from each other. The simulation runs only while none does, and none can release another. The focus holds it from the loss of the focus to its return; a window that never had it holds nothing, and a game with an open bridge does not follow it.
-- **Acknowledged pause and step**: work posted to the simulation thread runs between two ticks (CONCURRENCY_AND_MEMORY_MODEL §4, edge 13). `GameLoop.PauseForBridge` called there answers when no tick is running. `GameLoop.Step(n)` then runs n ticks through the method the loop uses; it is refused unless the bridge holds the pause and the engine does not (the hold of the focus hinders no step), and ends early, between two ticks, only on a shutdown or when the engine takes the pause. It says nothing about pipeline slots and promises no replay (class D0).
+- **Four owners**: the engine (the mod menu), the development bridge, the focus of the window and a screen over the scene (`GameLoop.SetPausedByScreen`) hold the pause apart from each other. The simulation runs only while none does, and none can release another. The focus holds it from the loss of the focus to its return; a window that never had it holds nothing, and a game with an open bridge does not follow it. The hold of a screen is for one that is not the mod menu, such as a pause menu, from which the mod menu can open and close; as built no screen takes it.
+- **Acknowledged pause and step**: work posted to the simulation thread runs between two ticks (CONCURRENCY_AND_MEMORY_MODEL §4, edge 13). `GameLoop.PauseForBridge` called there answers when no tick is running. `GameLoop.Step(n)` then runs n ticks through the method the loop uses; it is refused unless the bridge holds the pause and the engine does not (the holds of the focus and of a screen hinder no step), and ends early, between two ticks, only on a shutdown or when the engine takes the pause. It says nothing about pipeline slots and promises no replay (class D0).
 - **Acknowledged quiesce** (K-L18): `SimulationStateController.PauseAsync → WaitForQuiescenceAsync(timeout)` (К-L18; THREADING §8). The native predicate is `df_pipeline_is_quiescent` — quiescent ⇔ every slot is `Empty` or `ReadableAsTail`, none `Dispatched`/`FenceCompleted` (`pipeline_slot.h:112-117`; consumed by the mod-unload primitive, `native/DualFrontier.Core.Native/src/mod_unload.cpp:65-67`; historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 41).
 - Pause converges naturally: sim completes the current tick, dispatches nothing new, pipeline depth absorbs already-dispatched work (VULKAN §7.1 (GPU save protocol); historical/KERNEL_FULL_NATIVE_SCHEDULER.md Item 34).
 - Mod load/unload requires acknowledged quiesce, never just the flag (K-L18 precondition: `sim_state == Paused && pipeline_slots_quiescent()`).
@@ -290,6 +290,7 @@ island to draw only from streams keyed to captured inputs, in a deterministic or
 
 | Version | Date | Change |
 |---|---|---|
+| **1.4.0** | 2026-12-24 | **MINOR -- UI_2B1.** §4.1: a screen over the scene is the fourth owner of the pause. |
 | **1.3.0** | 2026-12-23 | **MINOR -- UI_1.** §4.1: the focus of the window is the third owner of the pause. Row 12 and §7: input reaches an open screen and no system. |
 | **1.2.0** | 2026-12-23 | **MINOR -- DEVBRIDGE_1.** §4.1 and §4.3: the owners of the pause, the acknowledged pause and the step. |
 | **1.1.0** | 2026-12-22 | **MINOR -- LEDGER_1.** Section 6 is law for the engine-side random service and `MovementSystem`; the SDK member, the analyzer ban and the seed in the save header stay a proposal. Sections 4.3, 5 and 7 follow. Line numbers into source files that moved are gone; files and members are named. |

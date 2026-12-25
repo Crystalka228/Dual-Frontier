@@ -139,5 +139,5 @@ public sealed class ModManifest
     /// <see cref="RequiresContractsVersion"/> applies and is neither a version nor a caret constraint.
     /// </exception>
     public VersionConstraint EffectiveApiVersion =>
-        ApiVersion ?? VersionConstraint.Parse($"^{VersionConstraint.Parse(RequiresContractsVersion).Floor}");
+        ApiVersion ?? VersionConstraint.CaretFrom(VersionConstraint.Parse(RequiresContractsVersion).Floor);
 }

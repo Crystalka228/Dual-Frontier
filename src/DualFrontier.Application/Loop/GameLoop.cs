@@ -121,6 +121,11 @@ namespace DualFrontier.Application.Loop
         /// </summary>
         public void SetPausedByFocus(bool paused) => SetHold(PauseOwners.Focus, paused);
 
+        /// <summary>
+        /// Takes or releases the hold of a screen that stands over the scene, like <see cref="SetPaused"/> in all else.
+        /// </summary>
+        public void SetPausedByScreen(bool paused) => SetHold(PauseOwners.Screen, paused);
+
         /// <summary>Who holds the pause. Any thread may read it.</summary>
         public PauseOwners PauseOwners => _requests.PauseOwners;
 

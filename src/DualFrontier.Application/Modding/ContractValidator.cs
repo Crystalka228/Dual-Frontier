@@ -71,7 +71,7 @@ internal sealed class ContractValidator
         ValidateWriteWriteConflicts(mods, active, coreSystems, errors);
         ValidateRegularModContractTypes(mods, errors);
         ManifestRules.CheckDependencyVersions(added, staying, errors);
-        ValidateBridgeReplacements(mods, active, errors);
+        ValidateBridgeReplacements(mods, active, ContextsOf(mods, active, sharedMods, activeSharedMods), errors);
 
         if (kernelCapabilities is not null)
         {
@@ -433,6 +433,7 @@ internal sealed class ContractValidator
     private static void ValidateBridgeReplacements(
         IReadOnlyList<LoadedMod> mods,
         IReadOnlyList<LoadedMod> activeMods,
+        IReadOnlyCollection<AssemblyLoadContext> contexts,
         List<ValidationError> errors)
     {
         HashSet<string> disputed = ManifestRules.CheckReplacements(
@@ -453,7 +454,7 @@ internal sealed class ContractValidator
             if (disputed.Contains(fqn))
                 continue;
 
-            Type? targetType = ResolveTypeAcrossAssemblies(fqn);
+            Type? targetType = ResolveTypeIn(contexts, fqn);
             if (targetType is null)
             {
                 errors.Add(new ValidationError(
@@ -489,16 +490,46 @@ internal sealed class ContractValidator
     }
 
     /// <summary>
-    /// Finds a type by full name in every loaded assembly, because
-    /// <see cref="ModManifest.Replaces"/> does not say which assembly holds it.
+    /// The load contexts of the engine, of the active mods and of the batch, in this order. Not all of the process: one
+    /// of a mod that has left can still be in memory, also from an earlier session, and what it holds is not there for
+    /// this batch.
     /// </summary>
-    private static Type? ResolveTypeAcrossAssemblies(string fqn)
+    private static List<AssemblyLoadContext> ContextsOf(
+        IReadOnlyList<LoadedMod> mods,
+        IReadOnlyList<LoadedMod> activeMods,
+        IReadOnlyList<LoadedSharedMod>? sharedMods,
+        IReadOnlyList<LoadedSharedMod>? activeSharedMods)
     {
-        foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+        var contexts = new List<AssemblyLoadContext> { AssemblyLoadContext.Default };
+        foreach (IReadOnlyList<LoadedSharedMod>? shared in new[] { activeSharedMods, sharedMods })
         {
-            Type? t = asm.GetType(fqn, throwOnError: false, ignoreCase: false);
-            if (t is not null)
-                return t;
+            foreach (LoadedSharedMod mod in shared ?? Array.Empty<LoadedSharedMod>())
+            {
+                // All shared mods of a session are in one context.
+                if (!contexts.Contains(mod.Context))
+                    contexts.Add(mod.Context);
+            }
+        }
+        foreach (LoadedMod mod in activeMods)
+            contexts.Add(mod.Context);
+        foreach (LoadedMod mod in mods)
+            contexts.Add(mod.Context);
+        return contexts;
+    }
+
+    /// <summary>
+    /// Finds a type by its full name, because <see cref="ModManifest.Replaces"/> does not say which assembly holds it.
+    /// </summary>
+    private static Type? ResolveTypeIn(IReadOnlyCollection<AssemblyLoadContext> contexts, string fqn)
+    {
+        foreach (AssemblyLoadContext context in contexts)
+        {
+            foreach (Assembly asm in context.Assemblies)
+            {
+                Type? t = asm.GetType(fqn, throwOnError: false, ignoreCase: false);
+                if (t is not null)
+                    return t;
+            }
         }
         return null;
     }

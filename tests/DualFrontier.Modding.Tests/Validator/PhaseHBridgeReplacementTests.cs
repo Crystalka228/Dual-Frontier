@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Loader;
 using DualFrontier.Application.Modding;
 using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.ECS;
+using DualFrontier.Modding.Tests.Pipeline;
 using AwesomeAssertions;
 using Xunit;
 
@@ -102,6 +105,48 @@ public sealed class PhaseHBridgeReplacementTests
         error.Message.Should().Contain(ghostFqn,
             "the diagnostic must echo the offending FQN");
         error.Message.Should().Contain(Citation);
+    }
+
+    /// <summary>
+    /// A mod that has left can stay in memory, also over the end of its scene. What it holds is not there for a batch;
+    /// what the batch and the active mods hold is.
+    /// </summary>
+    [Theory]
+    [InlineData("nobody", false)]
+    [InlineData("the batch", true)]
+    [InlineData("an active mod", true)]
+    [InlineData("a shared mod of the batch", true)]
+    [InlineData("an active shared mod", true)]
+    public void ATypeOfAnotherMod_IsFoundWhileItsModIsThere(string holder, bool isFound)
+    {
+        const string Target = "Tests.Replaced.Target";
+        const string HolderId = "tests.replaced";
+        bool isShared = holder.Contains("shared");
+        AssemblyLoadContext context = isShared ? new SharedModLoadContext() : new ModLoadContext(HolderId);
+        Assembly assembly = new WrittenAssembly(HolderId).WithReadableComponent(Target).LoadInto(context);
+        var manifest = new ModManifest
+        {
+            Id = HolderId,
+            Name = HolderId,
+            Version = "1.0.0",
+            Author = "Test",
+            Kind = isShared ? ModKind.Shared : ModKind.Regular,
+        };
+        LoadedMod[] others = context is ModLoadContext own
+            ? [new LoadedMod(HolderId, manifest, new StubMod(), own, Array.Empty<Type>())] : [];
+        LoadedSharedMod[] shared = [new LoadedSharedMod(HolderId, manifest, context, assembly, Array.Empty<Type>())];
+        LoadedMod mod = MakeMod("tests.replacer", Target);
+
+        ValidationReport report = new ContractValidator().Validate(
+            holder == "the batch" ? [mod, .. others] : [mod],
+            Array.Empty<SystemBase>(),
+            sharedMods: holder == "a shared mod of the batch" ? shared : null,
+            activeMods: holder == "an active mod" ? others : null,
+            activeSharedMods: holder == "an active shared mod" ? shared : null);
+
+        report.Errors.Should().ContainSingle(error => error.ModId == "tests.replacer").Which.Kind.Should().Be(
+            isFound ? ValidationErrorKind.ProtectedSystemReplacement : ValidationErrorKind.UnknownSystemReplacement);
+        GC.KeepAlive(assembly);
     }
 
     [Fact]

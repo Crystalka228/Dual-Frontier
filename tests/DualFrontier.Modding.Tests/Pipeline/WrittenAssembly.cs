@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.Loader;
 using DualFrontier.Contracts.Attributes;
 using DualFrontier.Contracts.Core;
 using DualFrontier.Contracts.Modding;
@@ -55,6 +56,15 @@ internal sealed class WrittenAssembly
         return this;
     }
 
+    /// <summary>A public class with one public static field that takes anything.</summary>
+    internal WrittenAssembly WithStaticField(string name, string field)
+    {
+        TypeBuilder type = _module.DefineType(name, TypeAttributes.Public);
+        type.DefineField(field, typeof(object), FieldAttributes.Public | FieldAttributes.Static);
+        type.CreateType();
+        return this;
+    }
+
     /// <summary>A public unmanaged component with the fields.</summary>
     internal WrittenAssembly WithComponent(string name, out Type type, params Type[] fields)
     {
@@ -99,4 +109,13 @@ internal sealed class WrittenAssembly
 
     internal void SaveTo(string directory)
         => _assembly.Save(Path.Combine(directory, _assembly.GetName().Name + ".dll"));
+
+    /// <summary>Loads it into <paramref name="context"/> without a file.</summary>
+    internal Assembly LoadInto(AssemblyLoadContext context)
+    {
+        using var file = new MemoryStream();
+        _assembly.Save(file);
+        file.Position = 0;
+        return context.LoadFromStream(file);
+    }
 }

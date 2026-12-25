@@ -171,12 +171,12 @@ public sealed class XcbInputTests : IClassFixture<XcbInputTests.Display>, IDispo
         for (int i = 0; i < 100; i++)
             _window.PumpMessages();
         TakeAll();
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
-        for (int i = 0; i < 1000; i++)
-            _window.PumpMessages();
-
-        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        AllocatedBytes.LeastOf(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+                _window.PumpMessages();
+        }).Should().Be(0);
     }
 
     private readonly List<IInputEvent> _seen = new();

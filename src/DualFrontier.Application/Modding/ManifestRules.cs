@@ -28,8 +28,14 @@ internal static class ManifestRules
     {
         var errors = new List<ValidationError>();
         CheckCycles(arriving, staying, errors);
-        errors.AddRange(ModIntegrationPipeline.CheckDependencyPresence(
-            arriving, new HashSet<string>(staying.Keys, StringComparer.Ordinal)).MissingErrors);
+        foreach (ModManifest manifest in arriving.Values)
+        {
+            foreach (ModDependency dep in manifest.Dependencies)
+            {
+                if (!dep.IsOptional && !arriving.ContainsKey(dep.ModId) && !staying.ContainsKey(dep.ModId))
+                    errors.Add(ModIntegrationPipeline.MissingDependency(manifest.Id, dep.ModId));
+            }
+        }
         CheckApiVersions(arriving, errors);
         CheckDependencyVersions(arriving, staying, errors);
         CheckReplacements(arriving, staying, errors);

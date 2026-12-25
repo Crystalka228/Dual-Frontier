@@ -7,7 +7,7 @@ namespace DualFrontier.Core.Interop.DevBridge;
 public static class DevBridgeContract
 {
     public const uint VersionMajor = 1;
-    public const uint VersionMinor = 1;
+    public const uint VersionMinor = 2;
 
     public const uint MaxPayloadBytes = 67108864;
     public const uint MaxStepTicks = 1000;
@@ -21,6 +21,7 @@ public static class DevBridgeContract
 
     public const uint PausedByBridge = 1;
     public const uint PausedByEngine = 2;
+    public const uint PausedByScreen = 8;
 
     public const uint FormatBgra8Srgb = 1;
     public const uint FormatRgba8Srgb = 2;

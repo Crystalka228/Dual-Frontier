@@ -7,12 +7,19 @@ namespace DualFrontier.DevBridge;
 /// <summary>The reply of the status operation.</summary>
 internal static class StatusJson
 {
-    public static ReadOnlySpan<byte> Write(EngineProbe probe) => BridgeJson.Write(json =>
+    /// <param name="scene">The scene that runs, or null.</param>
+    /// <param name="scenesStarted">How many have started, that one included.</param>
+    public static ReadOnlySpan<byte> Write(BridgeScene? scene, int scenesStarted) => BridgeJson.Write(json =>
     {
-        EngineHealth health = probe.Health;
+        EngineHealth health = scene?.Probe.Health ?? EngineHealth.Normal;
         json.WriteStartObject();
-        json.WriteNumber("tick", probe.Tick);
-        json.WriteBoolean("paused", probe.PauseOwners != PauseOwners.None);
+        json.WriteStartObject("scene");
+        json.WriteBoolean("running", scene is not null);
+        json.WriteNumber("started", scenesStarted);
+        json.WriteEndObject();
+
+        json.WriteNumber("tick", scene?.Probe.Tick ?? 0);
+        json.WriteBoolean("paused", scene is not null && scene.IsPaused);
         json.WriteString("health", health.Kind == EngineHealthKind.Normal ? "normal" : "degraded");
 
         json.WriteStartArray("reasons");
@@ -29,7 +36,7 @@ internal static class StatusJson
         json.WriteEndArray();
 
         json.WriteStartArray("mods");
-        foreach (ModStatus mod in probe.ReadMods())
+        foreach (ModStatus mod in scene?.Probe.ReadMods() ?? [])
         {
             json.WriteStartObject();
             json.WriteString("id", mod.Id);
@@ -41,7 +48,7 @@ internal static class StatusJson
         json.WriteEndArray();
 
         json.WriteStartArray("systems");
-        foreach (SystemStatus system in probe.ReadSystems())
+        foreach (SystemStatus system in scene?.Probe.ReadSystems() ?? [])
         {
             json.WriteStartObject();
             json.WriteString("name", system.Name);

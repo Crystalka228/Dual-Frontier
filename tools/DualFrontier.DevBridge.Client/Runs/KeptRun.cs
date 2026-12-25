@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using DualFrontier.DevBridge.Client.Engine;
 using DualFrontier.DevBridge.Client.Verdicts;
@@ -23,7 +24,15 @@ public sealed record KeptRun
 
     public string? LastFrame { get; set; }
 
+    /// <summary>The last tick that an answer named. It counts the ticks of <see cref="Scene"/> only.</summary>
     public long? Tick { get; set; }
+
+    /// <summary>
+    /// The scene of <see cref="Tick"/>, as the engine counts them. It can be lower than that count, because only a
+    /// status tells the number. Once a tick is noted it is 1 at least, also before the first scene; 0 in a record
+    /// without a tick or without the number.
+    /// </summary>
+    public int Scene { get; set; }
 
     /// <summary>
     /// A stop has asked the engine to quit. Kept because that stop may be interrupted before it sees the end,
@@ -52,6 +61,18 @@ public sealed record KeptRun
 
         KeepTheSeenEnd(known, failure);
         return Failures[known];
+    }
+
+    /// <summary>
+    /// Notes the tick that an answer named, before the record is read again. <paramref name="scene"/> is null for an
+    /// answer that does not say in which scene.
+    /// </summary>
+    public void NoteTick(long tick, int? scene = null)
+    {
+        // The ticks of one scene only rise, so a lower one is of a later scene. Whoever names a tick has seen a scene: with
+        // 0 another command that knows the number would win with an earlier tick of the same scene.
+        Scene = scene ?? Math.Max(1, tick < Tick ? Scene + 1 : Scene);
+        Tick = tick;
     }
 
     /// <summary>Notes that the engine was asked to quit, or that it did not take the request.</summary>
@@ -101,9 +122,10 @@ public sealed record KeptRun
 
         KilledByTool |= written.KilledByTool;
         LastFrame ??= written.LastFrame;
-        if (Tick is null || written.Tick > Tick)
+        if (Tick is null || written.Scene > Scene || (written.Scene == Scene && written.Tick > Tick))
         {
             Tick = written.Tick;
+            Scene = written.Scene;
         }
 
         if (!QuitIsUnwritten)

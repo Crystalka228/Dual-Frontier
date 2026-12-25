@@ -19,10 +19,20 @@ no normal build.
   ([DEVELOPMENT_HYGIENE](../../docs/methodology/DEVELOPMENT_HYGIENE.md) section 3). Without the property
   this project does not build, and the solution leaves it out.
 - `DualFrontier.Launcher --dev-bridge=<path>` makes the socket at that path; `--dev-bridge-paused` holds the
-  simulation ahead of its first tick. Any other argument, or half a flag, ends the start with a sentence
+  simulation ahead of its first tick. `--dev-bridge-menu` starts in the main menu, with no scene; the Launcher has no such
+  menu and refuses the flag. Any other argument, or half a flag, ends the start with a sentence
   and exit code 2. A bridge build without the flag runs as a normal one.
 
 ## What the code does not show
+- The host lives as long as the process, and scenes come and go under it: `Attach` before the loop of a session
+  starts, `Detach` before the session is closed, both on the main thread. When `Detach` returns, no reading thread looks
+  at the scene or posts to its loop. What its simulation thread has begun runs on to the fence and is answered.
+- Without a scene the status, the log, pictures, keys and the mouse work, and every request for the simulation
+  is refused with a sentence. So is one that waited when its scene ended.
+- No tool is served before the first turn of the first scene, unless the engine starts in its menu. A first scene
+  that ends without a turn, because its start failed, lets the tools in as well.
+- What a request holds of a scene lies in the frame of a method that is never inlined. In the frame of the loop that
+  reads messages it would keep an ended session for as long as a tool is silent.
 - The directory of the socket must be private (mode 0700). A missing one is made so, any other is
   refused. A socket that a dead engine left is replaced; a file that is no socket is never removed.
 - One tool at a time. A second connection is closed at once, and the place is free as soon as the first
@@ -30,14 +40,15 @@ no normal build.
   counts as leaving once everything sent before has been read.
 - **The pause outlives the connection.** A command line attaches anew for every call, so an engine paused
   by one call must still stand still for the next. A tool that wants the engine to run on resumes it
-  before it leaves.
+  before it leaves. It outlives the scene too: held at the end of one, it holds the next ahead of its first tick.
 - What a tool has asked and no thread has begun when it leaves is dropped. What has begun, such as a step,
   runs to its end without a reply.
 - A request waits 10 seconds for its thread, then it is dropped and answered as pending. A step of many
   ticks can take longer than that and holds up the requests for the simulation behind it.
 - **A picture** gets the next frame, and what is asked behind it is done after that frame. A frame that is lost,
   as while the window changes its size, gives none: the picture then waits for another one, for the same
-  10 seconds in all, and everything but a second picture passes it.
+  10 seconds in all, and everything but a second picture passes it. The tick beside
+  it belongs to the scene it shows, not to one that ended before that frame.
 - **Input** goes through the queue of the window and is taken before the reply; an event that no screen takes is
   dropped and counted. Its line in the log is out before the reply too.
 - The focus of the window is not followed while the bridge is open.
@@ -75,12 +86,12 @@ lifecycle: Live
 owner: Crystalka
 version: Live
 first_authored: '2026-12-23'
-last_modified: '2026-12-23'
+last_modified: '2026-12-24'
 content_language: en
 next_review_due: null
 title: DualFrontier.DevBridge module
 review_cadence: on-source-commit+quarterly
 reviewer: Crystalka
-last_review_date: '2026-12-23'
-last_review_event: 'UI_1 2026-12-23: keys and the mouse.'
+last_review_date: '2026-12-24'
+last_review_event: 'UI_2B1 2026-12-24: the bridge without a scene, scene after scene, and a first scene that never ran.'
 ---

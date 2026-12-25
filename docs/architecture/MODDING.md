@@ -5,7 +5,7 @@ category: A
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 1.2.0
+version: 1.2.1
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -16,7 +16,7 @@ supersedes:
 last_modified_commit: 6a67da5
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- MINOR 1.1.5 -> 1.2.0. The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'UI_2B1 2026-12-24 -- PATCH 1.2.0 -> 1.2.1. The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 provenance_note: Ratified LOCKED v1.0.0 2026-07-17 per EVT-2026-07-17-CORPUS_CLOSURE_RATIFICATION (checklist item [1]). Guide successor of DOC-A-MODDING per EVT-2026-07-15-CORPUS_REWORK_R2_PLATFORM (normative law lives in DOC-A-MOD_OS_ARCHITECTURE); the refusal-list fiction stays retired.
 ---
@@ -219,7 +219,7 @@ Three things that trip up a first attempt, all learned from building that pair:
 
 - **The shared project's `AssemblyName` must equal its mod id.** Phase F requires a shared manifest to leave `entryAssembly` empty, and the loader then looks for `<id>.dll`. Your ROOT NAMESPACE is unaffected — it stays whatever your types need to be called.
 - **Reference the shared project with `<Private>false</Private>` and `CopyLocalLockFileAssemblies=false`.** A private copy of the shared assembly beside your regular mod loads a SECOND `Type` with the same name, and your subscription silently never matches — the exact failure the shared ALC exists to prevent.
-- **The shared mod stays loaded for the session.** The shared ALC is non-collectible, so unloading your regular mod does not unload its vendor, and reloading re-uses the resident copy. That is why a reloaded mod still sees the same event types.
+- **The shared mod stays loaded for the session.** Nothing leaves the shared ALC before the session ends, so unloading your regular mod does not unload its vendor, and reloading re-uses the resident copy. That is why a reloaded mod still sees the same event types.
 
 
 ```json
@@ -304,6 +304,7 @@ This guide changes freely under normal review — it carries no independent law,
 
 | Version | Date | Change |
 |---|---|---|
+| **1.2.1** | 2026-12-24 | **PATCH -- UI_2B1.** The shared context lasts as long as the session, no longer. |
 | **1.2.0** | 2026-12-24 | **MINOR -- UI_2A.** §6: the field `description`. §3.1: the one context a system may keep. §11: a new version starts beside the old one, what `OnDispose` may take back, who is loaded anew along, and when the menu reads your manifest. |
 | **1.1.5** | 2026-12-23 | **PATCH -- UI_1.** §10: a mod that is not listed is switched on in the mod menu. §6: what a `version` is. §2, §4 and §11: an author may build over a mod while the game runs, and a mod does not know its folder. |
 | **1.1.4** | 2026-12-23 | **PATCH -- GRAPH_B.** The table of what a mod may do: a system touches only the components it declares. Where a system may touch a component. |

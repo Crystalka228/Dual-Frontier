@@ -5,7 +5,7 @@ category: B
 tier: 1
 lifecycle: LOCKED
 owner: Crystalka
-version: 2.4.7
+version: 2.4.8
 first_authored: 2026-07-15
 last_modified: 2026-12-24
 content_language: en
@@ -13,7 +13,7 @@ next_review_due: 2027-06-11
 title: Testing strategy
 review_cadence: on-change+annual
 last_review_date: 2026-12-24
-last_review_event: 'PATCH 2.4.6 -> 2.4.7 2026-12-24 (UI_2A). The change history says what moved. No lifecycle transition (LOCKED).'
+last_review_event: 'PATCH 2.4.7 -> 2.4.8 2026-12-24 (UI_2B1). The change history says what moved. No lifecycle transition (LOCKED).'
 reviewer: Crystalka
 ---
 
@@ -72,14 +72,14 @@ All live under `tests/`, are members of `DualFrontier.sln`, and target the secti
 |---|---|---|
 | `DualFrontier.Core.Tests` | Managed ECS, bus, scheduler, math; carries the scheduler Stress/Extreme traits (section 3.7) and the opt-in load probes (section 2.6) | section 3.1, section 3.7 |
 | `DualFrontier.Core.Interop.Tests` | P/Invoke boundary suite | section 3.2 |
-| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates; the mod menu of the Launcher over the real controller, without a window | section 3.3, section 3.4 |
+| `DualFrontier.Modding.Tests` | ALC isolation, fixture projection, mod pipeline, EngineComposer integration, Weather and scenario gates; scene after scene in one process, and a start with chosen mods; the settings file; the choice of mods without a scene; the mod menu of the Launcher over the real controller, without a window | section 3.3, section 3.4 |
 | `DualFrontier.Runtime.Tests` | Runtime and presentation substrate; carries the host-capability-gated tests (section 2.6 item 3) | section 3.1, section 3.3 |
 | `DualFrontier.Application.Tests` | Application layer: bridge, loop, display | section 3.3 |
 | `DualFrontier.Mod.ManifestRewriter.Tests` | Tooling suite for the manifest rewriter | section 3.1 |
 | `DualFrontier.Persistence.Tests` | Persistence encoders; thin | section 3.1 |
 | `DualFrontier.Systems.Tests` | Systems smoke and the native-world fixture; thin | section 3.1 |
 | `DualFrontier.Analyzers.Tests` | Per-rule analyzer verifiers plus the census meta-tests | section 3.5, section 3.8 |
-| `DualFrontier.DevBridge.Tests` | The development bridge over a real session and socket (bridge build only); that a normal build has neither its host nor its native export (every build) | section 3.3 |
+| `DualFrontier.DevBridge.Tests` | The development bridge over a real socket, with a session, with one after another and with none (bridge build only); that a normal build has neither its host nor its native export (every build) | section 3.3 |
 | `DualFrontier.Distribution.Tests` | The distribution project: its root mods are those of the game manifest; what a publish refuses, deletes and fills, on a copy of the project. The published folders (section 2.6 item 4): their exact files, no development bridge, a start outside the repository, broken copies, an optional mod that goes in and out, the mod menu, pictures | section 3.1, section 3.3 |
 | `DualFrontier.DevBridge.Client.Tests` | The bridge client, the rule of a verdict and the command line, against a fake engine and scripted processes; needs bash, setsid and `/proc`, no display | section 3.1 |
 | `DualFrontier.DevBridge.Mcp.Tests` | The bridge server for agents as a process, spoken to over its pipes, against a fake engine; needs the same | section 3.1 |
@@ -292,7 +292,8 @@ registered rg expressions remain the closure-audit cross-check (§7). Other ratc
 the debt-marker form of comments (`CODING_STANDARDS.md` sections 5.2 and 6.2). `StrongTypeContainerMetaTests`
 holds the exact list of the strong containers of `Type` in `src/`, each with the reason it cannot keep an
 unloaded mod's load context alive; a new one is made weak or is listed with its reason. `ConsoleMetaTests` lets nothing in `src/` but the engine log
-name the console, and lists the exceptions. The fixture-deployment guard
+name the console, and lists the exceptions. `HomeOfTheUserMetaTests` lets one file of `src/` name the
+folders of a user, so that a test always hands in a folder of its own and no run reads or writes the home of the person at the machine. The fixture-deployment guard
 (FixtureDeploymentTests, tests/DualFrontier.Modding.Tests/Sharing/, F-10 cascade) takes the fixtures from the references of the test project, asserts that no fixture project is missing there, and that each one is staged under Fixtures/ -- a fail-fast structural check that turns
 a missing-fixture deployment gap into one clear failure instead of many cryptic assembly-load errors
 (§2.3). (Supersedes the dated "NONE exist" record -- the pre-beta survey state, closed as F-28(a).)
@@ -586,6 +587,8 @@ Same shape as `CODING_STANDARDS.md §10`. Every amendment states:
 Census pins (§4.1–§4.3 values) are mutable surface under `RESERVED_SURFACE_MUTABILITY.md`: any cascade commit may update them with the same-commit census-delta record, PATCH-level, no separate ratification. Everything else in §4's contracts is immutable-or-adjudicate.
 
 ### §9.2 — Change history
+
+**v2.4.8 -- 2026-12-24 -- UI_2B1 (PATCH).** Section 3.8 names `HomeOfTheUserMetaTests`. Section 2.1: what the tests of the mods and of the bridge cover now.
 
 **v2.4.7 -- 2026-12-24 -- UI_2A (PATCH).** Section 3.7: `Stress` stands three times; the third is the long form of the random exchanges of mods.
 

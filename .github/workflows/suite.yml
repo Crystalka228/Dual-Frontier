@@ -119,6 +119,8 @@ jobs:
           test -s "$RUNNER_TEMP/passed"
           sed '/^#/d' <<'LIST' | sort > "$RUNNER_TEMP/expected"
           # They need the Khronos validation layer, which is no part of a driver and is not installed here.
+          DualFrontier.Runtime.Tests.Backdrop.PlanetBackdropTests.The_validation_layer_has_nothing_to_say_about_it
+          DualFrontier.Runtime.Tests.Backdrop.PlanetBackdropTests.The_validation_layer_has_nothing_to_say_about_it_in_a_window_that_changes_its_size
           DualFrontier.Runtime.Tests.Graphics.ValidationLayerTests.Each_layer_logs_the_messages_of_its_own_instance
           DualFrontier.Runtime.Tests.LauncherCaptureTests.The_validation_layer_has_nothing_to_say_about_a_capture
           DualFrontier.Runtime.Tests.LauncherCaptureTests.The_validation_layer_has_nothing_to_say_about_a_screen_a_resize_and_the_end_of_the_runtime

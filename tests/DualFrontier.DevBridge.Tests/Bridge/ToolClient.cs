@@ -22,6 +22,9 @@ internal sealed class ToolClient : IDisposable
         _socket.Connect(new UnixDomainSocketEndPoint(path));
     }
 
+    /// <summary>How long one receive waits before it throws. Set it for an answer that must not come late.</summary>
+    internal TimeSpan LongestWait { set => _socket.ReceiveTimeout = (int)value.TotalMilliseconds; }
+
     internal readonly record struct Reply(DevBridgeStatus Status, DevBridgeOp Op, byte[] Payload)
     {
         internal string Text => Encoding.UTF8.GetString(Payload);

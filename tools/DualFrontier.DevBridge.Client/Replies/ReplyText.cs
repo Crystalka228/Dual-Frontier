@@ -20,7 +20,10 @@ public static class ReplyText
     public static string Of(EngineStatus status)
     {
         StringBuilder text = new();
-        text.Append($"tick {status.Tick}, {(status.Paused ? "paused" : "running")}, health {status.Health}\n");
+        text.Append(status.Scene.Running
+            ? $"scene {status.Scene.Started} runs: tick {status.Tick}, {(status.Paused ? "paused" : "running")}"
+            : $"no scene runs, {status.Scene.Started} started so far");
+        text.Append($", health {status.Health}\n");
         foreach (HealthReason reason in status.Reasons)
         {
             text.Append($"  fault at tick {reason.Tick} in {reason.Mod ?? reason.Source}: {reason.Fault} ({reason.Advice})\n");

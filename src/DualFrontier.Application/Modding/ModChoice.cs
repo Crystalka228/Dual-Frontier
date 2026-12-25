@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DualFrontier.Application.Settings;
 using DualFrontier.Contracts.Modding;
 using DualFrontier.Core.Modding;
 
@@ -7,8 +8,8 @@ namespace DualFrontier.Application.Modding;
 
 /// <summary>
 /// What the player has chosen in one editing session, and which further choices the rules leave open. It decides
-/// from manifests alone and changes no mod. A change is tried on a copy of the choice, and the pipeline judges the
-/// manifests of the whole copy (<see cref="ManifestRules"/>), so what is offered here is not refused there for a
+/// from manifests alone and changes no mod. A change is tried on a copy of the choice, and the manifests of the whole
+/// copy are judged as the commit judges them (<see cref="ManifestRules"/>), so what is offered here is not refused there for a
 /// reason that manifests show. The disk can change under a choice that is made already; <see cref="Refresh"/> says
 /// what becomes of it.
 ///
@@ -26,10 +27,17 @@ namespace DualFrontier.Application.Modding;
 /// But it can hold what the version before gave it. So whenever a mod is loaded, whether for a reload or because it
 /// is put in, the running mods that name it are loaded anew with it.
 /// </para>
+///
+/// <para>
+/// Where no scene runs, the choice is for the next start. The mods that the player has switched on are all there is to
+/// keep; which mods a start makes of them is found out from the start for each choice
+/// (<see cref="StartCalculation"/>), so that the same mods come along here and there. One that cannot start stays
+/// switched on, and its row says why.
+/// </para>
 /// </summary>
-internal sealed class ModChoice
+internal sealed class ModChoice : IStartRules
 {
-    private readonly ModIntegrationPipeline _pipeline;
+    private readonly ILoadedMods _loaded;
     private readonly IReadOnlySet<string> _rootMods;
     private readonly IReadOnlySet<string> _spent;
 
@@ -43,30 +51,61 @@ internal sealed class ModChoice
     private readonly HashSet<string> _atFault = new(StringComparer.Ordinal);
 
     // The mods that cannot come in with the change that is tried now. Without it a mod that is missing would be asked
-    // for on every way that leads to it, and the ways double with each mod.
-    private readonly HashSet<string> _cannotCome = new(StringComparer.Ordinal);
-    private ModDiscovery _discovery;
-    private Wish _wish = new();
+    // for on every way that leads to it, and the ways double with each mod. A mod stands behind those that keep it out.
+    private readonly List<string> _cannotCome = new();
 
-    /// <param name="pipeline">What is loaded, and what is at fault.</param>
+    // What the player had switched on when the choice for the next start began; null for a choice over what runs.
+    private readonly IReadOnlyCollection<string>? _switchedOnBefore;
+    private readonly Func<string, ModOffRecord?>? _offRecordOf;
+
+    // What a start would do with that, as it lies on the disk now: a change is measured against it.
+    private readonly HashSet<string> _chosenBefore = new(StringComparer.Ordinal);
+
+    private ModDiscovery _discovery;
+    private ModWish _wish = new();
+
+    // Made anew with each look at the disk. Null until a start is asked for.
+    private StartCalculation? _calculation;
+
+    // What besides the wish belongs to a choice for the next start; empty in one over what runs.
+    private StartState _start = new();
+
+    /// <param name="loaded">What is loaded, and what is at fault.</param>
     /// <param name="discovery">What lies on the disk.</param>
     /// <param name="rootMods">The mods the distribution names.</param>
     /// <param name="spent">
     /// The mods that only a restart brings back: they faulted, and their manifest says <c>hotReload: false</c>.
     /// </param>
+    /// <param name="chosenAtStart">
+    /// What the player has switched on, for a choice of the next start, where nothing is loaded. Null for a choice that
+    /// begins with the mods that run.
+    /// </param>
+    /// <param name="offRecordOf">
+    /// Why a mod is off after an error, so that a start goes without it until the player switches it on again. Only a
+    /// choice of the next start asks.
+    /// </param>
     public ModChoice(
-        ModIntegrationPipeline pipeline,
+        ILoadedMods loaded,
         ModDiscovery discovery,
         IReadOnlySet<string> rootMods,
-        IReadOnlySet<string> spent)
+        IReadOnlySet<string> spent,
+        IReadOnlyCollection<string>? chosenAtStart = null,
+        Func<string, ModOffRecord?>? offRecordOf = null)
     {
-        _pipeline = pipeline;
+        _loaded = loaded;
         _discovery = discovery;
         _rootMods = rootMods;
         _spent = spent;
+        _switchedOnBefore = chosenAtStart;
+        _offRecordOf = offRecordOf;
 
         ReadDisk();
-        ReadPipeline();
+        ReadLoaded();
+        if (chosenAtStart is not null)
+        {
+            TakeOver(StartWithWhatWasBefore());
+            return;
+        }
         foreach (string modId in _loadOrder)
         {
             if (!_atFault.Contains(modId))
@@ -78,10 +117,30 @@ internal sealed class ModChoice
     public ModDiscovery Discovery => _discovery;
 
     /// <summary>
+    /// The chosen ids that no manifest on the disk has, so that there is no row for them. An id that is there more than
+    /// once is not here: <see cref="ModDiscovery.Problems"/> names it.
+    /// </summary>
+    public IReadOnlyList<string> ChosenButNotOnDisk
+    {
+        get
+        {
+            var gone = new List<string>();
+            foreach (string modId in IsForTheNextStart ? _start.LeftOut.Keys : (IEnumerable<string>)_wish.Chosen)
+            {
+                if (!Knows(modId) && !IsRepeated(modId))
+                    gone.Add(modId);
+            }
+            gone.Sort(StringComparer.Ordinal);
+            return gone;
+        }
+    }
+
+    /// <summary>
     /// Takes over what lies on the disk now, and what a refused commit has changed. What the player has chosen stays.
     /// What a new manifest needs besides joins the choice, but for a running mod that the player has taken out. When it
     /// cannot be had, the mod stays chosen all the same, and its row says what stands in the way
-    /// (<see cref="EditableModInfo.LoadObstacles"/>). A mod leaves the choice only when it does not run and cannot come
+    /// (<see cref="EditableModInfo.LoadObstacles"/>). In a choice of the next start that is all, and no mod leaves it. In
+    /// one over what runs a mod leaves the choice only when it does not run and cannot come
     /// back, or needs one that cannot, or came only for another one that does not need it any more.
     /// </summary>
     /// <param name="discovery">What lies on the disk now.</param>
@@ -93,6 +152,12 @@ internal sealed class ModChoice
     {
         _discovery = discovery;
         ReadDisk();
+        if (IsForTheNextStart)
+        {
+            StartWithWhatWasBefore();
+            TakeOver(StartWith(SwitchedOnByThePlayer(), again: [.. SwitchedOnAgain()]));
+            return;
+        }
         HashSet<string> refusedByTheDisk = RefusedIn(_wish);
 
         var ranWell = new HashSet<string>(StringComparer.Ordinal);
@@ -101,7 +166,7 @@ internal sealed class ModChoice
             if (IsWell(modId))
                 ranWell.Add(modId);
         }
-        ReadPipeline();
+        ReadLoaded();
         _wish.Reload.RemoveWhere(modId => !IsWell(modId));
         _wish.Marked.RemoveWhere(modId => !IsWell(modId));
         var markedBefore = new List<string>(_wish.Reload);
@@ -158,7 +223,7 @@ internal sealed class ModChoice
         {
             if (LacksAProvider(modId, _wish))
                 continue;
-            Wish after = _wish.Copy();
+            ModWish after = _wish.Copy();
             after.Stranded.Remove(modId);
             after.Marked.Remove(modId);
             LetGo(after);
@@ -170,6 +235,103 @@ internal sealed class ModChoice
     /// <summary>Whether there is a row for the mod.</summary>
     public bool Knows(string modId)
         => _active.ContainsKey(modId) || _shared.ContainsKey(modId) || _onDisk.ContainsKey(modId);
+
+    /// <summary>
+    /// Whether the mod can be asked for a switch: it has a row, or it is chosen and gone from the disk and can only be
+    /// taken out.
+    /// </summary>
+    public bool HasSwitch(string modId)
+    {
+        if (Knows(modId))
+            return true;
+        foreach (string gone in ChosenButNotOnDisk)
+        {
+            if (gone == modId)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The mods that the player has switched on, by their ids: without the root mods, and without those that are in only
+    /// because another one needs them. In a choice of the next start those that cannot start are among them, because
+    /// nobody has taken them out.
+    /// </summary>
+    public IReadOnlyList<string> SwitchedOnByThePlayer()
+    {
+        var switchedOn = new List<string>(_start.LeftOut.Keys);
+        foreach (string modId in _wish.Chosen)
+        {
+            if (IsSwitchedOnIn(_wish, modId))
+                switchedOn.Add(modId);
+        }
+        switchedOn.Sort(StringComparer.Ordinal);
+        return switchedOn;
+    }
+
+    /// <summary>
+    /// The mods that were off after an error and are to run again with the next start, by their ids: the player has
+    /// switched them on, or a mod that needs them.
+    /// </summary>
+    public IReadOnlyList<string> SwitchedOnAgain()
+    {
+        var again = new List<string>();
+        foreach (string modId in _start.Again)
+        {
+            if (IsChosen(modId))
+                again.Add(modId);
+        }
+        again.Sort(StringComparer.Ordinal);
+        return again;
+    }
+
+    /// <summary>
+    /// The mods that the next start brings in, by those that the player has switched on: each with the mods it needs,
+    /// which stand before it. A mod that several need is in each of their groups, and a root mod in none.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> GroupsOfTheStart()
+    {
+        var groups = new List<IReadOnlyList<string>>();
+        foreach (string modId in SwitchedOnByThePlayer())
+        {
+            if (!_wish.Chosen.Contains(modId))
+                continue;
+            var group = new List<string>();
+            AddWithWhatItNeeds(modId, group, new HashSet<string>(_rootMods, StringComparer.Ordinal));
+            groups.Add(group);
+        }
+        return groups;
+    }
+
+    /// <summary>The mods that are in only because another one needs them, by their ids.</summary>
+    public IReadOnlyList<string> CameAlong()
+    {
+        var cameAlong = new List<string>(_wish.CameAlong);
+        cameAlong.Sort(StringComparer.Ordinal);
+        return cameAlong;
+    }
+
+    /// <summary>The switched-on mods that the next start goes without, by their ids.</summary>
+    public IReadOnlyList<ModLeftOut> LeftOut()
+    {
+        var leftOut = new List<ModLeftOut>(_start.LeftOut.Count);
+        foreach (LeftOutMod mod in _start.LeftOut.Values)
+            leftOut.Add(mod.Mod);
+        leftOut.Sort((one, other) => string.CompareOrdinal(one.ModId, other.ModId));
+        return leftOut;
+    }
+
+    /// <summary>How many of the mods on the disk the next start brings in, the root mods among them.</summary>
+    public int CountOfTheStart()
+    {
+        int count = 0;
+        foreach (string modId in _wish.Chosen)
+        {
+            if (_onDisk.ContainsKey(modId))
+                count++;
+        }
+        return count;
+    }
 
     /// <summary>Whether the disk holds the id more than once.</summary>
     public bool IsRepeated(string modId) => _discovery.RepetitionOf(modId) is not null;
@@ -228,9 +390,18 @@ internal sealed class ModChoice
         LetGoOfTheStranded();
     }
 
-    /// <summary>What the commit does with the mod.</summary>
+    /// <summary>
+    /// What the commit does with the mod; in a choice of the next start, in what it differs from the one that is kept.
+    /// </summary>
     public ModChange ChangeOf(string modId)
     {
+        if (IsForTheNextStart)
+        {
+            bool isChosen = IsChosen(modId);
+            return isChosen == _chosenBefore.Contains(modId) ? ModChange.None
+                : isChosen ? ModChange.PutIn
+                : ModChange.TakeOut;
+        }
         if (_shared.ContainsKey(modId))
             return ModChange.None;
         bool chosen = _wish.Chosen.Contains(modId);
@@ -250,7 +421,7 @@ internal sealed class ModChoice
             if (ChangeOf(modId) != ModChange.None)
                 leaving.Add(modId);
         }
-        return _pipeline.InOrderOfLeaving(leaving);
+        return _loaded.InOrderOfLeaving(leaving);
     }
 
     /// <summary>
@@ -300,29 +471,66 @@ internal sealed class ModChoice
     /// <summary>Whether the manifest of the active mod lets it come back in this run of the game.</summary>
     public bool CanComeBack(string modId) => !_active.TryGetValue(modId, out ModManifest? manifest) || manifest.HotReload;
 
-    private void ReadPipeline()
+    IReadOnlyList<SwitchObstacle> IStartRules.BringWhatItNeeds(string modId, ModWish wish, out string? lost)
+    {
+        // Mostly all of it is in already, and a start asks this for each mod in each turn.
+        lost = null;
+        if (HasAllItNeeds(_onDisk[modId].Manifest, wish))
+            return Array.Empty<SwitchObstacle>();
+
+        _cannotCome.Clear();
+        _cannotCome.AddRange(wish.Barred.Keys);
+        var obstacles = new List<SwitchObstacle>();
+        BringWhatItNeeds(modId, wish, obstacles, others: new List<string>());
+        lost = _cannotCome.Find(other => _onDisk.ContainsKey(other) && !wish.Barred.ContainsKey(other));
+        return obstacles;
+    }
+
+    IReadOnlyList<ValidationError> IStartRules.Judge(ModWish wish)
+        => _loaded.JudgeManifests(ArrivingIn(wish), StayingIn(wish));
+
+    SwitchObstacle IStartRules.ObstacleOf(ValidationError error, string modId, ModWish wish)
+        => ObstacleIn(error, modId, wish, others: new List<string>())!;
+
+    bool IStartRules.IsInACircle(string modId, ModWish wish) => IsInACircle(modId, wish);
+
+    private bool IsForTheNextStart => _switchedOnBefore is not null;
+
+    // Whether the choice holds the mod, also when a start has to go without it as things are. One that is off after an
+    // error is switched on as far as what is kept goes, and yet it is not in: the player has to switch it on again.
+    private bool IsChosen(string modId)
+        => _wish.Chosen.Contains(modId) || IsWaiting(modId);
+
+    private bool IsWaiting(string modId)
+        => _start.LeftOut.TryGetValue(modId, out LeftOutMod? leftOut) && leftOut.Mod.Kind != ModLeftOut.Off;
+
+    private bool IsSwitchedOnIn(ModWish wish, string modId)
+        => wish.Chosen.Contains(modId) && !_rootMods.Contains(modId) && !wish.CameAlong.Contains(modId);
+
+    private void ReadLoaded()
     {
         _loadOrder.Clear();
         _active.Clear();
         _shared.Clear();
         _atFault.Clear();
-        foreach (ActiveModInfo mod in _pipeline.GetActiveMods())
+        foreach (ActiveModInfo mod in _loaded.GetActiveMods())
         {
             _loadOrder.Add(mod.ModId);
             _active.Add(mod.ModId, mod.Manifest);
         }
-        foreach (ActiveModInfo mod in _pipeline.GetSharedMods())
+        foreach (ActiveModInfo mod in _loaded.GetSharedMods())
             _shared.Add(mod.ModId, mod.Manifest);
-        _atFault.UnionWith(_pipeline.GetModsAtFault());
+        _atFault.UnionWith(_loaded.GetModsAtFault());
     }
 
     private void ReadDisk()
     {
+        _calculation = null;
         _onDisk.Clear();
         _held.Clear();
         foreach (DiscoveredModInfo mod in _discovery.Mods)
         {
-            ModManifest? manifest = _pipeline.ManifestAtLoad(mod);
+            ModManifest? manifest = _loaded.ManifestAtLoad(mod);
             _onDisk.Add(mod.Manifest.Id, manifest is null ? mod : mod with { Manifest = manifest });
             if (manifest is null)
                 _held.Add(mod.Manifest.Id);
@@ -337,7 +545,7 @@ internal sealed class ModChoice
             modId,
             manifest,
             IsCurrentlyActive: shared || _active.ContainsKey(modId),
-            IsPendingActive: shared || _wish.Chosen.Contains(modId),
+            IsPendingActive: shared || IsChosen(modId),
             IsRoot: _rootMods.Contains(modId),
             ChangeOf(modId),
             JudgeSwitch(modId),
@@ -346,12 +554,15 @@ internal sealed class ModChoice
         {
             NewVersionOnDisk = hasNewVersion(modId),
             LoadObstacles = ObstaclesOfTheLoad(modId),
+            OffAfterError = IsForTheNextStart && !IsChosen(modId) ? _offRecordOf?.Invoke(modId) : null,
         };
     }
 
     // The choice was sound when it was made, but the disk can have changed under it since.
     private IReadOnlyList<SwitchObstacle> ObstaclesOfTheLoad(string modId)
     {
+        if (IsForTheNextStart)
+            return IsWaiting(modId) ? _start.LeftOut[modId].Obstacles : Array.Empty<SwitchObstacle>();
         if (ChangeOf(modId) is not (ModChange.PutIn or ModChange.Reload))
             return Array.Empty<SwitchObstacle>();
         if (WhyItCannotLoad(modId) is { } reason)
@@ -364,14 +575,21 @@ internal sealed class ModChoice
 
     private void Take(Plan plan)
     {
-        if (plan.Switch.IsPossible)
+        if (!plan.Switch.IsPossible)
+            return;
+        if (plan.Start is { } start)
+            TakeOver(start);
+        else
             _wish = plan.After;
     }
 
     private Plan PlanSwitch(string modId)
     {
+        if (IsWaiting(modId))
+            return PlanToTakeOutAWaitingOne(modId);
+
         _cannotCome.Clear();
-        Wish after = _wish.Copy();
+        ModWish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
         if (_shared.ContainsKey(modId))
@@ -393,7 +611,8 @@ internal sealed class ModChoice
             if (after.Chosen.Contains(modId))
                 JudgeWhole(modId, after, obstacles, others);
         }
-        return PlanOf(modId, obstacles, others, after);
+        Plan plan = PlanOf(modId, obstacles, others, after);
+        return IsForTheNextStart && plan.Switch.IsPossible ? AsAStartDoesIt(modId, plan) : plan;
     }
 
     private Plan? PlanReload(string modId)
@@ -402,7 +621,7 @@ internal sealed class ModChoice
             return null;
 
         _cannotCome.Clear();
-        Wish after = _wish.Copy();
+        ModWish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
         if (!_wish.Reload.Contains(modId))
@@ -426,14 +645,14 @@ internal sealed class ModChoice
     }
 
     // What a mod brings in can take the mod itself along for a reload, and then it is among the others.
-    private static Plan PlanOf(string modId, List<SwitchObstacle> obstacles, List<string> others, Wish after)
+    private static Plan PlanOf(string modId, List<SwitchObstacle> obstacles, List<string> others, ModWish after)
     {
         others.Remove(modId);
         return new Plan(new ModSwitch(obstacles, obstacles.Count > 0 ? Array.Empty<string>() : others), after);
     }
 
     // It must not go on beside a new version of a mod that it holds something of, so those are taken back with it.
-    private void Unmark(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void Unmark(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         wish.Marked.Remove(modId);
         foreach (string provider in LoadedAnewAndHeldBy(modId, wish))
@@ -454,7 +673,7 @@ internal sealed class ModChoice
         }
     }
 
-    private void TakeOut(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void TakeOut(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         if (WhyItStays(modId) is { } reason)
         {
@@ -481,7 +700,7 @@ internal sealed class ModChoice
         }
     }
 
-    private void LeaveWithThoseBoundTo(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void LeaveWithThoseBoundTo(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         List<string> dependents = Follow(modId, wish, HasToLeaveWith);
         foreach (string dependent in dependents)
@@ -499,7 +718,7 @@ internal sealed class ModChoice
     }
 
     // The first that goes on as it runs without a mod that is well and that it needs.
-    private string? FirstWithoutAProvider(List<string> modIds, Wish wish)
+    private string? FirstWithoutAProvider(List<string> modIds, ModWish wish)
     {
         foreach (string modId in modIds)
         {
@@ -510,7 +729,7 @@ internal sealed class ModChoice
     }
 
     // Whether the version that runs would go on without a mod that is well and that it needs.
-    private bool LacksAProvider(string modId, Wish wish)
+    private bool LacksAProvider(string modId, ModWish wish)
     {
         ModManifest manifest = _active[modId];
         foreach (ModDependency needed in manifest.Dependencies)
@@ -525,7 +744,7 @@ internal sealed class ModChoice
     /// Gives up a load that cannot be. A mod that runs well goes on as it is, and then not beside a new version of one
     /// that it holds something of; another one leaves the choice, and what would be loaded with its help is given up too.
     /// </summary>
-    private void TakeBack(string modId, Wish wish)
+    private void TakeBack(string modId, ModWish wish)
     {
         if (!wish.Chosen.Contains(modId) || !IsLoadedAnew(modId, wish))
             return;
@@ -575,7 +794,7 @@ internal sealed class ModChoice
             if (IsWell(running) && !_wish.Chosen.Contains(running))
                 _cannotCome.Add(running);
         }
-        Wish after = _wish.Copy();
+        ModWish after = _wish.Copy();
         var obstacles = new List<SwitchObstacle>();
         var others = new List<string>();
         TakeHoldersAlong(modId, after, obstacles, others);
@@ -600,6 +819,8 @@ internal sealed class ModChoice
     // A mod at fault leaves anyway, so nothing holds it.
     private SwitchObstacleKind? WhyItStays(string modId)
     {
+        if (IsForTheNextStart)
+            return _rootMods.Contains(modId) ? SwitchObstacleKind.RootMod : null;
         if (!_active.TryGetValue(modId, out ModManifest? manifest) || _atFault.Contains(modId))
             return null;
         if (_rootMods.Contains(modId))
@@ -607,7 +828,7 @@ internal sealed class ModChoice
         return manifest.HotReload ? null : SwitchObstacleKind.NeedsRestart;
     }
 
-    private void PutIn(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void PutIn(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         bool atFault = _atFault.Contains(modId);
         if (atFault && !_active[modId].HotReload)
@@ -644,7 +865,7 @@ internal sealed class ModChoice
     }
 
     // The running mods that name a mod that is loaded are loaded anew with it, all or none.
-    private void TakeHoldersAlong(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void TakeHoldersAlong(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         var along = new List<string>();
         foreach (string holder in HoldersOf(modId, wish))
@@ -673,7 +894,7 @@ internal sealed class ModChoice
         }
     }
 
-    private void BringWhatItNeeds(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void BringWhatItNeeds(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
         bool asksForAll = IsLoadedAnew(modId, wish);
         ModManifest manifest = ManifestOf(modId, wish)!;
@@ -690,7 +911,7 @@ internal sealed class ModChoice
                 continue;
             }
 
-            Wish before = wish.Copy();
+            ModWish before = wish.Copy();
             int othersBefore = others.Count;
             var ofTheOther = new List<SwitchObstacle>();
             if (Knows(id) || IsRepeated(id))
@@ -730,7 +951,7 @@ internal sealed class ModChoice
     // Those who came along leave when nobody is left who needs them, and the marks that came along go with what took
     // them along. A mod that is loaded anew stays until its mark is gone: the version of another one that runs can need
     // it when the new version of that one does not.
-    private void LetGo(Wish wish)
+    private void LetGo(ModWish wish)
     {
         bool again = true;
         while (again)
@@ -746,7 +967,7 @@ internal sealed class ModChoice
         }
     }
 
-    private bool LetGoOfMarks(Wish wish)
+    private bool LetGoOfMarks(ModWish wish)
     {
         if (wish.Reload.Count == wish.Marked.Count)
             return false;
@@ -763,11 +984,11 @@ internal sealed class ModChoice
     }
 
     /// <summary>The mods that a commit of the choice would load and their manifests refuse.</summary>
-    private HashSet<string> RefusedIn(Wish wish)
+    private HashSet<string> RefusedIn(ModWish wish)
     {
         Dictionary<string, ModManifest> arriving = ArrivingIn(wish);
         var refused = new HashSet<string>(StringComparer.Ordinal);
-        foreach (ValidationError error in _pipeline.JudgeManifests(arriving, StayingIn(wish)))
+        foreach (ValidationError error in _loaded.JudgeManifests(arriving, StayingIn(wish)))
         {
             string? modId = arriving.ContainsKey(error.ModId) ? error.ModId : error.ConflictingModId;
             if (modId is not null && wish.Chosen.Contains(modId))
@@ -792,9 +1013,9 @@ internal sealed class ModChoice
     /// before is no reason here. A mod that is refused only now, and for another reason, counts on something that
     /// changes.
     /// </summary>
-    private void JudgeWhole(string modId, Wish wish, List<SwitchObstacle> obstacles, List<string> others)
+    private void JudgeWhole(string modId, ModWish wish, List<SwitchObstacle> obstacles, List<string> others)
     {
-        IReadOnlyList<ValidationError> errors = _pipeline.JudgeManifests(ArrivingIn(wish), StayingIn(wish));
+        IReadOnlyList<ValidationError> errors = _loaded.JudgeManifests(ArrivingIn(wish), StayingIn(wish));
         foreach (ValidationError error in errors)
         {
             if (ObstacleIn(error, modId, wish, others) is { } obstacle && !obstacles.Contains(obstacle))
@@ -804,7 +1025,7 @@ internal sealed class ModChoice
             obstacles.Add(new SwitchObstacle(SwitchObstacleKind.NeededByMod, other));
     }
 
-    private SwitchObstacle? ObstacleIn(ValidationError error, string modId, Wish wish, List<string> others)
+    private SwitchObstacle? ObstacleIn(ValidationError error, string modId, ModWish wish, List<string> others)
     {
         string? partner = error.ConflictingModId;
         if (error.ModId != modId && partner != modId)
@@ -844,7 +1065,7 @@ internal sealed class ModChoice
     }
 
     // The reason itself stands at the other mod, or on the way to it at the one that this mod needs.
-    private SwitchObstacle ReasonIn(string other, string modId, Wish wish)
+    private SwitchObstacle ReasonIn(string other, string modId, ModWish wish)
     {
         if (wish.Reload.Contains(other))
             return new SwitchObstacle(SwitchObstacleKind.NeededByMod, other);
@@ -858,7 +1079,7 @@ internal sealed class ModChoice
     }
 
     // The version of the other mod that this one asks for; null when it does not ask for one.
-    private string? ConstraintOf(string modId, string provider, Wish wish)
+    private string? ConstraintOf(string modId, string provider, ModWish wish)
     {
         foreach (ModDependency needed in ManifestOf(modId, wish)?.Dependencies ?? Array.Empty<ModDependency>())
         {
@@ -880,7 +1101,7 @@ internal sealed class ModChoice
         }
     }
 
-    private SwitchObstacle CircleOf(string modId, Wish wish, List<string> others)
+    private SwitchObstacle CircleOf(string modId, ModWish wish, List<string> others)
     {
         foreach (ModDependency needed in ManifestOf(modId, wish)!.Dependencies)
         {
@@ -904,7 +1125,7 @@ internal sealed class ModChoice
         return new SwitchObstacle(SwitchObstacleKind.InACircle);
     }
 
-    private bool LeadsIntoACircle(string modId, Wish wish)
+    private bool LeadsIntoACircle(string modId, ModWish wish)
     {
         foreach (string member in wish.Chosen)
         {
@@ -915,14 +1136,30 @@ internal sealed class ModChoice
     }
 
     // A chosen mod that is gone from the disk has no manifest that could close one.
-    private bool IsInACircle(string modId, Wish wish)
+    private bool IsInACircle(string modId, ModWish wish)
     {
-        if (ManifestOf(modId, wish) is not { } manifest)
+        if (!IsIn(modId, wish) || ManifestOf(modId, wish) is not { } manifest)
             return false;
-        foreach (ModDependency needed in manifest.Dependencies)
+
+        // One walk and not one for each dependency, because they mostly lead to the same mods.
+        var asked = new HashSet<string>(StringComparer.Ordinal);
+        var ask = new Queue<ModManifest>();
+        ask.Enqueue(manifest);
+        while (ask.TryDequeue(out ModManifest? asker))
         {
-            if (needed.ModId != modId && LeadsTo(needed.ModId, modId, wish, ofOneKind: true))
-                return true;
+            foreach (ModDependency needed in asker.Dependencies)
+            {
+                string id = needed.ModId;
+                if (id == modId)
+                {
+                    if (asker != manifest)
+                        return true;
+                }
+                else if (IsIn(id, wish) && ManifestOf(id, wish) is { } other && other.Kind == manifest.Kind && asked.Add(id))
+                {
+                    ask.Enqueue(other);
+                }
+            }
         }
         return false;
     }
@@ -931,7 +1168,7 @@ internal sealed class ModChoice
     /// Whether the dependencies lead from one mod to another, or both are the same. The loader orders only the mods
     /// of one kind among each other, and an optional dependency counts for it.
     /// </summary>
-    private bool LeadsTo(string from, string to, Wish wish, bool ofOneKind)
+    private bool LeadsTo(string from, string to, ModWish wish, bool ofOneKind)
     {
         var asked = new HashSet<string>(StringComparer.Ordinal);
         var ask = new Queue<string>();
@@ -955,15 +1192,15 @@ internal sealed class ModChoice
         return false;
     }
 
-    private bool IsIn(string modId, Wish wish) => _shared.ContainsKey(modId) || wish.Chosen.Contains(modId);
+    private bool IsIn(string modId, ModWish wish) => _shared.ContainsKey(modId) || wish.Chosen.Contains(modId);
 
     // An active mod that runs without a fault: it leaves only when the player takes it out.
     private bool IsWell(string modId) => _active.ContainsKey(modId) && !_atFault.Contains(modId);
 
-    private bool IsLoadedAnew(string modId, Wish wish) => !IsWell(modId) || wish.Reload.Contains(modId);
+    private bool IsLoadedAnew(string modId, ModWish wish) => !IsWell(modId) || wish.Reload.Contains(modId);
 
     // The manifest of the mod as it will run after the commit; null for one that is neither loaded nor on the disk.
-    private ModManifest? ManifestOf(string modId, Wish wish)
+    private ModManifest? ManifestOf(string modId, ModWish wish)
     {
         if (_shared.TryGetValue(modId, out ModManifest? manifest))
             return manifest;
@@ -971,7 +1208,7 @@ internal sealed class ModChoice
         return IsLoadedAnew(modId, wish) && _onDisk.TryGetValue(modId, out DiscoveredModInfo? found) ? found.Manifest : manifest;
     }
 
-    private Dictionary<string, ModManifest> ArrivingIn(Wish wish)
+    private Dictionary<string, ModManifest> ArrivingIn(ModWish wish)
     {
         var arriving = new Dictionary<string, ModManifest>(StringComparer.Ordinal);
         foreach (string modId in wish.Chosen)
@@ -982,7 +1219,7 @@ internal sealed class ModChoice
         return arriving;
     }
 
-    private Dictionary<string, ModManifest> StayingIn(Wish wish)
+    private Dictionary<string, ModManifest> StayingIn(ModWish wish)
     {
         var staying = new Dictionary<string, ModManifest>(_shared, StringComparer.Ordinal);
         foreach (string modId in _loadOrder)
@@ -994,16 +1231,16 @@ internal sealed class ModChoice
     }
 
     /// <summary>The chosen mods that need this one, directly or through others, those that need them first.</summary>
-    private List<string> DependentsOf(string modId, Wish wish) => Follow(modId, wish, IsBoundTo);
+    private List<string> DependentsOf(string modId, ModWish wish) => Follow(modId, wish, IsBoundTo);
 
     /// <summary>
     /// The running mods that a load of this one takes along, directly or through others; one that names another of
     /// them comes before it. What counts is the version that runs and not the one on the disk.
     /// </summary>
-    private List<string> HoldersOf(string modId, Wish wish) => Follow(modId, wish, CanHoldOf);
+    private List<string> HoldersOf(string modId, ModWish wish) => Follow(modId, wish, CanHoldOf);
 
     // The mods that are loaded and take the running one along.
-    private List<string> LoadedAnewAndHeldBy(string modId, Wish wish)
+    private List<string> LoadedAnewAndHeldBy(string modId, ModWish wish)
     {
         var found = new List<string>();
         foreach (string provider in _loadOrder)
@@ -1023,7 +1260,7 @@ internal sealed class ModChoice
         }
     }
 
-    private static List<string> Follow(string modId, Wish wish, Func<string, string, Wish, bool> isBound)
+    private static List<string> Follow(string modId, ModWish wish, Func<string, string, ModWish, bool> isBound)
     {
         var found = new List<string>();
         var asked = new HashSet<string>(StringComparer.Ordinal) { modId };
@@ -1045,16 +1282,16 @@ internal sealed class ModChoice
     }
 
     // A mod that stays as it is has done without a provider that is at fault or gone.
-    private bool IsBoundTo(string modId, string provider, Wish wish)
+    private bool IsBoundTo(string modId, string provider, ModWish wish)
         => Needs(ManifestOf(modId, wish), provider, wish) && (IsLoadedAnew(modId, wish) || IsWell(provider));
 
     // The same when the provider is taken out: a running mod that only came along for a reload can go on as it is.
-    private bool HasToLeaveWith(string modId, string provider, Wish wish)
+    private bool HasToLeaveWith(string modId, string provider, ModWish wish)
         => IsBoundTo(modId, provider, wish)
             && (IsWell(provider) || !IsWell(modId) || wish.Marked.Contains(modId));
 
     // A running mod can hold what one that it names gave it, required or not. One that does not run holds nothing.
-    private bool CanHoldOf(string modId, string provider, Wish wish)
+    private bool CanHoldOf(string modId, string provider, ModWish wish)
     {
         if (!IsWell(modId))
             return false;
@@ -1066,7 +1303,7 @@ internal sealed class ModChoice
         return false;
     }
 
-    private bool Needs(ModManifest? manifest, string modId, Wish wish)
+    private bool Needs(ModManifest? manifest, string modId, ModWish wish)
     {
         if (manifest is null)
             return false;
@@ -1078,11 +1315,21 @@ internal sealed class ModChoice
         return false;
     }
 
+    private bool HasAllItNeeds(ModManifest manifest, ModWish wish)
+    {
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (!IsIn(needed.ModId, wish) && IsNeeded(manifest, needed, wish))
+                return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// Whether the mod cannot come in without the dependency. That holds for an optional one too when it is the one
     /// that gives a capability the mod requires (<see cref="ManifestRules.CanGive"/>).
     /// </summary>
-    private bool IsNeeded(ModManifest manifest, ModDependency dependency, Wish wish)
+    private bool IsNeeded(ModManifest manifest, ModDependency dependency, ModWish wish)
     {
         if (!dependency.IsOptional)
             return true;
@@ -1097,7 +1344,7 @@ internal sealed class ModChoice
     }
 
     // The mod that would give a capability and is not in the choice; null when each one is in or has nobody to give it.
-    private string? AbsentGiverFor(ModManifest manifest, Wish wish)
+    private string? AbsentGiverFor(ModManifest manifest, ModWish wish)
     {
         foreach (string token in manifest.Capabilities.Required)
         {
@@ -1109,19 +1356,24 @@ internal sealed class ModChoice
 
     /// <summary>
     /// The dependency that gives the mod a capability; null when none can. One id can begin another, so the longest
-    /// that fits the token owns it. Among those that only declare it, one that is in anyway comes first.
+    /// that fits the token owns it. Among those that only declare it, one that is in anyway comes first. Before all of
+    /// that, one that a start has to go without comes last.
     /// </summary>
-    private string? GiverOf(ModManifest manifest, string token, Wish wish)
+    private string? GiverOf(ModManifest manifest, string token, ModWish wish)
     {
         string? giver = null;
-        var best = (OwnedBy: -1, IsRequired: false, IsIn: false);
+        var best = (CanStart: false, OwnedBy: -1, IsRequired: false, IsIn: false);
         foreach (ModDependency dependency in manifest.Dependencies)
         {
             string id = dependency.ModId;
             bool isOwner = ManifestRules.IsNamedAfter(token, id);
             if (!isOwner && !ManifestRules.CanGive(id, ManifestOf(id, wish), token))
                 continue;
-            var rank = (OwnedBy: isOwner ? id.Length : 0, IsRequired: !dependency.IsOptional, IsIn: IsIn(id, wish));
+            var rank = (
+                CanStart: !wish.Barred.ContainsKey(id),
+                OwnedBy: isOwner ? id.Length : 0,
+                IsRequired: !dependency.IsOptional,
+                IsIn: IsIn(id, wish) || wish.Foreseen.Contains(id));
             if (rank.CompareTo(best) <= 0)
                 continue;
             best = rank;
@@ -1130,52 +1382,144 @@ internal sealed class ModChoice
         return giver;
     }
 
-    /// <summary>The choice itself, apart from what is loaded, so that a change can be tried on a copy.</summary>
-    private sealed class Wish
+    private StartState StartWithWhatWasBefore()
     {
-        /// <summary>The regular and shared mods that shall be active after the commit, without the shared ones that are.</summary>
-        public HashSet<string> Chosen { get; private set; } = new(StringComparer.Ordinal);
-
-        /// <summary>Those of them that run and shall be loaded anew.</summary>
-        public HashSet<string> Reload { get; private set; } = new(StringComparer.Ordinal);
-
-        /// <summary>Those to be loaded anew for their own sake; the rest of them came with one of these.</summary>
-        public HashSet<string> Marked { get; private set; } = new(StringComparer.Ordinal);
-
-        /// <summary>
-        /// Those of the marked ones that the player has not marked: the version that runs lacks what it needs.
-        /// </summary>
-        public HashSet<string> Stranded { get; private set; } = new(StringComparer.Ordinal);
-
-        /// <summary>Those that are chosen only because another one needs them.</summary>
-        public HashSet<string> CameAlong { get; private set; } = new(StringComparer.Ordinal);
-
-        public Wish Copy()
+        StartState before = StartWith(_switchedOnBefore!, new HashSet<string>(StringComparer.Ordinal));
+        _chosenBefore.Clear();
+        _chosenBefore.UnionWith(before.Wish.Chosen);
+        foreach (LeftOutMod mod in before.LeftOut.Values)
         {
-            var copy = new Wish();
-            copy.Become(this);
-            return copy;
+            if (mod.Mod.Kind != ModLeftOut.Off)
+                _chosenBefore.Add(mod.Mod.ModId);
         }
-
-        public void Become(Wish other)
-        {
-            Chosen = new HashSet<string>(other.Chosen, StringComparer.Ordinal);
-            Reload = new HashSet<string>(other.Reload, StringComparer.Ordinal);
-            Marked = new HashSet<string>(other.Marked, StringComparer.Ordinal);
-            Stranded = new HashSet<string>(other.Stranded, StringComparer.Ordinal);
-            CameAlong = new HashSet<string>(other.CameAlong, StringComparer.Ordinal);
-        }
-
-        public void Leave(string modId)
-        {
-            Chosen.Remove(modId);
-            Reload.Remove(modId);
-            Marked.Remove(modId);
-            Stranded.Remove(modId);
-            CameAlong.Remove(modId);
-        }
+        return before;
     }
 
-    /// <summary>A change of the choice that was tried: what stands against it, and the choice after it.</summary>
-    private sealed record Plan(ModSwitch Switch, Wish After);
+    private void TakeOver(StartState start)
+    {
+        _start = start;
+        _wish = start.Wish;
+    }
+
+    // A record counts again as soon as nothing asks for its mod any more: it is not among those that are switched on
+    // again, so it is not dropped with the commit, and the start will ask for it.
+    private StartState StartWith(IReadOnlyCollection<string> switchedOn, HashSet<string> again)
+        => (_calculation ??= new StartCalculation(this, _discovery, _onDisk, _rootMods, _offRecordOf)).WorkOut(switchedOn, again);
+
+    private Plan PlanToTakeOutAWaitingOne(string modId)
+    {
+        var switchedOn = new HashSet<string>(SwitchedOnByThePlayer(), StringComparer.Ordinal);
+        switchedOn.Remove(modId);
+        var again = new HashSet<string>(SwitchedOnAgain(), StringComparer.Ordinal);
+        again.Remove(modId);
+        return PlanOfAStart(modId, named: Array.Empty<string>(), switchedOn, again);
+    }
+
+    private Plan AsAStartDoesIt(string modId, Plan plan)
+    {
+        var switchedOn = new HashSet<string>(_start.LeftOut.Keys, StringComparer.Ordinal);
+        var again = new HashSet<string>(_start.Again, StringComparer.Ordinal);
+        again.IntersectWith(switchedOn);
+        foreach (string chosen in plan.After.Chosen)
+        {
+            if (IsSwitchedOnIn(plan.After, chosen))
+                switchedOn.Add(chosen);
+            if (_offRecordOf?.Invoke(chosen) is not null)
+                again.Add(chosen);
+        }
+        return PlanOfAStart(modId, plan.Switch.Others, switchedOn, again);
+    }
+
+    /// <summary>
+    /// The change that leads to another start. Which mod comes along for a capability can depend on what is switched on
+    /// besides, so more mods can come and go than the change alone names. A mod that could not start before and now can
+    /// is not named: it was chosen already.
+    /// </summary>
+    /// <param name="modId">The mod that is switched.</param>
+    /// <param name="named">The others that the change names. They come first, in this order.</param>
+    /// <param name="switchedOn">What is switched on after it.</param>
+    /// <param name="again">The mods whose record of an error counts no more after it.</param>
+    private Plan PlanOfAStart(
+        string modId, IReadOnlyList<string> named, HashSet<string> switchedOn, HashSet<string> again)
+    {
+        StartState start = StartWith(switchedOn, again);
+        var leaving = new List<string>();
+
+        // A mod that waited can start when this one is out, and need it. Then it goes along, like each one that needs it.
+        while (!switchedOn.Contains(modId) && start.Wish.Chosen.Contains(modId)
+            && TakeOutThoseThatNeed(modId, start.Wish, switchedOn, leaving))
+        {
+            again.ExceptWith(leaving);
+            start = StartWith(switchedOn, again);
+        }
+        if (start.LeftOut.TryGetValue(modId, out LeftOutMod? refused))
+            return new Plan(new ModSwitch(refused.Obstacles, Array.Empty<string>()), start.Wish, start);
+
+        var changed = new List<string>();
+        foreach (string other in start.Wish.Chosen)
+        {
+            if (other != modId && !IsChosen(other))
+                changed.Add(other);
+        }
+        foreach (string other in _wish.Chosen)
+        {
+            if (other != modId && !start.Wish.Chosen.Contains(other)
+                && (IsSwitchedOnIn(_wish, other) || Contains(named, other)))
+                changed.Add(other);
+        }
+        foreach (string other in leaving)
+            AddOnce(other, changed);
+        changed.Sort(StringComparer.Ordinal);
+
+        var others = new List<string>();
+        foreach (string other in named)
+        {
+            if (changed.Remove(other))
+                others.Add(other);
+        }
+        others.AddRange(changed);
+        return new Plan(new ModSwitch(Array.Empty<SwitchObstacle>(), others), start.Wish, start);
+    }
+
+    private bool TakeOutThoseThatNeed(string modId, ModWish wish, HashSet<string> switchedOn, List<string> leaving)
+    {
+        bool any = false;
+        foreach (string dependent in DependentsOf(modId, wish))
+        {
+            if (!switchedOn.Remove(dependent))
+                continue;
+            leaving.Add(dependent);
+            any = true;
+        }
+        return any;
+    }
+
+    private static bool Contains(IReadOnlyList<string> modIds, string modId)
+    {
+        foreach (string one in modIds)
+        {
+            if (one == modId)
+                return true;
+        }
+        return false;
+    }
+
+    private void AddWithWhatItNeeds(string modId, List<string> group, HashSet<string> asked)
+    {
+        if (!asked.Add(modId))
+            return;
+        ModManifest manifest = _onDisk[modId].Manifest;
+        foreach (ModDependency needed in manifest.Dependencies)
+        {
+            if (_wish.Chosen.Contains(needed.ModId) && IsNeeded(manifest, needed, _wish))
+                AddWithWhatItNeeds(needed.ModId, group, asked);
+        }
+        group.Add(modId);
+    }
+
+    /// <summary>
+    /// A change of the choice that was tried: what stands against it, and the choice after it. <c>Start</c> is what a
+    /// start makes of that choice; null in a choice over what runs.
+    /// </summary>
+    private sealed record Plan(ModSwitch Switch, ModWish After, StartState? Start = null);
 }

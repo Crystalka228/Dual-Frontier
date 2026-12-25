@@ -41,7 +41,31 @@ public sealed class ClientOperationTests
         status.Reasons.Single().Should().Be(new HealthReason("mod", "mod.x", "bang", 4, "unload it"));
         status.Mods.Single().Should().Be(new ModState("mod.core", "1.0.0", "active", null));
         status.Systems.Single().Should().Be(new SystemState("Needs", 0, "mod.core"));
+        status.Scene.Should().Be(new SceneState(true, 1));
     }
+
+    /// <summary>The two sides work together when only the smaller number of the contract differs.</summary>
+    [Fact]
+    public async Task Status_OfAnEngineThatDoesNotKnowScenes_IsThatOfItsOnlyOne()
+    {
+        await using Attached a = await Attached.ConnectAsync();
+        a.Engine.On(DevBridgeOp.Status, (r, c) =>
+            c.Reply(r, Fakes.FakeEngine.Utf8(Fakes.FakeEngine.StatusJson(9, true, scene: ""))));
+
+        (await a.Client.StatusAsync()).Value!.Scene.Should().Be(new SceneState(true, 1));
+    }
+
+    [Theory]
+    [InlineData(0u, "running")]
+    [InlineData(1u, "paused by the bridge")]
+    [InlineData(2u, "paused by the engine itself")]
+    [InlineData(3u, "paused by the bridge and the engine itself")]
+    [InlineData(8u, "paused by a screen over the scene")]
+    [InlineData(9u, "paused by the bridge and a screen over the scene")]
+    [InlineData(4u, "paused by an unknown owner (4)")]
+    [InlineData(5u, "paused by the bridge and an unknown owner (4)")]
+    public void ThePause_NamesEveryOwner(uint owners, string text)
+        => new SimState(7, owners, 0).Pause.Should().Be(text);
 
     [Fact]
     public async Task LogTail_SendsTheLimitAndTheFilter_AndSplitsTheLines()

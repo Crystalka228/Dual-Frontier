@@ -27,6 +27,10 @@ internal static class ToolCatalog
             "the tick. One engine at a time: end it with game_stop before the next start.",
             [],
             ("paused", Flag("Start paused at tick 0, so that nothing moves until sim_step or sim_pause. Default true.")),
+            ("menu", Flag(
+                "Start in the main menu, where no scene runs: pictures, keys, the mouse, status and the log work, and " +
+                "what asks the simulation is refused. paused then holds the first scene. Default false: straight into " +
+                "a scene.")),
             ("gpu", Flag("Draw on the real graphics card. Default false: the software driver, which gives equal pictures.")),
             ("build", Text(
                 "debug or release: start that build of the Launcher only. Default: release, and debug where there " +
@@ -122,8 +126,8 @@ internal static class ToolCatalog
             ("component", Text("The component type name."))),
         Define(
             "status",
-            "Health of the engine: tick, paused or running, faults with advice, mods and systems. Use when " +
-            "something looks wrong, or to check a mod loaded.",
+            "Health of the engine: whether a scene runs and how many have started, tick, paused or running, faults " +
+            "with advice, mods and systems. Use when something looks wrong, or to check a mod loaded.",
             [Session.Name],
             Session),
         Define(

@@ -26,7 +26,7 @@ public sealed class ModMenuAtRestTests
             IUiView view = screen.Screen.View!;
             ulong before = view.Revision;
 
-            LeastOf(() => screen.Frame()).Should().Be(0, scene);
+            AllocatedBytes.LeastOf(() => screen.Frame()).Should().Be(0, scene);
 
             screen.Screen.View.Should().BeSameAs(view);
             view.Revision.Should().Be(before, scene);
@@ -38,7 +38,7 @@ public sealed class ModMenuAtRestTests
     {
         using var screen = new ScreenHarness(Scenes.Game());
 
-        LeastOf(() => screen.Frame()).Should().Be(0);
+        AllocatedBytes.LeastOf(() => screen.Frame()).Should().Be(0);
         screen.Screen.View.Should().BeNull();
     }
 
@@ -53,7 +53,7 @@ public sealed class ModMenuAtRestTests
             if (screen.Screen.View is not { } view)
                 continue;
 
-            LeastOf(() => view.Draw(canvas)).Should().Be(0, scene);
+            AllocatedBytes.LeastOf(() => view.Draw(canvas)).Should().Be(0, scene);
         }
     }
 
@@ -106,19 +106,6 @@ public sealed class ModMenuAtRestTests
         screen.Frame(0.05f).Frame();
         revision = screen.Screen.Revision;
         screen.Frame().Screen.Revision.Should().Be(revision, "it has arrived");
-    }
-
-    // The first run initializes, and a collection of another test adds the rest of a buffer to a later one.
-    private static long LeastOf(Action action)
-    {
-        long least = long.MaxValue;
-        for (int i = 0; i < 50 && least > 0; i++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            action();
-            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-        return least;
     }
 
     /// <summary>Measures as the canvas of the card does and keeps nothing.</summary>

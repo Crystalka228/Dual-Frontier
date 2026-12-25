@@ -16,7 +16,7 @@ public sealed unsafe class ProviderTableTests
     public void ABufferThatIsTooSmall_GetsTheSizeAndNothingHappens()
     {
         using var engine = new EngineFixture(paused: false);
-        using var managed = new ManagedProvider(engine.Session.Loop, engine.Session.OpenProbe(), engine.Screen, engine.Log);
+        using var managed = ProviderOf(engine);
         var table = new DevBridgeProvider(managed.Table);
 
         engine.OnSimulation(() =>
@@ -53,7 +53,7 @@ public sealed unsafe class ProviderTableTests
     {
         using var engine = new EngineFixture();
         engine.HoldFrames(true);
-        using var managed = new ManagedProvider(engine.Session.Loop, engine.Session.OpenProbe(), engine.Screen, engine.Log);
+        using var managed = ProviderOf(engine);
         var table = new DevBridgeProvider(managed.Table);
 
         Expect(table, DevBridgeOp.FrameCapture, default, 0, DevBridgeStatus.CondPending, 0);
@@ -70,7 +70,7 @@ public sealed unsafe class ProviderTableTests
     public void NullArguments_AreRefusedAndNeverRead()
     {
         using var engine = new EngineFixture();
-        using var managed = new ManagedProvider(engine.Session.Loop, engine.Session.OpenProbe(), engine.Screen, engine.Log);
+        using var managed = ProviderOf(engine);
         DevBridgeTable table = managed.Table;
         uint length = 7;
         byte one = 0;
@@ -86,7 +86,7 @@ public sealed unsafe class ProviderTableTests
     public void AThrowInside_IsAStatusAndATextAndNoException()
     {
         using var engine = new EngineFixture();
-        using var managed = new ManagedProvider(engine.Session.Loop, engine.Session.OpenProbe(), engine.Screen, engine.Log);
+        using var managed = ProviderOf(engine);
         var table = new DevBridgeProvider(managed.Table);
 
         // The loop throws, because this is no work it runs.
@@ -95,6 +95,12 @@ public sealed unsafe class ProviderTableTests
         Expect(table, DevBridgeOp.Hello, default, 64, DevBridgeStatus.Ok, 16);
         ManagedProvider.LastExplanation.Should().BeNull();
     }
+
+    private static ManagedProvider ProviderOf(EngineFixture engine)
+        => new(engine.Screen, engine.Log)
+        {
+            Scene = new BridgeScene(engine.Session.Loop, engine.Session.OpenProbe(), startsHeld: false),
+        };
 
     private static void Expect(
         DevBridgeProvider table, DevBridgeOp op, ReadOnlySpan<byte> request, int capacity,

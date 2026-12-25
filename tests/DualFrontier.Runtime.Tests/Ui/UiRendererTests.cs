@@ -1,9 +1,12 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using DualFrontier.Runtime.Assets;
 using DualFrontier.Runtime.Diagnostic;
 using DualFrontier.Runtime.Graphics;
 using DualFrontier.Runtime.Sprite;
 using DualFrontier.Runtime.Ui;
+using DualFrontier.Runtime.Window;
 using Xunit;
 
 namespace DualFrontier.Runtime.Tests.Ui;
@@ -226,6 +229,25 @@ public sealed class UiRendererTests
         PixelAt(scene.Draw(failing), 5, 5).Should().Be(0xFF0000);
     }
 
+    /// <summary>A view can hold all of a game that has ended, and nothing else says that it was the last one.</summary>
+    [RequiresDisplayFact]
+    public void A_view_that_is_no_longer_drawn_is_let_go()
+    {
+        using Runtime runtime = Runtime.Create(new RuntimeOptions
+        {
+            Window = new WindowOptions { Title = "Let go", Width = 400, Height = 300 },
+        });
+        using VulkanCommandBuffer commands = runtime.GraphicsCommandPool.AllocateBuffer();
+        WeakReference view = RecordAViewOnce(runtime, commands);
+
+        RecordFrame(runtime, commands, view: null);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        view.IsAlive.Should().BeFalse();
+    }
+
     [RequiresVulkanFact]
     public void A_missing_file_is_named_before_the_first_view()
     {
@@ -281,6 +303,24 @@ public sealed class UiRendererTests
             message => message.Message.Contains("VkPipeline") || message.Message.Contains("VkImage")
                 || message.Message.Contains("VkBuffer") || message.Message.Contains("VkSampler")
                 || message.Message.Contains("VkShaderModule") || message.Message.Contains("VkDescriptorPool"));
+    }
+
+    // In a frame of its own, or the caller's would hold the view.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference RecordAViewOnce(Runtime runtime, VulkanCommandBuffer commands)
+    {
+        var view = new SampleView();
+        RecordFrame(runtime, commands, view);
+        view.Drawings.Should().Be(1);
+        return new WeakReference(view);
+    }
+
+    private static void RecordFrame(Runtime runtime, VulkanCommandBuffer commands, IUiView? view)
+    {
+        commands.Reset();
+        commands.Begin();
+        runtime.RecordSpritesFrame(commands, imageIndex: 0, [], Matrix4x4.Identity, Vector4.One, view);
+        commands.End();
     }
 
     private static uint PixelAt(uint[] pixels, int x, int y)

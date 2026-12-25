@@ -35,6 +35,9 @@ public readonly struct VersionConstraint : IEquatable<VersionConstraint>
     /// <summary>The minimum (floor) version encoded in the constraint string.</summary>
     public ContractsVersion Floor => _floor;
 
+    /// <summary>The caret constraint with this floor.</summary>
+    internal static VersionConstraint CaretFrom(ContractsVersion floor) => new(VersionConstraintKind.Caret, floor);
+
     /// <summary>
     /// Parses a constraint string of the form <c>[^]MAJOR.MINOR.PATCH</c>.
     /// Leading/trailing whitespace is stripped; whitespace after <c>^</c> is not permitted.

@@ -13,8 +13,8 @@ using DualFrontier.Core.Interop;
 namespace DualFrontier.DevBridge.Tests.Bridge;
 
 /// <summary>
-/// A real engine session with a real bridge on a socket of its own. Only the window is a double, and a
-/// thread of the test plays the main thread. A test that gets its answer never waits for
+/// A real bridge on a socket of its own, with a real engine session behind it, or several one after the other.
+/// Only the window is a double, and a thread of the test plays the main thread. A test that gets its answer never waits for
 /// <see cref="Patience"/>.
 /// </summary>
 internal sealed class EngineFixture : IDisposable
@@ -26,35 +26,42 @@ internal sealed class EngineFixture : IDisposable
     private readonly Thread _mainThread;
     private volatile bool _stop;
     private volatile bool _framesHeld;
+    private EngineSession? _session;
 
     /// <param name="prepare">Runs before the loop starts, when this thread still owns the world.</param>
     /// <param name="paused">Whether the bridge starts with its pause.</param>
     /// <param name="requestTimeout">Replaces the time a request waits for its thread.</param>
     /// <param name="simulate">False leaves the simulation thread out: the test calls <see cref="RunGap"/>.</param>
+    /// <param name="scene">False opens the bridge without a scene; see <see cref="StartScene"/>.</param>
+    /// <param name="inMenu">Whether the bridge is told that the engine starts in its menu.</param>
     internal EngineFixture(
         Action<EngineFixture>? prepare = null, bool paused = true, TimeSpan? requestTimeout = null,
-        bool simulate = true)
+        bool simulate = true, bool scene = true, bool inMenu = false)
     {
         SocketPath = _directory.File("engine.sock");
-        Session = EngineComposer.CreateSession(new PresentationBridge(), EmptyDistribution, AppContext.BaseDirectory);
-        World = Field<NativeWorld>(Session, "_world");
-        Pipeline = Field<ModIntegrationPipeline>(Session, "_pipeline");
-        prepare?.Invoke(this);
-        Host = DevBridgeHost.Open(
-            new DevBridgeOptions(SocketPath, paused) { RequestTimeout = requestTimeout ?? Patience },
-            Session, Screen, Log);
-        if (simulate)
-            Session.Loop.Start();
+        var options = new DevBridgeOptions(SocketPath, paused, inMenu) { RequestTimeout = requestTimeout ?? Patience };
+        if (scene)
+        {
+            _session = NewSession();
+            prepare?.Invoke(this);
+            Host = DevBridgeHost.Open(options, Session, Screen, Log);
+            if (simulate)
+                Session.Loop.Start();
+        }
+        else
+        {
+            Host = DevBridgeHost.Open(options, Screen, Log);
+        }
         _mainThread = new Thread(RunFrames) { IsBackground = true };
         _mainThread.Start();
     }
 
     internal string SocketPath { get; }
-    internal EngineSession Session { get; }
+    internal EngineSession Session => _session ?? throw new InvalidOperationException("No scene runs.");
 
     /// <summary>For <c>prepare</c> and for posted work only.</summary>
-    internal NativeWorld World { get; }
-    internal ModIntegrationPipeline Pipeline { get; }
+    internal NativeWorld World => Field<NativeWorld>(Session, "_world");
+    internal ModIntegrationPipeline Pipeline => Field<ModIntegrationPipeline>(Session, "_pipeline");
     internal DevBridgeHost Host { get; }
     internal FakeScreen Screen { get; } = new();
     internal LogLines Log { get; } = new();
@@ -74,6 +81,30 @@ internal sealed class EngineFixture : IDisposable
         _framesRun.Reset();
         SpinWait.SpinUntil(() => _framesHeld, Patience).Should().BeTrue();
     }
+
+    /// <summary>Starts a scene as the application does, between two frames.</summary>
+    internal void StartScene(bool simulate = true)
+    {
+        HoldFrames(true);
+        _session = NewSession();
+        Host.Attach(_session);
+        if (simulate)
+            _session.Loop.Start();
+        HoldFrames(false);
+    }
+
+    /// <summary>Ends the scene as the application does: the bridge lets go of it first.</summary>
+    internal void EndScene()
+    {
+        HoldFrames(true);
+        Host.Detach();
+        Session.Dispose();
+        _session = null;
+        HoldFrames(false);
+    }
+
+    internal static EngineSession NewSession()
+        => EngineComposer.CreateSession(new PresentationBridge(), EmptyDistribution, AppContext.BaseDirectory);
 
     /// <summary>From the next frame on no frame is shown, or every one is again.</summary>
     internal void LoseFrames(bool lose)
@@ -113,7 +144,7 @@ internal sealed class EngineFixture : IDisposable
         _framesRun.Set();
         _mainThread.Join(Patience).Should().BeTrue();
         Host.Close();
-        Session.Dispose();
+        _session?.Dispose();
         _directory.Dispose();
     }
 
@@ -133,7 +164,7 @@ internal sealed class EngineFixture : IDisposable
         }
     }
 
-    private static T Field<T>(object owner, string name)
+    internal static T Field<T>(object owner, string name)
         => (T)owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!;
 
     private static readonly DistributionManifest EmptyDistribution = new(

@@ -47,7 +47,7 @@ internal sealed class LauncherDevBridge : IBridgeScreen
     {
         bridge = null;
         if (!DevBridgeOptions.TryParse(args, out DevBridgeOptions? options, out string? refusal)
-            || (options is not null && (refusal = BridgeSocket.Refusal(options.SocketPath)) is not null))
+            || (options is not null && (refusal = Refusal(options)) is not null))
         {
             EngineLog.Shared.Write(
                 EngineLogLevel.Error, "devbridge", $"the engine does not start: {refusal}", mark: "[DEVBRIDGE]");
@@ -83,6 +83,12 @@ internal sealed class LauncherDevBridge : IBridgeScreen
         _host?.Close();
         _tee.Dispose();
     }
+
+    // The Launcher goes straight into a scene, so a flag that it took without a word would do nothing.
+    private static string? Refusal(DevBridgeOptions options)
+        => options.StartInMenu
+            ? $"'{DevBridgeOptions.MenuFlag}' needs a main menu, and this engine has none."
+            : BridgeSocket.Refusal(options.SocketPath);
 
     void IBridgeScreen.RequestPicture() => _runtime!.FrameCapture!.Request();
 

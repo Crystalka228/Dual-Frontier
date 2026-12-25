@@ -59,6 +59,8 @@ internal static class PublishedFiles
         assets/shaders/clearcolor.vert.spv
         assets/shaders/diffusion.comp.spv
         assets/shaders/noop.comp.spv
+        assets/shaders/planet.frag.spv
+        assets/shaders/sky.frag.spv
         assets/shaders/sprite.frag.spv
         assets/shaders/sprite.vert.spv
         assets/shaders/ui.frag.spv

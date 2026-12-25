@@ -5,17 +5,17 @@ category: C
 tier: 2
 lifecycle: Live
 owner: Crystalka
-version: 2.6.0
+version: 2.7.0
 first_authored: 2026-07-15
-last_modified: 2026-12-24
+last_modified: 2026-12-25
 content_language: en
 next_review_due: 2027-Q2
 title: Roadmap
 supersedes:
 - DOC-A-MIGRATION_PLAN
 review_cadence: on-closure+quarterly
-last_review_date: 2026-12-24
-last_review_event: 'UI_2A 2026-12-24 -- MINOR 2.5.0 -> 2.6.0. Stage 2 of UI_1 has four parts and the first is done; EQ-c has a place in the order; what the stubs stood for is listed for design; the size of the map becomes dynamic later.'
+last_review_date: 2026-12-25
+last_review_event: 'UI_2B1 2026-12-25 -- MINOR 2.6.0 -> 2.7.0. Part B1 of stage 2 of UI_1 is done; B2 and C are left.'
 reviewer: Crystalka
 ---
 
@@ -35,7 +35,7 @@ This file says what will be done, why it waits, and where the detail lives. It h
 
 | # | Step | Waits for |
 |---|---|---|
-| 1 | UI_1, stage 2: the main menu, parts B1, B2 and C | nothing |
+| 1 | UI_1, stage 2: the main menu, parts B2 and C | nothing |
 | 2 | W5 | UI_1, and the answer to its open question |
 | 3 | The lock of the Mod API (K-L21) | W5 |
 | 4 | EQ-c: the native scheduler, then the native bus | the lock of the Mod API, and a measurement |
@@ -78,8 +78,9 @@ what it proves and gives to the engine and by its use for development (operator,
 
 - **Part A, the change of the mods, is done.** A change of the mods is one transaction: the old version of a mod runs until the new one is proven.
   A key and a button restart a mod from the disk, the menu marks a newer version that lies there, and a mod says in its manifest what it does.
-- **Part B1, what the engine gives.** Several scenes in a row in one process, a start with chosen mods, the choice of mods without a session, the
-  store of the settings, the planet as a live shader. The Launcher still starts as today.
+- **Part B1, what the engine gives, is done.** One process runs scene after scene, and a scene starts with the mods that the player chose and
+  names those it left out. The mods can be chosen without a scene, the settings are kept in a file, the planet is a live shader, and the
+  bridge serves a program without a scene. The Launcher uses none of it yet and starts as before.
 - **Part B2, the application and its screens.** Main menu, pause, settings, the mods without a session, transitions, the pace of the frames. The
   settings file of the player holds language, transitions and the choice of mods (F-113).
 - **Part C, the asset baker.** It turns pictures, fonts and frames of an animation into what the card reads, outside the game, and takes over the
